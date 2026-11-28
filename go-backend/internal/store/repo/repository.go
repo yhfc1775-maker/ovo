@@ -153,6 +153,19 @@ func SaturatingAddInt64(a, b int64) int64 {
 	return saturatingAddInt64(a, b)
 }
 
+// SaturatingSubInt64 returns a-b clamped to the int64 range. Flow counters
+// are persisted as signed values for compatibility, so a corrupt or reset
+// baseline must never make a valid non-negative total wrap around.
+func SaturatingSubInt64(a, b int64) int64 {
+	if b > 0 && a < math.MinInt64+b {
+		return math.MinInt64
+	}
+	if b < 0 && a > math.MaxInt64+b {
+		return math.MaxInt64
+	}
+	return a - b
+}
+
 // mulDivSaturating computes floor(v*m/d) for byte counts without the
 // intermediate v*m overflowing int64 (R18-F2-01). The traffic charts
 // multiplied first: a single hour bucket over ~2.56TB (the 3.6e6 ms
@@ -5893,11 +5906,22 @@ func (r *Repository) SumStatisticsFlowsSince(fromMs int64) (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("repository not initialized")
 	}
-	var total sql.NullInt64
-	if err := r.db.Model(&model.StatisticsFlow{}).Where("created_time >= ?", fromMs).Select("COALESCE(SUM(flow), 0)").Scan(&total).Error; err != nil {
+	// SUM can overflow in SQLite (or exceed int64 in PostgreSQL) before Go
+	// sees the result. Stream the one column and saturate with bounded memory.
+	rows, err := r.db.Model(&model.StatisticsFlow{}).Where("created_time >= ?", fromMs).Select("flow").Rows()
+	if err != nil {
 		return 0, err
 	}
-	return total.Int64, nil
+	defer rows.Close()
+	var total int64
+	for rows.Next() {
+		var flow int64
+		if err := rows.Scan(&flow); err != nil {
+			return 0, err
+		}
+		total = saturatingAddInt64(total, flow)
+	}
+	return total, rows.Err()
 }
 
 // monthlyResetMoment is the most recent monthly reset moment at or
@@ -6431,92 +6455,32 @@ func migrateTunnelMetricBucketUniqueIndex(db *gorm.DB) error {
 			return fmt.Errorf("inspect tunnel_metric duplicates: %w", err)
 		}
 
-		if dupGroups > 0 {
-			switch tx.Dialector.Name() {
-			case "postgres":
-				sql := `
-					WITH agg AS (
-						SELECT MIN(id) AS keep_id,
-						       tunnel_id,
-						       node_id,
-						       timestamp,
-						       SUM(bytes_in) AS bytes_in,
-						       SUM(bytes_out) AS bytes_out,
-						       SUM(connections) AS connections,
-						       SUM(errors) AS errors,
-						       AVG(avg_latency_ms) AS avg_latency_ms
-						FROM tunnel_metric
-						GROUP BY tunnel_id, node_id, timestamp
-						HAVING COUNT(*) > 1
-					), updated AS (
-						UPDATE tunnel_metric tm
-						SET bytes_in = agg.bytes_in,
-						    bytes_out = agg.bytes_out,
-						    connections = agg.connections,
-						    errors = agg.errors,
-						    avg_latency_ms = agg.avg_latency_ms
-						FROM agg
-						WHERE tm.id = agg.keep_id
-						RETURNING tm.id
-					)
-					DELETE FROM tunnel_metric tm
-					USING agg
-					WHERE tm.tunnel_id = agg.tunnel_id
-					  AND tm.node_id = agg.node_id
-					  AND tm.timestamp = agg.timestamp
-					  AND tm.id <> agg.keep_id
-				`
-				if err := tx.Exec(sql).Error; err != nil {
-					return fmt.Errorf("dedupe tunnel_metric buckets: %w", err)
+		for dupGroups > 0 {
+			// Reduce at most 100 duplicate groups at a time. SQL SUM can fail
+			// before a clamp is applied, including during an upgrade migration.
+			q := tx.Model(&model.TunnelMetric{}).Where(`(tunnel_id, node_id, timestamp) IN (
+				SELECT tunnel_id, node_id, timestamp FROM tunnel_metric
+				GROUP BY tunnel_id, node_id, timestamp HAVING COUNT(*) > 1
+				ORDER BY tunnel_id, node_id, timestamp LIMIT 100
+			)`).Order("tunnel_id, node_id, timestamp, id")
+			groups, err := readTunnelMetricAggregates(q, true, 100)
+			if err != nil {
+				return fmt.Errorf("aggregate duplicate tunnel_metric buckets: %w", err)
+			}
+			if len(groups) == 0 {
+				break
+			}
+			for _, m := range groups {
+				if err := tx.Model(&model.TunnelMetric{}).Where("id = ?", m.ID).Updates(map[string]interface{}{
+					"bytes_in": m.BytesIn, "bytes_out": m.BytesOut,
+					"connections": m.Connections, "errors": m.Errors, "avg_latency_ms": m.AvgLatencyMs,
+				}).Error; err != nil {
+					return fmt.Errorf("update tunnel_metric deduped row: %w", err)
 				}
-			default:
-				// SQLite (and other) path.
-				if err := tx.Exec(`DROP TABLE IF EXISTS tunnel_metric_dedupe`).Error; err != nil {
-					return fmt.Errorf("prepare tunnel_metric dedupe table: %w", err)
-				}
-				if err := tx.Exec(`
-					CREATE TEMP TABLE tunnel_metric_dedupe AS
-					SELECT MIN(id) AS keep_id,
-					       tunnel_id,
-					       node_id,
-					       timestamp,
-					       SUM(bytes_in) AS bytes_in,
-					       SUM(bytes_out) AS bytes_out,
-					       SUM(connections) AS connections,
-					       SUM(errors) AS errors,
-					       AVG(avg_latency_ms) AS avg_latency_ms
-					FROM tunnel_metric
-					GROUP BY tunnel_id, node_id, timestamp
-					HAVING COUNT(*) > 1
-				`).Error; err != nil {
-					return fmt.Errorf("build tunnel_metric dedupe table: %w", err)
-				}
-				if err := tx.Exec(`
-					UPDATE tunnel_metric
-					SET bytes_in = (SELECT bytes_in FROM tunnel_metric_dedupe d WHERE d.keep_id = tunnel_metric.id),
-					    bytes_out = (SELECT bytes_out FROM tunnel_metric_dedupe d WHERE d.keep_id = tunnel_metric.id),
-					    connections = (SELECT connections FROM tunnel_metric_dedupe d WHERE d.keep_id = tunnel_metric.id),
-					    errors = (SELECT errors FROM tunnel_metric_dedupe d WHERE d.keep_id = tunnel_metric.id),
-					    avg_latency_ms = (SELECT avg_latency_ms FROM tunnel_metric_dedupe d WHERE d.keep_id = tunnel_metric.id)
-					WHERE id IN (SELECT keep_id FROM tunnel_metric_dedupe)
-				`).Error; err != nil {
-					return fmt.Errorf("update tunnel_metric deduped rows: %w", err)
-				}
-				if err := tx.Exec(`
-					DELETE FROM tunnel_metric
-					WHERE id IN (
-						SELECT tm.id
-						FROM tunnel_metric tm
-						JOIN tunnel_metric_dedupe d
-						  ON tm.tunnel_id = d.tunnel_id
-						 AND tm.node_id = d.node_id
-						 AND tm.timestamp = d.timestamp
-						WHERE tm.id <> d.keep_id
-					)
-				`).Error; err != nil {
+				if err := tx.Where("tunnel_id = ? AND node_id = ? AND timestamp = ? AND id <> ?", m.TunnelID, m.NodeID, m.Timestamp, m.ID).
+					Delete(&model.TunnelMetric{}).Error; err != nil {
 					return fmt.Errorf("delete tunnel_metric duplicates: %w", err)
 				}
-				_ = tx.Exec(`DROP TABLE IF EXISTS tunnel_metric_dedupe`).Error
 			}
 		}
 
@@ -7793,6 +7757,13 @@ func (r *Repository) GetNodeMetrics(nodeID int64, startMs, endMs int64) ([]model
 					"AVG(load15) AS load15, "+
 					"CAST(AVG(tcp_conns) AS BIGINT) AS tcp_conns, "+
 					"CAST(AVG(udp_conns) AS BIGINT) AS udp_conns, "+
+					"CAST(AVG(conntrack_count) AS BIGINT) AS conntrack_count, "+
+					"CAST(MAX(conntrack_max) AS BIGINT) AS conntrack_max, "+
+					"CAST(AVG(agent_rss_bytes) AS BIGINT) AS agent_rss_bytes, "+
+					"CAST(MAX(mem_total_bytes) AS BIGINT) AS mem_total_bytes, "+
+					"CAST(AVG(active_sessions) AS BIGINT) AS active_sessions, "+
+					"CAST(MAX(budget_rejected_total) AS BIGINT) AS budget_rejected_total, "+
+					"CAST(MAX(budget_evicted_total) AS BIGINT) AS budget_evicted_total, "+
 					"CAST(MAX(uptime) AS BIGINT) AS uptime",
 				nodeID, bucketExpr,
 			),
@@ -8099,25 +8070,53 @@ func (r *Repository) GetTunnelMetricsAggregated(tunnelID int64, startMs, endMs i
 		return nil, nil
 	}
 
-	var metrics []model.TunnelMetric
-	err := r.db.Model(&model.TunnelMetric{}).
-		Select(
-			"tunnel_id, 0 AS node_id, timestamp, "+
-				"SUM(bytes_in) AS bytes_in, "+
-				"SUM(bytes_out) AS bytes_out, "+
-				"SUM(connections) AS connections, "+
-				"SUM(errors) AS errors, "+
-				"AVG(avg_latency_ms) AS avg_latency_ms",
-		).
+	q := r.db.Model(&model.TunnelMetric{}).
 		Where("tunnel_id = ? AND timestamp >= ? AND timestamp <= ?", tunnelID, startMs, endMs).
-		Group("tunnel_id, timestamp").
-		Order("timestamp ASC").
-		Limit(5000).
-		Scan(&metrics).Error
-	if metrics == nil {
-		metrics = make([]model.TunnelMetric, 0)
+		Order("timestamp ASC, node_id ASC, id ASC")
+	return readTunnelMetricAggregates(q, false, 5000)
+}
+
+// readTunnelMetricAggregates streams ordered rows and saturates integer
+// counters before they can overflow in the database. The cursor is closed
+// before callers write, including on SQLite's single-connection pool.
+func readTunnelMetricAggregates(q *gorm.DB, byNode bool, limit int) ([]model.TunnelMetric, error) {
+	rows, err := q.Select("id, tunnel_id, node_id, timestamp, bytes_in, bytes_out, connections, errors, avg_latency_ms").Rows()
+	if err != nil {
+		return nil, err
 	}
-	return metrics, err
+	defer rows.Close()
+	result := make([]model.TunnelMetric, 0)
+	var samples int64
+	for rows.Next() {
+		var m model.TunnelMetric
+		var in, out, connections, failures sql.NullInt64
+		var latency sql.NullFloat64
+		if err := rows.Scan(&m.ID, &m.TunnelID, &m.NodeID, &m.Timestamp, &in, &out, &connections, &failures, &latency); err != nil {
+			return nil, err
+		}
+		if !byNode {
+			m.NodeID = 0
+			m.ID = 0
+		}
+		if len(result) == 0 || result[len(result)-1].TunnelID != m.TunnelID ||
+			result[len(result)-1].NodeID != m.NodeID || result[len(result)-1].Timestamp != m.Timestamp {
+			if len(result) >= limit {
+				break
+			}
+			result = append(result, m)
+			samples = 0
+		}
+		bucket := &result[len(result)-1]
+		bucket.BytesIn = saturatingAddInt64(bucket.BytesIn, in.Int64)
+		bucket.BytesOut = saturatingAddInt64(bucket.BytesOut, out.Int64)
+		bucket.Connections = saturatingAddInt64(bucket.Connections, connections.Int64)
+		bucket.Errors = saturatingAddInt64(bucket.Errors, failures.Int64)
+		if latency.Valid {
+			samples++
+			bucket.AvgLatencyMs += (latency.Float64 - bucket.AvgLatencyMs) / float64(samples)
+		}
+	}
+	return result, rows.Err()
 }
 
 func (r *Repository) PruneTunnelMetrics(olderThanMs int64) error {

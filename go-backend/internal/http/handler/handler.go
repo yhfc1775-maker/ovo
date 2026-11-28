@@ -754,6 +754,7 @@ func batchFailureErr(err error) error {
 		return nil
 	}
 	if isRepoError(err) {
+		log.Printf("batch failure (storage): %v", err)
 		return errors.New("内部错误，请稍后重试")
 	}
 	return err
@@ -3158,7 +3159,7 @@ func (h *Handler) backupExport(w http.ResponseWriter, r *http.Request) {
 	// 错误信封会追加到截断的残缺流后，客户端收到既非合法备份也非合法信封的损坏响应。
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(backup); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
+		respondInternalError(w, "backupExport: encode", err)
 		return
 	}
 	if _, err := w.Write(buf.Bytes()); err != nil {

@@ -742,10 +742,10 @@ func (h *Handler) kernelInstall(w http.ResponseWriter, r *http.Request) {
 		// receipt keeps the established "registered, dispatch failed"
 		// wording (R2-F2-A2/A3).
 		if rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {
-			response.WriteJSON(w, response.ErrDefault("内核安装失败: "+err.Error()+"（版本已回滚）"))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("内核安装失败（版本已回滚）", err)))
 			return
 		}
-		response.WriteJSON(w, response.ErrDefault("内核已登记，但下发失败: "+err.Error()))
+		response.WriteJSON(w, response.ErrDefault(pushFailureMsg("内核已登记，但下发失败", err)))
 		return
 	}
 	// 伴生时代残留：主核换版成功后，若节点上还有伴生内核行（行
@@ -858,7 +858,7 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 			// B11-002：enabled 已先行落库（节点重连时按新状态对账生效），
 			// 与 kernelInstall 的部分成功口径对齐——回执必须明示状态已
 			// 更新、仅下发失败，不得只回原始错误让用户误判启停未生效。
-			response.WriteJSON(w, response.ErrDefault("已更新启停状态，但下发失败: "+err.Error()))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("已更新启停状态，但下发失败", err)))
 			return
 		}
 	case "restart":
@@ -889,6 +889,9 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		}, kernelCommandTimeout, false, false)
 		unlock()
 		if err != nil {
+			if respondInternalIfRepoError(w, "kernelControl restart", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -921,7 +924,7 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		}, kernelCommandTimeout, false, true)
 		if dispatchErr != nil && !req.Force {
 			unlock()
-			response.WriteJSON(w, response.ErrDefault("节点卸载失败: "+dispatchErr.Error()+"（可强制删除面板记录）"))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("节点卸载失败", dispatchErr)+"（可强制删除面板记录）"))
 			return
 		}
 		// R9-08（I-F2-03）：落库前按最终引用集复检——守卫与删除之间
@@ -1833,7 +1836,7 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 			// 绝不缀「下发失败」。
 			warnings = append([]string{"节点离线，下发待节点重连后自动重推"}, warnings...)
 		} else {
-			warnings = append([]string{"下发到节点失败: " + err.Error()}, warnings...)
+			warnings = append([]string{pushFailureMsg("下发到节点失败", err)}, warnings...)
 		}
 	}
 	if update {
@@ -2152,7 +2155,7 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if isExternalInbound(row) {
 		if shieldErr != nil {
-			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: " + shieldErr.Error(), TS: time.Now().UnixMilli()})
+			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: " + batchFailureErr(markRepoError(shieldErr)).Error(), TS: time.Now().UnixMilli()})
 			return
 		}
 		if row.SourceID > 0 {
@@ -2169,7 +2172,7 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，下发已发出，正在确认生效状态", TS: time.Now().UnixMilli()})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但下发到节点失败: " + err.Error(), TS: time.Now().UnixMilli()})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已删除，但下发到节点失败", err), TS: time.Now().UnixMilli()})
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -2413,7 +2416,7 @@ func (h *Handler) inboundBatchDelete(w http.ResponseWriter, r *http.Request) {
 				pending = true
 				continue
 			}
-			msg = "已删除，但下发到节点失败: " + err.Error()
+			msg = pushFailureMsg("已删除，但下发到节点失败", err)
 		}
 	}
 	if msg == "操作成功" && pending {
@@ -2509,7 +2512,7 @@ func (h *Handler) inboundBatchToggle(w http.ResponseWriter, r *http.Request) {
 				pending = true
 				continue
 			}
-			msg = "已保存，但下发到节点失败: " + err.Error()
+			msg = pushFailureMsg("已保存，但下发到节点失败", err)
 		}
 	}
 	if msg == "操作成功" && pending {
@@ -2568,7 +2571,7 @@ func (h *Handler) inboundToggle(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，下发已发出，正在确认生效状态", TS: row.UpdatedTime})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但下发到节点失败: " + err.Error(), TS: row.UpdatedTime})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已保存，但下发到节点失败", err), TS: row.UpdatedTime})
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -2659,7 +2662,7 @@ func (h *Handler) inboundRegenerate(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，下发已发出，正在确认生效状态", TS: row.UpdatedTime})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，但下发到节点失败: " + err.Error(), TS: row.UpdatedTime})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已重新生成，但下发到节点失败", err), TS: row.UpdatedTime})
 		return
 	}
 	if warnings := h.applyChainReferrers(row.ID); len(warnings) > 0 {
@@ -2784,7 +2787,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	}
 	rows, err := h.repo.ListNodeInboundsByKernel(k.ID)
 	if err != nil {
-		return nil, "", err
+		return nil, "", markRepoError(err)
 	}
 	// 入站连接日志（U7）：中转落地入站亦采集（R2-D-P2-1）——
 	// 公开入站可同时收直连与中转落地，把“是中转落地目标”当作
@@ -2810,7 +2813,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	connlogEntries := make([]map[string]interface{}, 0, len(rows))
 	users, err := h.activeUsersByInbound(time.Now())
 	if err != nil {
-		return nil, "", err
+		return nil, "", markRepoError(err)
 	}
 	// A companion inbound renders only while its origin renders: if the
 	// origin is disabled (or gone), the companion must not keep serving
@@ -2822,7 +2825,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	originEnabled := make(map[int64]bool)
 	nodeRows, err := h.repo.ListNodeInboundsByNode(k.NodeID)
 	if err != nil {
-		return nil, "", fmt.Errorf("查询节点入站失败: %w", err)
+		return nil, "", fmt.Errorf("查询节点入站失败: %w", markRepoError(err))
 	}
 	for _, row := range nodeRows {
 		if row.CompanionOf == 0 {
@@ -3849,9 +3852,10 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 	payload, hash, err := h.buildKernelApplyPayloadWith(k, realmOverride)
 	now := time.Now().UnixMilli()
 	if err != nil {
-		h.observeKernelStatusTransition(*k, kernelStatusError, err.Error())
+		publicReason := batchFailureErr(err).Error()
+		h.observeKernelStatusTransition(*k, kernelStatusError, publicReason)
 		_ = h.repo.UpdateNodeKernelFields(k.ID, map[string]interface{}{
-			"status": kernelStatusError, "last_error": err.Error(), "updated_time": now,
+			"status": kernelStatusError, "last_error": publicReason, "updated_time": now,
 		})
 		return err
 	}

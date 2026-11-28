@@ -45,7 +45,7 @@ func (h *Handler) inboundAllowList(row model.NodeInbound) ([]string, error) {
 func (h *Handler) effectiveInboundWhitelist(row model.NodeInbound) (bool, string, error) {
 	node, err := h.repo.GetNodeByID(row.NodeID)
 	if err != nil {
-		return false, "", fmt.Errorf("查询节点 %d 白名单失败: %w", row.NodeID, err)
+		return false, "", fmt.Errorf("查询节点 %d 白名单失败: %w", row.NodeID, markRepoError(err))
 	}
 	if node != nil && node.WhitelistEnabled == 1 {
 		return true, node.WhitelistExtra, nil

@@ -32,13 +32,15 @@ func (h *Handler) attachNodeMetricStaleness(items []map[string]interface{}) {
 		}
 	}
 	nowMs := time.Now().UnixMilli()
-	latest := map[int64]int64{}
-	if h.repo != nil {
-		var err error
-		latest, err = h.repo.LatestNodeMetricTimes(ids)
-		if err != nil {
-			log.Printf("attach node metric staleness: LatestNodeMetricTimes failed: %v (stale markers omitted)", err)
-		}
+	if h.repo == nil {
+		return
+	}
+	latest, err := h.repo.LatestNodeMetricTimes(ids)
+	if err != nil {
+		// A failed lookup is an unknown state. Do not manufacture a
+		// deterministic "never reported"/stale value from an empty map.
+		log.Printf("attach node metric staleness: LatestNodeMetricTimes failed: %v (stale markers omitted)", err)
+		return
 	}
 	for _, item := range items {
 		id := asInt64(item["id"], 0)

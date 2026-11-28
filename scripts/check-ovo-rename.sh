@@ -2,7 +2,7 @@
 # Three-generation rename regression: fake Docker and init services only.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-work_root="${TMPDIR:-$ROOT/.git/tmp}"
+work_root="${TMPDIR:-/tmp}"
 mkdir -p "$work_root"
 work=$(mktemp -d "$work_root/ovo-rename.XXXXXX")
 trap 'rm -rf "$work"' EXIT

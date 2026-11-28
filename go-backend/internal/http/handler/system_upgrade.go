@@ -660,37 +660,41 @@ func (e *systemUpgradeExecutor) capability(ctx context.Context) systemUpgradeCap
 		reasons = append(reasons, err.Error())
 	}
 	if out, err := exec.CommandContext(ctx, "docker", "--version").CombinedOutput(); err != nil {
-		reasons = append(reasons, fmt.Sprintf("docker CLI不可用: %v: %s", err, strings.TrimSpace(string(out))))
+		log.Printf("systemUpgrade capability docker CLI: %v: %s", err, strings.TrimSpace(string(out)))
+		reasons = append(reasons, "docker CLI不可用，请检查服务日志")
 	}
 	if info, err := os.Stat(dockerSocketPath); err != nil {
-		reasons = append(reasons, "docker socket不可用: "+err.Error())
+		log.Printf("systemUpgrade capability socket: %v", err)
+		reasons = append(reasons, "docker socket不可用")
 	} else if info.IsDir() {
 		reasons = append(reasons, "docker socket路径不是文件")
 	}
 	if info, err := os.Stat(e.composePath()); err != nil {
-		reasons = append(reasons, "部署docker-compose.yml不可用: "+err.Error())
+		log.Printf("systemUpgrade capability compose: %v", err)
+		reasons = append(reasons, "部署docker-compose.yml不可用")
 		hint := "后端容器挂载的部署目录里没有 docker-compose.yml（通常是旧版面板内升级把挂载弄丢了）。请在服务器上进入存放 docker-compose.yml 和 .env 的目录（常见为 /root 或安装脚本所在目录），执行 docker compose up -d --force-recreate backend frontend，或在该目录重新运行安装脚本选择“更新面板”"
-		if src := e.detectHostDeployDir(ctx); src != "" {
-			hint += "。当前挂载的宿主机目录：" + src
-		}
 		reasons = append(reasons, hint)
 	} else if info.IsDir() {
 		reasons = append(reasons, "部署docker-compose.yml不是文件")
 	}
 	if info, err := os.Stat(e.envPath()); err != nil {
-		reasons = append(reasons, "部署.env不可用: "+err.Error())
+		log.Printf("systemUpgrade capability env: %v", err)
+		reasons = append(reasons, "部署.env不可用")
 	} else if info.IsDir() {
 		reasons = append(reasons, "部署.env不是文件")
 	}
 	if out, err := exec.CommandContext(ctx, "docker", "compose", "version").CombinedOutput(); err != nil {
-		reasons = append(reasons, fmt.Sprintf("docker compose不可用: %v: %s", err, strings.TrimSpace(string(out))))
+		log.Printf("systemUpgrade capability compose CLI: %v: %s", err, strings.TrimSpace(string(out)))
+		reasons = append(reasons, "docker compose不可用，请检查服务日志")
 	}
 	if _, err := e.currentBackendImage(ctx); err != nil {
-		reasons = append(reasons, err.Error())
+		log.Printf("systemUpgrade capability backend image: %v", err)
+		reasons = append(reasons, "后端镜像不可读，请检查服务日志")
 	} else if err := e.verifyBackendImageOwnership(ctx); err != nil {
 		// R2-006（AI-08）：镜像 ID 可读只证明同名容器存在，不证明
 		// 它跑的是本面板的镜像——归属断言不过同样不可升级。
-		reasons = append(reasons, err.Error())
+		log.Printf("systemUpgrade capability backend ownership: %v", err)
+		reasons = append(reasons, "后端镜像归属无法确认或不属于本面板，请使用安装脚本的“更新面板”核对")
 	}
 
 	return systemUpgradeCapabilityData{
@@ -2833,6 +2837,28 @@ func (e *systemUpgradeExecutor) backupFile(path string) (string, error) {
 	return backupPath, nil
 }
 
+// respondSystemUpgradeInternalError keeps filesystem, Docker and state-file
+// diagnostics in server logs. Paths and upstream command output can contain
+// deployment topology and host details; they are not an operator-facing API
+// contract.
+func respondSystemUpgradeInternalError(w http.ResponseWriter, operation string, err error) {
+	log.Printf("systemUpgrade: %s: %v", operation, err)
+	response.WriteJSON(w, response.Err(-2, operation+"失败，请检查升级状态或服务日志"))
+}
+
+func respondSystemUpgradeDownloadError(w http.ResponseWriter, err error) {
+	if err == nil {
+		respondSystemUpgradeInternalError(w, "下载升级资产", errors.New("empty download error"))
+		return
+	}
+	log.Printf("systemUpgrade: download upgrade asset: %v", err)
+	msg := "下载升级资产失败，请检查网络与目标版本"
+	if strings.Contains(err.Error(), "private network not allowlisted") {
+		msg += "（代理地址被安全策略拒绝；如确为可信自建代理，请检查 OVO_FETCH_ALLOW_PRIVATE_NETWORKS / OVO_FETCH_PRIVATE_ALLOWLIST）"
+	}
+	response.WriteJSON(w, response.Err(-2, msg))
+}
+
 func (e *systemUpgradeExecutor) restoreBackup(path string) error {
 	backupPath := path + ".upgrade.bak"
 	mode, err := fileModeOrDefault(backupPath, 0o600)
@@ -3805,7 +3831,8 @@ func systemUpgradeVersionResponse(current, channel, latest string, lookupErr err
 	if lookupErr != nil {
 		data.LatestVersion = ""
 		data.HasUpdate = false
-		data.Reason = lookupErr.Error()
+		log.Printf("systemUpgradeVersionResponse: latest lookup: %v", lookupErr)
+		data.Reason = "获取最新版本失败，请稍后重试"
 	}
 	return data
 }
@@ -3856,6 +3883,7 @@ func (h *Handler) systemCheckUpdates(w http.ResponseWriter, r *http.Request) {
 
 	githubReleases, err := h.fetchSystemUpgradeReleases(50)
 	if err != nil {
+		log.Printf("systemCheckUpdates: release list: %v", err)
 		// B05-003：与 /system/version（resolveSystemUpgradeLatest
 		// ReleaseByChannel）口径对齐——API 不可用（限流等）时稳定
 		// 渠道回退重定向解析：最新版照常给出，列表留空并在 Reason
@@ -3875,12 +3903,12 @@ func (h *Handler) systemCheckUpdates(w http.ResponseWriter, r *http.Request) {
 					Channel:        channel,
 					Capability:     capability,
 					Releases:       []systemUpgradeReleaseData{},
-					Reason:         fmt.Sprintf("版本列表获取失败（%v），已降级为仅解析最新版本号，版本列表暂不可用", err),
+					Reason:         "版本列表获取失败，已降级为仅解析最新版本号，版本列表暂不可用",
 				}))
 				return
 			}
 		}
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取版本列表失败: %v", err)))
+		response.WriteJSON(w, response.Err(-2, "获取版本列表失败，请稍后重试"))
 		return
 	}
 	releases := releasesForChannel(githubReleases, channel)
@@ -3980,7 +4008,8 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		var err error
 		version, err = h.resolveSystemUpgradeLatestReleaseByChannel(channel)
 		if err != nil {
-			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取最新%s失败: %v", releaseChannelLabel(channel), err)))
+			log.Printf("systemUpgrade: resolve latest %s release: %v", releaseChannelLabel(channel), err)
+			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("获取最新%s失败，请稍后重试", releaseChannelLabel(channel))))
 			return
 		}
 	}
@@ -4013,7 +4042,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 	imageID, err := exec.currentBackendImage(r.Context())
 	if err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
+		respondSystemUpgradeInternalError(w, "读取后端镜像", err)
 		return
 	}
 
@@ -4024,15 +4053,8 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	// 时文件一字未动（钉键写点尚未发生、备份亦未做）。
 	expectedVolume, expectedPGVolume, err := exec.pinLegacyResourceNames(r.Context())
 	if err != nil {
-		msg := "升级已中止（未做任何更改）: " + err.Error()
-		if errors.Is(err, errDataVolumeUndetermined) {
-			msg += "。为防升级后挂到空卷，请在部署 .env 中显式设置 OVO_SQLITE_VOLUME 为现有数据卷名后重试，或改用安装脚本的“更新面板”完成升级"
-		}
-		if errors.Is(err, errPGVolumeUndetermined) {
-			msg += "。为防升级后挂到空卷，请在部署 .env 中显式设置 OVO_POSTGRES_VOLUME 为现有 PostgreSQL 数据卷名后重试，或改用安装脚本的“更新面板”完成升级"
-		}
-		log.Printf("systemUpgrade: %s", msg)
-		response.WriteJSON(w, response.Err(-2, msg))
+		log.Printf("systemUpgrade: pin legacy resources: %v", err)
+		response.WriteJSON(w, response.Err(-2, "升级已中止（未做任何更改），请检查部署资源配置后重试"))
 		return
 	}
 	exec.expectedSQLiteVolume = expectedVolume
@@ -4042,13 +4064,13 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	envPath := exec.envPath()
 	composeData, err := os.ReadFile(composePath)
 	if err != nil {
-		response.WriteJSON(w, response.Err(-2, "读取compose失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "读取 compose", err)
 		return
 	}
 	composeAsset := exec.selectComposeAsset(composeData)
 	newCompose, anchorNote, err := h.downloadReleaseAsset(version, composeAsset)
 	if err != nil {
-		response.WriteJSON(w, response.Err(-2, wrapUpgradeDownloadError(err).Error()))
+		respondSystemUpgradeDownloadError(w, wrapUpgradeDownloadError(err))
 		return
 	}
 	// L8-F-02：单锚降级必须在升级回执与日志里点名（与 agent 侧
@@ -4057,11 +4079,11 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		log.Printf("systemUpgrade: %s（资产 %s，目标版本 %s）", anchorNote, composeAsset, version)
 	}
 	if _, err := exec.backupFile(composePath); err != nil {
-		response.WriteJSON(w, response.Err(-2, "备份compose失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "备份 compose", err)
 		return
 	}
 	if _, err := exec.backupFile(envPath); err != nil {
-		response.WriteJSON(w, response.Err(-2, "备份.env失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "备份 .env", err)
 		return
 	}
 	// 存量容器改名（1.9.9，parity 矩阵 D1）：钉卷之后、.env 备份
@@ -4073,21 +4095,21 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "存量容器改名失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "存量容器改名", err)
 		return
 	}
 	if err := exec.replaceCompose(composePath, newCompose); err != nil {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "替换compose失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "替换 compose", err)
 		return
 	}
 	if err := exec.updateEnvVersion(envPath, version); err != nil {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "更新版本配置失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "更新版本配置", err)
 		return
 	}
 	exec.composeProject = exec.detectComposeProject(r.Context())
@@ -4105,7 +4127,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "定格升级前数据库快照失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "创建升级前数据库快照", err)
 		return
 	}
 	if err := exec.writeUpgradeStatus(systemUpgradeStatusData{
@@ -4118,7 +4140,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, "写入升级状态失败: "+err.Error()))
+		respondSystemUpgradeInternalError(w, "写入升级状态", err)
 		return
 	}
 	// B05-005：预触心跳，覆盖 helper 启动到首次心跳的间隙。
@@ -4139,7 +4161,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		if restoreErr := exec.restoreUpgradeBackups(composePath, envPath); restoreErr != nil {
 			err = fmt.Errorf("%v; 回滚失败: %v", err, restoreErr)
 		}
-		response.WriteJSON(w, response.Err(-2, err.Error()))
+		respondSystemUpgradeInternalError(w, "启动升级助手", err)
 		return
 	}
 

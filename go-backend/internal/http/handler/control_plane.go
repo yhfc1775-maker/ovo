@@ -484,7 +484,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 	user, err := h.repo.GetUserByID(forward.UserID)
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 
 	userMaxConn := 0

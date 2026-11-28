@@ -879,10 +879,10 @@ func reconcileFailureNote(failures []kernelReconcileFailure, saved, kind string)
 			continue
 		}
 		if f.KernelType == "" {
-			failed = append(failed, "节点内核查询失败: "+truncate(f.Err.Error(), 200))
+			failed = append(failed, "节点内核查询失败: "+truncate(batchFailureErr(markRepoError(f.Err)).Error(), 200))
 			continue
 		}
-		failed = append(failed, fmt.Sprintf("内核「%s」%s下发失败: %s", f.KernelType, kind, truncate(f.Err.Error(), 200)))
+		failed = append(failed, fmt.Sprintf("内核「%s」%s下发失败: %s", f.KernelType, kind, truncate(batchFailureErr(f.Err).Error(), 200)))
 	}
 	switch {
 	case len(failed) > 0 && len(pending) > 0:
@@ -6572,6 +6572,10 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		if len(refreshFailed) > 0 || len(refreshPending) > 0 {
 			refreshNote = "；" + strings.Join(whitelistRefreshNotes(refreshFailed, refreshPending), "；")
 		}
+		if isRepoError(err) {
+			respondInternalErrorWithNote(w, "forwardUpdate: sync services", err, refreshNote+rollbackNote)
+			return
+		}
 		response.WriteJSON(w, response.ErrDefault(err.Error()+refreshNote+rollbackNote))
 		return
 	}
@@ -6651,6 +6655,9 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		nftNodeID = entryNodeIDs[0]
 	} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
+		if respondInternalIfRepoError(w, "forwardDelete: control services", err) {
+			return
+		}
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
@@ -6875,6 +6882,9 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.syncNftablesNodeWithOverrides(entryNodeIDs[0], map[int64]bool{id: true}, nil); err != nil {
+			if respondInternalIfRepoError(w, "forwardPause: sync nftables", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -6887,6 +6897,9 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		if err := h.controlForwardServices(forward, "PauseService", false); err != nil {
+			if respondInternalIfRepoError(w, "forwardPause: control services", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -6995,6 +7008,9 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.syncNftablesNodeWithOverrides(entryNodeIDs[0], nil, []*forwardRecord{forward}); err != nil {
+			if respondInternalIfRepoError(w, "forwardResume: sync nftables", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -7008,6 +7024,9 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		if err := h.controlForwardServices(forward, "ResumeService", false); err != nil {
+			if respondInternalIfRepoError(w, "forwardResume: control services", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}

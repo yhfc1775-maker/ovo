@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go-backend/internal/store/repo"
 )
 
 // Telegram 机器人：菜单＋自主查询（getUpdates 长轮询）。
@@ -532,13 +534,13 @@ func (h *Handler) telegramBotTrafficText() string {
 	}
 	var in, out int64
 	for _, s := range snaps {
-		in += s.InFlow
-		out += s.OutFlow
+		in = repo.SaturatingAddInt64(in, s.InFlow)
+		out = repo.SaturatingAddInt64(out, s.OutFlow)
 	}
 	var b strings.Builder
 	b.WriteString(title)
 	fmt.Fprintf(&b, "今日：%s\n", formatBytes(today))
-	fmt.Fprintf(&b, "本周期：%s（入 %s / 出 %s）\n", formatBytes(in+out), formatBytes(in), formatBytes(out))
+	fmt.Fprintf(&b, "本周期：%s（入 %s / 出 %s）\n", formatBytes(repo.SaturatingAddInt64(in, out)), formatBytes(in), formatBytes(out))
 	b.WriteString("\n口径：今日＝0 点以来整点增量合计；本周期＝用户快照合计，按月重置。")
 	return b.String()
 }

@@ -323,7 +323,7 @@ body.locked{overflow:hidden}
 <h1>快速上手</h1>
 <p>从零到发出第一个可用订阅，最短路径是五步：装面板 → 加节点 → 建入站 → （可选）对接中转 → 建订阅导入客户端。下面每一步都给了入口页，细节分别在各专章里逐步配图讲。</p>
 <h2>登录面板</h2>
-<p>浏览器打开面板地址，用管理员账号登录即可，没有额外的登录方式。登录页是<strong>英文界面</strong>：字段是 <code>Username</code> / <code>Password</code>，按钮是 <code>Sign In</code>。实测把浏览器语言改成中文后，登录页<strong>仍然是英文</strong>——登录页文案是写死的，<strong>没有中文版</strong>；登录进入面板后，内页是中文。这不是故障，不用改设置。本手册不放登录页截图，记住这一点即可。</p>
+<p>浏览器打开面板地址，用管理员账号登录；管理员配置 HTTPS 与通行证来源后也可启用通行证登录。登录页是<strong>英文界面</strong>：字段是 <code>Username</code> / <code>Password</code>，按钮是 <code>Sign In</code>。实测把浏览器语言改成中文后，登录页<strong>仍然是英文</strong>——登录页文案是写死的，<strong>没有中文版</strong>；登录进入面板后，内页是中文。这不是故障，不用改设置。本手册不放登录页截图，记住这一点即可。</p>
 <figure>
   <img src="images/manual-02.webp" alt="真实面板截图：概览仪表盘，节点在线、落地运行、中转线路、有效订阅四项状态与节点状态列表">
   <figcaption><b>概览仪表盘</b> —— 登录后的第一屏。五步走完后回到这里确认：节点在线、落地运行、订阅有效都亮起来，整条链路就通了（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
@@ -370,11 +370,14 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
   <li><strong>前端端口</strong>：默认 <code>6366</code>，浏览器访问面板用它；</li>
   <li><strong>后端端口</strong>：默认 <code>6365</code>，节点 agent 回连面板用它。</li>
 </ul>
+<p>这里的定版命令使用公开 Release 资产与配套 SHA-256；安装脚本自更新/下载路线及升级口径以 <a href="../guide/install.html">文档站安装部署</a>为准。独立旧手册不是当前 OVO 安装入口。</p>
 <h3>访问面板</h3>
 <p>安装完成后访问 <code>http://服务器IP:6366</code>。默认管理员账号是 <code>admin@user</code>；初始密码是随机生成的（安装时也可以用 <code>OVO_ADMIN_PASSWORD</code> 环境变量指定），安装输出里会明文给出一次，并写进容器内一次性文件 <code>/app/data/initial-admin-password.txt</code>。登录页是英文界面（<code>Username</code> / <code>Password</code> / <code>Sign In</code>），不随浏览器语言变化、没有中文版，属正常现象；面板内页为中文。</p>
 <div class="callout warn"><span class="t">警告</span><p>首次登录后请<strong>立即修改初始密码</strong>。初始密码只在安装输出和一次性文件里出现一次，面板又直接管着所有节点，不要裸奔。已有数据库升级不会重播口令。</p></div>
 <h2>节点端</h2>
-<p>节点端不在这里单独下载脚本——<strong>安装命令由面板生成</strong>：在面板里新建节点后，命令里已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
+<p>需要手动下载时，先取脚本与校验文件，验证成功才运行；再按提示输入自己的面板地址和节点密钥。</p>
+<div class="codeblock"><pre><code>curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh -o install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh.sha256 -o install.sh.sha256 &amp;&amp; sha256sum -c install.sh.sha256 &amp;&amp; bash install.sh</code></pre><button class="copy-btn">复制</button></div>
+<p>优先使用<strong>面板生成的安装命令</strong>：在面板里新建节点后，命令里已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
 <div class="codeblock"><pre><code># 演示指令（示例）：实际命令请在面板「节点 → 新建节点」里生成后复制
 ./install.sh -a "http://面板地址:6365" -s "节点密钥"</code></pre><button class="copy-btn">复制</button></div>
 <ul>
@@ -967,7 +970,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
   <img src="images/manual-31.webp" alt="真实面板截图：选择导出内容弹窗，13 类数据：用户、节点、隧道、规则、用户隧道权限、限速规则、系统配置、内核与入站、用户入站分配、监控权限、订阅分配、监控定义、通行证密钥，有全选与清空，底部取消与确认导出">
   <figcaption><b>选择导出内容</b> —— 13 类数据逐项勾选（可全选 / 清空）：用户、节点、隧道、规则、用户隧道权限、限速规则、系统配置、内核与入站、用户入站分配、监控权限、订阅分配、监控定义、通行证密钥（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
 </figure>
-<div class="callout info"><span class="t">关于“通行证密钥”</span><p>它只是<strong>数据导出里的一个数据类型</strong>，出现在上面的导出清单里。当前版本的登录页<strong>没有</strong>通行证登录入口，不要把它理解成一种登录方式。</p></div>
+<div class="callout info"><span class="t">关于“通行证密钥”</span><p>它既是<strong>数据导出里的一个数据类型</strong>，也是可选的登录凭据。需要先配置 <code>OVO_WEBAUTHN_ORIGIN</code>，并在个人资料中注册密钥；未配置时不显示登录入口。配置方法见 <a href="../guide/passkey.html">通行证密钥</a>。</p></div>
 <ul>
   <li><strong>升级前必导出</strong>：面板升级前先导一份全量 JSON（流程见 <a href="#/guide/upgrade">升级</a>）；</li>
   <li><strong>恢复 = 导入 JSON</strong>：换机器 / 故障恢复时把导出的 JSON 按类型导回；导入会覆盖同类数据，操作前再确认一次备份在手；</li>
@@ -989,7 +992,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <h2>节点与入站</h2>
 <details><summary>入站建好但订阅里没有？</summary><div class="inner"><p>先看订阅列表的节点数，再打开订阅详情看提示。若提示“该订阅当前没有可用节点”，最常见是<strong>节点地址填了 127.0.0.1</strong>——改成公网 IP / 域名立刻恢复（实测）。其余按入站是否启用、中转是否就绪、分享地址是否有效逐项查，见 <a href="#/guide/subscription">订阅设置</a>。</p></div></details>
 <details><summary>Clash / Mihomo 连不上新建的 VLESS 入站？</summary><div class="inner"><p>先查入站高级设置里的<strong>最低客户端版本</strong>：被改成 Xray 新版默认的 <code>26.3.27</code> 时 Clash / Mihomo 会连不上，改回 <code>1.0.0</code>。见 <a href="#/guide/inbound">新建入站 · 高级设置</a>。</p></div></details>
-<details><summary>“仅允许中转机访问”开了没效果？</summary><div class="inner"><p>这一项靠 nftables 落地：先到节点详情确认 nftables 状态（如 <code>nftables: installed</code>）。不是 nftables 模式的节点不要开它。另外 nftables 节点只支持直连隧道，链式隧道要用 agent 模式节点。</p></div></details>
+<details><summary>“仅允许中转机访问”开了没效果？</summary><div class="inner"><p>这一项靠 nftables 落地：先到节点详情确认 nftables 状态（如 <code>nftables: installed</code>）。agent 模式节点也可开启入站白名单，agent 会尝试安装 nftables；缺失或同步失败时受保护内核不会启动。面板的 nftables 直通转发模式则只支持直连隧道，链式隧道要用 agent 模式节点。</p></div></details>
 <details><summary>监控页在哪？打开 /monitor 跳回了节点页</summary><div class="inner"><p>这是当前版本的正常行为：<strong>管理员没有独立监控页</strong>，<code>/monitor</code> 会跳回节点页。看监控用<strong>节点卡片实时统计</strong>（见 <a href="#/guide/node-detail">节点详情与监控</a>）加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页。</p></div></details>
 <h2>中转与订阅</h2>
 <details><summary>建隧道时找不到转发链配置？</summary><div class="inner"><p>转发链<strong>只有选“隧道转发”才出现</strong>；选了端口转发就只有入口 / 出口，没有“添加一跳”。要多跳链路，删掉重建为隧道转发，见 <a href="#/guide/relay">对接中转</a>。</p></div></details>

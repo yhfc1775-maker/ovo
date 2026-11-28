@@ -28,7 +28,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: deploy-docs
@@ -46,6 +48,9 @@ jobs:
     # a floating latest runner breaks the install (and with it this
     # gate) for environment reasons.
     runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -111,51 +116,19 @@ jobs:
         run: |
           CHROME="$(node -e "const { chromium } = require('playwright-core'); process.stdout.write(chromium.executablePath())")" node scripts/demo/check.mjs ../doc/.vitepress/dist/demo
 
-      # R3-C4-02: the push gets up to three attempts. A single
-      # transient network failure (HTTP 408 during send-pack in the
-      # 1.9.6 first run) previously voided an otherwise fully green
-      # deploy until a human re-ran the workflow. Retrying re-runs the
-      # same action from scratch — it stages the publish in a fresh
-      # temp clone every time, so each attempt re-syncs with the
-      # remote instead of resuming a half-pushed state — with a pause
-      # between attempts. Same action, same publish_dir and
-      # force_orphan semantics on every attempt; the last attempt has
-      # no continue-on-error, so a persistent failure still turns the
-      # run red.
-      - name: Deploy to gh-pages
-        id: deploy_attempt_1
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+      # Explicit Pages deployment: a GITHUB_TOKEN push to gh-pages does not
+      # trigger a legacy Pages build. Upload and deploy the exact tested tree.
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: doc/.vitepress/dist
-          force_orphan: true
+          path: doc/.vitepress/dist
 
-      - name: Wait before deploy retry
-        if: steps.deploy_attempt_1.outcome == 'failure'
-        run: sleep 30
-
-      - name: Deploy to gh-pages (retry 1)
-        id: deploy_attempt_2
-        if: steps.deploy_attempt_1.outcome == 'failure'
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: doc/.vitepress/dist
-          force_orphan: true
-
-      - name: Wait before final deploy retry
-        if: steps.deploy_attempt_2.outcome == 'failure'
-        run: sleep 60
-
-      - name: Deploy to gh-pages (retry 2)
-        if: steps.deploy_attempt_2.outcome == 'failure'
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: doc/.vitepress/dist
-          force_orphan: true
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
       # R2-C5-02: assert the live demo actually serves the release
       # version. Pushing to gh-pages is not the same as serving:

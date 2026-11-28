@@ -36,7 +36,7 @@ import (
 // 错误值的仓储污染（与 unauth 门的 errExprTainted 同族、扩两
 // 处）：主导赋值是 h.repo.* 调用；错误构造器（fmt.Errorf／
 // errors.New／Join）任一实参污染；同包被调函数任一 return 的末
-// 位错误污染（一层展开、深度上限 2，参数按调用点实参绑定——
+// 位错误污染（一层展开、深度上限 6，参数按调用点实参绑定——
 // 如 markRepoError(err) 的透明包装、errString(err) 的文本透传
 // 均靠绑定判定）；gorm 句柄的 `.Error` 字段（`tx.Commit().Error`，
 // 句柄源自 h.repo.BeginTx()）。无法追溯来源的标识符（形参／字
@@ -272,9 +272,9 @@ func adminBindParams(cd *handlerDecl, call *ast.CallExpr, callerBody *ast.BlockS
 
 // adminExpandCallee 对同包被调函数逐条 return 的末位结果跑判定
 // fn（错误值取末位、文本值取末位——Go 惯例 error 居末、单值返
-// 回即本身）；深度上限 2，防环用 visited。
-func adminExpandCallee(call *ast.CallExpr, env adminTaintEnv, fn func(ast.Expr, adminTaintEnv) bool) bool {
-	if env.depth >= 2 {
+// 回即本身）；深度上限 6，防环用 visited。
+func adminExpandCallee(call *ast.CallExpr, env adminTaintEnv, fn func(ast.Expr, adminTaintEnv) bool, resultIndex ...int) bool {
+	if env.depth >= 6 {
 		return false
 	}
 	key := adminCalleeKey(call)
@@ -294,7 +294,11 @@ func adminExpandCallee(call *ast.CallExpr, env adminTaintEnv, fn func(ast.Expr, 
 			return !tainted
 		}
 		if ret, ok := m.(*ast.ReturnStmt); ok && len(ret.Results) > 0 {
-			if fn(ret.Results[len(ret.Results)-1], child) {
+			index := len(ret.Results) - 1
+			if len(resultIndex) > 0 {
+				index = resultIndex[0]
+			}
+			if index < len(ret.Results) && fn(ret.Results[index], child) {
 				tainted = true
 				return false
 			}
@@ -329,6 +333,79 @@ func adminTracesToRepo(e ast.Expr, env adminTaintEnv) bool {
 	return false
 }
 
+// Follow only the blocks containing the sink. A guard in an unrelated sibling
+// branch is not dominating and must not sanitize the value.
+func adminGuardedRepositoryError(body *ast.BlockStmt, name string, before token.Pos) bool {
+	if body == nil {
+		return false
+	}
+	prod := governingProducer(body, name, before)
+	for _, stmt := range body.List {
+		if stmt.Pos() >= before {
+			break
+		}
+		if branch, ok := stmt.(*ast.IfStmt); ok && branch.End() < before {
+			guard := false
+			ast.Inspect(branch.Cond, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				id, ok := call.Fun.(*ast.Ident)
+				if !ok || (id.Name != "respondInternalIfRepoError" && id.Name != "isRepoError") {
+					return true
+				}
+				for _, arg := range call.Args {
+					if id, ok := arg.(*ast.Ident); ok && id.Name == name {
+						guard = true
+					}
+				}
+				return true
+			})
+			if guard && len(branch.Body.List) > 0 {
+				if _, ok := branch.Body.List[len(branch.Body.List)-1].(*ast.ReturnStmt); ok && (prod == nil || prod.Pos() < branch.Pos()) {
+					return true
+				}
+			}
+		}
+		if stmt.Pos() < before && before < stmt.End() {
+			found := false
+			ast.Inspect(stmt, func(n ast.Node) bool {
+				if block, ok := n.(*ast.BlockStmt); ok && block != body && block.Pos() < before && before < block.End() {
+					if adminGuardedRepositoryError(block, name, before) {
+						found = true
+					}
+					return false
+				}
+				return true
+			})
+			if found {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A call assigned to multiple names must trace the selected return value;
+// treating a business message as the final error creates false positives.
+func adminProducerResultIndex(body *ast.BlockStmt, name string, prod ast.Expr) int {
+	result := -1
+	ast.Inspect(body, func(n ast.Node) bool {
+		a, ok := n.(*ast.AssignStmt)
+		if !ok || len(a.Rhs) != 1 || len(a.Lhs) < 2 || a.Rhs[0].Pos() != prod.Pos() {
+			return true
+		}
+		for i, lhs := range a.Lhs {
+			if id, ok := lhs.(*ast.Ident); ok && id.Name == name && i < len(a.Lhs)-1 {
+				result = i
+			}
+		}
+		return false
+	})
+	return result
+}
+
 // adminErrTainted 判定错误值表达式是否可能来自仓储层。流动只有
 // 五条道：仓储根调用本身；错误构造器的实参；同包被调 return 的
 // 末位错误（一层展开、参数按调用点实参绑定）；gorm 句柄 `.Error`
@@ -361,9 +438,18 @@ func adminErrTainted(e ast.Expr, env adminTaintEnv) bool {
 		if node.Name == "nil" {
 			return false
 		}
+		if adminGuardedRepositoryError(env.body, node.Name, node.Pos()) {
+			return false
+		}
+
 		prod := governingProducer(env.body, node.Name, node.Pos())
 		if prod == nil || env.pseen[prod.Pos()] {
 			return false
+		}
+		if index := adminProducerResultIndex(env.body, node.Name, prod); index >= 0 {
+			if call, ok := prod.(*ast.CallExpr); ok {
+				return adminExpandCallee(call, env, adminTextTainted, index)
+			}
 		}
 		env.pseen[prod.Pos()] = true
 		return adminErrTainted(prod, env)
@@ -375,6 +461,9 @@ func adminErrTainted(e ast.Expr, env adminTaintEnv) bool {
 		}
 		return false
 	case *ast.CallExpr:
+		if id, ok := node.Fun.(*ast.Ident); ok && id.Name == "batchFailureErr" {
+			return false
+		}
 		if adminRepoRootedCall(node) {
 			return true
 		}
@@ -435,9 +524,22 @@ func adminTextTainted(e ast.Expr, env adminTaintEnv) bool {
 		if prod == nil || env.pseen[prod.Pos()] {
 			return false
 		}
+		if adminGuardedRepositoryError(env.body, node.Name, node.Pos()) {
+			return false
+		}
+		if index := adminProducerResultIndex(env.body, node.Name, prod); index >= 0 {
+			if call, ok := prod.(*ast.CallExpr); ok {
+				return adminExpandCallee(call, env, adminTextTainted, index)
+			}
+		}
 		env.pseen[prod.Pos()] = true
 		return adminTextTainted(prod, env)
 	case *ast.CallExpr:
+		if id, ok := node.Fun.(*ast.Ident); ok && (id.Name == "pushFailureMsg" || id.Name == "batchFailureErr") {
+			// Both helpers remove repository errors and retain operational
+			// errors. Their storage/operational split has fault-injection tests.
+			return false
+		}
 		if sel, ok := node.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Error" {
 			// err.Error()：文本污染 ＝ 接收者错误值污染。
 			return adminErrTainted(sel.X, env)
@@ -508,6 +610,26 @@ func adminRawErrorSites(fset *token.FileSet, decls map[string]*handlerDecl, hd *
 		return sites
 	}
 	ast.Inspect(body, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.CompositeLit); ok {
+			if sel, ok := lit.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "R" {
+				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "response" {
+					for _, elt := range lit.Elts {
+						kv, ok := elt.(*ast.KeyValueExpr)
+						if !ok {
+							continue
+						}
+						key, ok := kv.Key.(*ast.Ident)
+						if !ok || key.Name != "Msg" {
+							continue
+						}
+						env := adminTaintEnv{decls: decls, body: body, visited: map[string]bool{}, pseen: map[token.Pos]bool{}, bind: map[string]adminBoundExpr{}}
+						if adminTextTainted(kv.Value, env) {
+							sites = append(sites, adminRawSite{file: filepath.Base(hd.file), line: fset.Position(kv.Pos()).Line, fn: declKey(hd.decl)})
+						}
+					}
+				}
+			}
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
@@ -747,6 +869,30 @@ func (h *Handler) pub403(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, response.Err(403, "无权限"))
 }
 
+func (h *Handler) deep1() error { return h.deep2() }
+func (h *Handler) deep2() error { return h.deep3() }
+func (h *Handler) deep3() error { return h.deep4() }
+func (h *Handler) deep4() error { _, err := h.repo.Lookup(1); return err }
+func (h *Handler) pubDeepEnvelope(w http.ResponseWriter, r *http.Request) {
+    err := h.deep1()
+    response.WriteJSON(w, response.R{Code:0,Msg:"saved but " + err.Error()})
+}
+func (h *Handler) pubGuarded(w http.ResponseWriter, r *http.Request) {
+    _, err := h.repo.Lookup(1)
+    if respondInternalIfRepoError(w,"lookup",err) { return }
+    response.WriteJSON(w,response.R{Msg:err.Error()})
+}
+func (h *Handler) pubBranchGuard(w http.ResponseWriter, r *http.Request) {
+    _, err := h.repo.Lookup(1)
+    if r.Method == "POST" { if respondInternalIfRepoError(w,"lookup",err) { return } }
+    response.WriteJSON(w,response.R{Msg:err.Error()})
+}
+func (h *Handler) pubReassignedGuard(w http.ResponseWriter, r *http.Request) {
+    _, err := h.repo.Lookup(1)
+    if respondInternalIfRepoError(w,"lookup",err) { return }
+    _, err = h.repo.Lookup(2)
+    response.WriteJSON(w,response.R{Msg:err.Error()})
+}
 func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 	_, err := h.repo.Lookup(1)
 	if err != nil {
@@ -767,31 +913,35 @@ func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	entries := map[string]string{
-		"/pub/repo":      "pubRepoDirect",
-		"/pub/sprintf":   "pubSprintf",
-		"/pub/alias":     "pubAlias",
-		"/pub/callee":    "pubCallee",
-		"/pub/tx":        "pubTx",
-		"/pub/msgvar":    "pubMsgVar",
-		"/pub/markrepo":  "pubMarkRepo",
-		"/pub/errstring": "pubErrString",
-		"/pub/clean":     "pubClean",
-		"/pub/valid":     "pubValidation",
-		"/pub/403":       "pub403",
+		"/pub/repo":       "pubRepoDirect",
+		"/pub/sprintf":    "pubSprintf",
+		"/pub/alias":      "pubAlias",
+		"/pub/callee":     "pubCallee",
+		"/pub/tx":         "pubTx",
+		"/pub/msgvar":     "pubMsgVar",
+		"/pub/markrepo":   "pubMarkRepo",
+		"/pub/errstring":  "pubErrString",
+		"/pub/clean":      "pubClean",
+		"/pub/valid":      "pubValidation",
+		"/pub/deep":       "pubDeepEnvelope",
+		"/pub/guarded":    "pubGuarded",
+		"/pub/branch":     "pubBranchGuard",
+		"/pub/reassigned": "pubReassignedGuard",
+		"/pub/403":        "pub403",
 	}
 	violations := adminRawErrorViolations(decls, entries)
 	joined := strings.Join(violations, "\n")
-	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString"} {
+	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString", "pubDeepEnvelope", "pubBranchGuard", "pubReassignedGuard"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("synthetic admin gate must name %q; violations: %v", want, violations)
 		}
 	}
-	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw"} {
+	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded"} {
 		if strings.Contains(joined, quiet) {
 			t.Errorf("synthetic admin gate must stay silent on %q; violations: %v", quiet, violations)
 		}
 	}
-	if len(violations) != 8 {
-		t.Errorf("synthetic admin gate violations = %d, want exactly 8: %v", len(violations), violations)
+	if len(violations) != 11 {
+		t.Errorf("synthetic admin gate violations = %d, want exactly 11: %v", len(violations), violations)
 	}
 }

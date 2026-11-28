@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go-backend/internal/store/model"
+	"go-backend/internal/store/repo"
 )
 
 var nftablesTrafficCollectInterval = 30 * time.Second
@@ -412,7 +413,10 @@ func (h *Handler) runStatisticsFlowJob(now time.Time) {
 	}
 
 	for _, user := range users {
-		currentTotal := user.InFlow + user.OutFlow
+		// Counters are independent int64 values and may both be close to the
+		// storage ceiling. Saturate the total before deriving the hourly delta;
+		// a wrapped negative total would poison both the chart and billing row.
+		currentTotal := repo.SaturatingAddInt64(user.InFlow, user.OutFlow)
 		// R31-L3-H01: no baseline (fresh restore — statistics_flow is
 		// not in any backup segment — first run, or the baseline aged
 		// out of the 48h purge window) means the lifetime total cannot
@@ -425,7 +429,7 @@ func (h *Handler) runStatisticsFlowJob(now time.Time) {
 
 		lastTotal, err := h.repo.GetLastStatisticsFlowTotal(user.UserID)
 		if err == nil && lastTotal.Valid {
-			increment = currentTotal - lastTotal.Int64
+			increment = repo.SaturatingSubInt64(currentTotal, lastTotal.Int64)
 			if increment < 0 {
 				increment = currentTotal
 			}
