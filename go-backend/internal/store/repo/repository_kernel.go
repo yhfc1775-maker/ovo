@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -88,17 +89,73 @@ func (r *Repository) ListNodePortMuxes() ([]model.NodePortMux, error) {
 	return rows, r.db.Order("node_id ASC").Find(&rows).Error
 }
 
+// ListNodePortMuxBindings loads only nodes which have a mux record, in two
+// bounded-count queries. A mux-list read must not issue queries per node.
+func (r *Repository) ListNodePortMuxBindings() ([]model.NodeKernel, []model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, nil, errors.New("repository not initialized")
+	}
+	var kernels []model.NodeKernel
+	var inbounds []model.NodeInbound
+	nodes := r.db.Model(&model.NodePortMux{}).Select("node_id")
+	if err := r.db.Where("node_id IN (?)", nodes).Order("node_id, id").Find(&kernels).Error; err != nil {
+		return nil, nil, err
+	}
+	if err := r.db.Where("node_id IN (?)", nodes).Order("inx, id").Find(&inbounds).Error; err != nil {
+		return nil, nil, err
+	}
+	return kernels, inbounds, nil
+}
+
 func (r *Repository) UpsertNodePortMux(m *model.NodePortMux) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
 	}
-	return r.db.Clauses(clause.OnConflict{
+	return upsertNodePortMux(r.db, m)
+}
+
+func upsertNodePortMux(db *gorm.DB, m *model.NodePortMux) error {
+	return db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "node_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"enabled", "listen", "port", "rules", "fallback_target", "fallback_proxy",
 			"status", "last_error", "config_hash", "applied_hash", "updated_time",
 		}),
 	}).Create(m).Error
+}
+
+type InboundMuxState struct {
+	Port        int
+	AcceptProxy int
+}
+
+// SaveNodePortMuxWithInbounds commits the public listener and every native
+// listener's loopback/PROXY state together. The caller holds the node's port
+// allocation lock across validation and this transaction, releasing before IO.
+func (r *Repository) SaveNodePortMuxWithInbounds(m *model.NodePortMux, states map[int64]InboundMuxState, now int64) error {
+	if r == nil || r.db == nil || m == nil {
+		return errors.New("repository not initialized or mux missing")
+	}
+	ids := make([]int64, 0, len(states))
+	for id := range states {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		for _, id := range ids {
+			state := states[id]
+			res := tx.Model(&model.NodeInbound{}).Where("id = ? AND node_id = ?", id, m.NodeID).Updates(map[string]interface{}{
+				"mux_port": state.Port, "accept_proxy_protocol": state.AcceptProxy, "updated_time": now,
+			})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return errors.New("inbound changed during mux save")
+			}
+		}
+		return upsertNodePortMux(tx, m)
+	})
 }
 
 func (r *Repository) UpdateNodePortMuxFields(nodeID int64, fields map[string]interface{}) error {
@@ -387,6 +444,7 @@ func (r *Repository) SaveNodeInbound(in *model.NodeInbound) error {
 		"protocol":              in.Protocol,
 		"listen":                in.Listen,
 		"port":                  in.Port,
+		"mux_port":              in.MuxPort,
 		"transport":             in.Transport,
 		"security":              in.Security,
 		"settings":              in.Settings,

@@ -1397,7 +1397,10 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 			req.RelayOnly = row.RelayOnly == 1
 		}
 		if !present["acceptProxyProtocol"] {
-			req.AcceptProxyProtocol = row.AcceptProxyProtocol == 1
+			// A mux injects PROXY headers for a normal public inbound. Do
+			// not reinterpret that generated switch as a manual relay-only
+			// setting on edits or when moving the inbound out of the mux.
+			req.AcceptProxyProtocol = row.AcceptProxyProtocol == 1 && (row.MuxPort <= 0 || row.RelayOnly == 1)
 		}
 		if !present["relayWhitelist"] {
 			req.RelayWhitelist = row.RelayWhitelist == 1
@@ -1678,14 +1681,20 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	}
 	willMux := inboundEligibleForMux(in, k.KernelType, mux)
 	wasMuxed := update && row.MuxPort > 0
-	if willMux {
-		if relays, rerr := h.repo.ListInboundRelays(row.ID); rerr == nil {
-			for _, rel := range relays {
-				if rel.Managed == 1 && rel.ForwardExists {
-					releasePortAlloc()
-					response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）", row.Name)))
-					return
-				}
+	// New inbounds have no relay rows. ListInboundRelays(0) means all
+	// relays, so only check the existing inbound when updating.
+	if willMux && row.ID > 0 {
+		relays, rerr := h.repo.ListInboundRelays(row.ID)
+		if rerr != nil {
+			releasePortAlloc()
+			respondInternalError(w, "inboundSave: ListInboundRelays failed", rerr)
+			return
+		}
+		for _, rel := range relays {
+			if rel.Managed == 1 && rel.ForwardExists {
+				releasePortAlloc()
+				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）", row.Name)))
+				return
 			}
 		}
 	}
@@ -1922,7 +1931,7 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	// 443 端口复用：入站进出复用表后同步一次 agent 的路由表。
 	if willMux || wasMuxed {
 		if err := h.syncNodePortMuxIfEnabled(row.NodeID); err != nil {
-			warnings = append(warnings, "下发端口复用配置失败: "+err.Error())
+			warnings = append(warnings, pushFailureMsg("下发端口复用配置失败", err))
 		}
 	}
 	if update {
@@ -4142,7 +4151,9 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 	// 这里是安装/重启/drift 重推等旁路的安全网）。非 Xray 内核的
 	// 入站不进复用表，无需同步。
 	if k.KernelType == kernel.TypeXray {
-		_ = h.syncNodePortMuxIfEnabled(k.NodeID)
+		if err := h.syncNodePortMuxIfEnabled(k.NodeID); err != nil {
+			log.Printf("kernel apply: mux sync failed node_id=%d err=%v", k.NodeID, err)
+		}
 	}
 	return nil
 }

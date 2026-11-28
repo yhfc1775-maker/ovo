@@ -89,7 +89,8 @@ var inListSiteRegistry = map[string]inListSiteClass{
 	"repository_mutations.go:DeleteNodeCascadeWithOutcome":                {"", "字面量 2 元节点归属动态键清单（pending_realm_settle:<id> / kernel_orphan_recheck:<id>，FIX-CASCADE/E1-05）"},
 
 	// —— 子查询形（IN (?) 传 *gorm.DB，不展开变量）——
-	"repository_mutations.go:DeleteUserCascade": {"", "forwardIDs/userTunnelIDs 为 Select 子查询，X01 A 集已核"},
+	"repository_mutations.go:DeleteUserCascade":    {"", "forwardIDs/userTunnelIDs 为 Select 子查询，X01 A 集已核"},
+	"repository_kernel.go:ListNodePortMuxBindings": {`Select("node_id")`, "mux 节点集留在数据库子查询中，两次批量查询不展开 ID 参数"},
 
 	// —— 有界豁免（前提经 R3 复核仍成立；复核底稿未归档，见上注）——
 	"repository.go:GetConfigsByNames":                    {"", "全部调用方传代码字面量小清单（X01 A 集已核 5 处）"},

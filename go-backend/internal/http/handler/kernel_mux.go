@@ -33,6 +33,7 @@ import (
 	"go-backend/internal/http/response"
 	"go-backend/internal/kernel"
 	"go-backend/internal/store/model"
+	"go-backend/internal/store/repo"
 )
 
 const (
@@ -43,12 +44,32 @@ const (
 )
 
 var nodeMuxApplyLocks sync.Map
+var nodeMuxApplyLocksMu sync.Mutex
+
+type nodeMuxApplyLock struct {
+	mu   sync.Mutex
+	refs int
+}
 
 func lockNodeMuxApply(nodeID int64) func() {
-	v, _ := nodeMuxApplyLocks.LoadOrStore(nodeID, &sync.Mutex{})
-	mu := v.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
+	nodeMuxApplyLocksMu.Lock()
+	v, _ := nodeMuxApplyLocks.LoadOrStore(nodeID, &nodeMuxApplyLock{})
+	l := v.(*nodeMuxApplyLock)
+	l.refs++
+	nodeMuxApplyLocksMu.Unlock()
+	l.mu.Lock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			l.mu.Unlock()
+			nodeMuxApplyLocksMu.Lock()
+			l.refs--
+			if l.refs == 0 {
+				nodeMuxApplyLocks.Delete(nodeID)
+			}
+			nodeMuxApplyLocksMu.Unlock()
+		})
+	}
 }
 
 type muxExternalRule struct {
@@ -194,30 +215,38 @@ func (h *Handler) pickFreeMuxPort(nodeID, excludeInboundID int64, extraForbidden
 			used[p] = true
 		}
 	}
-	if mux, err := h.repo.GetNodePortMux(nodeID); err == nil && mux != nil && mux.Enabled == 1 && mux.Port > 0 {
+	mux, err := h.repo.GetNodePortMux(nodeID)
+	if err != nil {
+		return 0, markRepoError(err)
+	}
+	if mux != nil && mux.Enabled == 1 && mux.Port > 0 {
 		used[mux.Port] = true
 	}
 	hopRanges := make([][2]int, 0)
-	if rows, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
-		for _, row := range rows {
-			if row.ID == excludeInboundID {
-				continue
-			}
-			if row.Port > 0 {
-				used[row.Port] = true
-			}
-			if row.MuxPort > 0 {
-				used[row.MuxPort] = true
-			}
-			// A hop range is a UDP redirect, not a listener — but a
-			// MuxPort landing inside it would swallow the hopped UDP
-			// packets (the MuxPort is TCP-only loopback), so keep the
-			// whole range out of the pickable set.
-			if in, err := inboundFromModel(row); err == nil {
-				if lo, hi := in.HopRange(); lo > 0 {
-					hopRanges = append(hopRanges, [2]int{lo, hi})
-				}
-			}
+	rows, err := h.repo.ListNodeInboundsByNode(nodeID)
+	if err != nil {
+		return 0, markRepoError(err)
+	}
+	for _, row := range rows {
+		if row.ID == excludeInboundID {
+			continue
+		}
+		if row.Port > 0 {
+			used[row.Port] = true
+		}
+		if row.MuxPort > 0 {
+			used[row.MuxPort] = true
+		}
+		// A hop range is a UDP redirect, not a listener — but a
+		// MuxPort landing inside it would swallow the hopped UDP
+		// packets (the MuxPort is TCP-only loopback), so keep the
+		// whole range out of the pickable set.
+		in, err := inboundFromModel(row)
+		if err != nil {
+			return 0, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
+		}
+		if lo, hi := in.HopRange(); lo > 0 {
+			hopRanges = append(hopRanges, [2]int{lo, hi})
 		}
 	}
 
@@ -239,7 +268,7 @@ func (h *Handler) pickFreeMuxPort(nodeID, excludeInboundID int64, extraForbidden
 		}
 		occ, err := h.repo.NodeForwardOrTunnelPortRangeOccupant(nodeID, port, port)
 		if err != nil {
-			return 0, err
+			return 0, markRepoError(err)
 		}
 		if occ == "" {
 			return port, nil
@@ -251,8 +280,20 @@ func (h *Handler) pickFreeMuxPort(nodeID, excludeInboundID int64, extraForbidden
 func (h *Handler) buildNodePortMuxView(nodeID int64) (nodePortMuxView, error) {
 	mux, err := h.repo.GetNodePortMux(nodeID)
 	if err != nil {
-		return nodePortMuxView{}, err
+		return nodePortMuxView{}, markRepoError(err)
 	}
+	kernels, err := h.repo.ListNodeKernels(nodeID)
+	if err != nil {
+		return nodePortMuxView{}, markRepoError(err)
+	}
+	rows, err := h.repo.ListNodeInboundsByNode(nodeID)
+	if err != nil {
+		return nodePortMuxView{}, markRepoError(err)
+	}
+	return nodePortMuxViewFromRows(nodeID, mux, kernels, rows)
+}
+
+func nodePortMuxViewFromRows(nodeID int64, mux *model.NodePortMux, kernels []model.NodeKernel, rows []model.NodeInbound) (nodePortMuxView, error) {
 	v := nodePortMuxView{
 		NodeID:   nodeID,
 		Enabled:  false,
@@ -277,34 +318,28 @@ func (h *Handler) buildNodePortMuxView(nodeID int64) (nodePortMuxView, error) {
 		v.UpdatedTime = mux.UpdatedTime
 	}
 
-	kernels, err := h.repo.ListNodeKernels(nodeID)
-	if err != nil {
-		return nodePortMuxView{}, err
-	}
 	kernelTypeByID := make(map[int64]string, len(kernels))
 	for _, k := range kernels {
 		kernelTypeByID[k.ID] = k.KernelType
 	}
-	if rows, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
-		for _, row := range rows {
-			in, err := inboundFromModel(row)
-			if err != nil {
-				continue
-			}
-			kt := kernelTypeByID[row.KernelID]
-			if !inboundEligibleForMux(in, kt, mux) {
-				continue
-			}
-			v.Inbounds = append(v.Inbounds, muxInboundBinding{
-				ID:         row.ID,
-				Name:       row.Name,
-				KernelType: kt,
-				Protocol:   row.Protocol,
-				SNI:        inboundMuxSNI(in),
-				MuxPort:    row.MuxPort,
-				Enabled:    row.Enabled == 1,
-			})
+	for _, row := range rows {
+		in, err := inboundFromModel(row)
+		if err != nil {
+			return nodePortMuxView{}, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
 		}
+		kt := kernelTypeByID[row.KernelID]
+		if !inboundEligibleForMux(in, kt, mux) {
+			continue
+		}
+		v.Inbounds = append(v.Inbounds, muxInboundBinding{
+			ID:         row.ID,
+			Name:       row.Name,
+			KernelType: kt,
+			Protocol:   row.Protocol,
+			SNI:        inboundMuxSNI(in),
+			MuxPort:    row.MuxPort,
+			Enabled:    row.Enabled == 1,
+		})
 	}
 	return v, nil
 }
@@ -354,11 +389,27 @@ func (h *Handler) nodePortMuxList(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, "Internal error"))
 		return
 	}
+	kernelsByNode := make(map[int64][]model.NodeKernel)
+	inboundsByNode := make(map[int64][]model.NodeInbound)
+	if len(rows) > 0 {
+		kernels, inbounds, err := h.repo.ListNodePortMuxBindings()
+		if err != nil {
+			respondInternalError(w, "nodePortMuxList bindings", err)
+			return
+		}
+		for _, k := range kernels {
+			kernelsByNode[k.NodeID] = append(kernelsByNode[k.NodeID], k)
+		}
+		for _, in := range inbounds {
+			inboundsByNode[in.NodeID] = append(inboundsByNode[in.NodeID], in)
+		}
+	}
 	out := make([]nodePortMuxView, 0, len(rows))
 	for _, m := range rows {
-		v, err := h.buildNodePortMuxView(m.NodeID)
+		v, err := nodePortMuxViewFromRows(m.NodeID, &m, kernelsByNode[m.NodeID], inboundsByNode[m.NodeID])
 		if err != nil {
-			continue
+			respondInternalError(w, "nodePortMuxList view", err)
+			return
 		}
 		out = append(out, v)
 	}
@@ -459,6 +510,10 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	portMu := repo.AcquirePortAllocLock(req.NodeID)
+	var releaseOnce sync.Once
+	releasePort := func() { releaseOnce.Do(func() { repo.ReleasePortAllocLock(portMu) }) }
+	defer releasePort()
 	prevMux, err := h.repo.GetNodePortMux(req.NodeID)
 	if err != nil {
 		log.Printf("nodePortMuxSave: GetNodePortMux failed: %v", err)
@@ -507,7 +562,8 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		for _, row := range inbounds {
 			in, err := inboundFromModel(row)
 			if err != nil {
-				continue
+				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站 %d 配置无效，请修复后重试", row.ID)))
+				return
 			}
 			kt := kernelTypeByID[row.KernelID]
 			if row.Port == port && networkHasTCP(in.Network()) {
@@ -515,12 +571,15 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 					response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」不是 Xray 内核，端口复用 v1 仅支持 Xray 入站", row.Name)))
 					return
 				}
-				if relays, rerr := h.repo.ListInboundRelays(row.ID); rerr == nil {
-					for _, rel := range relays {
-						if rel.Managed == 1 && rel.ForwardExists {
-							response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）", row.Name)))
-							return
-						}
+				relays, rerr := h.repo.ListInboundRelays(row.ID)
+				if rerr != nil {
+					respondInternalError(w, "nodePortMuxSave relays", rerr)
+					return
+				}
+				for _, rel := range relays {
+					if rel.Managed == 1 && rel.ForwardExists {
+						response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）", row.Name)))
+						return
 					}
 				}
 				sni := inboundMuxSNI(in)
@@ -574,7 +633,8 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		for _, row := range inbounds {
 			in, err := inboundFromModel(row)
 			if err != nil {
-				continue
+				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站 %d 配置无效，请修复后重试", row.ID)))
+				return
 			}
 			if networkHasTCP(in.Network()) {
 				if prevName, dup := tcpPortOwners[row.Port]; dup {
@@ -621,18 +681,15 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		muxRecord.AppliedHash = prevMux.AppliedHash
 	}
 
-	for inboundID, upd := range muxPortUpdates {
-		if err := h.repo.SetNodeInboundMuxState(inboundID, upd.port, upd.acceptProxy, now); err != nil {
-			log.Printf("nodePortMuxSave: SetNodeInboundMuxState failed: %v", err)
-			response.WriteJSON(w, response.Err(-2, "Internal error"))
-			return
-		}
+	states := make(map[int64]repo.InboundMuxState, len(muxPortUpdates))
+	for id, upd := range muxPortUpdates {
+		states[id] = repo.InboundMuxState{Port: upd.port, AcceptProxy: upd.acceptProxy}
 	}
-	if err := h.repo.UpsertNodePortMux(muxRecord); err != nil {
-		log.Printf("nodePortMuxSave: UpsertNodePortMux failed: %v", err)
-		response.WriteJSON(w, response.Err(-2, "Internal error"))
+	if err := h.repo.SaveNodePortMuxWithInbounds(muxRecord, states, now); err != nil {
+		respondInternalError(w, "nodePortMuxSave transaction", err)
 		return
 	}
+	releasePort()
 
 	var warnings []string
 	applyAffectedKernels := func() {
@@ -643,7 +700,7 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 		for _, kid := range ids {
 			if err := h.applyKernel(kid, false); err != nil {
-				warnings = append(warnings, "下发内核配置失败: "+err.Error())
+				warnings = append(warnings, pushFailureMsg("下发内核配置失败", err))
 			}
 		}
 	}
@@ -655,7 +712,7 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 	if !req.Enabled {
 		if prevMux != nil && prevMux.Enabled == 1 {
 			if err := h.applyNodePortMux(req.NodeID); err != nil {
-				warnings = append(warnings, "停止端口复用失败: "+err.Error())
+				warnings = append(warnings, pushFailureMsg("停止端口复用失败", err))
 			}
 		}
 		applyAffectedKernels()
@@ -668,7 +725,7 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		}
 		applyAffectedKernels()
 		if err := h.applyNodePortMux(req.NodeID); err != nil {
-			warnings = append(warnings, "下发端口复用失败: "+err.Error())
+			warnings = append(warnings, pushFailureMsg("下发端口复用失败", err))
 		}
 	}
 
@@ -701,7 +758,7 @@ type agentMuxRoutePayload struct {
 func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{}, string, bool, error) {
 	mux, err := h.repo.GetNodePortMux(nodeID)
 	if err != nil {
-		return nil, "", false, err
+		return nil, "", false, markRepoError(err)
 	}
 	if mux == nil || mux.Enabled != 1 {
 		payload := map[string]interface{}{
@@ -717,7 +774,7 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 
 	kernels, err := h.repo.ListNodeKernels(nodeID)
 	if err != nil {
-		return nil, "", true, err
+		return nil, "", true, markRepoError(err)
 	}
 	kernelByID := make(map[int64]model.NodeKernel, len(kernels))
 	for _, k := range kernels {
@@ -726,9 +783,14 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 
 	inbounds, err := h.repo.ListNodeInboundsByNode(nodeID)
 	if err != nil {
-		return nil, "", true, err
+		return nil, "", true, markRepoError(err)
 	}
 
+	node, err := h.repo.GetNodeByID(nodeID)
+	if err != nil {
+		return nil, "", true, markRepoError(err)
+	}
+	var whitelistIndex *chainRefIndex
 	routes := make([]agentMuxRoutePayload, 0)
 	seenSNI := make(map[string]bool)
 	for _, row := range inbounds {
@@ -741,7 +803,7 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 		}
 		in, err := inboundFromModel(row)
 		if err != nil {
-			continue
+			return nil, "", true, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
 		}
 		if !inboundEligibleForMux(in, k.KernelType, mux) {
 			continue
@@ -761,10 +823,22 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 			Target:        net.JoinHostPort("127.0.0.1", strconv.Itoa(row.MuxPort)),
 			ProxyProtocol: true,
 		}
+		if node != nil && node.WhitelistEnabled == 1 {
+			row.RelayWhitelist = 1
+			row.WhitelistExtra = node.WhitelistExtra
+		}
 		if row.RelayWhitelist == 1 {
-			if allow, aerr := h.inboundAllowList(row); aerr == nil {
-				r.Allow = allow
+			if whitelistIndex == nil {
+				whitelistIndex, err = h.loadChainRefIndex()
+				if err != nil {
+					return nil, "", true, err
+				}
 			}
+			allow, aerr := h.inboundAllowListIx(row, whitelistIndex)
+			if aerr != nil {
+				return nil, "", true, aerr
+			}
+			r.Allow = allow
 		}
 		routes = append(routes, r)
 	}
@@ -839,13 +913,15 @@ func (h *Handler) applyNodePortMux(nodeID int64) error {
 	now := time.Now().UnixMilli()
 	if err != nil {
 		_ = h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{
-			"status": kernelStatusError, "last_error": err.Error(), "updated_time": now,
+			"status": kernelStatusError, "last_error": batchFailureErr(err).Error(), "updated_time": now,
 		})
 		return err
 	}
-	_ = h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{
+	if err := h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{
 		"config_hash": hash, "updated_time": now,
-	})
+	}); err != nil {
+		return markRepoError(err)
+	}
 
 	res, err := h.sendNodeCommandWithTimeout(nodeID, "KernelMuxApply", payload, kernelCommandTimeout, false, false)
 	now = time.Now().UnixMilli()
@@ -865,17 +941,20 @@ func (h *Handler) applyNodePortMux(nodeID int64) error {
 
 	var st agentMuxState
 	_ = remarshal(res.Data, &st)
-	return h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{
+	return markRepoError(h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{
 		"applied_hash": hash,
 		"status":       muxStateStatus(st, enabled),
 		"last_error":   st.Error,
 		"updated_time": now,
-	})
+	}))
 }
 
 func (h *Handler) syncNodePortMuxIfEnabled(nodeID int64) error {
 	mux, err := h.repo.GetNodePortMux(nodeID)
-	if err != nil || mux == nil || mux.Enabled != 1 {
+	if err != nil {
+		return markRepoError(err)
+	}
+	if mux == nil || mux.Enabled != 1 {
 		return nil
 	}
 	return h.applyNodePortMux(nodeID)
