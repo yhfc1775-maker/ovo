@@ -11,20 +11,24 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const migrationPortMuxVersion = "port_mux_v1_inbound_unique"
-const muxInboundDuplicateGroupsSQL = `SELECT COUNT(*) FROM (SELECT 1 FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, mux_port HAVING COUNT(*) > 1) AS duplicate_groups`
+const migrationPortMuxVersion = "port_mux_v2_protocol_unique"
+const muxInboundDuplicateGroupsSQL = `SELECT COUNT(*) FROM (SELECT 1 FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, protocol, transport, mux_port HAVING COUNT(*) > 1) AS duplicate_groups`
 
-// Direct listeners keep mux_port=0, so their node+port uniqueness remains.
-// Muxed listeners share a public port and have distinct loopback ports.
+// SQL is a fallback guard: protocol+transport permits disjoint TCP/UDP
+// listeners, including Mieru's two transports; mux_port permits distinct
+// SNI targets on one public port. Exact network overlaps are checked by the
+// shared port predicate under the node allocation lock, before saving.
 type muxInboundIndex struct {
-	NodeID  int64 `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:1"`
-	Port    int   `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:2"`
-	MuxPort int   `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:3"`
+	NodeID    int64  `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:1"`
+	Port      int    `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:2"`
+	Protocol  string `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:3"`
+	Transport string `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:4"`
+	MuxPort   int    `gorm:"index:idx_node_inbound_node_port,unique,where:kernel_id > 0,priority:5"`
 }
 
 func (muxInboundIndex) TableName() string { return "node_inbound" }
 
-var muxInboundIndexKey = regexp.MustCompile(`(?i)\(\s*"?node_id"?\s*,\s*"?port"?\s*,\s*"?mux_port"?\s*\)`)
+var muxInboundIndexKey = regexp.MustCompile(`(?i)\(\s*"?node_id"?\s*,\s*"?port"?\s*,\s*"?protocol"?\s*,\s*"?transport"?\s*,\s*"?mux_port"?\s*\)`)
 
 func nodeInboundIndexIsMuxAware(def string) bool {
 	// GORM quotes SQLite index columns with backticks and PostgreSQL
@@ -51,7 +55,7 @@ func migratePortMuxInboundUnique(db *gorm.DB) error {
 				return fmt.Errorf("migration %s precheck: %w", migrationPortMuxVersion, err)
 			}
 			if duplicates > 0 {
-				log.Printf("migration %s: PRECHECK FAILED - %d duplicate (node_id, port, mux_port) groups; 清理重复的内核入站后重启面板", migrationPortMuxVersion, duplicates)
+				log.Printf("migration %s: PRECHECK FAILED - %d duplicate (node_id, port, protocol, transport, mux_port) groups; 清理重复的内核入站后重启面板", migrationPortMuxVersion, duplicates)
 				return nil
 			}
 			if exists {

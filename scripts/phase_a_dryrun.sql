@@ -7,6 +7,8 @@
 -- 只读 SELECT，无 DDL，无 DELETE。
 -- 端口复用之前的旧库若无 mux_port 列，请从入站 SELECT/GROUP BY 中
 -- 删除该列；当前库必须保留它，以免把合法共享公开端口的入站判为重复。
+-- protocol/transport 区分 TCP/UDP；本查询仅核对数据库兜底索引重复，
+-- 不代替应用对同网络占用的检查。第 5 节只列候选，须按网络复核。
 
 .headers on
 .mode column
@@ -35,16 +37,16 @@ GROUP BY node_id, port
 HAVING COUNT(*) > 1
 ORDER BY node_id, port;
 
-.print "=== 4. node_inbound (node_id, port, mux_port) 重复组（仅 kernel_id > 0；不同内部端口的复用入站、导入行同端口合法） ==="
-SELECT node_id, port, mux_port, COUNT(*) AS cnt,
+.print "=== 4. node_inbound (node_id, port, protocol, transport, mux_port) 重复组（仅 kernel_id > 0；不同内部端口的复用入站、导入行同端口合法） ==="
+SELECT node_id, port, protocol, transport, mux_port, COUNT(*) AS cnt,
        GROUP_CONCAT(id) AS inbound_ids
 FROM node_inbound
 WHERE kernel_id > 0
-GROUP BY node_id, port, mux_port
+GROUP BY node_id, port, protocol, transport, mux_port
 HAVING COUNT(*) > 1
-ORDER BY node_id, port, mux_port;
+ORDER BY node_id, port, protocol, transport, mux_port;
 
-.print "=== 5. 跨表冲突（同 node_id+port 出现在 2 张以上表） ==="
+.print "=== 5. 跨表冲突候选（同 node_id+port 出现在 2 张以上表，须核对网络） ==="
 WITH all_ports AS (
   SELECT node_id, port, 'forward_port' AS tbl FROM forward_port
   UNION ALL
@@ -100,7 +102,7 @@ SELECT 'chain_tunnel_dup_groups' AS item, COUNT(*) AS n FROM (
   SELECT 1 FROM chain_tunnel WHERE port IS NOT NULL AND port > 0 GROUP BY node_id, port HAVING COUNT(*) > 1
 );
 SELECT 'node_inbound_dup_groups' AS item, COUNT(*) AS n FROM (
-  SELECT 1 FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, mux_port HAVING COUNT(*) > 1
+  SELECT 1 FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, protocol, transport, mux_port HAVING COUNT(*) > 1
 );
 -- F-122: 用户名列名为 "user"（与第 6 节同口径）；原汇总写 username，
 -- 在真实 schema 上直接报错、整段汇总中断。

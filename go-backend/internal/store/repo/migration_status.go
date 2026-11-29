@@ -92,7 +92,7 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 	}
 	def, exists, err := nodeInboundIndexDefinition(r.db)
 	if err != nil || !exists || !nodeInboundIndexIsMuxAware(def) {
-		pendingIndex(migrationPortMuxVersion, "node_inbound", "入站复用索引缺失或定义不匹配；清理同节点同公开端口及复用端口的重复入站后重启面板")
+		pendingIndex(migrationPortMuxVersion, "node_inbound", "入站协议及复用索引缺失或定义不匹配；清理同节点同公开端口、协议、传输及复用端口的重复入站后重启面板")
 	}
 	if !applied(migrationV3Version) {
 		def, exists, err := chainTunnelIndexDefinition(r.db)

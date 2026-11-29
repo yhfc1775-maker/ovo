@@ -69,6 +69,15 @@ func TestPortMuxStorageDialects(t *testing.T) {
 				r = opened
 			}
 			reopen()
+			// Also upgrade the earlier mux-only schema with its ledger
+			// already present: catalog checks must detect the missing keys.
+			if err := r.DB().Exec("DROP INDEX idx_node_inbound_node_port").Error; err != nil {
+				t.Fatal(err)
+			}
+			if err := r.DB().Exec("CREATE UNIQUE INDEX idx_node_inbound_node_port ON node_inbound (node_id, port, mux_port) WHERE kernel_id > 0").Error; err != nil {
+				t.Fatal(err)
+			}
+			reopen()
 			mux := &model.NodePortMux{NodeID: nodeID, Enabled: 1, Port: 443, Rules: "[]", CreatedTime: 10}
 			if err := r.SaveNodePortMuxWithInbounds(mux, map[int64]repo.InboundMuxState{row.ID: {Port: 45081, AcceptProxy: 1}}, 20); err != nil {
 				t.Fatal(err)
@@ -84,6 +93,21 @@ func TestPortMuxStorageDialects(t *testing.T) {
 			second := &model.NodeInbound{KernelID: k.ID, NodeID: nodeID, Name: "second shared port", Protocol: row.Protocol, Port: 443, MuxPort: 45082, AcceptProxyProtocol: 1}
 			if err := r.CreateNodeInbound(second); err != nil {
 				t.Fatalf("same-protocol shared port rejected: %v", err)
+			}
+			// UDP can coexist with the TCP mux, and Mieru's persisted
+			// transport selects TCP or UDP even though protocol is equal.
+			for _, listener := range []model.NodeInbound{
+				{KernelID: k.ID, NodeID: nodeID, Name: "UDP on mux port", Protocol: kernel.ProtocolHysteria2, Port: 443},
+				{KernelID: k.ID, NodeID: nodeID, Name: "Mieru TCP", Protocol: kernel.ProtocolMieru, Transport: "tcp", Port: 9443},
+				{KernelID: k.ID, NodeID: nodeID, Name: "Mieru UDP", Protocol: kernel.ProtocolMieru, Transport: "udp", Port: 9443},
+			} {
+				if err := r.CreateNodeInbound(&listener); err != nil {
+					t.Fatalf("disjoint listener rejected: %+v: %v", listener, err)
+				}
+				listener.ID = 0
+				if err := r.CreateNodeInbound(&listener); err == nil {
+					t.Fatalf("duplicate listener accepted: %+v", listener)
+				}
 			}
 			reopen()
 			if pending := r.GetPendingMigrationStatus(); pending.Required {
