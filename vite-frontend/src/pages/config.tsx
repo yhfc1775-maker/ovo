@@ -178,8 +178,8 @@ const CONFIG_ITEMS: ConfigItem[] = [
   },
   {
     key: "forward_compact_mode",
-    label: "规则页面精简模式",
-    description: "开启后，规则页面列表使用 2.1.6-alpha8 样式（全局配置）",
+    label: "转发页面精简模式",
+    description: "开启后，转发页面列表使用 2.1.6-alpha8 样式（全局配置）",
     type: "switch",
   },
   {

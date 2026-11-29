@@ -26,6 +26,7 @@ import {
 } from "@/api";
 import { writeLoginSession } from "@/utils/session";
 import { getPasskey, PasskeyDataError } from "@/utils/passkey";
+import { extractApiErrorMessage } from "@/api/error-message";
 import { useWebViewMode } from "@/hooks/useWebViewMode";
 
 interface LoginForm {
@@ -115,8 +116,9 @@ export default function IndexPage() {
       );
     } catch (error) {
       // E1-06：解码失败是数据/兼容问题，不得与用户取消同文案掩盖。
+      // AUD-20：不用 error.message（原始异常文本），用固定文案。
       if (error instanceof PasskeyDataError) {
-        toast.error(error.message);
+        toast.error("通行证密钥数据无效，请重试或改用密码登录");
       } else {
         toast.error("通行证密钥登录已取消或失败");
       }
@@ -210,7 +212,11 @@ export default function IndexPage() {
       const checkResponse = await checkCaptcha();
 
       if (checkResponse.code !== 0) {
-        toast.error("检查验证码状态失败，请重试" + checkResponse.msg);
+        toast.error(
+          checkResponse.msg
+            ? `检查验证码状态失败，请重试：${checkResponse.msg}`
+            : "检查验证码状态失败，请重试",
+        );
         setLoading(false);
 
         return;
@@ -231,7 +237,7 @@ export default function IndexPage() {
         }
       }
     } catch (error) {
-      toast.error("网络错误，请稍后重试" + error);
+      toast.error(extractApiErrorMessage(error, "网络错误，请稍后重试"));
       setLoading(false);
     }
   };

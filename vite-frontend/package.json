@@ -12,7 +12,7 @@
     "build": "tsc && vite build",
     "lint": "eslint --fix",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/pages/forward/import-format.test.ts",
+    "test": "node --experimental-strip-types --test src/pages/forward/import-format.test.ts src/api/collect-list-pages.test.ts src/pages/inbound/inbound-form-validate.test.ts src/utils/appearance.test.ts",
     "check:sensitive-keys": "node scripts/check-sensitive-keys.mjs",
     "check:tunnel-quality-switch": "node scripts/check-tunnel-quality-switch.mjs",
     "check:pure-enc-preset": "node scripts/check-pure-enc-preset.mjs",
