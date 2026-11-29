@@ -323,7 +323,7 @@ const SUB_FORMATS: { key: string; label: string; hint: string }[] = [
   },
   { key: "singbox", label: "sing-box", hint: "SFA / SFI / SFM" },
   { key: "base64", label: "通用", hint: "v2rayN、Shadowrocket、NekoBox" },
-  { key: "surge", label: "Surge", hint: "不含 VLESS / Reality" },
+  { key: "surge", label: "Surge", hint: "含 VLESS / Reality，需 iOS 6.0.0+" },
 ];
 
 function InboundRelaySubList({

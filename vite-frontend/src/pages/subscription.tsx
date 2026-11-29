@@ -1478,7 +1478,7 @@ export default function SubscriptionPage() {
           {inbounds.length === 0 && !pickersUnavailable && (
             <Card className="shadow-sm">
               <CardBody className="py-6 text-center text-sm text-foreground">
-                还没有落地。先在“落地”里搭建或导入节点，订阅里才会有内容。
+                还没有节点。先在“节点”里搭建或导入节点，订阅里才会有内容。
               </CardBody>
             </Card>
           )}
