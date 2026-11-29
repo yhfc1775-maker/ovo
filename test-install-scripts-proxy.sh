@@ -15308,6 +15308,9 @@ test_install_panel_force_reinstall_data_gate() (
       printf 'services:\n  backend:\n    image: example/backend:9.9.9\n  frontend:\n    image: example/frontend:9.9.9\n' > "$2"
       return 0
     }
+    # Port ownership has dedicated preflight cases; this data-gate
+    # fixture must not depend on unrelated listeners on the host.
+    panel_preflight_install_conflicts() { return 0; }
     wait_for_backend_healthy() { return 0; }
     wait_for_panel_healthy() { return 0; }
     check_ipv6_support() { return 1; }
@@ -15390,6 +15393,7 @@ download_verified() {
   printf 'services:\n  backend:\n    image: example/backend:9.9.9\n  frontend:\n    image: example/frontend:9.9.9\n' > "$2"
   return 0
 }
+panel_preflight_install_conflicts() { return 0; }
 wait_for_backend_healthy() { return 0; }
 wait_for_panel_healthy() { return 0; }
 check_ipv6_support() { return 1; }
