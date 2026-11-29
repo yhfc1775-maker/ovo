@@ -709,7 +709,11 @@ func (h *Handler) rebindForwardServiceOnSelfOccupiedPort(forward *forwardRecord,
 
 	conflict, err := h.repo.FindOtherForwardOnNodePort(node.ID, port, forward.ID)
 	if err != nil {
-		return err
+		// AUD-02 (2.1.35 audit): the raw GORM error (e.g. "no such table:
+		// forward_port") must not reach a forward receipt — syncForwardServicesWithWarnings
+		// wraps it with %w and the forwardCreate/forwardUpdate/userUpdate
+		// receipts only guard marked errors. Same shape as P2-1 (GetNodePortMux).
+		return markRepoError(err)
 	}
 	if conflict != nil {
 		// L9 观察 2：四源判重命中的未必是转发，按来源措辞（助手在

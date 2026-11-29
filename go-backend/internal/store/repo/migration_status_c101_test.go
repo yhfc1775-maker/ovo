@@ -58,3 +58,43 @@ func TestPendingMigrationsNamesV2(t *testing.T) {
 		t.Fatalf("PendingMigrations must not mislabel v2-pending as v1, got %v", pm)
 	}
 }
+
+// TestPendingMigrationStatusNamesLeg6DuplicateGroups pins AUD-08 (2.1.35
+// audit): a v4/mux precheck failure used to be visible only in a startup
+// log line (the migration returns nil so the panel still starts). The
+// pending-migration status surfaced to the admin must name how many
+// duplicate groups block each migration.
+func TestPendingMigrationStatusNamesLeg6DuplicateGroups(t *testing.T) {
+	r := openCascadeRepo(t, "status-leg6-dups.db")
+	// Simulate the precheck-failed state: no protocol/mux index, no
+	// version rows, and one duplicate (node_id, port, protocol,
+	// transport, mux_port) group with kernel_id > 0.
+	if err := r.DB().Exec(`DROP INDEX IF EXISTS idx_node_inbound_node_port`).Error; err != nil {
+		t.Fatalf("drop index: %v", err)
+	}
+	if err := r.DB().Exec(`DELETE FROM schema_migration WHERE version IN (?, ?)`, migrationV4InboundVersion, migrationPortMuxVersion).Error; err != nil {
+		t.Fatalf("delete version rows: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := r.DB().Exec(`INSERT INTO node_inbound(kernel_id, node_id, name, protocol, listen, port, transport, security, settings, extra, mux_port, created_time, updated_time) VALUES(1, 7, ?, 'vless', '::', 8443, 'tcp', '', '', '', 0, 0, 0)`, "dup-leg6-"+string(rune('a'+i))).Error; err != nil {
+			t.Fatalf("seed duplicate inbound: %v", err)
+		}
+	}
+	s := r.GetPendingMigrationStatus()
+	if !s.Required {
+		t.Fatal("duplicate Leg 6 groups must be reported as pending")
+	}
+	pm := r.PendingMigrations()
+	if !slices.Contains(pm, migrationV4InboundVersion) || !slices.Contains(pm, migrationPortMuxVersion) {
+		t.Fatalf("PendingMigrations must name v4 and mux, got %v", pm)
+	}
+	var counted int
+	for _, d := range s.Tables {
+		if d.Table == "node_inbound" && d.DuplicateGroups == 1 {
+			counted++
+		}
+	}
+	if counted != 2 {
+		t.Fatalf("want v4 and mux pending entries each with DuplicateGroups=1, got %+v", s.Tables)
+	}
+}

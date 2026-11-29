@@ -353,11 +353,6 @@ func Open(path string) (*Repository, error) {
 	// glebarez 驱动下 DSN 里的该 pragma 静默无效（文件头在
 	// pragma 生效前已落盘、读回恒 0），改在 Open 后显式落定，
 	// 见 ensureSQLiteIncrementalVacuum。
-	freshDB := false
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		freshDB = true
-	}
-
 	dsn := "file:" + path +
 		"?_pragma=busy_timeout(5000)" +
 		"&_pragma=journal_mode(WAL)" +
@@ -376,9 +371,13 @@ func Open(path string) (*Repository, error) {
 	}
 	sqlDB.SetMaxOpenConns(1)
 
-	if freshDB {
-		ensureSQLiteIncrementalVacuum(db)
-	}
+	// AUD-06 (2.1.35 audit): migrate existing legacy auto_vacuum=NONE
+	// databases to INCREMENTAL at startup too, not just fresh ones —
+	// otherwise a legacy database never gets a reclaim path (the gated
+	// full VACUUM is itself the only migration path and it requires a
+	// configured maintenance window). Best effort: failure is logged and
+	// startup continues; the windowed full VACUUM remains the fallback.
+	ensureSQLiteIncrementalVacuum(db)
 
 	if err := prepareSQLiteLegacyColumns(db); err != nil {
 		_ = sqlDB.Close()

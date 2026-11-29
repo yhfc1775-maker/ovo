@@ -166,3 +166,53 @@ func TestAudit2135NotificationsSaturateTraffic(t *testing.T) {
 		t.Fatalf("bot wrapped traffic: %s", got)
 	}
 }
+
+func TestAudit2135ForwardRebindStorageErrorStaysOutOfReceipts(t *testing.T) {
+	// AUD-02 (2.1.35 audit): rebindForwardServiceOnSelfOccupiedPort used to
+	// return the raw GORM error from FindOtherForwardOnNodePort; dropping
+	// forward_port makes SQLite return "no such table: forward_port", which
+	// used to flow verbatim into the forward create/update receipt via
+	// syncForwardServicesWithWarnings %w (the receipt guards only recognise
+	// marked errors). After the markRepoError fix the guards must recognise
+	// it as a storage error and return the generic "Internal error".
+	r, err := repo.Open(t.TempDir() + "/forward-rebind-errors.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test-secret")
+	nodeID := seedRelayTargetNode(t, r, "node", "192.0.2.1")
+	node := &model.NodeRecord{ID: nodeID, Name: "node"}
+	if err := r.DB().Migrator().DropTable(&model.ForwardPort{}); err != nil {
+		t.Fatal(err)
+	}
+	err = h.rebindForwardServiceOnSelfOccupiedPort(&model.ForwardRecord{ID: 1}, node, 20111, nil)
+	if err == nil {
+		t.Fatal("expected a storage error from the dropped forward_port table")
+	}
+	if !strings.Contains(err.Error(), "forward_port") {
+		t.Fatalf("fault did not surface the forward_port table: %v", err)
+	}
+	if !isRepoError(err) {
+		t.Fatalf("storage error is not marked as a repo error, it would leak into the receipt: %v", err)
+	}
+}
+
+func TestAudit2135VerificationRecordWarningHidesStorageError(t *testing.T) {
+	// AUD-03 (2.1.35 audit): verificationRecordWarning used to embed the
+	// raw storage error with %v into the verificationWarning field of a
+	// successful upgrade receipt. The fallback must now be fixed text; the
+	// original error only goes to the log.
+	raw := errors.New("no such table: node_upgrade_verification")
+	got := verificationRecordWarning(raw)
+	if strings.Contains(got, "node_upgrade_verification") || strings.Contains(got, "no such table") {
+		t.Fatalf("storage error leaked into verification warning: %q", got)
+	}
+	if got != "升级已下发，但落地核验记录未建立，本次无自动核验与失败告警，请人工核对节点版本" {
+		t.Fatalf("unexpected fallback text: %q", got)
+	}
+	pending := verificationRecordWarning(repo.ErrNodeUpgradeVerificationPendingExists)
+	if !strings.Contains(pending, "已有在途核验记录") {
+		t.Fatalf("pending-exists branch lost its specific text: %q", pending)
+	}
+}

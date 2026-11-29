@@ -1,0 +1,112 @@
+[
+  {
+    "basis": "AUD-03 fix (2.1.35 audit): verificationRecordWarning fallback is now fixed text, raw storage error only goes to the log; the PendingExists branch is a fixed sentence. No repository text reaches the receipt.",
+    "expr": "verificationWarning (trackUnknownUpgradeDispatch -> verificationRecordWarning)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 862,
+    "provenance": "AUD-03 data-surface census, main @ 225009e + fix",
+    "sink": "receipt[\"verificationWarning\"]",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "AUD-03 fix (2.1.35 audit): verificationRecordWarning fallback is now fixed text, raw storage error only goes to the log. Single-node dispatched path.",
+    "expr": "verificationWarning (verificationRecordWarning)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 894,
+    "provenance": "AUD-03 data-surface census, main @ 225009e + fix",
+    "sink": "receipt[\"verificationWarning\"]",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "AUD-03 fix (2.1.35 audit): verificationRecordWarning fallback is now fixed text, raw storage error only goes to the log. Batch dispatch_unknown path.",
+    "expr": "verificationWarning (trackUnknownUpgradeDispatch -> verificationRecordWarning)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 1123,
+    "provenance": "AUD-03 data-surface census, main @ 225009e + fix",
+    "sink": "upgradeResult.VerificationWarning",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "AUD-03 fix (2.1.35 audit): verificationRecordWarning fallback is now fixed text, raw storage error only goes to the log. Batch dispatched path.",
+    "expr": "verificationWarning (verificationRecordWarning)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 1142,
+    "provenance": "AUD-03 data-surface census, main @ 225009e + fix",
+    "sink": "upgradeResult.VerificationWarning",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "AUD-03 fix (2.1.35 audit): verificationRecordWarning fallback is now fixed text, raw storage error only goes to the log. Rollback path; same shared function as the other four sites.",
+    "expr": "verificationWarning (verificationRecordWarning on SetNodeRollbackDispatchTarget error)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeRollback",
+    "line": 1317,
+    "provenance": "AUD-03 data-surface census, main @ 225009e + fix",
+    "sink": "receipt[\"verificationWarning\"]",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "warmErr comes from warmAgentReleaseAssets (gh mirror / network warm-up of release assets), not from any repository call; the embedded %v is a download/mirror diagnostic, no table name or SQL text. Same category as the Msg-surface operator-diagnostic-reviewed items.",
+    "expr": "preheatWarning (agentReleasePreheat.warning() -> warmAgentReleaseAssets)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 865,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "receipt[\"preheatWarning\"]",
+    "verdict": "operator-diagnostic-reviewed"
+  },
+  {
+    "basis": "Same as nodeUpgrade:865: warmErr is a gh mirror / network diagnostic, no repository source.",
+    "expr": "preheatWarning (agentReleasePreheat.warning() -> warmAgentReleaseAssets)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 897,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "receipt[\"preheatWarning\"]",
+    "verdict": "operator-diagnostic-reviewed"
+  },
+  {
+    "basis": "Same as nodeUpgrade:865: warmErr is a gh mirror / network diagnostic, no repository source. Batch path.",
+    "expr": "preheatWarning (agentReleasePreheat.warning() -> warmAgentReleaseAssets)",
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 1153,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "batchResp[\"preheatWarning\"]",
+    "verdict": "operator-diagnostic-reviewed"
+  },
+  {
+    "basis": "Fixed const \"配置未下发到 agent\" (connlog_mark.go:25); no error or variable is embedded.",
+    "expr": "connlogMarkNotAppliedWarning",
+    "file": "go-backend/internal/http/handler/connlog_mark.go",
+    "function": "attachConnlogMarkStates",
+    "line": 148,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "item[\"connlogMarkWarning\"]",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "relayOnlySelectedWarning only joins user-supplied inbound names; customEmptyRelayFallbackWarning only names the fixed tier label. The relayViews failure inside relayOnlySelectedWarning is logged only, never embedded. Push-failure path; Msg is already pushFailureMsg-sanitised.",
+    "expr": "warning (relayOnlySelectedWarning + customEmptyRelayFallbackWarning)",
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1775,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "response.R Warning",
+    "verdict": "fixed-domain"
+  },
+  {
+    "basis": "Same as subscriptionSave:1775. Push-success path.",
+    "expr": "warning (relayOnlySelectedWarning + customEmptyRelayFallbackWarning)",
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1781,
+    "provenance": "AUD-03 data-surface census, main @ 225009e",
+    "sink": "response.R Warning",
+    "verdict": "fixed-domain"
+  }
+]

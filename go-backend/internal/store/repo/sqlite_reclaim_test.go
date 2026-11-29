@@ -115,3 +115,56 @@ func TestSQLiteReclaimVacuumLegacyNoneMode(t *testing.T) {
 		t.Fatalf("auto_vacuum = %d after VACUUM, want 2 (migrated to INCREMENTAL)", after.AutoVacuum)
 	}
 }
+
+func TestSQLiteReclaimLegacyNoneMigratedOnOpen(t *testing.T) {
+	// AUD-06 (2.1.35 audit): a legacy auto_vacuum=NONE database must be
+	// migrated to INCREMENTAL when the panel starts, not only when it is
+	// freshly created — otherwise it has no reclaim path at all (the gated
+	// full VACUUM is itself the only migration path and it requires a
+	// configured maintenance window).
+	path := filepath.Join(t.TempDir(), "k-legacy-open.db")
+	gdb, err := gorm.Open(gsqlite.Open("file:"+path+"?_pragma=journal_mode(WAL)"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := &Repository{db: gdb, dbPath: path}
+	stats, err := legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.AutoVacuum != 0 {
+		t.Fatalf("legacy database auto_vacuum = %d, want 0 (NONE)", stats.AutoVacuum)
+	}
+	growAndFreeScratch(t, legacy, 800)
+	stats, err = legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.FreelistCount == 0 {
+		t.Fatal("freelist = 0 after delete-all on legacy database")
+	}
+	sqlDB, err := gdb.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Reopen through the panel entry point: the startup migration must
+	// convert the file to INCREMENTAL and reclaim the freelist.
+	r, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	after, err := r.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.AutoVacuum != 2 {
+		t.Fatalf("auto_vacuum = %d after reopen, want 2 (migrated to INCREMENTAL on startup)", after.AutoVacuum)
+	}
+	if after.FreelistCount != 0 {
+		t.Fatalf("freelist = %d after reopen, want 0 (migration VACUUM reclaims it)", after.FreelistCount)
+	}
+}

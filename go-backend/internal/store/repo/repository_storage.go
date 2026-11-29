@@ -217,15 +217,16 @@ func (r *Repository) checkSQLiteVacuumSpace() error {
 	return nil
 }
 
-// ensureSQLiteIncrementalVacuum puts a brand-new database file
-// into INCREMENTAL auto_vacuum mode, so prune-freed pages can be
-// returned incrementally instead of accumulating on the
-// freelist. The pragma only takes effect through a VACUUM, and
-// the DSN _pragma form is silently ineffective with this driver
-// (verified: the value reads back 0), hence the explicit pair —
-// instant on an empty file. Best effort: failure is logged, and
-// the ingestion reclaim's gated full VACUUM remains as the
-// fallback that also migrates the mode.
+// ensureSQLiteIncrementalVacuum puts a database file into INCREMENTAL
+// auto_vacuum mode, so prune-freed pages can be returned incrementally
+// instead of accumulating on the freelist. The pragma only takes effect
+// through a VACUUM, and the DSN _pragma form is silently ineffective
+// with this driver (verified: the value reads back 0), hence the
+// explicit pair. On a fresh file the VACUUM is instant; on an existing
+// legacy NONE file it is a one-time migration that also reclaims the
+// accumulated freelist (AUD-06). Best effort: failure is logged, and
+// the ingestion reclaim's gated full VACUUM remains as the fallback
+// that also migrates the mode.
 func ensureSQLiteIncrementalVacuum(db *gorm.DB) {
 	var mode int64
 	if err := db.Raw("PRAGMA auto_vacuum").Scan(&mode).Error; err != nil {

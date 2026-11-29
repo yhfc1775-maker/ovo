@@ -74,37 +74,53 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 
 	// A version marker is not a structural receipt. Missing, mismatched or
 	// unreadable local index metadata must remain visible to the operator.
-	pendingIndex := func(version, table, sample string) {
+	// AUD-08 (2.1.35 audit): the v4/mux precheck failure used to be visible
+	// only in a startup log line (the migration returns nil so the panel
+	// still starts — the old index is fail-closed). Surface the duplicate
+	// group count in the pending status so the admin banner names how many
+	// groups block the migration. dups < 0 means "unknown, do not set".
+	pendingIndex := func(version, table, sample string, dups int64) {
 		status.Required = true
 		status.pendingVersions = append(status.pendingVersions, version)
 		status.Guide = "doc/guide/upgrade.md#从旧版本升级-含-r5-b4-并发修复"
-		status.Tables = append(status.Tables, DuplicateDetail{Table: table, Sample: sample})
+		d := DuplicateDetail{Table: table, Sample: sample}
+		if dups >= 0 {
+			d.DuplicateGroups = dups
+		}
+		status.Tables = append(status.Tables, d)
+	}
+	dupGroups := func(sql string) int64 {
+		var n int64
+		if err := r.db.Raw(sql).Scan(&n).Error; err != nil {
+			return -1
+		}
+		return n
 	}
 	if !applied(migrationV2Version) {
 		def, exists, err := nodeInboundIndexDefinition(r.db)
 		if err != nil {
-			pendingIndex(migrationV2Version, "node_inbound", "未能读取入站索引定义，请检查面板日志与数据库权限")
+			pendingIndex(migrationV2Version, "node_inbound", "未能读取入站索引定义，请检查面板日志与数据库权限", -1)
 		} else if !exists {
-			pendingIndex(migrationV2Version, "node_inbound", "入站索引缺失，下次启动会重建；如有重复数据须先清理")
+			pendingIndex(migrationV2Version, "node_inbound", "入站索引缺失，下次启动会重建；如有重复数据须先清理", -1)
 		} else if !nodeInboundIndexIsPartial(def) {
-			pendingIndex(migrationV2Version, "node_inbound", "索引 "+nodeInboundIndexName+" 仍为全量唯一定义或不匹配的部分定义，v2 部分索引迁移待处理（通常是 kernel 入站存在同节点同端口重复，需先清理）")
+			pendingIndex(migrationV2Version, "node_inbound", "索引 "+nodeInboundIndexName+" 仍为全量唯一定义或不匹配的部分定义，v2 部分索引迁移待处理（通常是 kernel 入站存在同节点同端口重复，需先清理）", -1)
 		}
 	}
 	def, exists, err := nodeInboundIndexDefinition(r.db)
 	if !applied(migrationV4InboundVersion) && (err != nil || !exists || !nodeInboundIndexIsProtocolAware(def)) {
-		pendingIndex(migrationV4InboundVersion, "node_inbound", "入站协议索引迁移未完成；请按当前协议及复用索引清理提示处理")
+		pendingIndex(migrationV4InboundVersion, "node_inbound", "入站协议索引迁移未完成；请按当前协议及复用索引清理提示处理", dupGroups(nodeInboundProtocolDuplicateGroupsSQL))
 	}
 	if err != nil || !exists || !nodeInboundIndexIsMuxAware(def) {
-		pendingIndex(migrationPortMuxVersion, "node_inbound", "入站协议及复用索引缺失或定义不匹配；清理同节点同公开端口、协议、传输及复用端口的重复入站后重启面板")
+		pendingIndex(migrationPortMuxVersion, "node_inbound", "入站协议及复用索引缺失或定义不匹配；清理同节点同公开端口、协议、传输及复用端口的重复入站后重启面板", dupGroups(muxInboundDuplicateGroupsSQL))
 	}
 	if !applied(migrationV3Version) {
 		def, exists, err := chainTunnelIndexDefinition(r.db)
 		if err != nil {
-			pendingIndex(migrationV3Version, "chain_tunnel", "未能读取链路索引定义，请检查面板日志与数据库权限")
+			pendingIndex(migrationV3Version, "chain_tunnel", "未能读取链路索引定义，请检查面板日志与数据库权限", -1)
 		} else if !exists {
-			pendingIndex(migrationV3Version, "chain_tunnel", "链路索引缺失，下次启动会重建；如有重复数据须先清理")
+			pendingIndex(migrationV3Version, "chain_tunnel", "链路索引缺失，下次启动会重建；如有重复数据须先清理", -1)
 		} else if !chainTunnelIndexIsPartial(def) {
-			pendingIndex(migrationV3Version, "chain_tunnel", "索引 "+chainTunnelIndexName+" 定义不匹配，v3 部分索引迁移待处理；请清理同节点同正端口的重复链路后重启面板")
+			pendingIndex(migrationV3Version, "chain_tunnel", "索引 "+chainTunnelIndexName+" 定义不匹配，v3 部分索引迁移待处理；请清理同节点同正端口的重复链路后重启面板", -1)
 		}
 	}
 

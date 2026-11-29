@@ -137,11 +137,16 @@ func (h *Handler) recordNodeUpgradeVerificationDispatch(nodeID int64, kind, targ
 // 见的降级点名（IL-NU-10）：下发本身成功，回执仍是 dispatched，
 // 但本次升级/回退没有自动核验与失败告警——操作员必须知道，不
 // 得只剩一行面板日志。
+// AUD-03 (2.1.35 audit)：fallback 分支原先用 %v 把原始仓储错误
+// 嵌进 verificationWarning，随成功回执下发（表名/SQL 文本可进
+// 回执）。现改固定文案，原错只记日志；四处收口（单节点升级、
+// 批量升级、回退、未知下发）共用本函数，一处改即全覆盖。
 func verificationRecordWarning(err error) string {
 	if errors.Is(err, repo.ErrNodeUpgradeVerificationPendingExists) {
 		return "已有在途核验记录（首轮升级/回退尚未终局），本次下发的落地核验未建立：首轮记录未被覆盖，请勿重复下发，待首轮核验终局后再试"
 	}
-	return fmt.Sprintf("升级已下发，但落地核验记录未建立（%v），本次无自动核验与失败告警，请人工核对节点版本", err)
+	log.Printf("node upgrade verification record failed, no automatic verification: %v", err)
+	return "升级已下发，但落地核验记录未建立，本次无自动核验与失败告警，请人工核对节点版本"
 }
 
 // 命中目标：compareWithReportedVersion 提取自报首段 semver 再严
