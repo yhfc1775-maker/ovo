@@ -3558,6 +3558,9 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 				applyErr = fmt.Errorf("%w；%v", applyErr, cleanupErr)
 			}
 			_ = h.deleteTunnelByID(tunnelID)
+			if respondInternalIfRepoError(w, "tunnelCreate: apply runtime", applyErr) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(applyErr.Error()))
 			return
 		}
@@ -4373,6 +4376,9 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 			if shouldDeferTunnelRuntimeApplyError(applyErr) {
 				respondTunnelUpdateOK()
+				return
+			}
+			if respondInternalIfRepoError(w, "tunnelUpdate: apply runtime", applyErr) {
 				return
 			}
 			response.WriteJSON(w, response.ErrDefault(applyErr.Error()))
@@ -7065,11 +7071,11 @@ func (h *Handler) forwardDiagnose(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	payload, err := h.diagnoseForwardRuntime(ctx, forward)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+		if respondInternalIfRepoError(w, "forwardDiagnose: diagnoseForwardRuntime failed", err) {
 			return
 		}
-		if respondInternalIfRepoError(w, "forwardDiagnose: diagnoseForwardRuntime failed", err) {
+		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "不能为空") || strings.Contains(err.Error(), "错误") {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
 		response.WriteJSON(w, response.Err(-2, err.Error()))
