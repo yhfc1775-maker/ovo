@@ -19,7 +19,7 @@ import (
 // surface. Inject each repository query failure before GORM executes it; this
 // avoids relying on SQLite's platform-specific error wording.
 func TestAudit2135KernelStorageErrorsStayOutOfReceipts(t *testing.T) {
-	for _, table := range []string{"node_inbound", "vite_config", "subscription"} {
+	for _, table := range []string{"node", "node_inbound", "vite_config", "subscription"} {
 		t.Run(table, func(t *testing.T) {
 			r, err := repo.Open(t.TempDir() + "/errors.db")
 			if err != nil {
@@ -45,11 +45,37 @@ func TestAudit2135KernelStorageErrorsStayOutOfReceipts(t *testing.T) {
 			if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, marker) {
 				t.Fatalf("storage error escaped or progress lost: %+v", env)
 			}
+			if table == "node" {
+				env := c10CallControl(t, h, k.ID, "restart")
+				if env.Code != -2 || env.Msg != "Internal error" {
+					t.Fatalf("restart misreported a storage failure as an old agent: %+v", env)
+				}
+			}
 			stored, err := r.GetNodeKernel(k.ID)
 			if err != nil || stored == nil || strings.Contains(stored.LastError, marker) {
 				t.Fatalf("persisted lastError leaks: row=%+v err=%v", stored, err)
 			}
 		})
+	}
+}
+
+func TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts(t *testing.T) {
+	h, r, _, _, k, _ := setupKernelNotifyRig(t)
+	const marker = "private-apply-receipt-write-diagnostic"
+	const callback = "audit2135_apply_receipt_write_fault"
+	if err := r.DB().Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
+		if fields, ok := tx.Statement.Dest.(map[string]interface{}); ok && tx.Statement.Table == "node_kernel" {
+			if _, applies := fields["applied_hash"]; applies {
+				tx.AddError(errors.New(marker))
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	defer r.DB().Callback().Update().Remove(callback)
+	env := c10CallControl(t, h, k.ID, "start")
+	if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, marker) {
+		t.Fatalf("apply receipt write exposed storage error or lost progress: %+v", env)
 	}
 }
 

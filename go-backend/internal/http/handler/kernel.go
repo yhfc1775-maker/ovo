@@ -879,6 +879,9 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		// 详情记服务端日志，回执只给通用文案（须含“版本过旧”，
 		// 与 nft_isolation_gate_test.go 的 restart 断言一致）。
 		if err := h.requireNftIsolatedAgent(k.NodeID); err != nil {
+			if respondInternalIfRepoError(w, "kernelControl restart: nft version lookup", err) {
+				return
+			}
 			log.Printf("kernelControl restart: node_id=%d blocked by nft version gate: %v", k.NodeID, err)
 			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推", nftIsolatedAgentMinVersion)))
 			return
@@ -3932,7 +3935,7 @@ func agentSupportsNftIsolation(raw string) bool {
 func (h *Handler) requireNftIsolatedAgent(nodeID int64) error {
 	node, err := h.repo.GetNodeByID(nodeID)
 	if err != nil {
-		return err
+		return markRepoError(err)
 	}
 	if node == nil {
 		return errors.New("节点不存在")
@@ -4112,7 +4115,7 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 		fields["installed_version"] = truncate(state.Version, 100)
 	}
 	if err := h.repo.UpdateNodeKernelFields(k.ID, fields); err != nil {
-		return err
+		return markRepoError(err)
 	}
 	// FIX-BASELINE（R2-E2-01）：下发成功后立即拉一次计数面，把计
 	// 数基线钉在下发时刻。agent 侧累计计数自本次下发重建 nft 表
