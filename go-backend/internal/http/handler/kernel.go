@@ -1065,12 +1065,25 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		respondInternalError(w, "inboundList", err)
 		return
 	}
-	kernels, err := h.repo.ListNodeKernels(0)
+	// AUD-14 (2.1.35 audit): only the current page's inbounds are
+	// listed, so fetch only their kernels and relays instead of the
+	// whole tables.
+	kernelIDs := make([]int64, 0, len(rows))
+	seenKernels := make(map[int64]bool, len(rows))
+	inboundIDs := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		if row.KernelID > 0 && !seenKernels[row.KernelID] {
+			seenKernels[row.KernelID] = true
+			kernelIDs = append(kernelIDs, row.KernelID)
+		}
+		inboundIDs = append(inboundIDs, row.ID)
+	}
+	kernelByID, err := h.repo.ListNodeKernelsByIDs(kernelIDs)
 	if err != nil {
 		respondInternalError(w, "inboundList", err)
 		return
 	}
-	relays, err := h.repo.ListInboundRelays(0)
+	relays, err := h.repo.ListInboundRelaysByInboundIDs(inboundIDs)
 	if err != nil {
 		respondInternalError(w, "inboundList", err)
 		return
@@ -1087,10 +1100,6 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		} else {
 			relayInvalidCounts[rel.InboundID]++
 		}
-	}
-	kernelByID := make(map[int64]model.NodeKernel, len(kernels))
-	for _, k := range kernels {
-		kernelByID[k.ID] = k
 	}
 	nodeIDs := make([]int64, 0, len(rows))
 	seenNodes := make(map[int64]bool, len(rows))
@@ -1150,8 +1159,7 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		}
 		if !checkedKernel[row.KernelID] {
 			checkedKernel[row.KernelID] = true
-			k := kernelByID[row.KernelID]
-			appliedByKernel[row.KernelID] = h.kernelConfigApplied(&k)
+			appliedByKernel[row.KernelID] = h.kernelConfigApplied(kernelByID[row.KernelID])
 		}
 		if appliedByKernel[row.KernelID] {
 			meteringActive[row.ID] = true
@@ -1167,12 +1175,19 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 			log.Printf("kernel: %v", err)
 		}
 		node := nodes[row.NodeID]
+		// AUD-14: kernelByID is now a pointer map from the batch
+		// fetch; a missing kernel (deleted after the page was read)
+		// reads as zero values, as the old value map did.
 		k := kernelByID[row.KernelID]
+		var kernelType, kernelStatus string
+		if k != nil {
+			kernelType, kernelStatus = k.KernelType, k.Status
+		}
 		v := inboundView{
 			ID:                  row.ID,
 			KernelID:            row.KernelID,
-			KernelType:          k.KernelType,
-			KernelStatus:        k.Status,
+			KernelType:          kernelType,
+			KernelStatus:        kernelStatus,
 			External:            isExternalInbound(&row),
 			NodeID:              row.NodeID,
 			Name:                row.Name,

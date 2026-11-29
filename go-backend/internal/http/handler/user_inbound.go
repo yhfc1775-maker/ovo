@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"go-backend/internal/http/response"
+	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
 )
 
@@ -281,68 +283,93 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 	var inbounds []inboundInfo
 	var relays []relayInfo
 	if len(assignments) > 0 {
-		rows, err := h.repo.ListNodeInbounds()
-		if err == nil {
-			allowedDirect := make(map[int64]bool)
-			allowedRelays := make(map[int64]int64) // relayID -> inboundID
-			for _, a := range assignments {
-				if a.RelayID == 0 {
+		allowedDirect := make(map[int64]bool)
+		allowedRelays := make(map[int64]int64) // relayID -> inboundID
+		directIDs := make([]int64, 0, len(assignments))
+		relayIDs := make([]int64, 0, len(assignments))
+		for _, a := range assignments {
+			if a.RelayID == 0 {
+				if !allowedDirect[a.InboundID] {
 					allowedDirect[a.InboundID] = true
-				} else {
+					directIDs = append(directIDs, a.InboundID)
+				}
+			} else {
+				if _, ok := allowedRelays[a.RelayID]; !ok {
 					allowedRelays[a.RelayID] = a.InboundID
+					relayIDs = append(relayIDs, a.RelayID)
 				}
 			}
-			// Get node names: one batch load for all distinct nodes
-			// (P2-2, PR #21 fix: was one GetNodeByID per distinct
-			// node). A failed batch keeps the partial map — names stay
-			// empty for unloaded nodes, as the old per-node failures did.
-			nodeIDs := make([]int64, 0, len(rows))
-			seenNodeIDs := make(map[int64]struct{})
-			for _, row := range rows {
-				if row.Enabled != 1 || !allowedDirect[row.ID] {
-					continue
-				}
-				if _, ok := seenNodeIDs[row.NodeID]; !ok {
-					seenNodeIDs[row.NodeID] = struct{}{}
-					nodeIDs = append(nodeIDs, row.NodeID)
-				}
+		}
+		// AUD-13 (2.1.35 audit): fetch only the assigned inbounds by
+		// ID instead of the whole node_inbound table, and surface a
+		// storage failure instead of silently returning an empty list.
+		rowsByID, err := h.repo.ListNodeInboundsByIDs(directIDs)
+		if err != nil {
+			respondInternalError(w, "getMyInbounds: ListNodeInboundsByIDs failed", err)
+			return
+		}
+		rows := make([]*model.NodeInbound, 0, len(rowsByID))
+		for _, row := range rowsByID {
+			rows = append(rows, row)
+		}
+		sort.Slice(rows, func(i, j int) bool {
+			if rows[i].Inx != rows[j].Inx {
+				return rows[i].Inx < rows[j].Inx
 			}
-			nodes := make(map[int64]string)
-			loaded, err := h.repo.ListNodesByIDs(nodeIDs)
+			return rows[i].ID < rows[j].ID
+		})
+		// Get node names: one batch load for all distinct nodes
+		// (P2-2, PR #21 fix: was one GetNodeByID per distinct
+		// node). A failed batch keeps the partial map — names stay
+		// empty for unloaded nodes, as the old per-node failures did.
+		nodeIDs := make([]int64, 0, len(rows))
+		seenNodeIDs := make(map[int64]struct{})
+		for _, row := range rows {
+			if row.Enabled != 1 || !allowedDirect[row.ID] {
+				continue
+			}
+			if _, ok := seenNodeIDs[row.NodeID]; !ok {
+				seenNodeIDs[row.NodeID] = struct{}{}
+				nodeIDs = append(nodeIDs, row.NodeID)
+			}
+		}
+		nodes := make(map[int64]string)
+		loaded, err := h.repo.ListNodesByIDs(nodeIDs)
+		if err != nil {
+			log.Printf("getMyInbounds: batch node load failed: %v", err)
+		}
+		for id, node := range loaded {
+			if node != nil {
+				nodes[id] = node.Name
+			}
+		}
+		for _, row := range rows {
+			if row.Enabled != 1 {
+				continue
+			}
+			if allowedDirect[row.ID] {
+				inbounds = append(inbounds, inboundInfo{
+					ID:       row.ID,
+					Name:     row.Name,
+					Protocol: row.Protocol,
+					NodeName: nodes[row.NodeID],
+				})
+			}
+		}
+		// Fetch relay details for assigned relays
+		if len(allowedRelays) > 0 {
+			relayRows, err := h.repo.ListNodeInboundRelaysByIDs(relayIDs)
 			if err != nil {
-				log.Printf("getMyInbounds: batch node load failed: %v", err)
+				respondInternalError(w, "getMyInbounds: ListNodeInboundRelaysByIDs failed", err)
+				return
 			}
-			for id, node := range loaded {
-				if node != nil {
-					nodes[id] = node.Name
-				}
-			}
-			for _, row := range rows {
-				if row.Enabled != 1 {
-					continue
-				}
-				if allowedDirect[row.ID] {
-					inbounds = append(inbounds, inboundInfo{
-						ID:       row.ID,
-						Name:     row.Name,
-						Protocol: row.Protocol,
-						NodeName: nodes[row.NodeID],
+			for _, rel := range relayRows {
+				if inboundID, ok := allowedRelays[rel.ID]; ok {
+					relays = append(relays, relayInfo{
+						ID:        rel.ID,
+						InboundID: inboundID,
+						Name:      rel.Name,
 					})
-				}
-			}
-			// Fetch relay details for assigned relays
-			if len(allowedRelays) > 0 {
-				relayRows, err := h.repo.ListNodeInboundRelays()
-				if err == nil {
-					for _, rel := range relayRows {
-						if inboundID, ok := allowedRelays[rel.ID]; ok {
-							relays = append(relays, relayInfo{
-								ID:        rel.ID,
-								InboundID: inboundID,
-								Name:      rel.Name,
-							})
-						}
-					}
 				}
 			}
 		}

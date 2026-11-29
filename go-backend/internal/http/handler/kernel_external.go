@@ -185,6 +185,10 @@ func safeImportPreviewParams(proxy kernel.Proxy) [][2]string {
 		"grpc-opts.grpc-service-name": true, "h2-opts.path": true,
 		"xhttp-opts.path": true, "xhttp-opts.mode": true,
 		"plugin": true, "obfs": true, "ports": true,
+		// AUD-18 (2.1.35 audit): Mieru import preview dropped these
+		// three (multiplexing / handshake-mode / mtu) — the frontend
+		// preview renders only whitelisted params.
+		"multiplexing": true, "handshake-mode": true, "mtu": true,
 	}
 	params := kernel.ProxyParams(proxy)
 	out := make([][2]string, 0, len(params))

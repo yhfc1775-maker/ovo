@@ -413,3 +413,26 @@ func postConfirmedInboundImport(t *testing.T, h *Handler, links string) *httptes
 		"links": links, "previewFingerprint": preview.Data.Fingerprint, "selected": selected,
 	})
 }
+
+// TestSafeImportPreviewParamsIncludesMieruOptions pins AUD-18 (2.1.35
+// audit): the Mieru import preview dropped multiplexing / handshake-mode
+// / mtu from the rendered params because the whitelist did not list them.
+func TestSafeImportPreviewParamsIncludesMieruOptions(t *testing.T) {
+	link := "mierus://audit:test@203.0.113.1?port=23456&protocol=UDP&multiplexing=multiplexing_low&handshake-mode=handshake_no_wait&mtu=1400"
+	nodes, errs := kernel.ParseImport(link)
+	if len(errs) != 0 || len(nodes) != 1 {
+		t.Fatalf("parse mieru link: nodes=%v errors=%v", nodes, errs)
+	}
+	params := safeImportPreviewParams(nodes[0].Proxy)
+	seen := make(map[string]string, len(params))
+	for _, p := range params {
+		seen[strings.ToLower(p[0])] = p[1]
+	}
+	for key, want := range map[string]string{
+		"multiplexing": "MULTIPLEXING_LOW", "handshake-mode": "HANDSHAKE_NO_WAIT", "mtu": "1400",
+	} {
+		if got, ok := seen[key]; !ok || got != want {
+			t.Fatalf("preview params missing %s=%s: %+v", key, want, params)
+		}
+	}
+}

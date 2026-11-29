@@ -36,6 +36,26 @@ func (r *Repository) ListNodeKernels(nodeID int64) ([]model.NodeKernel, error) {
 	return rows, q.Find(&rows).Error
 }
 
+// ListNodeKernelsByIDs returns the kernels for the given IDs, keyed by ID.
+// AUD-14 (2.1.35 audit): inboundList paginates inbounds but loaded the
+// whole kernel table; fetch only the current page's kernels.
+func (r *Repository) ListNodeKernelsByIDs(ids []int64) (map[int64]*model.NodeKernel, error) {
+	out := make(map[int64]*model.NodeKernel)
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []model.NodeKernel
+		if err := r.db.Where("id IN ?", chunk).Order("node_id ASC, id ASC").Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+	}
+	return out, nil
+}
+
 func (r *Repository) ListKernelNodeIDs() ([]int64, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
@@ -356,6 +376,46 @@ func (r *Repository) ListNodeInboundRelays() ([]model.NodeInboundRelay, error) {
 	}
 	var rows []model.NodeInboundRelay
 	return rows, r.db.Order("id ASC").Find(&rows).Error
+}
+
+// ListNodeInboundsByIDs returns the inbounds for the given IDs, keyed by
+// ID. AUD-13 (2.1.35 audit): getMyInbounds used to read the whole
+// node_inbound table and filter in memory; fetch only the assigned IDs.
+func (r *Repository) ListNodeInboundsByIDs(ids []int64) (map[int64]*model.NodeInbound, error) {
+	out := make(map[int64]*model.NodeInbound)
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []model.NodeInbound
+		if err := r.db.Where("id IN ?", chunk).Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+	}
+	return out, nil
+}
+
+// ListNodeInboundRelaysByIDs returns the inbound-relay links for the given
+// relay IDs, keyed by ID. AUD-13 (2.1.35 audit): same full-table read as
+// ListNodeInbounds had in getMyInbounds.
+func (r *Repository) ListNodeInboundRelaysByIDs(ids []int64) (map[int64]*model.NodeInboundRelay, error) {
+	out := make(map[int64]*model.NodeInboundRelay)
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []model.NodeInboundRelay
+		if err := r.db.Where("id IN ?", chunk).Order("id ASC").Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+	}
+	return out, nil
 }
 
 func (r *Repository) ListNodeInboundsByKernel(kernelID int64) ([]model.NodeInbound, error) {
@@ -892,6 +952,42 @@ func (r *Repository) ListInboundRelays(inboundID int64) ([]InboundRelayView, err
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
+	q := r.db.Model(&model.NodeInboundRelay{}).
+		Select("node_inbound_relay.*, forward.name AS forward_name, forward.status AS forward_status, forward.remote_addr AS remote_addr, forward.tunnel_id AS tunnel_id, tunnel.name AS tunnel_name, tunnel.type AS tunnel_type").
+		Joins("LEFT JOIN forward ON forward.id = node_inbound_relay.forward_id").
+		Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
+		Order("node_inbound_relay.id ASC")
+	if inboundID > 0 {
+		q = q.Where("node_inbound_relay.inbound_id = ?", inboundID)
+	}
+	return listInboundRelayViews(q)
+}
+
+// ListInboundRelaysByInboundIDs returns the relay views for the given
+// inbound IDs. AUD-14 (2.1.35 audit): inboundList paginates inbounds but
+// loaded the whole relay table; fetch only the current page's relays.
+func (r *Repository) ListInboundRelaysByInboundIDs(ids []int64) ([]InboundRelayView, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var out []InboundRelayView
+	for _, chunk := range chunkInt64IDs(ids) {
+		q := r.db.Model(&model.NodeInboundRelay{}).
+			Select("node_inbound_relay.*, forward.name AS forward_name, forward.status AS forward_status, forward.remote_addr AS remote_addr, forward.tunnel_id AS tunnel_id, tunnel.name AS tunnel_name, tunnel.type AS tunnel_type").
+			Joins("LEFT JOIN forward ON forward.id = node_inbound_relay.forward_id").
+			Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
+			Order("node_inbound_relay.id ASC").
+			Where("node_inbound_relay.inbound_id IN ?", chunk)
+		views, err := listInboundRelayViews(q)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, views...)
+	}
+	return out, nil
+}
+
+func listInboundRelayViews(q *gorm.DB) ([]InboundRelayView, error) {
 	type row struct {
 		model.NodeInboundRelay
 		ForwardName   sql.NullString
@@ -902,14 +998,6 @@ func (r *Repository) ListInboundRelays(inboundID int64) ([]InboundRelayView, err
 		TunnelType    sql.NullInt64
 	}
 	var rows []row
-	q := r.db.Model(&model.NodeInboundRelay{}).
-		Select("node_inbound_relay.*, forward.name AS forward_name, forward.status AS forward_status, forward.remote_addr AS remote_addr, forward.tunnel_id AS tunnel_id, tunnel.name AS tunnel_name, tunnel.type AS tunnel_type").
-		Joins("LEFT JOIN forward ON forward.id = node_inbound_relay.forward_id").
-		Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
-		Order("node_inbound_relay.id ASC")
-	if inboundID > 0 {
-		q = q.Where("node_inbound_relay.inbound_id = ?", inboundID)
-	}
 	if err := q.Scan(&rows).Error; err != nil {
 		return nil, err
 	}

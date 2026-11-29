@@ -560,8 +560,9 @@ func validateProxyCredentials(p Proxy) error {
 		// 手动填写节点修复（F-01）：flow 与 TLS/ENC 的耦合校验——
 		// xtls-rprx-vision 是 TLS 之上的 XTLS 优化，无 TLS 且无真实
 		// 加密时无意义（面板自建面 visionAllowed 同口径：VLESS +
-		// TCP +（安全≠无 或 开了加密））。只查 TLS/ENC 耦合，不查
-		// network（Vision+WS 的网络维由前端设防）。
+		// TCP +（安全≠无 或 开了加密））。只查 TLS/ENC 耦合；网络维
+		// （Vision+WS、Reality+WS）由本函数末尾的 K-01 检查
+		// （transportSecurityViolation）后端校验，前端仅作提示。
 		if p.str("flow") != "" && !p.flag("tls") {
 			if enc := p.str("encryption"); enc == "" || enc == "none" {
 				return errors.New("VLESS flow 需要 TLS 或加密（xtls-rprx-vision 不能用于无 TLS 且无加密的节点）")
