@@ -435,13 +435,14 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
-    "basis": "sendNodeCommandWithTimeout -> authenticated agent/transport errors; raw data-plane details, no repository in sender; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "basis": "sendNodeCommandWithTimeout → ws.Server.SendCommand; the error is transport/agent rejection, and no repository lookup result reaches this local err. SendCommandContext also has encoding/encryption and cancellation/timeout errors; it reads in-memory sessions and command replies, with no repository calls.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 1048
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "command"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -2031,14 +2032,15 @@
     "line": 1282,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "IsValidNodeAddress checks string shape, host/port syntax and netip.ParseAddr; every returned error is a fixed validation sentence.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 1282
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "address"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
@@ -2136,14 +2138,15 @@
     "line": 1419,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "validateNodePortSpec parses request text with strconv.Atoi; failures format only the supplied port expression.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 1419
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "ports"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
@@ -2182,13 +2185,14 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "basis": "applyNodeProtocolChange → sendNodeCommand → sendNodeCommandWithTimeout → ws.Server.SendCommand; the local err is command transport/rejection, not a repository result. SendCommandContext also has encoding/encryption and cancellation/timeout errors; it reads in-memory sessions and command replies, with no repository calls.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 1482
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "command"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
@@ -2553,22 +2557,23 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelCreate",
-    "line": 3561,
+    "line": 3564,
     "sink": "response.ErrDefault",
     "expr": "applyErr.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "repaired-mixed-chain",
+    "basis": "applyTunnelRuntime → tunnelTLSReadyForState → nodeTunnelTLSWasIssued / tunnelTLSReadyMapErr can return repository errors. Both sources are now marked and tunnelCreate guards the applyErr after rollback, before raw response.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 3561
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "tls"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3770,
+    "line": 3773,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -2583,7 +2588,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3782,
+    "line": 3785,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
@@ -2598,67 +2603,71 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3796,
+    "line": 3799,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "validateTunnelFlow returns a fixed format containing only the numeric request value; no repository call or error argument.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 3796
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "flow"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3802,
+    "line": 3805,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "validateTunnelTrafficRatio tests IsNaN/IsInf and numeric range; returned format contains only the numeric request value.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 3802
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "ratio"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3811,
+    "line": 3814,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "validateTunnelType returns a fixed format containing only the numeric request value; no repository error source.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 3811
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "type"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3817,
+    "line": 3820,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "request-validation",
+    "basis": "validateTunnelStatus returns a fixed format containing only the numeric request value; no repository error source.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 3817
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "status"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3833,
+    "line": 3836,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -2673,7 +2682,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 3862,
+    "line": 3865,
     "sink": "response.ErrDefault",
     "expr": "pErr.Error()",
     "verdict": "request-validation",
@@ -2688,7 +2697,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4070,
+    "line": 4073,
     "sink": "response.Err",
     "expr": "vErr.Error()",
     "verdict": "repo-guarded",
@@ -2703,7 +2712,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4072,
+    "line": 4075,
     "sink": "response.ErrDefault",
     "expr": "vErr.Error()",
     "verdict": "repo-guarded",
@@ -2718,7 +2727,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4140,
+    "line": 4143,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -2733,7 +2742,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4154,
+    "line": 4157,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -2748,7 +2757,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4293,
+    "line": 4296,
     "sink": "response.Err",
     "expr": "cErr.Error()",
     "verdict": "repo-guarded",
@@ -2763,7 +2772,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4295,
+    "line": 4298,
     "sink": "response.ErrDefault",
     "expr": "cErr.Error()",
     "verdict": "repo-guarded",
@@ -2778,7 +2787,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4331,
+    "line": 4334,
     "sink": "response.R.Msg",
     "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
     "verdict": "repaired-mixed-chain",
@@ -2793,22 +2802,23 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4378,
+    "line": 4384,
     "sink": "response.ErrDefault",
     "expr": "applyErr.Error()",
-    "verdict": "operator-diagnostic-reviewed",
-    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
-    "review_level": "inherited-disposition",
+    "verdict": "repaired-mixed-chain",
+    "basis": "applyTunnelRuntimeUpsert → applyTunnelRuntimeWithMode → tunnelTLSReadyForState has the same two storage sources as create. tunnelUpdate now guards tagged applyErr before the raw response; issuance failure remains fail-closed. deferTunnelRuntimeApplyReason excludes typed storage errors before timeout/offline message matching, so SQL timeout text cannot yield a success receipt.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 4378
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "tls"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelUpdate",
-    "line": 4417,
+    "line": 4423,
     "sink": "response.ErrDefault",
     "expr": "rse.msg",
     "verdict": "typed-domain",
@@ -2823,7 +2833,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelDelete",
-    "line": 4990,
+    "line": 4996,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"隧道删除失败：%s；隧道记录仍保留%s\", h.formatTunnelDeleteFailureSummary(id, deletedForwards), refreshNote)",
     "verdict": "fixed-domain",
@@ -2838,7 +2848,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelBatchAssign",
-    "line": 5559,
+    "line": 5565,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", err)",
     "verdict": "repo-guarded",
@@ -2853,7 +2863,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelRemove",
-    "line": 5601,
+    "line": 5607,
     "sink": "response.ErrDefault",
     "expr": "message",
     "verdict": "fixed-domain",
@@ -2868,7 +2878,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5634,
+    "line": 5640,
     "sink": "response.Err",
     "expr": "sre.msg",
     "verdict": "typed-domain",
@@ -2883,7 +2893,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5685,
+    "line": 5691,
     "sink": "response.ErrDefault",
     "expr": "flowErr.Error()",
     "verdict": "request-validation",
@@ -2898,7 +2908,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5769,
+    "line": 5775,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", syncErr)",
     "verdict": "repo-guarded",
@@ -2913,7 +2923,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5918,
+    "line": 5924,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -2928,7 +2938,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5948,
+    "line": 5954,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -2943,7 +2953,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5972,
+    "line": 5978,
     "sink": "response.ErrDefault",
     "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
     "verdict": "request-validation",
@@ -2958,7 +2968,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5979,
+    "line": 5985,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -2973,7 +2983,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5985,
+    "line": 5991,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -2988,7 +2998,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5992,
+    "line": 5998,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3003,7 +3013,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5999,
+    "line": 6005,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3018,7 +3028,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6004,
+    "line": 6010,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3033,7 +3043,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6020,
+    "line": 6026,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3048,7 +3058,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6035,
+    "line": 6041,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3063,7 +3073,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6064,
+    "line": 6070,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3078,7 +3088,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6078,
+    "line": 6084,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3093,7 +3103,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6091,
+    "line": 6097,
     "sink": "response.ErrDefault",
     "expr": "\"监听IP格式无效：\" + err.Error()",
     "verdict": "request-validation",
@@ -3108,7 +3118,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6103,
+    "line": 6109,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3123,7 +3133,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6108,
+    "line": 6114,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3138,7 +3148,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6139,
+    "line": 6145,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3153,7 +3163,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6145,
+    "line": 6151,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3168,7 +3178,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6151,
+    "line": 6157,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3183,7 +3193,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6184,
+    "line": 6190,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3198,7 +3208,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6202,
+    "line": 6208,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3213,7 +3223,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6237,
+    "line": 6243,
     "sink": "response.ErrDefault",
     "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
     "verdict": "request-validation",
@@ -3228,7 +3238,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6245,
+    "line": 6251,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3243,7 +3253,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6252,
+    "line": 6258,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3258,7 +3268,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6258,
+    "line": 6264,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3273,7 +3283,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6264,
+    "line": 6270,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3288,7 +3298,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6276,
+    "line": 6282,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3303,7 +3313,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6288,
+    "line": 6294,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3318,7 +3328,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6299,
+    "line": 6305,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3333,7 +3343,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6304,
+    "line": 6310,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3348,7 +3358,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6319,
+    "line": 6325,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3363,7 +3373,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6343,
+    "line": 6349,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3378,7 +3388,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6365,
+    "line": 6371,
     "sink": "response.ErrDefault",
     "expr": "pickErr.Error()",
     "verdict": "repo-guarded",
@@ -3393,7 +3403,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6403,
+    "line": 6409,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入口端口不可变更：转发创建后入口端口固定，提交的入口端口 %d 不是该转发任一入口节点现行端口，如需更换端口请删除该转发后重新创建\", explicitPort)",
     "verdict": "fixed-domain",
@@ -3408,7 +3418,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6423,
+    "line": 6429,
     "sink": "response.ErrDefault",
     "expr": "\"监听IP格式无效：\" + err.Error()",
     "verdict": "request-validation",
@@ -3423,7 +3433,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6467,
+    "line": 6473,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3438,7 +3448,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6530,
+    "line": 6536,
     "sink": "response.Err",
     "expr": "err.Error() + refreshNote + rollbackNote",
     "verdict": "repo-guarded",
@@ -3453,7 +3463,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6579,
+    "line": 6585,
     "sink": "response.ErrDefault",
     "expr": "err.Error() + refreshNote + rollbackNote",
     "verdict": "repaired-mixed-chain",
@@ -3468,7 +3478,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6631,
+    "line": 6637,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3483,7 +3493,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6653,
+    "line": 6659,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3498,7 +3508,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6661,
+    "line": 6667,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3513,7 +3523,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6861,
+    "line": 6867,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3528,7 +3538,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6881,
+    "line": 6887,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3543,7 +3553,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6888,
+    "line": 6894,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3558,7 +3568,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6903,
+    "line": 6909,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3573,7 +3583,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResetFlow",
-    "line": 6928,
+    "line": 6934,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3588,7 +3598,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6970,
+    "line": 6976,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3603,7 +3613,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6974,
+    "line": 6980,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3618,7 +3628,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6987,
+    "line": 6993,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3633,7 +3643,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7007,
+    "line": 7013,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3648,7 +3658,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7014,
+    "line": 7020,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3663,7 +3673,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7022,
+    "line": 7028,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3678,7 +3688,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7030,
+    "line": 7036,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repaired-mixed-chain",
@@ -3693,7 +3703,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7038,
+    "line": 7044,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3708,7 +3718,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7061,
+    "line": 7067,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3723,37 +3733,39 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7069,
+    "line": 7078,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
-    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
-    "review_level": "inherited-disposition",
+    "basis": "diagnoseForwardRuntime → prepareForwardDiagnosisPlan → tunnelUsesNftables → tunnelEntryNodeIDs marks repository errors. The storage guard now dominates substring matching, including diagnostics containing 不存在 / 不能为空 / 错误.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 7069
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "diagnosis"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7075,
+    "line": 7081,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
-    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
-    "review_level": "inherited-disposition",
+    "basis": "The remaining diagnoseForwardRuntime err.Error exit is dominated by respondInternalIfRepoError; storage errors cannot reach it after the guard moved before message matching.",
+    "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
       "line": 7075
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review"
+    "provenance": "audit/evidence/followup-20261129/reviewed-chains.json; manual source/return-chain review at 3a0711e plus the recorded patch, not an automatic promotion.",
+    "review_family": "diagnosis"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdateOrder",
-    "line": 7121,
+    "line": 7127,
     "sink": "response.Err",
     "expr": "accessErr.Error()",
     "verdict": "repo-guarded",
@@ -3768,7 +3780,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardBatchChangeTunnel",
-    "line": 7537,
+    "line": 7543,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -3783,7 +3795,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7785,
+    "line": 7791,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
@@ -3798,7 +3810,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7792,
+    "line": 7798,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -3813,7 +3825,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7796,
+    "line": 7802,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -3828,7 +3840,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7864,
+    "line": 7870,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
@@ -3843,7 +3855,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7870,
+    "line": 7876,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -3858,7 +3870,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7876,
+    "line": 7882,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -3873,7 +3885,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondTunnelPrepareError",
-    "line": 8305,
+    "line": 8311,
     "sink": "response.ErrDefault",
     "expr": "ve.msg",
     "verdict": "typed-domain",
@@ -3888,7 +3900,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondNodeOpInFlightError",
-    "line": 10533,
+    "line": 10541,
     "sink": "response.ErrDefault",
     "expr": "nie.msg",
     "verdict": "typed-domain",
@@ -3903,7 +3915,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondPhantomIDError",
-    "line": 11299,
+    "line": 11307,
     "sink": "response.Err",
     "expr": "pe.Msg",
     "verdict": "typed-domain",
@@ -3918,7 +3930,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "checkBatchIDsCap",
-    "line": 12013,
+    "line": 12021,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"单次批量操作最多 %d 条，请分批提交\", maxBatchIDs)",
     "verdict": "fixed-domain",

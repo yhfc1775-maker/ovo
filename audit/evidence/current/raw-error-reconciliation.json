@@ -8,11 +8,11 @@
   "class_counts": {
     "fixed-domain": 87,
     "repo-guarded": 57,
-    "request-validation": 90,
+    "request-validation": 96,
     "typed-domain": 23,
     "sanitized-receipt": 9,
-    "operator-diagnostic-reviewed": 35,
-    "repaired-mixed-chain": 26,
+    "operator-diagnostic-reviewed": 27,
+    "repaired-mixed-chain": 28,
     "template-render-validation": 5,
     "internal-encoding": 3,
     "fixed-operation": 3,
@@ -21,10 +21,10 @@
     "fixed-http-status": 8
   },
   "review_level_counts": {
-    "inherited-disposition": 330,
-    "current-return-chain-review": 5,
+    "inherited-disposition": 318,
+    "current-return-chain-review": 17,
     "current-source-review": 14
   },
   "limits": "AST census covers nonliteral response.Err/ErrDefault, response.R.Msg and http.Error calls. A matched/inherited disposition is not a new proof that all transitive runtime error sources are sanitized.",
-  "location_refresh": "2026-11-29: Leg 6 changes shift locations; all 349 expression identities remain equal. Existing review levels and provenance are preserved, not promoted."
+  "location_refresh": "2026-11-29 followup: twelve inherited dispositions manually re-reviewed; two TLS raw-error assumptions repaired, diagnosis guard order repaired; six validation expressions reclassified. Other inherited provenance retained."
 }

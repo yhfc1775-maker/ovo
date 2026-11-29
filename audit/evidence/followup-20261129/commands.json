@@ -1,0 +1,121 @@
+{
+  "complete": true,
+  "records": [
+    {
+      "command": [
+        "go",
+        "test",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "30m",
+        "./..."
+      ],
+      "exit": 0,
+      "seconds": 919.923,
+      "evidence": "followup-backend-full.jsonl"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "./internal/http/handler",
+        "-run",
+        "TestAudit(TunnelTLS|ForwardDiagnosis)|TestTunnelTLSReadyForState|Test.*IssuedRead|TestTunnel(Create|Update)OfflineTLSNodesWarnUnverified",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "4m"
+      ],
+      "exit": 0,
+      "evidence": "followup-receipts-after.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "./internal/http/middleware",
+        "-run",
+        "TestAdminRawErrorGate|TestUnauthenticatedRawErrorGate|TestRouteClassificationCensus|TestRouteTestCoverage",
+        "-count=1",
+        "-v"
+      ],
+      "exit": 0,
+      "evidence": "followup-route-gates.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "./internal/http/handler",
+        "-run",
+        "TestAudit(TunnelTLS|ForwardDiagnosis)|TestTunnelTLSReadyForState|Test.*IssuedRead",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "5m"
+      ],
+      "exit": 0,
+      "evidence": "followup-race.log"
+    },
+    {
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "exit": 0,
+      "evidence": "followup-vet-build.log"
+    },
+    {
+      "command": [
+        "go",
+        "build",
+        "-o",
+        "/tmp/ovo-followup-paneld",
+        "./cmd/paneld"
+      ],
+      "exit": 0,
+      "evidence": "followup-vet-build.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_snapshot.py",
+        "--selftest"
+      ],
+      "exit": 0,
+      "evidence": "followup-snapshot.log"
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "0",
+        "--entrypoint",
+        "/audit-handler.test",
+        "-v",
+        "/tmp/ovo-followup-handler.test:/audit-handler.test:ro",
+        "ghcr.io/yhfc1775-maker/ovo-panel-backend:2.1.34",
+        "-test.run",
+        "^TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir$",
+        "-test.v"
+      ],
+      "exit": 0,
+      "evidence": "followup-root-supplement.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_validation_selftest.py"
+      ],
+      "exit": 0,
+      "evidence": "followup-evidence-selftest.log"
+    }
+  ]
+}

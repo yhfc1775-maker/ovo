@@ -25,8 +25,10 @@ def require(condition, label):
 def main():
     tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
     validation = read('audit/evidence/current/validation.json')
+    require(validation['status'] != 'followup-in-progress', 'followup full test run is not complete; prior results are retained separately')
     for name, expected in validation['audit_tool_sha256'].items():
         require(digest((ROOT / name).read_bytes()) == expected, name)
+    require(digest((ROOT / 'audit/evidence/current/source-files.json').read_bytes()) == validation['source_files_manifest_sha256'], 'source snapshot manifest')
     manifest_path = validation['raw_artifact_manifest']
     require(digest((ROOT / manifest_path).read_bytes()) == validation['raw_artifact_manifest_sha256'], manifest_path)
     sources_path = validation['tested_files_manifest']
@@ -42,11 +44,12 @@ def main():
         raw = gzip.decompress(data)
         require(len(raw) == row['uncompressed_bytes'] and digest(raw) == row['uncompressed_sha256'], name)
         decoded[name] = raw
-    rows_by_capture = {}
-    for name in ('backend-initial.jsonl', 'backend-handler-final.jsonl', 'backend-contract-final.jsonl', 'postgres-final.jsonl'):
-        # Successful current captures must consist of complete JSON events.
-        rows_by_capture[name] = [json.loads(line) for line in decoded[name].splitlines()]
-    packages = read('audit/evidence/final/backend-package-results.json')
+    packages = read(validation.get('backend_package_results', 'audit/evidence/final/backend-package-results.json'))
+    captures = {p['evidence'] for p in packages['packages']} | {'postgres-final.jsonl'}
+    rows_by_capture = {
+        name: [json.loads(line) for line in decoded[name].splitlines()]
+        for name in captures
+    }
     require(packages['package_count'] == len(packages['packages']) == 22, "packages['package_count'] == len(packages['packages']) == 22")
     expected_packages = [line.split() for line in decoded['backend-packages.txt'].decode().splitlines()]
     require([p['package'] for p in packages['packages']] == [p[0] for p in expected_packages], 'package coverage')
@@ -63,10 +66,26 @@ def main():
     require(not any(r['Action'] == 'fail' for r in pg), "not any(r['Action'] == 'fail' for r in pg)")
     pg_tests = [r['Test'] for r in pg if r['Action'] == 'pass' and r.get('Test', '').startswith('TestPostgres') and '/' not in r['Test']]
     require(len(set(pg_tests)) == len(pg_tests) == 16 and pg_tests == read('audit/evidence/final/postgres-results.json')['postgres_top_level_passes'], "len(pg_tests) == 16 and pg_tests == read('audit/evidence/final/postgres-results.json')['postgres_top_level_passes']")
-    for path in ('audit/evidence/final/remaining-checks-results.json', 'audit/evidence/final/handler-command-results.json'):
+    for path in validation.get('completed_command_records', ('audit/evidence/final/remaining-checks-results.json', 'audit/evidence/final/handler-command-results.json')):
         result = read(path)
         require(result['complete'] and all(r['exit'] == 0 for r in result['records']), path)
-    print(f"PASS: {len(artifacts)} tracked, intact captures; tested file hashes match; 22 completed backend package results; 16 PostgreSQL tests")
+    review_path = validation.get('manual_return_chain_reviews')
+    if review_path:
+        require(digest((ROOT / review_path).read_bytes()) == validation['manual_return_chain_reviews_sha256'], review_path)
+        review = read(review_path)
+        dispositions = read('audit/evidence/current/raw-error-reviewed.json')
+        fields = ('file', 'function', 'line', 'sink', 'expr')
+        identity = lambda r: tuple(r[k] for k in fields)
+        require(review['fresh_dispositions'] == len(review['dispositions']), review_path)
+        for chain in review['chains'].values():
+            for name, expected in chain['source_files'].items():
+                require(digest((ROOT / name).read_bytes()) == expected, name)
+        for row in review['dispositions']:
+            matched = [r for r in dispositions if identity(r) == identity(row['identity'])]
+            require(len(matched) == 1 and matched[0].get('review_family') == row['family'], row['identity'])
+            require(matched[0]['review_level'] == 'current-return-chain-review', row['identity'])
+            require(matched[0]['basis'] == row['conclusion'], row['identity'])
+    print(f"PASS: {len(artifacts)} tracked, intact captures; tested file hashes match; 22 completed backend package results; 16 recorded PostgreSQL tests")
     print('Integrity and recorded execution evidence only; external and review-scope limits remain in validation.json.')
 
 

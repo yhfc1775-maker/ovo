@@ -1,12 +1,13 @@
 {
-  "status": "completed-local-scope-with-declared-boundaries",
-  "code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c",
-  "completed_utc": "2026-11-29T01:12:10.459573+00:00",
+  "status": "completed-followup-with-prior-scope-evidence-and-declared-boundaries",
+  "code_commit": "b41cbe51cdb21d168931a2e0d1402d2b8b2fc3a8",
+  "completed_utc": "2026-11-29T01:52:23.415782+00:00",
   "task_ledger": "audit/TASKS-20261129.md",
   "audit_tool_sha256": {
     "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
     "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291",
-    "audit/tools/check_validation.py": "974c258de6ad2c96cac59109e517f05f68dd8f4f327ac7f9f7efd1b3bc5b1bcc"
+    "audit/tools/check_validation.py": "e4dd0414717d75e5c13e65db2eb9a4a19d9965effc213e3adfeabc21b4d2b2cc",
+    "audit/tools/check_validation_selftest.py": "21830d8f82aefc64f7ec94fbae1f613129e7be837695f043c26dbda0d54942f6"
   },
   "source_snapshot": {
     "functions": 7424,
@@ -14,35 +15,49 @@
     "nonliteral_error_sinks": 349,
     "route_registration_sites": 212
   },
-  "source_files_manifest_sha256": "6a828499c27f46c26ac51331235291675071ba44ffaabd83188f14193d8834be",
-  "tested_files_manifest": "audit/evidence/final/tested-files.json",
-  "tested_files_manifest_sha256": "eaedecd714171e3ebf7d18963156eba5f2179b1ff3c0e4cc1afa5a9749df5f9c",
-  "raw_artifact_manifest": "audit/evidence/final/manifest.json",
-  "raw_artifact_manifest_sha256": "712fe822ac85899981a3820b4012ddc4f081283e5282fc539fcb6c066c842d8d",
+  "source_files_manifest_sha256": "d343e7d292439e7ea294ede2af2abe5cbb52d36d10f10ef4261776b991517299",
+  "tested_files_manifest": "audit/evidence/followup-20261129/tested-files.json",
+  "tested_files_manifest_sha256": "43365a295d7b01ba097f2b1fe942b665f751e9874b2e663502e703a41c236d1f",
+  "raw_artifact_manifest": "audit/evidence/followup-20261129/manifest.json",
+  "raw_artifact_manifest_sha256": "54628eefd46703fda50315705518e288dab43fa299eb201229e53ae5793711c8",
   "results": {
     "backend": {
-      "result": "pass-by-completed-package-results",
+      "result": "pass",
+      "executed_in_followup": true,
       "packages": 22,
       "test_packages": 20,
-      "skipped_handler_fixture": "TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir; passed separately as root inside network-isolated container",
-      "evidence": "audit/evidence/final/backend-package-results.json"
+      "evidence": "audit/evidence/followup-20261129/backend-package-results.json",
+      "skips": "Per-test skipped names are recorded in the package results; they are not counted as passes.",
+      "root_supplement": {
+        "result": "pass",
+        "executed_in_followup": true,
+        "test": "TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir",
+        "mode": "fresh handler binary, network-isolated container, root",
+        "evidence": "followup-root-supplement.log"
+      }
     },
     "postgres": {
       "result": "pass",
       "TestPostgres_count": 16,
-      "evidence": "audit/evidence/final/postgres-results.json"
+      "evidence": "audit/evidence/final/postgres-results.json",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "agent": {
       "result": "pass",
       "test_packages": 2,
-      "evidence": "agent-tests.log"
+      "evidence": "agent-tests.log",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "agent_x": {
       "result": "pass",
       "flags": "-short -p 2 -timeout 30m",
       "test_packages": 111,
       "packages_without_tests": 103,
-      "evidence": "agent-x-tests.log"
+      "evidence": "agent-x-tests.log",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "build_and_vet": {
       "result": "pass",
@@ -50,12 +65,30 @@
         "go-backend",
         "go-gost",
         "go-gost/x"
-      ]
+      ],
+      "executed_in_followup": true,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c",
+      "followup_modules": [
+        "go-backend"
+      ],
+      "note": "Backend fresh; go-gost and go-gost/x retain previous unchanged-source results."
     },
     "race": {
       "result": "pass",
-      "selection": "./internal/auth ./internal/ws ./internal/http/handler -run 'TestLeg6|TestNodeMuxApplyLock|TestInboundMux|TestPortAllocation|Test.*Token|Test.*Authorization|Test.*WebSocket' -count=1 -timeout 6m",
-      "evidence": "race.log"
+      "executed_in_followup": true,
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "./internal/http/handler",
+        "-run",
+        "TestAudit(TunnelTLS|ForwardDiagnosis)|TestTunnelTLSReadyForState|Test.*IssuedRead",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "5m"
+      ],
+      "evidence": "followup-race.log"
     },
     "frontend": {
       "result": "pass-with-warnings",
@@ -69,7 +102,9 @@
         "frontend-final-checks.log",
         "frontend-final-build.log",
         "frontend-paging-probe.log"
-      ]
+      ],
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "e2e": {
       "result": "pass",
@@ -79,17 +114,23 @@
       "evidence": [
         "e2e.log",
         "e2e.xml"
-      ]
+      ],
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "demo": {
       "result": "pass",
       "admin_pages": 12,
       "user_pages": 5,
-      "evidence": "demo.log"
+      "evidence": "demo.log",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "docs": {
       "result": "pass-with-chunk-warning",
-      "evidence": "docs.log"
+      "evidence": "docs.log",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "installer": {
       "result": "pass-with-supplemental-isolated-fixtures",
@@ -106,26 +147,47 @@
         "installer-root.log",
         "installer-docker-config.log",
         "installer-alpine.log"
-      ]
+      ],
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "nft_check": {
       "result": "pass",
       "mode": "nft -c only, no host forwarding table changes",
-      "evidence": "nft-check.log"
+      "evidence": "nft-check.log",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "shell_syntax": {
       "result": "pass",
       "files": 27,
-      "evidence": "shell-syntax.json"
+      "evidence": "shell-syntax.json",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "script_gates": {
       "result": "pass-after-recorded-interruption",
-      "evidence": "audit/evidence/final/remaining-checks-results.json"
+      "evidence": "audit/evidence/final/remaining-checks-results.json",
+      "executed_in_followup": false,
+      "prior_code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c"
     },
     "snapshot": {
       "result": "pass",
+      "executed_in_followup": true,
       "negative_selftests": 5,
-      "evidence": "snapshot-final.log"
+      "evidence": "followup-snapshot.log"
+    },
+    "receipt_regressions": {
+      "result": "pass",
+      "executed_in_followup": true,
+      "fault_injection_branches": 7,
+      "evidence": "followup-receipts-after.log"
+    },
+    "evidence_checker_selftest": {
+      "result": "pass",
+      "cases": 4,
+      "evidence": "followup-evidence-selftest.log",
+      "scope": "Semantic mutations only; no repository content mutated"
     }
   },
   "failed_and_interrupted_attempts": [
@@ -160,14 +222,53 @@
       "evidence": "snapshot-initial-rejected.log",
       "status": "expected-rejection",
       "reason": "Old snapshot rejected changed production source before refreshing locations and hashes"
+    },
+    {
+      "evidence": "followup-tls-before.log",
+      "status": "expected-before-fix-failure",
+      "reason": "All four create/update issued/final-batch fault injections exposed private storage marker before repair."
+    },
+    {
+      "evidence": "followup-diagnosis-before.log",
+      "status": "expected-before-fix-failure",
+      "reason": "All three substring diagnostics bypassed the old storage guard; repaired before the successful complete suite."
+    },
+    {
+      "evidence": "followup-tls-timeout-before.log",
+      "status": "expected-before-fix-failure",
+      "reason": "After initial source marking, update still deferred SQL timeout diagnostics and returned success. Retry classification now rejects marked storage errors."
+    },
+    {
+      "evidence": "followup-intermediate-079de67.jsonl",
+      "status": "interrupted-for-additional-fix",
+      "exit": 143,
+      "reason": "Intermediate full suite stopped after timeout-as-success was proved; final frozen code reran the full backend."
     }
   ],
   "limits": [
     "F06 independent manual repository remains external and unmodified.",
     "F10 current UI requests bounded pages; legacy unpaged API remains compatible and browser still collects full lists. No global constant-memory or legacy hard-cap claim.",
-    "330 response dispositions are inherited; census matching does not re-prove all transitive runtime error chains.",
+    "318 response dispositions are inherited; census matching does not re-prove all transitive runtime error chains.",
     "No production or 094 access, public multi-node protocol/client matrix, real passkey/provider operations, real database restore, production-scale performance or multi-panel writer verification.",
     "No GitHub push, Release, GHCR publication or Pages deployment/settings writes.",
-    "Agent x suite used CI short mode; packages without tests were compiled, not runtime protocol validated."
-  ]
+    "Agent x suite used CI short mode; packages without tests were compiled, not runtime protocol validated.",
+    "The previous 16 PostgreSQL results, frontend/agent/docs/scripts and E2E were not rerun in this backend-only followup.",
+    "The twelve re-reviewed expressions include source-only command and validation chains; runtime fault injection applies only to the seven documented branches."
+  ],
+  "previous_validation": "audit/evidence/followup-20261129/base-validation.json",
+  "followup_report": "audit/F01-FOLLOWUP-20261129.md",
+  "scope_note": "This followup re-ran the full backend, selected regression/race/routes, vet/build and snapshot checks. Other module/frontend/docs/script/E2E/PostgreSQL results remain from the previous scope, not fresh executions.",
+  "backend_package_results": "audit/evidence/followup-20261129/backend-package-results.json",
+  "completed_command_records": [
+    "audit/evidence/final/remaining-checks-results.json",
+    "audit/evidence/final/handler-command-results.json",
+    "audit/evidence/followup-20261129/commands.json"
+  ],
+  "manual_return_chain_reviews": "audit/evidence/followup-20261129/reviewed-chains.json",
+  "manual_return_chain_reviews_sha256": "fd90d8d599e420aa60d4486cb7dc16a083a499ed7b1f8c566053179dd73c47c8",
+  "disposition_scope": {
+    "freshly_reviewed_in_followup": 12,
+    "prior_source_reviews_retained": 19,
+    "inherited_dispositions_remaining": 318
+  }
 }

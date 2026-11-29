@@ -8081,7 +8081,7 @@
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelCreate",
     "line": 3190,
-    "end": 3577,
+    "end": 3580,
     "params": [
       "w",
       "r"
@@ -8090,8 +8090,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupTunnelRuntime",
-    "line": 3579,
-    "end": 3617,
+    "line": 3582,
+    "end": 3620,
     "params": [
       "tunnelID"
     ]
@@ -8099,8 +8099,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRuntimeServiceNames",
-    "line": 3619,
-    "end": 3630,
+    "line": 3622,
+    "end": 3633,
     "params": [
       "tunnelID"
     ]
@@ -8108,8 +8108,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRuntimeNeedsChain",
-    "line": 3632,
-    "end": 3634,
+    "line": 3635,
+    "end": 3637,
     "params": [
       "row"
     ]
@@ -8117,8 +8117,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRuntimeNeedsService",
-    "line": 3636,
-    "end": 3638,
+    "line": 3639,
+    "end": 3641,
     "params": [
       "row"
     ]
@@ -8126,8 +8126,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "removedTunnelRuntimeNodeIDs",
-    "line": 3640,
-    "end": 3667,
+    "line": 3643,
+    "end": 3670,
     "params": [
       "oldRows",
       "newRows",
@@ -8137,8 +8137,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupObsoleteTunnelRuntime",
-    "line": 3669,
-    "end": 3687,
+    "line": 3672,
+    "end": 3690,
     "params": [
       "tunnelID",
       "oldRows",
@@ -8148,8 +8148,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelGet",
-    "line": 3689,
-    "end": 3711,
+    "line": 3692,
+    "end": 3714,
     "params": [
       "w",
       "r"
@@ -8158,8 +8158,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "acquireSortedPortLocks",
-    "line": 3716,
-    "end": 3730,
+    "line": 3719,
+    "end": 3733,
     "params": [
       "nodeIDs"
     ]
@@ -8167,8 +8167,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRequestNodeIDs",
-    "line": 3734,
-    "end": 3754,
+    "line": 3737,
+    "end": 3757,
     "params": [
       "req"
     ]
@@ -8176,8 +8176,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelUpdate",
-    "line": 3756,
-    "end": 4450,
+    "line": 3759,
+    "end": 4456,
     "params": [
       "w",
       "r"
@@ -8186,8 +8186,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelForwardRuntimeNeedsSync",
-    "line": 4452,
-    "end": 4457,
+    "line": 4458,
+    "end": 4463,
     "params": [
       "oldType",
       "newType",
@@ -8198,8 +8198,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "sameInt64Set",
-    "line": 4459,
-    "end": 4482,
+    "line": 4465,
+    "end": 4488,
     "params": [
       "a",
       "b"
@@ -8208,8 +8208,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickForwardPortFromRecords",
-    "line": 4484,
-    "end": 4495,
+    "line": 4490,
+    "end": 4501,
     "params": [
       "ports"
     ]
@@ -8217,8 +8217,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardPortNodeIDs",
-    "line": 4497,
-    "end": 4506,
+    "line": 4503,
+    "end": 4512,
     "params": [
       "ports"
     ]
@@ -8226,8 +8226,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteForwardServicesOnNodeBatch",
-    "line": 4508,
-    "end": 4510,
+    "line": 4514,
+    "end": 4516,
     "params": [
       "forward",
       "nodeID"
@@ -8236,8 +8236,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteForwardServicesOnNodeBatchWithTimeout",
-    "line": 4516,
-    "end": 4575,
+    "line": 4522,
+    "end": 4581,
     "params": [
       "forward",
       "nodeID",
@@ -8247,8 +8247,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "uniqueInt64s",
-    "line": 4577,
-    "end": 4591,
+    "line": 4583,
+    "end": 4597,
     "params": [
       "input"
     ]
@@ -8256,8 +8256,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "diffInt64s",
-    "line": 4593,
-    "end": 4609,
+    "line": 4599,
+    "end": 4615,
     "params": [
       "base",
       "subtract"
@@ -8266,8 +8266,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupTunnelForwardRuntimesOnRemovedEntryNodes",
-    "line": 4621,
-    "end": 4674,
+    "line": 4627,
+    "end": 4680,
     "params": [
       "tunnelID",
       "oldEntryNodeIDs",
@@ -8277,8 +8277,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardPortConflictMessage",
-    "line": 4680,
-    "end": 4699,
+    "line": 4686,
+    "end": 4705,
     "params": [
       "node",
       "port",
@@ -8288,8 +8288,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateForwardPortAvailabilityTx",
-    "line": 4701,
-    "end": 4718,
+    "line": 4707,
+    "end": 4724,
     "params": [
       "tx",
       "node",
@@ -8300,8 +8300,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateTunnelEntryPortConflictsForNewEntriesTx",
-    "line": 4720,
-    "end": 4768,
+    "line": 4726,
+    "end": 4774,
     "params": [
       "tx",
       "tunnelID",
@@ -8312,8 +8312,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "syncTunnelForwardsEntryPorts",
-    "line": 4776,
-    "end": 4860,
+    "line": 4782,
+    "end": 4866,
     "params": [
       "tunnelID",
       "entryNodeIDs"
@@ -8322,8 +8322,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "resolvePortForNewEntryNode",
-    "line": 4866,
-    "end": 4893,
+    "line": 4872,
+    "end": 4899,
     "params": [
       "nodeID",
       "referencePort",
@@ -8333,8 +8333,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickRandomPortForNode",
-    "line": 4897,
-    "end": 4929,
+    "line": 4903,
+    "end": 4935,
     "params": [
       "nodeID"
     ]
@@ -8342,8 +8342,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelDelete",
-    "line": 4944,
-    "end": 5016,
+    "line": 4950,
+    "end": 5022,
     "params": [
       "w",
       "r"
@@ -8352,8 +8352,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelDiagnose",
-    "line": 5018,
-    "end": 5046,
+    "line": 5024,
+    "end": 5052,
     "params": [
       "w",
       "r"
@@ -8362,8 +8362,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelUpdateOrder",
-    "line": 5048,
-    "end": 5092,
+    "line": 5054,
+    "end": 5098,
     "params": [
       "w",
       "r"
@@ -8372,8 +8372,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelBatchDelete",
-    "line": 5094,
-    "end": 5161,
+    "line": 5100,
+    "end": 5167,
     "params": [
       "w",
       "r"
@@ -8382,8 +8382,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "reconstructTunnelState",
-    "line": 5163,
-    "end": 5242,
+    "line": 5169,
+    "end": 5248,
     "params": [
       "tunnelID"
     ]
@@ -8391,8 +8391,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "redeployTunnelAndForwards",
-    "line": 5251,
-    "end": 5298,
+    "line": 5257,
+    "end": 5304,
     "params": [
       "tunnelID"
     ]
@@ -8400,8 +8400,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "scheduleTunnelTLSLegacyRetry",
-    "line": 5308,
-    "end": 5320,
+    "line": 5314,
+    "end": 5326,
     "params": [
       "state"
     ]
@@ -8409,8 +8409,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "appendBatchFailure",
-    "line": 5368,
-    "end": 5378,
+    "line": 5374,
+    "end": 5384,
     "params": [
       "failures",
       "id",
@@ -8421,8 +8421,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "appendBatchFailureReason",
-    "line": 5380,
-    "end": 5390,
+    "line": 5386,
+    "end": 5396,
     "params": [
       "failures",
       "id",
@@ -8433,8 +8433,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "errString",
-    "line": 5392,
-    "end": 5397,
+    "line": 5398,
+    "end": 5403,
     "params": [
       "err"
     ]
@@ -8442,8 +8442,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "normalizeBatchFailureReason",
-    "line": 5399,
-    "end": 5408,
+    "line": 5405,
+    "end": 5414,
     "params": [
       "reason"
     ]
@@ -8451,8 +8451,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelBatchRedeploy",
-    "line": 5410,
-    "end": 5469,
+    "line": 5416,
+    "end": 5475,
     "params": [
       "w",
       "r"
@@ -8461,8 +8461,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "userTunnelAssign",
-    "line": 5471,
-    "end": 5486,
+    "line": 5477,
+    "end": 5492,
     "params": [
       "w",
       "r"
@@ -8471,8 +8471,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "userTunnelBatchAssign",
-    "line": 5488,
-    "end": 5569,
+    "line": 5494,
+    "end": 5575,
     "params": [
       "w",
       "r"
@@ -8481,8 +8481,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "userTunnelRemove",
-    "line": 5571,
-    "end": 5610,
+    "line": 5577,
+    "end": 5616,
     "params": [
       "w",
       "r"
@@ -8491,8 +8491,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "userTunnelUpdate",
-    "line": 5612,
-    "end": 5776,
+    "line": 5618,
+    "end": 5782,
     "params": [
       "w",
       "r"
@@ -8501,8 +8501,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "createForwardWithPortRetry",
-    "line": 5797,
-    "end": 5880,
+    "line": 5803,
+    "end": 5886,
     "params": [
       "userID",
       "userName",
@@ -8529,8 +8529,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardCreate",
-    "line": 5882,
-    "end": 6159,
+    "line": 5888,
+    "end": 6165,
     "params": [
       "w",
       "r"
@@ -8539,8 +8539,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardUpdate",
-    "line": 6161,
-    "end": 6614,
+    "line": 6167,
+    "end": 6620,
     "params": [
       "w",
       "r"
@@ -8549,8 +8549,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardDelete",
-    "line": 6616,
-    "end": 6704,
+    "line": 6622,
+    "end": 6710,
     "params": [
       "w",
       "r"
@@ -8559,8 +8559,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardForceDelete",
-    "line": 6706,
-    "end": 6823,
+    "line": 6712,
+    "end": 6829,
     "params": [
       "w",
       "r"
@@ -8569,8 +8569,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildForwardResidueHint",
-    "line": 6827,
-    "end": 6845,
+    "line": 6833,
+    "end": 6851,
     "params": [
       "forward"
     ]
@@ -8578,8 +8578,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardPause",
-    "line": 6847,
-    "end": 6913,
+    "line": 6853,
+    "end": 6919,
     "params": [
       "w",
       "r"
@@ -8588,8 +8588,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardResetFlow",
-    "line": 6915,
-    "end": 6936,
+    "line": 6921,
+    "end": 6942,
     "params": [
       "w",
       "r"
@@ -8598,8 +8598,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "ensureTunnelEnabledForForward",
-    "line": 6945,
-    "end": 6954,
+    "line": 6951,
+    "end": 6960,
     "params": [
       "tunnelID"
     ]
@@ -8607,8 +8607,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardResume",
-    "line": 6956,
-    "end": 7043,
+    "line": 6962,
+    "end": 7049,
     "params": [
       "w",
       "r"
@@ -8617,8 +8617,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardDiagnose",
-    "line": 7045,
-    "end": 7079,
+    "line": 7051,
+    "end": 7085,
     "params": [
       "w",
       "r"
@@ -8627,8 +8627,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardUpdateOrder",
-    "line": 7081,
-    "end": 7134,
+    "line": 7087,
+    "end": 7140,
     "params": [
       "w",
       "r"
@@ -8637,8 +8637,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "reconcileGroupedNftDeletes",
-    "line": 7148,
-    "end": 7167,
+    "line": 7154,
+    "end": 7173,
     "params": [
       "groups"
     ]
@@ -8646,8 +8646,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardBatchDelete",
-    "line": 7169,
-    "end": 7281,
+    "line": 7175,
+    "end": 7287,
     "params": [
       "w",
       "r"
@@ -8656,8 +8656,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardBatchPause",
-    "line": 7283,
-    "end": 7285,
+    "line": 7289,
+    "end": 7291,
     "params": [
       "w",
       "r"
@@ -8666,8 +8666,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardBatchResume",
-    "line": 7287,
-    "end": 7289,
+    "line": 7293,
+    "end": 7295,
     "params": [
       "w",
       "r"
@@ -8676,8 +8676,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "batchForwardPauseResume",
-    "line": 7294,
-    "end": 7434,
+    "line": 7300,
+    "end": 7440,
     "params": [
       "w",
       "r",
@@ -8687,8 +8687,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardBatchRedeploy",
-    "line": 7436,
-    "end": 7504,
+    "line": 7442,
+    "end": 7510,
     "params": [
       "w",
       "r"
@@ -8697,8 +8697,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardBatchChangeTunnel",
-    "line": 7506,
-    "end": 7747,
+    "line": 7512,
+    "end": 7753,
     "params": [
       "w",
       "r"
@@ -8707,8 +8707,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitCreate",
-    "line": 7749,
-    "end": 7808,
+    "line": 7755,
+    "end": 7814,
     "params": [
       "w",
       "r"
@@ -8717,8 +8717,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitUpdate",
-    "line": 7810,
-    "end": 7915,
+    "line": 7816,
+    "end": 7921,
     "params": [
       "w",
       "r"
@@ -8727,8 +8727,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitDelete",
-    "line": 7917,
-    "end": 7949,
+    "line": 7923,
+    "end": 7955,
     "params": [
       "w",
       "r"
@@ -8737,8 +8737,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "writeSpeedLimitResyncReceipt",
-    "line": 7954,
-    "end": 7960,
+    "line": 7960,
+    "end": 7966,
     "params": [
       "w",
       "warnings"
@@ -8747,8 +8747,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitAffectedForwardIDs",
-    "line": 7966,
-    "end": 7973,
+    "line": 7972,
+    "end": 7979,
     "params": [
       "id"
     ]
@@ -8756,8 +8756,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "resyncForwardsForSpeedLimit",
-    "line": 7986,
-    "end": 8008,
+    "line": 7992,
+    "end": 8014,
     "params": [
       "speedLimitID",
       "forwardIDs"
@@ -8766,8 +8766,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteSpeedLimitLimitersOnNodes",
-    "line": 8019,
-    "end": 8060,
+    "line": 8025,
+    "end": 8066,
     "params": [
       "ruleID",
       "forwards"
@@ -8776,8 +8776,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "existingTunnelChainPorts",
-    "line": 8171,
-    "end": 8186,
+    "line": 8177,
+    "end": 8192,
     "params": [
       "tx",
       "tunnelID"
@@ -8786,8 +8786,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "resolveTunnelSegmentPort",
-    "line": 8213,
-    "end": 8247,
+    "line": 8219,
+    "end": 8253,
     "params": [
       "tx",
       "state",
@@ -8803,8 +8803,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "reuseOrRepickTunnelSegmentPort",
-    "line": 8254,
-    "end": 8275,
+    "line": 8260,
+    "end": 8281,
     "params": [
       "tx",
       "state",
@@ -8818,15 +8818,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "Error",
-    "line": 8289,
-    "end": 8289,
+    "line": 8295,
+    "end": 8295,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelValidationErrorf",
-    "line": 8291,
-    "end": 8293,
+    "line": 8297,
+    "end": 8299,
     "params": [
       "format",
       "args"
@@ -8835,8 +8835,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelValidationErrorMsg",
-    "line": 8295,
-    "end": 8297,
+    "line": 8301,
+    "end": 8303,
     "params": [
       "msg"
     ]
@@ -8844,8 +8844,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "respondTunnelPrepareError",
-    "line": 8302,
-    "end": 8309,
+    "line": 8308,
+    "end": 8315,
     "params": [
       "w",
       "op",
@@ -8855,8 +8855,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "detachedSegmentPortConflictError",
-    "line": 8317,
-    "end": 8343,
+    "line": 8323,
+    "end": 8349,
     "params": [
       "tx",
       "nodeID",
@@ -8868,8 +8868,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "prepareDetachedSegmentPorts",
-    "line": 8378,
-    "end": 8449,
+    "line": 8384,
+    "end": 8455,
     "params": [
       "tx",
       "req",
@@ -8880,8 +8880,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateTunnelEntryInPortTx",
-    "line": 8458,
-    "end": 8501,
+    "line": 8464,
+    "end": 8507,
     "params": [
       "tx",
       "req",
@@ -8892,8 +8892,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "prepareTunnelCreateState",
-    "line": 8503,
-    "end": 8761,
+    "line": 8509,
+    "end": 8767,
     "params": [
       "tx",
       "req",
@@ -8904,8 +8904,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isAllowedTunnelProtocol",
-    "line": 8771,
-    "end": 8773,
+    "line": 8777,
+    "end": 8779,
     "params": [
       "protocol"
     ]
@@ -8913,8 +8913,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "normalizeTunnelProtocol",
-    "line": 8775,
-    "end": 8777,
+    "line": 8781,
+    "end": 8783,
     "params": [
       "protocol"
     ]
@@ -8922,8 +8922,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateTunnelRuntimeBeforeApply",
-    "line": 8779,
-    "end": 8825,
+    "line": 8785,
+    "end": 8831,
     "params": [
       "state"
     ]
@@ -8931,8 +8931,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateTunnelChainReplacementTx",
-    "line": 8828,
-    "end": 8849,
+    "line": 8834,
+    "end": 8855,
     "params": [
       "tx",
       "state"
@@ -8941,8 +8941,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildTunnelInIP",
-    "line": 8851,
-    "end": 8895,
+    "line": 8857,
+    "end": 8901,
     "params": [
       "inNodes",
       "nodes",
@@ -8952,8 +8952,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateTunnelConnectIPConstraints",
-    "line": 8897,
-    "end": 8943,
+    "line": 8903,
+    "end": 8949,
     "params": [
       "req"
     ]
@@ -8961,8 +8961,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelAutoSegmentPorts",
-    "line": 8958,
-    "end": 8992,
+    "line": 8964,
+    "end": 8998,
     "params": [
       "state",
       "req"
@@ -8971,8 +8971,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "retargetTunnelSegmentPort",
-    "line": 8998,
-    "end": 9019,
+    "line": 9004,
+    "end": 9025,
     "params": [
       "state",
       "nodeID",
@@ -8983,8 +8983,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "repickTunnelSegmentPort",
-    "line": 9024,
-    "end": 9037,
+    "line": 9030,
+    "end": 9043,
     "params": [
       "nodeID",
       "tried"
@@ -8993,8 +8993,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "probeTunnelAutoSegmentPortsLive",
-    "line": 9046,
-    "end": 9112,
+    "line": 9052,
+    "end": 9118,
     "params": [
       "state",
       "req"
@@ -9003,8 +9003,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "recheckTunnelCreatePortsTx",
-    "line": 9120,
-    "end": 9149,
+    "line": 9126,
+    "end": 9155,
     "params": [
       "tx",
       "state",
@@ -9014,8 +9014,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyTunnelPortsToRequest",
-    "line": 9151,
-    "end": 9203,
+    "line": 9157,
+    "end": 9209,
     "params": [
       "req",
       "state"
@@ -9024,8 +9024,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyTunnelRuntime",
-    "line": 9205,
-    "end": 9207,
+    "line": 9211,
+    "end": 9213,
     "params": [
       "state"
     ]
@@ -9033,8 +9033,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyTunnelRuntimeUpsert",
-    "line": 9209,
-    "end": 9211,
+    "line": 9215,
+    "end": 9217,
     "params": [
       "state"
     ]
@@ -9042,8 +9042,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyTunnelRuntimeWithMode",
-    "line": 9213,
-    "end": 9336,
+    "line": 9219,
+    "end": 9342,
     "params": [
       "state",
       "upsert"
@@ -9052,8 +9052,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyTunnelChainOnNode",
-    "line": 9338,
-    "end": 9344,
+    "line": 9344,
+    "end": 9350,
     "params": [
       "nodeID",
       "chainData",
@@ -9063,8 +9063,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "applyBestExitChainOrder",
-    "line": 9346,
-    "end": 9439,
+    "line": 9352,
+    "end": 9445,
     "params": [
       "tunnelID",
       "ownerNodeID",
@@ -9077,8 +9077,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "upsertTunnelChainOnNode",
-    "line": 9441,
-    "end": 9452,
+    "line": 9447,
+    "end": 9458,
     "params": [
       "nodeID",
       "chainData"
@@ -9087,8 +9087,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "retryTunnelServiceAddWithCleanup",
-    "line": 9454,
-    "end": 9472,
+    "line": 9460,
+    "end": 9478,
     "params": [
       "add",
       "cleanup",
@@ -9098,8 +9098,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "addTunnelServiceOnNode",
-    "line": 9474,
-    "end": 9476,
+    "line": 9480,
+    "end": 9482,
     "params": [
       "nodeID",
       "tunnelID",
@@ -9109,8 +9109,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "addTunnelServiceOnNodeWithMode",
-    "line": 9478,
-    "end": 9503,
+    "line": 9484,
+    "end": 9509,
     "params": [
       "nodeID",
       "tunnelID",
@@ -9121,8 +9121,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "rollbackTunnelRuntime",
-    "line": 9505,
-    "end": 9539,
+    "line": 9511,
+    "end": 9545,
     "params": [
       "chainNodeIDs",
       "serviceNodeIDs",
@@ -9133,8 +9133,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "shouldDeferTunnelRuntimeApplyError",
-    "line": 9541,
-    "end": 9544,
+    "line": 9547,
+    "end": 9550,
     "params": [
       "err"
     ]
@@ -9142,8 +9142,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deferTunnelRuntimeApplyReason",
-    "line": 9556,
-    "end": 9571,
+    "line": 9562,
+    "end": 9579,
     "params": [
       "err"
     ]
@@ -9151,8 +9151,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "noteTunnelRuntimeSkipped",
-    "line": 9578,
-    "end": 9595,
+    "line": 9586,
+    "end": 9603,
     "params": [
       "state",
       "nodeID",
@@ -9164,8 +9164,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRuntimeSkippedWarning",
-    "line": 9605,
-    "end": 9614,
+    "line": 9613,
+    "end": 9622,
     "params": [
       "s",
       "retryQueued"
@@ -9174,8 +9174,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "handleTunnelRuntimeSkipped",
-    "line": 9627,
-    "end": 9640,
+    "line": 9635,
+    "end": 9648,
     "params": [
       "state"
     ]
@@ -9183,8 +9183,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isNodeOfflineOrTimeoutError",
-    "line": 9645,
-    "end": 9647,
+    "line": 9653,
+    "end": 9655,
     "params": [
       "err"
     ]
@@ -9192,8 +9192,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isNodeUnreachableError",
-    "line": 9653,
-    "end": 9677,
+    "line": 9661,
+    "end": 9685,
     "params": [
       "err"
     ]
@@ -9201,8 +9201,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelRelayMetadata",
-    "line": 9685,
-    "end": 9702,
+    "line": 9693,
+    "end": 9710,
     "params": [
       "protocol"
     ]
@@ -9210,8 +9210,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "effectiveSegmentProtocol",
-    "line": 9713,
-    "end": 9715,
+    "line": 9721,
+    "end": 9723,
     "params": [
       "segmentProtocol",
       "tunnelProtocol"
@@ -9220,8 +9220,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelProtocolOf",
-    "line": 9723,
-    "end": 9735,
+    "line": 9731,
+    "end": 9743,
     "params": [
       "tunnelID",
       "stateProtocol"
@@ -9230,8 +9230,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelKCPKey",
-    "line": 9741,
-    "end": 9757,
+    "line": 9749,
+    "end": 9765,
     "params": [
       "tunnelID",
       "tunnelProtocol",
@@ -9241,8 +9241,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildTunnelChainConfig",
-    "line": 9759,
-    "end": 9851,
+    "line": 9767,
+    "end": 9859,
     "params": [
       "tunnelID",
       "fromNodeID",
@@ -9257,8 +9257,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "orderBestExitTargets",
-    "line": 9853,
-    "end": 9861,
+    "line": 9861,
+    "end": 9869,
     "params": [
       "tunnelID",
       "ownerNodeID",
@@ -9268,8 +9268,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "runtimeStrategyForTargets",
-    "line": 9863,
-    "end": 9869,
+    "line": 9871,
+    "end": 9877,
     "params": [
       "owner",
       "targets"
@@ -9278,8 +9278,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildTunnelChainServiceConfig",
-    "line": 9871,
-    "end": 9967,
+    "line": 9879,
+    "end": 9975,
     "params": [
       "tunnelID",
       "chainNode",
@@ -9293,8 +9293,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "selectTunnelDialHost",
-    "line": 9974,
-    "end": 9983,
+    "line": 9982,
+    "end": 9991,
     "params": [
       "fromNode",
       "toNode",
@@ -9305,8 +9305,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "selectTunnelDialHostRaw",
-    "line": 9985,
-    "end": 10050,
+    "line": 9993,
+    "end": 10058,
     "params": [
       "fromNode",
       "toNode",
@@ -9317,8 +9317,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nodeDisplayName",
-    "line": 10052,
-    "end": 10060,
+    "line": 10060,
+    "end": 10068,
     "params": [
       "node"
     ]
@@ -9326,25 +9326,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isTCPTunnelProtocol",
-    "line": 10062,
-    "end": 10065,
-    "params": [
-      "protocol"
-    ]
-  },
-  {
-    "file": "go-backend/internal/http/handler/mutations.go",
-    "name": "isKCPTunnelProtocol",
-    "line": 10067,
-    "end": 10069,
-    "params": [
-      "protocol"
-    ]
-  },
-  {
-    "file": "go-backend/internal/http/handler/mutations.go",
-    "name": "isTLSTunnelProtocol",
-    "line": 10071,
+    "line": 10070,
     "end": 10073,
     "params": [
       "protocol"
@@ -9352,9 +9334,27 @@
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "isKCPTunnelProtocol",
+    "line": 10075,
+    "end": 10077,
+    "params": [
+      "protocol"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "isTLSTunnelProtocol",
+    "line": 10079,
+    "end": 10081,
+    "params": [
+      "protocol"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isVerifiedTLSTunnelProtocol",
-    "line": 10081,
-    "end": 10088,
+    "line": 10089,
+    "end": 10096,
     "params": [
       "protocol"
     ]
@@ -9362,8 +9362,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelTLSDialerConfig",
-    "line": 10097,
-    "end": 10106,
+    "line": 10105,
+    "end": 10114,
     "params": [
       "targetNodeID"
     ]
@@ -9371,15 +9371,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelTLSListenerConfig",
-    "line": 10113,
-    "end": 10120,
+    "line": 10121,
+    "end": 10128,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelTLSListenerConfigFor",
-    "line": 10128,
-    "end": 10139,
+    "line": 10136,
+    "end": 10147,
     "params": [
       "tlsReady",
       "listenerNodeID",
@@ -9390,8 +9390,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "allTunnelTLSReady",
-    "line": 10144,
-    "end": 10151,
+    "line": 10152,
+    "end": 10159,
     "params": [
       "ready",
       "ids"
@@ -9400,8 +9400,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "KCPKeyFor",
-    "line": 10168,
-    "end": 10175,
+    "line": 10176,
+    "end": 10183,
     "params": [
       "secret",
       "scopeID"
@@ -9410,8 +9410,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelKCPMetadata",
-    "line": 10190,
-    "end": 10215,
+    "line": 10198,
+    "end": 10223,
     "params": [
       "kcpKey",
       "tier",
@@ -9421,8 +9421,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildTunnelDialerConfig",
-    "line": 10223,
-    "end": 10234,
+    "line": 10231,
+    "end": 10242,
     "params": [
       "protocol",
       "kcpKey",
@@ -9434,8 +9434,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildTunnelListenerConfig",
-    "line": 10243,
-    "end": 10267,
+    "line": 10251,
+    "end": 10275,
     "params": [
       "protocol",
       "kcpKey",
@@ -9447,8 +9447,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nodeSupportsV4",
-    "line": 10269,
-    "end": 10290,
+    "line": 10277,
+    "end": 10298,
     "params": [
       "node"
     ]
@@ -9456,8 +9456,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nodeSupportsV6",
-    "line": 10292,
-    "end": 10310,
+    "line": 10300,
+    "end": 10318,
     "params": [
       "node"
     ]
@@ -9465,8 +9465,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickNodeAddressV4",
-    "line": 10312,
-    "end": 10323,
+    "line": 10320,
+    "end": 10331,
     "params": [
       "node"
     ]
@@ -9474,8 +9474,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickNodeAddressV6",
-    "line": 10325,
-    "end": 10333,
+    "line": 10333,
+    "end": 10341,
     "params": [
       "node"
     ]
@@ -9483,8 +9483,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "replaceTunnelChainsTx",
-    "line": 10335,
-    "end": 10441,
+    "line": 10343,
+    "end": 10449,
     "params": [
       "tx",
       "tunnelID",
@@ -9494,8 +9494,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteNodeByID",
-    "line": 10468,
-    "end": 10475,
+    "line": 10476,
+    "end": 10483,
     "params": [
       "id"
     ]
@@ -9503,8 +9503,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "releaseUpgradeOp",
-    "line": 10498,
-    "end": 10504,
+    "line": 10506,
+    "end": 10512,
     "params": [
       "h",
       "id"
@@ -9513,15 +9513,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "Error",
-    "line": 10525,
-    "end": 10525,
+    "line": 10533,
+    "end": 10533,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "respondNodeOpInFlightError",
-    "line": 10530,
-    "end": 10537,
+    "line": 10538,
+    "end": 10545,
     "params": [
       "w",
       "op",
@@ -9531,8 +9531,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "checkNodeDeleteGuards",
-    "line": 10539,
-    "end": 10556,
+    "line": 10547,
+    "end": 10564,
     "params": [
       "id"
     ]
@@ -9540,8 +9540,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "collectNodeDeleteGuard",
-    "line": 10561,
-    "end": 10614,
+    "line": 10569,
+    "end": 10622,
     "params": [
       "id"
     ]
@@ -9549,8 +9549,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteNodeByIDAfterGuards",
-    "line": 10633,
-    "end": 10640,
+    "line": 10641,
+    "end": 10648,
     "params": [
       "id",
       "guard"
@@ -9559,8 +9559,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nodeOnlineForDelete",
-    "line": 10645,
-    "end": 10650,
+    "line": 10653,
+    "end": 10658,
     "params": [
       "id"
     ]
@@ -9568,8 +9568,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupNodeDataPlaneWithBudget",
-    "line": 10666,
-    "end": 10699,
+    "line": 10674,
+    "end": 10707,
     "params": [
       "nodeID"
     ]
@@ -9577,8 +9577,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupNodeForwardServices",
-    "line": 10705,
-    "end": 10720,
+    "line": 10713,
+    "end": 10728,
     "params": [
       "nodeID"
     ]
@@ -9586,8 +9586,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteNodeByIDAfterGuardsOutcome",
-    "line": 10722,
-    "end": 10823,
+    "line": 10730,
+    "end": 10831,
     "params": [
       "id",
       "guard"
@@ -9596,8 +9596,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "mergeNodeDeleteGuard",
-    "line": 10829,
-    "end": 10866,
+    "line": 10837,
+    "end": 10874,
     "params": [
       "dst",
       "fresh"
@@ -9606,8 +9606,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteTunnelByID",
-    "line": 10868,
-    "end": 10871,
+    "line": 10876,
+    "end": 10879,
     "params": [
       "id"
     ]
@@ -9615,8 +9615,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteTunnelByIDWithOutcome",
-    "line": 10878,
-    "end": 10899,
+    "line": 10886,
+    "end": 10907,
     "params": [
       "id"
     ]
@@ -9624,8 +9624,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "deleteForwardByID",
-    "line": 10901,
-    "end": 10903,
+    "line": 10909,
+    "end": 10911,
     "params": [
       "id"
     ]
@@ -9633,8 +9633,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "batchForwardDelete",
-    "line": 10905,
-    "end": 10916,
+    "line": 10913,
+    "end": 10924,
     "params": [
       "ids"
     ]
@@ -9642,8 +9642,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "tunnelEntryNodeIDs",
-    "line": 10918,
-    "end": 10925,
+    "line": 10926,
+    "end": 10933,
     "params": [
       "tunnelID"
     ]
@@ -9651,8 +9651,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickTunnelPort",
-    "line": 10932,
-    "end": 10934,
+    "line": 10940,
+    "end": 10942,
     "params": [
       "tunnelID"
     ]
@@ -9660,8 +9660,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "pickTunnelPortExcluding",
-    "line": 10939,
-    "end": 11025,
+    "line": 10947,
+    "end": 11033,
     "params": [
       "tunnelID",
       "exclude"
@@ -9670,8 +9670,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "getUsedPorts",
-    "line": 11027,
-    "end": 11029,
+    "line": 11035,
+    "end": 11037,
     "params": [
       "nodeID"
     ]
@@ -9679,8 +9679,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "parsePorts",
-    "line": 11031,
-    "end": 11079,
+    "line": 11039,
+    "end": 11087,
     "params": [
       "portRange"
     ]
@@ -9688,8 +9688,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardPortByNode",
-    "line": 11090,
-    "end": 11098,
+    "line": 11098,
+    "end": 11106,
     "params": [
       "oldPorts"
     ]
@@ -9697,8 +9697,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "forwardEntryPort",
-    "line": 11107,
-    "end": 11112,
+    "line": 11115,
+    "end": 11120,
     "params": [
       "portByNode",
       "nodeID",
@@ -9708,8 +9708,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "buildForwardPortEntriesWithPreservedInIP",
-    "line": 11114,
-    "end": 11138,
+    "line": 11122,
+    "end": 11146,
     "params": [
       "entryNodeIDs",
       "oldPorts",
@@ -9719,8 +9719,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "replaceForwardPorts",
-    "line": 11140,
-    "end": 11151,
+    "line": 11148,
+    "end": 11159,
     "params": [
       "forwardID",
       "tunnelID",
@@ -9732,8 +9732,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "replaceForwardPortsPreservingInIP",
-    "line": 11153,
-    "end": 11160,
+    "line": 11161,
+    "end": 11168,
     "params": [
       "forwardID",
       "tunnelID",
@@ -9744,8 +9744,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "replaceForwardPortsWithRecords",
-    "line": 11162,
-    "end": 11168,
+    "line": 11170,
+    "end": 11176,
     "params": [
       "forwardID",
       "ports"
@@ -9754,8 +9754,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "rollbackForwardMutation",
-    "line": 11170,
-    "end": 11192,
+    "line": 11178,
+    "end": 11200,
     "params": [
       "oldForward",
       "oldPorts"
@@ -9764,8 +9764,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "rollbackUserTunnelUpsert",
-    "line": 11215,
-    "end": 11239,
+    "line": 11223,
+    "end": 11247,
     "params": [
       "outcome"
     ]
@@ -9773,8 +9773,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "upsertUserTunnel",
-    "line": 11241,
-    "end": 11265,
+    "line": 11249,
+    "end": 11273,
     "params": [
       "req"
     ]
@@ -9782,8 +9782,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "markUserTunnelIDsError",
-    "line": 11279,
-    "end": 11288,
+    "line": 11287,
+    "end": 11296,
     "params": [
       "err"
     ]
@@ -9791,8 +9791,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "respondPhantomIDError",
-    "line": 11296,
-    "end": 11303,
+    "line": 11304,
+    "end": 11311,
     "params": [
       "w",
       "op",
@@ -9802,8 +9802,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "upsertUserTunnelDB",
-    "line": 11305,
-    "end": 11521,
+    "line": 11313,
+    "end": 11529,
     "params": [
       "tx",
       "req"
@@ -9812,8 +9812,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "syncUserTunnelForwards",
-    "line": 11523,
-    "end": 11541,
+    "line": 11531,
+    "end": 11549,
     "params": [
       "userID",
       "tunnelID"
@@ -9822,15 +9822,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "Error",
-    "line": 11551,
-    "end": 11551,
+    "line": 11559,
+    "end": 11559,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "syncUserMaxConnForwards",
-    "line": 11553,
-    "end": 11584,
+    "line": 11561,
+    "end": 11592,
     "params": [
       "userID"
     ]
@@ -9838,8 +9838,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupForwardsForUserTunnel",
-    "line": 11597,
-    "end": 11603,
+    "line": 11605,
+    "end": 11611,
     "params": [
       "userID",
       "tunnelID"
@@ -9848,8 +9848,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "cleanupForwardsForUserTunnelWithWarnings",
-    "line": 11604,
-    "end": 11668,
+    "line": 11612,
+    "end": 11676,
     "params": [
       "userID",
       "tunnelID"
@@ -9858,8 +9858,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "normalizeSpeedLimitReference",
-    "line": 11680,
-    "end": 11692,
+    "line": 11688,
+    "end": 11700,
     "params": [
       "speedID"
     ]
@@ -9867,8 +9867,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "normalizeSpeedLimitReferenceTx",
-    "line": 11694,
-    "end": 11706,
+    "line": 11702,
+    "end": 11714,
     "params": [
       "tx",
       "speedID"
@@ -9877,8 +9877,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitReferenceError",
-    "line": 11713,
-    "end": 11719,
+    "line": 11721,
+    "end": 11727,
     "params": [
       "id"
     ]
@@ -9886,8 +9886,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitReferenceErrorTx",
-    "line": 11721,
-    "end": 11727,
+    "line": 11729,
+    "end": 11735,
     "params": [
       "tx",
       "id"
@@ -9896,15 +9896,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "Error",
-    "line": 11734,
-    "end": 11734,
+    "line": 11742,
+    "end": 11742,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "speedLimitReferenceErrorForRow",
-    "line": 11736,
-    "end": 11741,
+    "line": 11744,
+    "end": 11749,
     "params": [
       "id",
       "row"
@@ -9913,8 +9913,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "sameSpeedLimitSelection",
-    "line": 11743,
-    "end": 11749,
+    "line": 11751,
+    "end": 11757,
     "params": [
       "current",
       "requested"
@@ -9923,8 +9923,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asAnySlice",
-    "line": 11751,
-    "end": 11759,
+    "line": 11759,
+    "end": 11767,
     "params": [
       "v"
     ]
@@ -9932,8 +9932,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asMapSlice",
-    "line": 11761,
-    "end": 11773,
+    "line": 11769,
+    "end": 11781,
     "params": [
       "v"
     ]
@@ -9941,8 +9941,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asMap",
-    "line": 11775,
-    "end": 11780,
+    "line": 11783,
+    "end": 11788,
     "params": [
       "v"
     ]
@@ -9950,8 +9950,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asString",
-    "line": 11782,
-    "end": 11799,
+    "line": 11790,
+    "end": 11807,
     "params": [
       "v"
     ]
@@ -9959,8 +9959,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateSpeedLimitSpeed",
-    "line": 11806,
-    "end": 11811,
+    "line": 11814,
+    "end": 11819,
     "params": [
       "speed"
     ]
@@ -9968,8 +9968,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateSpeedLimitStatus",
-    "line": 11813,
-    "end": 11818,
+    "line": 11821,
+    "end": 11826,
     "params": [
       "status"
     ]
@@ -9977,8 +9977,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateNodePortSpec",
-    "line": 11825,
-    "end": 11859,
+    "line": 11833,
+    "end": 11867,
     "params": [
       "spec"
     ]
@@ -9986,8 +9986,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "isUniqueConstraintErr",
-    "line": 11864,
-    "end": 11871,
+    "line": 11872,
+    "end": 11879,
     "params": [
       "err"
     ]
@@ -9995,8 +9995,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "passwordTooShort",
-    "line": 11876,
-    "end": 11878,
+    "line": 11884,
+    "end": 11886,
     "params": [
       "pwd"
     ]
@@ -10004,8 +10004,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "presentNumericFieldInvalid",
-    "line": 11887,
-    "end": 11898,
+    "line": 11895,
+    "end": 11906,
     "params": [
       "req",
       "key"
@@ -10014,8 +10014,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "presentFloatFieldInvalid",
-    "line": 11901,
-    "end": 11912,
+    "line": 11909,
+    "end": 11920,
     "params": [
       "req",
       "key"
@@ -10024,8 +10024,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asInt",
-    "line": 11914,
-    "end": 11924,
+    "line": 11922,
+    "end": 11932,
     "params": [
       "v",
       "def"
@@ -10034,8 +10034,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asInt64",
-    "line": 11926,
-    "end": 11936,
+    "line": 11934,
+    "end": 11944,
     "params": [
       "v",
       "def"
@@ -10044,8 +10044,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asFloat",
-    "line": 11938,
-    "end": 11948,
+    "line": 11946,
+    "end": 11956,
     "params": [
       "v",
       "def"
@@ -10054,8 +10054,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asAnyToInt64Ptr",
-    "line": 11950,
-    "end": 11960,
+    "line": 11958,
+    "end": 11968,
     "params": [
       "v"
     ]
@@ -10063,8 +10063,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "requirePost",
-    "line": 11966,
-    "end": 11972,
+    "line": 11974,
+    "end": 11980,
     "params": [
       "w",
       "r"
@@ -10073,8 +10073,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "idFromBody",
-    "line": 11974,
-    "end": 11976,
+    "line": 11982,
+    "end": 11984,
     "params": [
       "r",
       "w"
@@ -10083,8 +10083,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asInt64FromBodyKey",
-    "line": 11978,
-    "end": 11994,
+    "line": 11986,
+    "end": 12002,
     "params": [
       "r",
       "w",
@@ -10094,8 +10094,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "checkBatchIDsCap",
-    "line": 12011,
-    "end": 12017,
+    "line": 12019,
+    "end": 12025,
     "params": [
       "w",
       "n"
@@ -10104,8 +10104,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "parseIDsFromBody",
-    "line": 12021,
-    "end": 12041,
+    "line": 12029,
+    "end": 12049,
     "params": [
       "r",
       "w"
@@ -10114,8 +10114,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "idsFromBody",
-    "line": 12043,
-    "end": 12066,
+    "line": 12051,
+    "end": 12074,
     "params": [
       "r",
       "w"
@@ -10124,8 +10124,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "idsFromBodyWithInvalid",
-    "line": 12081,
-    "end": 12104,
+    "line": 12089,
+    "end": 12112,
     "params": [
       "r",
       "w"
@@ -10134,8 +10134,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "dedupeValidBatchIDs",
-    "line": 12111,
-    "end": 12124,
+    "line": 12119,
+    "end": 12132,
     "params": [
       "ids"
     ]
@@ -10143,8 +10143,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nullableText",
-    "line": 12126,
-    "end": 12131,
+    "line": 12134,
+    "end": 12139,
     "params": [
       "s"
     ]
@@ -10152,8 +10152,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nullableUnixMilli",
-    "line": 12133,
-    "end": 12138,
+    "line": 12141,
+    "end": 12146,
     "params": [
       "v"
     ]
@@ -10161,8 +10161,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "normalizeNodeRenewalCycle",
-    "line": 12140,
-    "end": 12147,
+    "line": 12148,
+    "end": 12155,
     "params": [
       "v"
     ]
@@ -10170,8 +10170,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "defaultNodeForwardMode",
-    "line": 12149,
-    "end": 12156,
+    "line": 12157,
+    "end": 12164,
     "params": [
       "mode"
     ]
@@ -10179,8 +10179,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nullableInt",
-    "line": 12158,
-    "end": 12163,
+    "line": 12166,
+    "end": 12171,
     "params": [
       "v"
     ]
@@ -10188,8 +10188,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "defaultString",
-    "line": 12165,
-    "end": 12170,
+    "line": 12173,
+    "end": 12178,
     "params": [
       "v",
       "def"
@@ -10198,8 +10198,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "randomToken",
-    "line": 12178,
-    "end": 12184,
+    "line": 12186,
+    "end": 12192,
     "params": [
       "n"
     ]
@@ -10207,8 +10207,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "nonPositiveRawIDs",
-    "line": 12190,
-    "end": 12198,
+    "line": 12198,
+    "end": 12206,
     "params": [
       "v"
     ]
@@ -10216,8 +10216,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "asInt64Slice",
-    "line": 12200,
-    "end": 12212,
+    "line": 12208,
+    "end": 12220,
     "params": [
       "v"
     ]
@@ -10225,8 +10225,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateLocalNodePort",
-    "line": 12214,
-    "end": 12250,
+    "line": 12222,
+    "end": 12258,
     "params": [
       "node",
       "port"
@@ -10235,8 +10235,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateForwardEntryNodes",
-    "line": 12256,
-    "end": 12258,
+    "line": 12264,
+    "end": 12266,
     "params": [
       "entryNodes",
       "port",
@@ -10246,8 +10246,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateForwardEntryNodesWithPortFunc",
-    "line": 12266,
-    "end": 12281,
+    "line": 12274,
+    "end": 12289,
     "params": [
       "entryNodes",
       "portForNode",
@@ -10257,8 +10257,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "validateForwardPortAvailability",
-    "line": 12283,
-    "end": 12302,
+    "line": 12291,
+    "end": 12310,
     "params": [
       "node",
       "port",
@@ -10268,8 +10268,8 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "name": "parsePortRangeMinMax",
-    "line": 12304,
-    "end": 12358,
+    "line": 12312,
+    "end": 12366,
     "params": [
       "input"
     ]
@@ -18146,7 +18146,7 @@
     "file": "go-backend/internal/http/handler/tunnel_tls.go",
     "name": "tunnelTLSReadyMapErr",
     "line": 438,
-    "end": 443,
+    "end": 444,
     "params": [
       "nodeIDs"
     ]
@@ -18154,8 +18154,8 @@
   {
     "file": "go-backend/internal/http/handler/tunnel_tls.go",
     "name": "tunnelTLSReadyMap",
-    "line": 449,
-    "end": 456,
+    "line": 450,
+    "end": 457,
     "params": [
       "nodeIDs"
     ]
@@ -18163,8 +18163,8 @@
   {
     "file": "go-backend/internal/http/handler/tunnel_tls.go",
     "name": "bestExitReorderWouldDowngrade",
-    "line": 471,
-    "end": 507,
+    "line": 472,
+    "end": 508,
     "params": [
       "ownerNodeID",
       "targets",
