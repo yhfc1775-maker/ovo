@@ -73,8 +73,13 @@ esac
 
     def test_manual_install_and_current_feature_guidance(self):
         manual = (ROOT / 'doc/public/manual/index.html').read_text()
+        # Manual install URLs must track the current release version (the
+        # canonical source is the skill package version, which the
+        # create-release gate asserts equals the tag); a hardcoded version
+        # here goes stale on every bump and reds CI for a doc-only change.
+        version = json.loads((ROOT / 'skills/ovo-api/package.json').read_text())['version']
         for script in ['install.sh', 'panel_install.sh']:
-            self.assertIn('/ovo/releases/download/2.1.34/' + script, manual)
+            self.assertIn('/ovo/releases/download/' + version + '/' + script, manual)
             self.assertIn('sha256sum -c ' + script + '.sha256', manual)
         self.assertNotIn('没有</strong>通行证登录入口', manual)
         self.assertIn('OVO_WEBAUTHN_ORIGIN', manual)
