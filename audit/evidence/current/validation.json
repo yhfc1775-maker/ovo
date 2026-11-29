@@ -1,5 +1,5 @@
 {
-  "status": "completed-followup-with-prior-scope-evidence-and-declared-boundaries",
+  "status": "followup-in-progress",
   "code_commit": "b41cbe51cdb21d168931a2e0d1402d2b8b2fc3a8",
   "completed_utc": "2026-11-29T01:52:23.415782+00:00",
   "task_ledger": "audit/TASKS-20261129.md",
@@ -270,5 +270,6 @@
     "freshly_reviewed_in_followup": 12,
     "prior_source_reviews_retained": 19,
     "inherited_dispositions_remaining": 318
-  }
+  },
+  "pending": "Phase 3 baseline integration and final regression pending"
 }
