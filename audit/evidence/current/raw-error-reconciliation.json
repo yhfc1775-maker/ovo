@@ -1,0 +1,29 @@
+{
+  "status": "reconciled",
+  "candidate_count": 349,
+  "reviewed_count": 349,
+  "candidate_minus_reviewed": [],
+  "reviewed_minus_candidate": [],
+  "duplicates": 0,
+  "class_counts": {
+    "fixed-domain": 87,
+    "repo-guarded": 57,
+    "request-validation": 90,
+    "typed-domain": 23,
+    "sanitized-receipt": 9,
+    "operator-diagnostic-reviewed": 35,
+    "repaired-mixed-chain": 26,
+    "template-render-validation": 5,
+    "internal-encoding": 3,
+    "fixed-operation": 3,
+    "fixed-validation-or-guidance": 1,
+    "unreachable-currently": 2,
+    "fixed-http-status": 8
+  },
+  "review_level_counts": {
+    "inherited-disposition": 330,
+    "current-return-chain-review": 5,
+    "current-source-review": 14
+  },
+  "limits": "AST census covers nonliteral response.Err/ErrDefault, response.R.Msg and http.Error calls. A matched/inherited disposition is not a new proof that all transitive runtime error sources are sanitized."
+}

@@ -1,0 +1,191 @@
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/APKINDEX.tar.gz
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/community/x86_64/APKINDEX.tar.gz
+(1/5) Installing bridge (1.5-r5)
+(2/5) Installing ifupdown-ng (0.12.1-r7)
+(3/5) Installing openrc-user (0.62.6-r0)
+(4/5) Installing libcap2 (2.78-r0)
+(5/5) Installing openrc (0.62.6-r0)
+Executing openrc-0.62.6-r0.post-install
+Executing busybox-1.37.0-r20.trigger
+OK: 9 MiB in 21 packages
+Service 'hwdrivers' needs non existent service 'dev'
+Service 'machine-id' needs non existent service 'dev'
+ * Caching service dependencies ... [ ok ]
+mkdir: can't create directory '/sys/fs/cgroup/openrc.networking': Read-only file system
+ * Starting networking ...
+ *   lo ... [ ok ]
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/APKINDEX.tar.gz
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/community/x86_64/APKINDEX.tar.gz
+(1/4) Installing ncurses-terminfo-base (6.5_p20250503-r0)
+(2/4) Installing libncursesw (6.5_p20250503-r0)
+(3/4) Installing readline (8.2.13-r1)
+(4/4) Installing bash (5.2.37-r0)
+Executing bash-5.2.37-r0.post-install
+Executing busybox-1.37.0-r20.trigger
+OK: 11 MiB in 25 packages
+🚀 开始安装 ovo_agent...
+ℹ️ 本机内存实读 7941MiB（>512MiB），无需装机自动建 swap（当前 SwapTotal 4095MiB；自检: swapon --show）
+📦 Alpine 缺少运行依赖，正在安装: curl
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/APKINDEX.tar.gz
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.22/community/x86_64/APKINDEX.tar.gz
+(1/9) Installing brotli-libs (1.1.1-r0)
+(2/9) Installing c-ares (1.34.9-r0)
+(3/9) Installing libunistring (1.3-r0)
+(4/9) Installing libidn2 (2.3.7-r0)
+(5/9) Installing nghttp2-libs (1.69.0-r0)
+(6/9) Installing libpsl (0.21.5-r3)
+(7/9) Installing zstd-libs (1.6.0-r1)
+(8/9) Installing libcurl (8.14.1-r4)
+(9/9) Installing curl (8.14.1-r4)
+Executing busybox-1.37.0-r20.trigger
+OK: 16 MiB in 34 packages
+⬇️ 下载 ovo_agent 中...
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100   128  100   128    0     0   156k      0 --:--:-- --:--:-- --:--:--  125k
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+⚠️ 跨线路锚复核已降级：路线表只有一条运维指定路线、无异路可复核，按单锚继续（R7-002 第二锚）
+✅ 下载完成（路线: 直连）
+✅ 下载完成
+🔎 ovo_agent 版本：Alpine installer test agent
+📄 创建新配置: config.json
+📄 创建新配置: gost.json
+ * service ovo_agent added to runlevel default
+Service 'hwdrivers' needs non existent service 'dev'
+Service 'machine-id' needs non existent service 'dev'
+ * Caching service dependencies ... [ ok ]
+mkdir: can't create directory '/sys/fs/cgroup/openrc.ovo_agent': Read-only file system
+ * Starting ovo_agent ... [ ok ]
+🔄 检查服务状态...
+✅ 安装完成，ovo_agent服务已启动并设置为开机启动。
+📁 配置目录: /tmp/tmp.KmDeDG/ovo_agent
+🔧 服务状态:  * status: started
+📍 节点连接地址: http://127.0.0.1:9
+✔️ 请回面板「节点管理」页确认该节点显示为在线——安装完成只表示服务已启动，不代表已连上面板。
+   若面板未显示在线，请在节点机执行 journalctl -u ovo_agent -n 100 查看 WebSocket 连接日志（OpenRC 请看 rc-service ovo_agent status 与服务日志），并核对连接地址的 scheme 与面板对外方式是否一致（HTTPS 面板须为 wss/https）。
+
+🗑️ 操作已完成，正在清理脚本文件...
+✅ 脚本文件已删除
+ * status: started
+ * Stopping ovo_agent ... [ ok ]
+mkdir: can't create directory '/sys/fs/cgroup/openrc.ovo_agent': Read-only file system
+ * Starting ovo_agent ... [ ok ]
+ * status: started
+===============================================
+              管理脚本
+===============================================
+请选择操作：
+1. 安装
+2. 更新
+3. 卸载
+4. 退出
+===============================================
+🔄 开始更新 ovo_agent...
+ℹ️ 本机内存实读 7941MiB（>512MiB），无需装机自动建 swap（当前 SwapTotal 4095MiB；自检: swapon --show）
+⚠️ OVO_AGENT_TAKEOVER=1：按显式确认对 /tmp/tmp.KmDeDG/ovo_agent 执行更新（当前连接地址：http://127.0.0.1:9）
+📥 使用下载地址: file:///tmp/tmp.KmDeDG/agent
+⬇️ 下载最新版本...
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100   128  100   128    0     0   196k      0 --:--:-- --:--:-- --:--:--  125k
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+⚠️ 跨线路锚复核已降级：路线表只有一条运维指定路线、无异路可复核，按单锚继续（R7-002 第二锚）
+✅ 下载完成（路线: 直连）
+🛑 停止 ovo_agent 服务...
+ * Stopping ovo_agent ... [ ok ]
+💾 备份当前版本...
+🔎 新版本：Alpine installer test agent
+🔄 重启服务...
+mkdir: can't create directory '/sys/fs/cgroup/openrc.ovo_agent': Read-only file system
+ * Starting ovo_agent ... [ ok ]
+✅ 更新完成，服务已重新启动。
+✔️ 请回面板「节点管理」页确认该节点显示为在线——更新完成只表示服务已重新启动，不代表已连上面板。
+   若面板未显示在线，请在节点机执行 journalctl -u ovo_agent -n 100 查看 WebSocket 连接日志（OpenRC 请看 rc-service ovo_agent status 与服务日志），并核对连接地址的 scheme 与面板对外方式是否一致（HTTPS 面板须为 wss/https）。
+
+🗑️ 操作已完成，正在清理脚本文件...
+✅ 脚本文件已删除
+ * status: started
+===============================================
+              管理脚本
+===============================================
+请选择操作：
+1. 安装
+2. 更新
+3. 卸载
+4. 退出
+===============================================
+🗑️ 开始卸载 ovo_agent...
+⚠️ OVO_AGENT_TAKEOVER=1：按显式确认对 /tmp/tmp.KmDeDG/ovo_agent 执行卸载（当前连接地址：http://127.0.0.1:9）
+🛑 停止并禁用服务...
+ * Stopping ovo_agent ... [ ok ]
+ * service ovo_agent deleted from runlevel default
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+🧹 删除服务文件
+🧹 删除日志文件: /var/log/ovo_agent.log
+🧹 删除日志文件: /var/log/ovo_agent.err.log
+🧹 删除安装目录: /tmp/tmp.KmDeDG/ovo_agent
+✅ 卸载完成
+
+🗑️ 操作已完成，正在清理脚本文件...
+✅ 脚本文件已删除
+🚀 开始安装 ovo_agent...
+ℹ️ 本机内存实读 7941MiB（>512MiB），无需装机自动建 swap（当前 SwapTotal 4095MiB；自检: swapon --show）
+⬇️ 下载 ovo_agent 中...
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100   128  100   128    0     0   242k      0 --:--:-- --:--:-- --:--:--  125k
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+⚠️ 跨线路锚复核已降级：路线表只有一条运维指定路线、无异路可复核，按单锚继续（R7-002 第二锚）
+✅ 下载完成（路线: 直连）
+✅ 下载完成
+🔎 ovo_agent 版本：Alpine installer test agent
+📄 创建新配置: config.json
+📄 创建新配置: gost.json
+ * service ovo_agent added to runlevel default
+Service 'hwdrivers' needs non existent service 'dev'
+Service 'machine-id' needs non existent service 'dev'
+ * Caching service dependencies ... [ ok ]
+mkdir: can't create directory '/sys/fs/cgroup/openrc.ovo_agent': Read-only file system
+ * Starting ovo_agent ... [ ok ]
+🔄 检查服务状态...
+✅ 安装完成，ovo_agent服务已启动并设置为开机启动。
+📁 配置目录: /tmp/tmp.KmDeDG/ovo_agent
+🔧 服务状态:  * status: started
+📍 节点连接地址: http://127.0.0.1:9
+✔️ 请回面板「节点管理」页确认该节点显示为在线——安装完成只表示服务已启动，不代表已连上面板。
+   若面板未显示在线，请在节点机执行 journalctl -u ovo_agent -n 100 查看 WebSocket 连接日志（OpenRC 请看 rc-service ovo_agent status 与服务日志），并核对连接地址的 scheme 与面板对外方式是否一致（HTTPS 面板须为 wss/https）。
+
+🗑️ 操作已完成，正在清理脚本文件...
+✅ 脚本文件已删除
+ * status: started
+===============================================
+              管理脚本
+===============================================
+请选择操作：
+1. 安装
+2. 更新
+3. 卸载
+4. 退出
+===============================================
+🗑️ 开始卸载 ovo_agent...
+⚠️ OVO_AGENT_TAKEOVER=1：按显式确认对 /tmp/tmp.KmDeDG/ovo_agent 执行卸载（当前连接地址：http://127.0.0.1:9）
+🛑 停止并禁用服务...
+ * Stopping ovo_agent ... [ ok ]
+ * service ovo_agent deleted from runlevel default
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+ℹ️ 未找到 nft 命令，跳过 nft 表清理（如曾建表，表会残留至宿主机重启，或装回 nftables 后人工删除）: ovo_kernel flmx_kernel flvx_kernel ovo_hop_probe flmx_hop_probe
+🧹 删除服务文件
+🧹 删除日志文件: /var/log/ovo_agent.log
+🧹 删除日志文件: /var/log/ovo_agent.err.log
+🧹 删除安装目录: /tmp/tmp.KmDeDG/ovo_agent
+✅ 卸载完成
+
+🗑️ 操作已完成，正在清理脚本文件...
+✅ 脚本文件已删除
+Alpine installer lifecycle tests passed

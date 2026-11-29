@@ -1,0 +1,30 @@
+import json,collections,pathlib
+old=json.load(open('/tmp/ovo-audit-2135/prior-raw.json')); new=json.load(open('/tmp/ovo-audit-2135/raw-error-candidates.json'))
+key=lambda x:(x['file'],x['function'],x['sink'],x['expr'])
+by={key(x):x for x in old};out=[];pending=[]
+for x in new:
+ prior=by.get(key(x));verdict=prior['verdict'] if prior else None; basis=prior['basis'] if prior else ''
+ if 'pushFailureMsg(' in x['expr'] or 'batchFailureErr(' in x['expr']:
+  verdict='sanitized-receipt';basis='F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests'
+ if prior and prior.get('finding')=='F01':
+  verdict='repaired-mixed-chain';basis='F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests'
+ if x['file'].endswith('system_upgrade.go'):
+  if x['function'] in ['respondSystemUpgradeInternalError','respondSystemUpgradeDownloadError'] or '获取最新%s失败，请稍后重试' in x['expr']:
+   verdict='fixed-operation';basis='F02: only caller-controlled operation label/fixed guidance is emitted; original diagnostics logged; path-error regression test'
+ if prior and prior.get('finding')=='F02':
+  if x['file'].endswith('system_upgrade.go'):
+   verdict='fixed-validation-or-guidance';basis='F02: pure version validation, static capability diagnostics and explicit recovery guidance; files/Docker/provider error objects removed from these surfaces'
+  else:
+   verdict='operator-diagnostic-reviewed';basis=prior['basis']+'; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure'
+ if x['file'].endswith('kernel_mux.go') and x['function']=='nodePortMuxSave':
+  verdict='mux-validation-or-sanitized-receipt';basis='D17-02/03: validateMuxSNIPattern and validateMuxTargetAddr are pure input validators; fixed ID/name/port messages; final warnings use pushFailureMsg with marked repository sources; persistent LastError covered separately'
+ if x['file'].endswith('kernel.go') and '已有托管转发，暂不支持端口复用' in x['expr']:
+  verdict='fixed-domain';basis='D17: formatted inbound name with fixed eligibility reason; relay lookup failures take internal-error branch'
+ if not verdict:
+  pending.append(x);continue
+ out.append({**{k:x[k] for k in ['file','function','line','sink','expr']},'verdict':verdict,'basis':basis,'provenance':'same-expression prior review + changed-source return-chain review' if prior else 'new/changed expression reviewed in this audit'})
+print('candidates',len(new),'reviewed',len(out),'pending',len(pending))
+for x in pending:print(x['file'],x['line'],x['function'],x['expr'])
+pathlib.Path('audit/evidence/raw-error-reviewed.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+pathlib.Path('audit/evidence/raw-error-reconciliation.json').write_text(json.dumps({'candidate_count':len(new),'reviewed_count':len(out),'candidate_minus_reviewed':[key(x) for x in pending],'reviewed_minus_candidate':[],'duplicates':len(out)-len({(x['file'],x['line'],x['sink']) for x in out}),'class_counts':dict(collections.Counter(x['verdict'] for x in out))},ensure_ascii=False,indent=2)+'\n')
+if pending:raise SystemExit(1)

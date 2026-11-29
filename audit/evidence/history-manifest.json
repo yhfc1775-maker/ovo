@@ -1,0 +1,506 @@
+{
+  "status": "archived-not-recertified",
+  "scope": "Existing 2026-11-28 inventory and root evidence retained from the worktree. Empty files have no execution result. Nonempty output does not establish that it applies to the current source.",
+  "current_entry": "audit/CLOSURE-20261129.md",
+  "entry_count": 70,
+  "counts": {
+    "empty-capture-no-result": 23,
+    "historical-output-not-rerun": 33,
+    "historical-probe-or-tool-source": 3,
+    "historical-structured-workpaper": 8,
+    "historical-defect-reproduction": 2,
+    "historical-inventory-with-current-provenance-note": 1
+  },
+  "files": [
+    {
+      "path": "audit/evidence/affected-vet-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/agent-tests.txt",
+      "bytes": 88,
+      "sha256": "8b8ed330020753b99a78278fc6f94a80d889abbccfa6979340ac9c5595ac0189",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/agent-x-final-merged.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/agent-x-tests-final.txt",
+      "bytes": 11512,
+      "sha256": "2d761c7739fd326943116692d2368a5d9ea6165ab1afa1c8045bc845cf72a1cf",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/agent-x-tests.txt",
+      "bytes": 11534,
+      "sha256": "648d03b1c21c1aceadab0c12c7970496963f5c3847ee56b849b68f379ed8e10e",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/agent-x-vet.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/alpine-lifecycle.txt",
+      "bytes": 10689,
+      "sha256": "5354d0f3f8acf2adad1b05d2e9267e8502e61214503ad89f61b83b650864b2ac",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-build.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-final-merged.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-handler-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-handlers.txt",
+      "bytes": 1657,
+      "sha256": "4066a2f27772de234d6a98fa189bc9dcd5fff2579ae4f3fadd34a91c1b491d83",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-repo-final.txt",
+      "bytes": 45,
+      "sha256": "48d1f63991589b85a58c016676c294071ad0a2f07e6940e36af5940d24bc90d6",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-tests.txt",
+      "bytes": 924,
+      "sha256": "92bcee815e195405ce310bd03a9b4c54f646d3557c4aa1bf0a7f636ebac06d77",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-vet-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/backend-vet.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/census.go.txt",
+      "bytes": 4317,
+      "sha256": "0ea0535d744b602352cf5185e5f0d7f4f4e3cd79a48e049232017e07c4b27e17",
+      "kind": "historical-probe-or-tool-source",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-doc-anchors-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-doc-anchors.txt",
+      "bytes": 47,
+      "sha256": "aeb4a12c770e289833b982b20b05b62225409b2100674165b9ad93316be70597",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-doc-consistency-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-doc-consistency.txt",
+      "bytes": 53553,
+      "sha256": "7b8dfc7b36c1f3e01f49e4d9713bb24a284cf0c34dce7a8f3fa5e8c90d2a45e5",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-timeout-budgets-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/check-timeout-budgets.txt",
+      "bytes": 85,
+      "sha256": "6c85b8b3b593c9529dca25ec423f604f63f90f6eeec644491b84805dcde9a2e4",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/compatibility-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/compatibility-suite.txt",
+      "bytes": 1897,
+      "sha256": "335fd5b79ac0d2b9990db745ce84fb8e202be6c7ee6819ca15cf34bdf3b6092d",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/demo-build.txt",
+      "bytes": 7382,
+      "sha256": "3392a641467480c2ea7ea73f578e3713af605848aa0f2c88ce65231c2cbed89b",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/demo-check.txt",
+      "bytes": 33,
+      "sha256": "fb370eeb5c57ff47efb5a594a78f5625a64f179731bdc277c300943b43c5511a",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/docs-build-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/docs-build.txt",
+      "bytes": 547,
+      "sha256": "def29c0ad037836fcf43f7de9de2b45f338e4d67ff35aee5bfa6502360829a0b",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/e2e-api.txt",
+      "bytes": 4294,
+      "sha256": "ebf12ba552f3eadbca821224e40df4112223c6c4d2b39e84c504b8476a54c3f4",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/e2e-browser.txt",
+      "bytes": 4492,
+      "sha256": "d5733434109b581397441a776951800a6c7e5f5431b1276367391e23578af98f",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/error-regression-final.txt",
+      "bytes": 45,
+      "sha256": "834e7d35bd0d7167136702fbc8b10042fa7ba8bd8aa112b2543d5682f014365f",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/error-regression.txt",
+      "bytes": 45,
+      "sha256": "ac880f2a39a96db5ae51578de6ec99e7dd23ef2b7d8a081e9d36755316c746ad",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/family-regressions.txt",
+      "bytes": 88,
+      "sha256": "845bf128f90369d3c77338d863e58b38c7d28d6f350e98af46818d7be0821f86",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/frontend-build.txt",
+      "bytes": 5858,
+      "sha256": "f68b70b747194341ace41b58d65bb6f4f9f7398c5c427b4a16996d08882ce968",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/frontend-eslint-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/frontend-eslint.txt",
+      "bytes": 672955,
+      "sha256": "7ce33184e6e15a76530f9734ed17b553333bb1adc9e170ab071a0bee77e18015",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/frontend-pages-layouts.txt",
+      "bytes": 258,
+      "sha256": "62ede27bb901b47618cea739244aeeb8cc208283e5a97984c4c3c80c337ba687",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/function-index.json",
+      "bytes": 935277,
+      "sha256": "1d0f797a4354ad83547e2491ece650381941ec00489ed2cbd7d4c9a45f52b9a6",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/install-suite-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/install-suite.txt",
+      "bytes": 9656,
+      "sha256": "3902aa95c8f821244653b87aab782b331af8c0377fadbaff2cefa60ddbcfb31f",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/kernel-files.txt",
+      "bytes": 1852,
+      "sha256": "6d97bb211e8056ff5a6954579712d91e4f57d522b6626d2b779dae35f1be9c68",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/lifecycle-functions.txt",
+      "bytes": 13523,
+      "sha256": "e41454cf37b0368ee126d74435fc529987c726ac9e6e5793a8e1fc3cb50a8f36",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/loop-repository-review.json",
+      "bytes": 37310,
+      "sha256": "4da635e4a6d2bcf06efda31855ed8d8a14ed19e4263c2aa4ed746a9f62fdba22",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/mux-regression-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/mux-regression.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/postgres-contracts.txt",
+      "bytes": 68566,
+      "sha256": "61d1987ede25faebde2893397f2a8abf17329004219eff55b430c8e0969035d6",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/postgres-extended-final.txt",
+      "bytes": 8486,
+      "sha256": "9c628ed4b25d671591397a1f8a671427a75380e83701260fdff80ca71a0001a7",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/postgres-final-merged.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/pr16-diff-check.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/pr17-diff-check.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/pr17-probes.go.txt",
+      "bytes": 2673,
+      "sha256": "ab0b6e2b4079527ee4d654fca24ba62d97c7e1a7dfe3b40c1d4e66a536457291",
+      "kind": "historical-probe-or-tool-source",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/pr17-probes.txt",
+      "bytes": 9740,
+      "sha256": "bdb6c1abe83b2851b771e9d7b95c06433b35c7324585947c06075f7468e3b375",
+      "kind": "historical-defect-reproduction",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/raw-error-candidates.json",
+      "bytes": 217241,
+      "sha256": "b33d58246372bf8f668d5b5cd09ae69b1d8665910d7a09107b3f8f7ecc98139d",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/raw-error-reconciliation.json",
+      "bytes": 3484,
+      "sha256": "ded30b7712d980fe6c1bfb9e649140fe43d859fc1013dfb945f88ca1ee881cf1",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/raw-error-reviewed.json",
+      "bytes": 163544,
+      "sha256": "1092e428908fcf3ee928fa1ece7201c07c49006565c795748059f9169c7a32ac",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/raw-review.py.txt",
+      "bytes": 3406,
+      "sha256": "c9ac235e7d4d24cc52be8b1c11178a4aac3a16781aab52d04182ccad4d75c9ad",
+      "kind": "historical-probe-or-tool-source",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/registration-sites.json",
+      "bytes": 37828,
+      "sha256": "864c62b73da22180b74f91a0966c03e3a26d95b539110334b7a2437a08f1fa0e",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/repo-audit-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/route-census-after.txt",
+      "bytes": 2906,
+      "sha256": "83979f3be2140eaa46afbd736440d8d62df7f3b54d74c87b663a937a0553d628",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/route-final-merged.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/saturation-before-probe.txt",
+      "bytes": 3346,
+      "sha256": "a69ff70d816b0c90d1e4e125bf8b623cc9f5e16857c963c6b655a5b51e032201",
+      "kind": "historical-defect-reproduction",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/saturation-extended.txt",
+      "bytes": 43,
+      "sha256": "3377eeae16b4cddf40c50f736448e76437b65acec3c8d6bbeb07eff66efe1672",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/source-counts.json",
+      "bytes": 137,
+      "sha256": "f98fb5ba1fc86fe53111f8776790bf624fa1c4f8708625ea9ba3da402336a396",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/timeout-selftest.txt",
+      "bytes": 1686,
+      "sha256": "d4e45ed6ee2608737a3db20e9502a93affc698f8359a29d480675b23f6f64e45",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/tree-coverage.json",
+      "bytes": 596827,
+      "sha256": "50cfff38a02238eb4b488f64d666292b69c9e5baedc5e0466f6432d9410e99f1",
+      "kind": "historical-structured-workpaper",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/udp-timeout-rerun.txt",
+      "bytes": 48,
+      "sha256": "07b20729fe4245978a1eba78c2df2dfd6f98f556c7f89b17ad41d48185aa0ab4",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/workflow-doc-tests-final.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "kind": "empty-capture-no-result",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/workflow-doc-tests.txt",
+      "bytes": 544,
+      "sha256": "ad725e707f7d1685cdfd39991d2a993f4e5554fd47340086f55058961a2b22e0",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/evidence/workflow-pins-selftest.txt",
+      "bytes": 919,
+      "sha256": "a63471d79141311f5a970aef2b72c2db6b12aa08e66f12eab749015fa676d1e7",
+      "kind": "historical-output-not-rerun",
+      "current_validation": false
+    },
+    {
+      "path": "audit/INVENTORY-2.1.35.md",
+      "bytes": 61706,
+      "sha256": "b877d8ba349de7abec76ba34e8a500dd63943856c1aa6ce2f8848f6d16dd965f",
+      "kind": "historical-inventory-with-current-provenance-note",
+      "current_validation": false
+    }
+  ]
+}

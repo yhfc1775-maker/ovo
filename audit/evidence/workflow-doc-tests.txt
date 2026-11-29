@@ -1,0 +1,8 @@
+test_create_and_rebuild_use_identical_current_notes (__main__.ReleaseWorkflowTest.test_create_and_rebuild_use_identical_current_notes) ... ok
+test_manual_install_and_current_feature_guidance (__main__.ReleaseWorkflowTest.test_manual_install_and_current_feature_guidance) ... ok
+test_pages_deploys_the_tested_artifact_with_required_permissions (__main__.ReleaseWorkflowTest.test_pages_deploys_the_tested_artifact_with_required_permissions) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.235s
+
+OK

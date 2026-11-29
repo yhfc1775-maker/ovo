@@ -1,0 +1,149 @@
+{
+  "source_commit": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
+  "scope": "Previous full-suite run, before the current error-source markers. Not a full-suite run of the current patch.",
+  "provenance": "Full log hash matches mux-closure-validation.json; source hashes checked against git show of source_commit.",
+  "full_log_sha256": "cc9fd0a8a72ab3382292e5dadc32d583eff75b6b4020a2fcc79fb181ab61b047",
+  "package_results": [
+    {
+      "Package": "go-backend/cmd/paneld",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/clientip",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/config",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/auth",
+      "Action": "pass",
+      "Elapsed": 0.002
+    },
+    {
+      "Package": "go-backend/internal/app",
+      "Action": "pass",
+      "Elapsed": 0.003
+    },
+    {
+      "Package": "go-backend/internal/envcompat",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/health",
+      "Action": "pass",
+      "Elapsed": 0.001
+    },
+    {
+      "Package": "go-backend/internal/http",
+      "Action": "pass",
+      "Elapsed": 0.002
+    },
+    {
+      "Package": "go-backend/internal/http/response",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/logredact",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/kernel",
+      "Action": "pass",
+      "Elapsed": 0.027
+    },
+    {
+      "Package": "go-backend/internal/monitoring",
+      "Action": "pass",
+      "Elapsed": 0.011
+    },
+    {
+      "Package": "go-backend/internal/metrics",
+      "Action": "pass",
+      "Elapsed": 0.02
+    },
+    {
+      "Package": "go-backend/internal/netguard",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/security",
+      "Action": "pass",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/store/model",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "go-backend/internal/runtime/nftables",
+      "Action": "pass",
+      "Elapsed": 0.003
+    },
+    {
+      "Package": "go-backend/internal/http/handler",
+      "Action": "pass",
+      "Elapsed": 0.313
+    },
+    {
+      "Package": "go-backend/internal/ws",
+      "Action": "pass",
+      "Elapsed": 0.007
+    },
+    {
+      "Package": "go-backend/tests/contract",
+      "Action": "pass",
+      "Elapsed": 0.054
+    },
+    {
+      "Package": "go-backend/internal/store/repo",
+      "Action": "pass",
+      "Elapsed": 0.099
+    },
+    {
+      "Package": "go-backend/internal/http/middleware",
+      "Action": "pass",
+      "Elapsed": 6.003
+    }
+  ],
+  "test_event_counts": {
+    "pass": 5462,
+    "skip": 6
+  },
+  "skipped_tests": [
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "test": "TestRenderTablePassesNftCheck/with-bind-ipv4"
+    },
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "test": "TestRenderTablePassesNftCheck/with-bind-ipv6"
+    },
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "test": "TestRenderTablePassesNftCheck/without-bind"
+    },
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "test": "TestRenderTableMixedFamilyRejectedByNftCheck"
+    },
+    {
+      "package": "go-backend/internal/http/handler",
+      "test": "TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir"
+    },
+    {
+      "package": "go-backend/tests/contract",
+      "test": "TestPostgresUsernameFoldLockFoldFromSQL"
+    }
+  ],
+  "unicode_casefold_supplement": "See mux-closure-validation.json; ICU PostgreSQL run completed the named contract that the initial locale skipped."
+}

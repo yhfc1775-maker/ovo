@@ -1,0 +1,3 @@
+----
+timeout-budgets: 185 格登记，普查 168 个 index.ts 调用点
+RESULT: PASS

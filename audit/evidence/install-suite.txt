@@ -1,0 +1,119 @@
+ok: self-update rejects tampered script
+ok: self-update accepts verified script
+ok: self-update rejects downgrade script
+ok: self-update rejects unpinned script
+ok: self-update rejects pin-mismatched script
+ok: self-update overwrite failure keeps current script intact
+🌐 已保留现有部署的网络子网（172.80.0.0/16），模板子网仅对全新安装生效
+🌐 已保留现有部署的网络子网（172.80.0.0/16），模板子网仅对全新安装生效
+⚠️ OVO_TRUSTED_PROXY_HOPS 补行未通过结构校验（backend 服务缺少可识别的 environment 段），已保留原 compose 不变（/tmp/tmp.g5bUYGXITo/candidate.yml）；默认拓扑下后端可信代理跳数可能不正确，请人工检查该文件的 backend environment 段
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/ovo-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/ovo-panel-postgres:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/ovo-vite-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-postgres:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-flux-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-vite-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-postgres:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-flux-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-vite-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/ovo-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/ovo-panel-postgres:1.9.9
+⚠️ 旧版本镜像删除失败（可能仍被残留容器占用），已跳过：ghcr.io/yhfc1775-maker/ovo-vite-frontend:1.9.9（升级不受影响，可稍后手动 docker rmi 清理）
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-postgres:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-panel-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-flux-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/yhfc1775-maker/flmx-vite-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-postgres:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-panel-frontend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-flux-panel-backend:1.9.9
+🧹 已删除旧版本镜像：ghcr.io/iiiiiiiii7125-art/flmx-vite-frontend:1.9.9
+⚠️ 升级前版本 tag「latest」不可定点解析，跳过旧镜像清理（升级不受影响）
+⚠️ 升级前版本 tag「1.9.9";evil」不可定点解析，跳过旧镜像清理（升级不受影响）
+🌐 GitHub 直连较慢（2.500s 超过 0.8s 门限），按测速排名选路（首选: https://ghps.cc）
+🌐 GitHub 直连较慢（2.500s 超过 0.8s 门限），按测速排名选路（首选: https://ghps.cc）
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghfast.top）
+⚠️ 跨线路锚复核已降级：路线表只有一条运维指定路线、无异路可复核，按单锚继续（R7-002 第二锚）
+✅ 校验通过: /tmp/tmp.0qIut1ZQPA
+🌐 GitHub 下载路线: 直连
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghps.cc）
+🌐 GitHub 下载路线: 直连
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+✅ 跨线路锚复核通过（第二线路: https://gcode.hostcentral.cc）
+✅ 下载完成（路线: https://ghfast.top）
+🌐 GitHub 下载路线: 面板源（经本机面板镜像，延迟 0.050s、短测速 ≥256KB/s）
+🌐 GitHub 下载路线: 直连
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghps.cc）
+🌐 GitHub 下载路线: 直连
+🌐 GitHub 直连吞吐未达 256KB/s 独占门（延迟 0.100s），按测速排名选路（首选: https://ghps.cc）
+🌐 面板源延迟或吞吐未过独占门（延迟 0.050s），已按实测延迟并入测速排名（首选: https://panel.example.com:8443/api/v1/open_api/gh）
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+✅ 跨线路锚复核通过（第二线路: https://panel.example.com:8443/api/v1/open_api/gh）
+✅ 下载完成（路线: https://ghfast.top）
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghps.cc）
+✅ 跨线路锚复核通过（第二线路: https://ghfast.top）
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+✅ 跨线路锚复核通过（第二线路: https://b.example）
+✅ 下载完成（路线: https://a.example）
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+🔐 下载 SHA256 校验文件...
+❌ SHA256 校验失败，文件可能被篡改或下载损坏，拒绝安装。
+   期望: 4ede54d9cdc0c04995aaae038a4708a907f4d98ff6759c4771c8b1fbb41225b8
+   实际: c221dfc0550286a9fc4a30d9e0b5df6e1ba2f078ff0c4c1ac33f97c93dfe1141
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+🔐 下载 SHA256 校验文件...
+❌ 无法获取 .sha256 校验文件，拒绝安装未校验的二进制。
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+✅ 下载完成（路线: 直连）
+🔐 下载 SHA256 校验文件...
+✅ SHA256 校验通过
+✅ 下载完成（路线: https://a.example）
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghfast.top）
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghfast.top）
+提示：公开 Release 下载失败，请检查网络、版本及资产是否已发布。
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghfast.top）
+提示：公开 Release 下载失败，请检查网络、版本及资产是否已发布。
+🌐 GitHub 直连不通，按测速排名选用代理路线（首选: https://ghfast.top）
+skip: test_panel_main_delete_self_only_on_success needs a root environment
+请输入配置参数：
+
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+❌ 新 Compose 配置校验失败（须为合法 Compose 文件且包含 backend 与 frontend 服务），更新终止
+🔐 已为后端补入 OVO_TRUSTED_PROXY_HOPS 传递行（默认拓扑两跳，可在 .env 覆盖）
+🆔 安装唯一身份 OVO_INSTALL_ID 已写入 .env：升级后首次同步起用隔离表名，旧表规则由同步全量重建、旧表本身保留为残留（清理口径见 doc/guide/install.md）
+✅ 校验通过: /tmp/tmp.Q5cjvh79Wc
+✅ 校验通过: /tmp/tmp.Q5cjvh79Wc
+⚠️ 跨线路锚复核已降级：路线表只有一条运维指定路线、无异路可复核，按单锚继续（L8-F-02）
+✅ 校验通过: /tmp/tmp.iGlQyGW2Os
+✅ SHA256 校验通过
+✅ 下载完成（路线: 直连，GitHub API）
+ℹ️ 站点块与下列地址共享同一块头，已仅剔除 panel.example.com 并保留其余地址（other.example.com）的整块配置
+🔧 存量网络 ovo-network 的 Compose 标签（com.docker.compose.network=ovo-network）与模板键名 gost-network 不符，正在删除该网络并由 Compose 按现行模板重建（网络名与子网保持不变）
+✅ 已删除标签不符的存量网络 ovo-network（Compose 将在启动时按模板重建）
+❌ 存量网络 ovo-network 的 Compose 标签与当前模板不符（com.docker.compose.network=ovo-network，模板键名 gost-network），且有非本部署的容器接入（ other-app），脚本无法自动修复、未做任何改动
+   人工处置：停用并摘除上述容器后执行 docker network rm ovo-network 再重跑；或把这些容器迁移到其他网络。切勿在有容器接入时强删网络。
+🔧 存量网络 ovo-network 的 Compose 标签（com.docker.compose.network=ovo-network）与模板键名 gost-network 不符，正在删除该网络并由 Compose 按现行模板重建（网络名与子网保持不变）
+   先摘除本部署接入该网络的容器（随后由 Compose 按当前配置重建）： ovo-panel-backend ovo-panel-frontend
+✅ 已删除标签不符的存量网络 ovo-network（Compose 将在启动时按模板重建）
+test-install-scripts-proxy.sh: line 16397: /etc/docker/daemon.json: Permission denied
+skip: test_configure_docker_ipv6_false_value_is_updated_not_claimed needs a writable /etc/docker
+test-install-scripts-proxy.sh: line 16435: /etc/docker/daemon.json: Permission denied
+skip: test_configure_docker_ipv6_sed_path_replaces_false_value needs a writable /etc/docker
+test-install-scripts-proxy.sh: line 16476: /etc/docker/daemon.json: Permission denied
+skip: test_configure_docker_ipv6_true_value_is_accepted_without_rewrite needs a writable /etc/docker
+install script tests passed

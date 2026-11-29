@@ -1,0 +1,3352 @@
+[
+  {
+    "file": "go-backend/internal/http/handler/diagnosis_stream.go",
+    "function": "tunnelDiagnoseStream",
+    "line": 158,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "stream*Runtime -> prepareDiagnosisStreamResponse fixed sentence; remaining returns encoder/cancellation and do not carry repository errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/diagnosis_stream.go",
+    "function": "forwardDiagnoseStream",
+    "line": 186,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "resolveForwardAccess / prepareForwardDiagnosisPlan mark repository errors; dominating respondInternalIfRepoError then errText",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/diagnosis_stream.go",
+    "function": "forwardDiagnoseStream",
+    "line": 201,
+    "sink": "response.ErrDefault",
+    "expr": "string(te)",
+    "verdict": "repo-guarded",
+    "basis": "resolveForwardAccess / prepareForwardDiagnosisPlan mark repository errors; dominating respondInternalIfRepoError then errText",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/diagnosis_stream.go",
+    "function": "forwardDiagnoseStream",
+    "line": 219,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "stream*Runtime -> prepareDiagnosisStreamResponse fixed sentence; remaining returns encoder/cancellation and do not carry repository errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/gh_mirror.go",
+    "function": "githubMirror",
+    "line": 376,
+    "sink": "http.Error",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "parseGHMirrorPath only parses/validates path, tags, allowlist; upstream HTTP happens after this branch",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "respondInternalErrorWithNote",
+    "line": 704,
+    "sink": "response.Err",
+    "expr": "\"Internal error；\" + note",
+    "verdict": "fixed-domain",
+    "basis": "note callers use whitelistRefreshNoteForErr / fixed rollback notes; err logged, not concatenated",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "updateConfigs",
+    "line": 2058,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "normalizeAndValidateConfigValue returns input/config policy validation; no repository call",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "updateConfigs",
+    "line": 2064,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"配置值不能为空：%s\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "updateConfigs",
+    "line": 2071,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"配置键冲突：%q 与 %q 归一后同为 %q 且取值不一致，请只保留一个\", prev.rawKey, k, key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "updateSingleConfig",
+    "line": 2151,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "normalizeAndValidateConfigValue returns input/config policy validation; no repository call",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "updateSingleConfig",
+    "line": 2166,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"配置值不能为空：%s\", name)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "backupImport",
+    "line": 3258,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"请求参数错误：备份包含未知字段 %q\", field)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "backupImport",
+    "line": 3293,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "hash-budget validator / context.Canceled-DeadlineExceeded / typed ImportValidationError after repo error separation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "backupImport",
+    "line": 3326,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"导入已取消: %v\", err)",
+    "verdict": "request-validation",
+    "basis": "hash-budget validator / context.Canceled-DeadlineExceeded / typed ImportValidationError after repo error separation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "function": "backupImport",
+    "line": 3351,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"导入失败: %v\", importValidationErr)",
+    "verdict": "request-validation",
+    "basis": "hash-budget validator / context.Canceled-DeadlineExceeded / typed ImportValidationError after repo error separation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 605,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 612,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ResolveVersion / ParseAllowList / Normalize / model JSON conversion / Regenerate / validateShareAddress; validation or stored JSON syntax, no repository return in these helpers",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 631,
+    "sink": "response.ErrDefault",
+    "expr": "ge.msg",
+    "verdict": "typed-domain",
+    "basis": "typed validation/shape predicate and fixed business text; raw storage alternate branch separate",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 650,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"版本 %s 不存在：%s 在 GitHub 上没有该版本的发布\", version, info.Name)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 745,
+    "sink": "response.ErrDefault",
+    "expr": "pushFailureMsg(\"内核安装失败（版本已回滚）\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelInstall",
+    "line": 748,
+    "sink": "response.ErrDefault",
+    "expr": "pushFailureMsg(\"内核已登记，但下发失败\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 861,
+    "sink": "response.ErrDefault",
+    "expr": "pushFailureMsg(\"已更新启停状态，但下发失败\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 883,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 895,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "sendNodeCommandWithTimeout -> authenticated agent/transport errors; raw data-plane details, no repository in sender; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 912,
+    "sink": "response.R.Msg",
+    "expr": "guardMsg",
+    "verdict": "fixed-domain",
+    "basis": "guard/recheck/port conflict messages composed from fixed operation text and resource labels; whitelist notes sanitize storage causes",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 927,
+    "sink": "response.ErrDefault",
+    "expr": "pushFailureMsg(\"节点卸载失败\", dispatchErr) + \"（可强制删除面板记录）\"",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelControl",
+    "line": 953,
+    "sink": "response.R.Msg",
+    "expr": "recheckMsg",
+    "verdict": "fixed-domain",
+    "basis": "guard/recheck/port conflict messages composed from fixed operation text and resource labels; whitelist notes sanitize storage causes",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelLogs",
+    "line": 1048,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "sendNodeCommandWithTimeout -> authenticated agent/transport errors; raw data-plane details, no repository in sender; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelLogs",
+    "line": 1061,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点上未安装 \" + k.KernelType + \" 内核，无法查询日志\"",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1552,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1567,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1615,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1620,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1643,
+    "sink": "response.ErrDefault",
+    "expr": "blocked.msg",
+    "verdict": "typed-domain",
+    "basis": "typed validation/shape predicate and fixed business text; raw storage alternate branch separate",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1655,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1665,
+    "sink": "response.ErrDefault",
+    "expr": "lastInboundPortErr.Error()",
+    "verdict": "fixed-domain",
+    "basis": "lastInboundPortErr constrained to inbound port-conflict retry; raw repository failures take generic branch",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1695,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ResolveVersion / ParseAllowList / Normalize / model JSON conversion / Regenerate / validateShareAddress; validation or stored JSON syntax, no repository return in these helpers",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1736,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1820,
+    "sink": "response.ErrDefault",
+    "expr": "block",
+    "verdict": "typed-domain",
+    "basis": "typed validation/shape predicate and fixed business text; raw storage alternate branch separate",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1824,
+    "sink": "response.ErrDefault",
+    "expr": "\"该入站已开启原地订阅计量：\" + block + \"，请先关闭原地订阅计量\"",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1835,
+    "sink": "response.ErrDefault",
+    "expr": "why",
+    "verdict": "typed-domain",
+    "basis": "typed validation/shape predicate and fixed business text; raw storage alternate branch separate",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1855,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1876,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundSave",
+    "line": 1944,
+    "sink": "response.R.Msg",
+    "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2239,
+    "sink": "response.Err",
+    "expr": "guardErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2243,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "resource type / kernelVersionGate / chain reference text / fixed SS shape message; no error object interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2270,
+    "sink": "response.Err",
+    "expr": "raw",
+    "verdict": "repo-guarded",
+    "basis": "validateReferrerChainPolicies / chainInUseMessage tag repository errors; explicit dominating guard, remainder fixed validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2279,
+    "sink": "response.ErrDefault",
+    "expr": "recheckMsg + refreshNote",
+    "verdict": "fixed-domain",
+    "basis": "guard/recheck/port conflict messages composed from fixed operation text and resource labels; whitelist notes sanitize storage causes",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2314,
+    "sink": "response.R.Msg",
+    "expr": "\"已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: \" + batchFailureErr(markRepoError(shieldErr)).Error()",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundDelete",
+    "line": 2331,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已删除，但下发到节点失败\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundBatchDelete",
+    "line": 2586,
+    "sink": "response.R.Msg",
+    "expr": "msg",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundBatchToggle",
+    "line": 2679,
+    "sink": "response.R.Msg",
+    "expr": "msg",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundToggle",
+    "line": 2730,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已保存，但下发到节点失败\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundRegenerate",
+    "line": 2798,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ResolveVersion / ParseAllowList / Normalize / model JSON conversion / Regenerate / validateShareAddress; validation or stored JSON syntax, no repository return in these helpers",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundRegenerate",
+    "line": 2802,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ResolveVersion / ParseAllowList / Normalize / model JSON conversion / Regenerate / validateShareAddress; validation or stored JSON syntax, no repository return in these helpers",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundRegenerate",
+    "line": 2806,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ResolveVersion / ParseAllowList / Normalize / model JSON conversion / Regenerate / validateShareAddress; validation or stored JSON syntax, no repository return in these helpers",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundRegenerate",
+    "line": 2821,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已重新生成，但下发到节点失败\", err)",
+    "verdict": "sanitized-receipt",
+    "basis": "F01: typed repository source markers + shared sanitizer; authenticated agent/domain diagnostics preserved; TestAudit2135 and existing pending/operational tests",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "inboundRegenerate",
+    "line": 2825,
+    "sink": "response.R.Msg",
+    "expr": "\"已重新生成，但\" + strings.Join(warnings, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "function": "kernelVersions",
+    "line": 3502,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "kernelReleaseVersions -> GitHub HTTP/JSON; raw upstream error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "function": "respondChainValidationError",
+    "line": 179,
+    "sink": "response.ErrDefault",
+    "expr": "cve.msg",
+    "verdict": "typed-domain",
+    "basis": "chainValidationError.msg chosen by errors.As; other errors generic; constructors checked",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "function": "inboundSplitSave",
+    "line": 730,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "NormalizeOutboundIPStrategy / validateOutboundIPVersion / ValidateOutboundIPExtra are pure validators",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "function": "inboundSplitSave",
+    "line": 736,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "NormalizeOutboundIPStrategy / validateOutboundIPVersion / ValidateOutboundIPExtra are pure validators",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "function": "inboundSplitSave",
+    "line": 740,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "NormalizeOutboundIPStrategy / validateOutboundIPVersion / ValidateOutboundIPExtra are pure validators",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "function": "inboundSplitSave",
+    "line": 776,
+    "sink": "response.R.Msg",
+    "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundImportPreview",
+    "line": 121,
+    "sink": "response.ErrDefault",
+    "expr": "\"获取订阅失败：\" + err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "fetchSubscription -> SSRF guarded HTTP; raw network error includes URL/transport detail; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundImportPreview",
+    "line": 128,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"一次最多导入 %d 个节点\", maxImportNodes)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundImport",
+    "line": 230,
+    "sink": "response.ErrDefault",
+    "expr": "\"获取订阅失败：\" + err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "fetchSubscription -> SSRF guarded HTTP; raw network error includes URL/transport detail; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundImport",
+    "line": 241,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"一次最多导入 %d 个节点\", maxImportNodes)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundImport",
+    "line": 319,
+    "sink": "response.R.Msg",
+    "expr": "msg",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 442,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ValidateImportHost / ParseImport count-and-parser text / ValidateSS2022Password / stored JSON conversion",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 458,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "request-validation",
+    "basis": "ValidateImportHost / ParseImport count-and-parser text / ValidateSS2022Password / stored JSON conversion",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 481,
+    "sink": "response.ErrDefault",
+    "expr": "\"不支持的加密方式 \" + method",
+    "verdict": "request-validation",
+    "basis": "input cipher name with fixed unsupported-method text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 492,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ValidateImportHost / ParseImport count-and-parser text / ValidateSS2022Password / stored JSON conversion",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 497,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ValidateImportHost / ParseImport count-and-parser text / ValidateSS2022Password / stored JSON conversion",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 503,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "ValidateImportHost / ParseImport count-and-parser text / ValidateSS2022Password / stored JSON conversion",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 538,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"已存在地址、端口与凭据完全相同的导入节点（%s），不能重复\", externalKey(row.Listen, row.Port))",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 550,
+    "sink": "response.R.Msg",
+    "expr": "\"已保存，但部分中转更新失败: \" + strings.Join(problems, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "function": "inboundExternalUpdate",
+    "line": 555,
+    "sink": "response.R.Msg",
+    "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "respondRelayValidationError",
+    "line": 140,
+    "sink": "response.ErrDefault",
+    "expr": "rve.msg",
+    "verdict": "typed-domain",
+    "basis": "relay validation/delete/create error type selects defined operator text; constructors and isRepoError split reviewed; other errors generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "respondRelayDeleteErrorWithNote",
+    "line": 170,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "typed-domain",
+    "basis": "relay validation/delete/create error type selects defined operator text; constructors and isRepoError split reviewed; other errors generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "respondRelayCreateError",
+    "line": 209,
+    "sink": "response.Err",
+    "expr": "rce.msg",
+    "verdict": "typed-domain",
+    "basis": "relay validation/delete/create error type selects defined operator text; constructors and isRepoError split reviewed; other errors generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "inboundRelayCreate",
+    "line": 1025,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"该入站已建有经同一隧道到相同落地目标的中转「%s」，请勿重复创建\", rel.Name)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "inboundRelayCreate",
+    "line": 1049,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "validateShareHostValue parses input host only",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "function": "openSubscription",
+    "line": 1948,
+    "sink": "http.Error",
+    "expr": "err.Error()",
+    "verdict": "template-render-validation",
+    "basis": "kernel.Subscription is pure rendering/parsing; template repository errors separated before it, no repository in this final renderer",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "handleNodeMetrics",
+    "line": 225,
+    "sink": "response.ErrDefault",
+    "expr": "rangeErr",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorTunnelQualityHistory",
+    "line": 377,
+    "sink": "response.ErrDefault",
+    "expr": "rangeErr",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorTunnelMetrics",
+    "line": 428,
+    "sink": "response.ErrDefault",
+    "expr": "rangeErr",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorServiceCreate",
+    "line": 530,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorServiceCreate",
+    "line": 541,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorServiceUpdate",
+    "line": 725,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorServiceUpdate",
+    "line": 734,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "function": "monitorServiceResultsHandler",
+    "line": 866,
+    "sink": "response.ErrDefault",
+    "expr": "rangeErr",
+    "verdict": "request-validation",
+    "basis": "parseMetricsRange or health.Validate* target validators; repository query failures have separate generic exits",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userCreate",
+    "line": 94,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userCreate",
+    "line": 100,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userCreate",
+    "line": 113,
+    "sink": "response.ErrDefault",
+    "expr": "flowErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userCreate",
+    "line": 146,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "security.HashPassword: bounded plaintext + fixed bcrypt cost; too-long error fixed, bcrypt constructor errors are not repository errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userUpdate",
+    "line": 247,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userUpdate",
+    "line": 253,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userUpdate",
+    "line": 264,
+    "sink": "response.ErrDefault",
+    "expr": "flowErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userUpdate",
+    "line": 351,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "security.HashPassword: bounded plaintext + fixed bcrypt cost; too-long error fixed, bcrypt constructor errors are not repository errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userUpdate",
+    "line": 424,
+    "sink": "response.ErrDefault",
+    "expr": "mse.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 952,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 958,
+    "sink": "response.ErrDefault",
+    "expr": "idleErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 963,
+    "sink": "response.ErrDefault",
+    "expr": "reapErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 969,
+    "sink": "response.ErrDefault",
+    "expr": "wlErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 982,
+    "sink": "response.ErrDefault",
+    "expr": "sErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1003,
+    "sink": "response.ErrDefault",
+    "expr": "dgErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1015,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "crypto/rand randomToken read failure text can expose device/runtime detail; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1022,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点 IPv4 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1027,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点 IPv6 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1034,
+    "sink": "response.ErrDefault",
+    "expr": "\"TCP 监听地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1039,
+    "sink": "response.ErrDefault",
+    "expr": "\"UDP 监听地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1046,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点附加 IP 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1053,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeCreate",
+    "line": 1069,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"已存在同名同地址的节点（名称 %q，地址 %s），请勿重复创建\", name, serverIP)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1192,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1198,
+    "sink": "response.ErrDefault",
+    "expr": "idleErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1203,
+    "sink": "response.ErrDefault",
+    "expr": "reapErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1209,
+    "sink": "response.ErrDefault",
+    "expr": "wlErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1268,
+    "sink": "response.ErrDefault",
+    "expr": "vErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1282,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1299,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"节点 %s 是隧道 %s（ID %d）的入口节点，该隧道下已有转发；请先删除或移出转发后再切换转发模式\", currentNode.Name, ref.Name, ref.ID)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1344,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点 IPv4 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1350,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点 IPv6 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1358,
+    "sink": "response.ErrDefault",
+    "expr": "\"节点附加 IP 地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1392,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"已存在同名同地址的节点（名称 %q，地址 %s），请勿重复创建\", nodeName, serverIP)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1403,
+    "sink": "response.ErrDefault",
+    "expr": "gErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1419,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1441,
+    "sink": "response.ErrDefault",
+    "expr": "\"TCP 监听地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1453,
+    "sink": "response.ErrDefault",
+    "expr": "\"UDP 监听地址格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeUpdate",
+    "line": 1482,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "respondNodeSSHConfigError",
+    "line": 1752,
+    "sink": "response.ErrDefault",
+    "expr": "nse.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeInstall",
+    "line": 2656,
+    "sink": "response.ErrDefault",
+    "expr": "reason",
+    "verdict": "fixed-domain",
+    "basis": "port occupancy, deletion summary, lifecycle admission or fixed partial-success text; underlying storage failures logged/generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeInstall",
+    "line": 2663,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"获取最新%s失败: %v\", releaseChannelLabel(channel), err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeInstall",
+    "line": 2681,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeInstall",
+    "line": 2714,
+    "sink": "response.ErrDefault",
+    "expr": "\"网站配置中的面板地址格式无效：\" + err.Error() + \"，请前往网站配置检查\"",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "nodeInstall",
+    "line": 2745,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3215,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3247,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3265,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3269,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3275,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3279,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3290,
+    "sink": "response.ErrDefault",
+    "expr": "\"隧道入口 IP 格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3296,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3307,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3363,
+    "sink": "response.ErrDefault",
+    "expr": "nce.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3382,
+    "sink": "response.ErrDefault",
+    "expr": "rve.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3391,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3401,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3419,
+    "sink": "response.ErrDefault",
+    "expr": "ve.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3430,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "port occupancy, deletion summary, lifecycle admission or fixed partial-success text; underlying storage failures logged/generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3473,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3487,
+    "sink": "response.ErrDefault",
+    "expr": "rve.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3497,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelCreate",
+    "line": 3561,
+    "sink": "response.ErrDefault",
+    "expr": "applyErr.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3770,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3782,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3796,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3802,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3811,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3817,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3833,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 3862,
+    "sink": "response.ErrDefault",
+    "expr": "pErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4070,
+    "sink": "response.Err",
+    "expr": "vErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4072,
+    "sink": "response.ErrDefault",
+    "expr": "vErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4140,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4154,
+    "sink": "response.ErrDefault",
+    "expr": "msg",
+    "verdict": "fixed-domain",
+    "basis": "port occupancy, deletion summary, lifecycle admission or fixed partial-success text; underlying storage failures logged/generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4293,
+    "sink": "response.Err",
+    "expr": "cErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4295,
+    "sink": "response.ErrDefault",
+    "expr": "cErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4331,
+    "sink": "response.R.Msg",
+    "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4378,
+    "sink": "response.ErrDefault",
+    "expr": "applyErr.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "node protocol apply / release resolution / SSH capability / tunnel runtime dispatch; underlying operational error text returned; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelUpdate",
+    "line": 4417,
+    "sink": "response.ErrDefault",
+    "expr": "rse.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "tunnelDelete",
+    "line": 4990,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"隧道删除失败：%s；隧道记录仍保留%s\", h.formatTunnelDeleteFailureSummary(id, deletedForwards), refreshNote)",
+    "verdict": "fixed-domain",
+    "basis": "port occupancy, deletion summary, lifecycle admission or fixed partial-success text; underlying storage failures logged/generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userTunnelBatchAssign",
+    "line": 5559,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", err)",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userTunnelRemove",
+    "line": 5601,
+    "sink": "response.ErrDefault",
+    "expr": "message",
+    "verdict": "fixed-domain",
+    "basis": "port occupancy, deletion summary, lifecycle admission or fixed partial-success text; underlying storage failures logged/generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userTunnelUpdate",
+    "line": 5634,
+    "sink": "response.Err",
+    "expr": "sre.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userTunnelUpdate",
+    "line": 5685,
+    "sink": "response.ErrDefault",
+    "expr": "flowErr.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "userTunnelUpdate",
+    "line": 5769,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", syncErr)",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5918,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5948,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5972,
+    "sink": "response.ErrDefault",
+    "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5979,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5985,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5992,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 5999,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6004,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6020,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6035,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6064,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6078,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6091,
+    "sink": "response.ErrDefault",
+    "expr": "\"监听IP格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6103,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6108,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6139,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6145,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardCreate",
+    "line": 6151,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6184,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6202,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6237,
+    "sink": "response.ErrDefault",
+    "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6245,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6252,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6258,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6264,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6276,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6288,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6299,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6304,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6319,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6343,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6365,
+    "sink": "response.ErrDefault",
+    "expr": "pickErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6403,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"入口端口不可变更：转发创建后入口端口固定，提交的入口端口 %d 不是该转发任一入口节点现行端口，如需更换端口请删除该转发后重新创建\", explicitPort)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6423,
+    "sink": "response.ErrDefault",
+    "expr": "\"监听IP格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6467,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6530,
+    "sink": "response.Err",
+    "expr": "err.Error() + refreshNote + rollbackNote",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdate",
+    "line": 6579,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error() + refreshNote + rollbackNote",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDelete",
+    "line": 6631,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDelete",
+    "line": 6653,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDelete",
+    "line": 6661,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardPause",
+    "line": 6861,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardPause",
+    "line": 6881,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardPause",
+    "line": 6888,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardPause",
+    "line": 6903,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResetFlow",
+    "line": 6928,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 6970,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 6974,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 6987,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 7007,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 7014,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 7022,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 7030,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardResume",
+    "line": 7038,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDiagnose",
+    "line": 7061,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDiagnose",
+    "line": 7069,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardDiagnose",
+    "line": 7075,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardUpdateOrder",
+    "line": 7121,
+    "sink": "response.Err",
+    "expr": "accessErr.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "forwardBatchChangeTunnel",
+    "line": 7537,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "repo-guarded",
+    "basis": "dominating repo guard / typed port or user-visible validation branch; helper repository sources carry repoError/StorageError and use generic alternate exit",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitCreate",
+    "line": 7785,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitCreate",
+    "line": 7792,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitCreate",
+    "line": 7796,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitUpdate",
+    "line": 7864,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitUpdate",
+    "line": 7870,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "speedLimitUpdate",
+    "line": 7876,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "traffic/idle/reap/whitelist/address/port/version/secret/tunnel/forward validators; ensureTunnelEnabledForForward replaces lookup failure with fixed not-found text",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "respondTunnelPrepareError",
+    "line": 8305,
+    "sink": "response.ErrDefault",
+    "expr": "ve.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "respondNodeOpInFlightError",
+    "line": 10533,
+    "sink": "response.ErrDefault",
+    "expr": "nie.msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "respondPhantomIDError",
+    "line": 11299,
+    "sink": "response.Err",
+    "expr": "pe.Msg",
+    "verdict": "typed-domain",
+    "basis": "errors.As to maxconn/nodeSSH/nftSSH/realm/tunnel/port/op/PhantomID types; raw storage alternate exits generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "function": "checkBatchIDsCap",
+    "line": 12013,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"单次批量操作最多 %d 条，请分批提交\", maxBatchIDs)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "function": "nodeNftablesTest",
+    "line": 796,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "ProbeHostKey / SSH Test return transport/remote command error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "function": "nodeNftablesTest",
+    "line": 815,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "ProbeHostKey / SSH Test return transport/remote command error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "function": "nodeNftablesTest",
+    "line": 821,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "ProbeHostKey / SSH Test return transport/remote command error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "function": "nodeNftablesReconcile",
+    "line": 851,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "reconcileNftablesNodeByRequest storage errors marked then respondInternalIfRepoError; operational remainder is raw; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "function": "nodeGroupCreate",
+    "line": 194,
+    "sink": "response.ErrDefault",
+    "expr": "vErr.Error()",
+    "verdict": "request-validation",
+    "basis": "validateNodeGroupName / validateWritableNodeDisplayGroup; registry/in-use lookup failures handled before validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "function": "nodeGroupRename",
+    "line": 247,
+    "sink": "response.ErrDefault",
+    "expr": "vErr.Error()",
+    "verdict": "request-validation",
+    "basis": "validateNodeGroupName / validateWritableNodeDisplayGroup; registry/in-use lookup failures handled before validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "function": "nodeGroupRename",
+    "line": 269,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "internal-encoding",
+    "basis": "marshalNodeGroupRegistry encodes []string, no untrusted value kind/no repository; operationally unreachable encoding error",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "function": "nodeGroupDelete",
+    "line": 330,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "internal-encoding",
+    "basis": "marshalNodeGroupRegistry encodes []string, no untrusted value kind/no repository; operationally unreachable encoding error",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "function": "nodeBatchSetGroup",
+    "line": 375,
+    "sink": "response.ErrDefault",
+    "expr": "gErr.Error()",
+    "verdict": "request-validation",
+    "basis": "validateNodeGroupName / validateWritableNodeDisplayGroup; registry/in-use lookup failures handled before validation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyTargetsSet",
+    "line": 733,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"一次最多设置 %d 个节点的测试点\", maxLatencyTargetSetIDs)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyTargetsSet",
+    "line": 749,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"节点不存在：%d\", id)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyTargetsSet",
+    "line": 766,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"测试点不存在：%s\", n)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyTargetsSet",
+    "line": 780,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"卡片最多固定显示 %d 个测试点\", maxPinnedLatencyTargets)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyTargetsSet",
+    "line": 785,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "internal-encoding",
+    "basis": "json.Marshal nodeTargetChoice (string slices), not a repository failure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "function": "nodeLatencyProbe",
+    "line": 865,
+    "sink": "response.R.Msg",
+    "expr": "fmt.Sprintf(\"节点较多，本次仅探测前 %d 个在线节点，剩余节点将由后台任务轮询\", maxProbeAllNodes)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_restart.go",
+    "function": "nodeRestartScheduleSet",
+    "line": 208,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "validateRestartSchedule checks enabled/time/jitter/interval only",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_swap.go",
+    "function": "nodeSwapCommandError",
+    "line": 110,
+    "sink": "response.Err",
+    "expr": "nodeSwapCommandMessage(cmdErr)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "SwapInfo/SwapSet command receipt sanitized only for known transport states; raw agent remainder; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_swap.go",
+    "function": "nodeSwapSet",
+    "line": 273,
+    "sink": "response.Err",
+    "expr": "msg",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "SwapInfo/SwapSet command receipt sanitized only for known transport states; raw agent remainder; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_tune.go",
+    "function": "nodeTune",
+    "line": 223,
+    "sink": "response.ErrDefault",
+    "expr": "\"参考地址主机名格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "validateNoEmptyLabelAddr / validateReferenceHostDispatch",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_tune.go",
+    "function": "nodeTune",
+    "line": 231,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "validateNoEmptyLabelAddr / validateReferenceHostDispatch",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_tune.go",
+    "function": "nodeTune",
+    "line": 269,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"调优失败: %s\", msg)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "authenticated agent Tune result/transport text, with old-command special case; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify.go",
+    "function": "notifyTest",
+    "line": 1463,
+    "sink": "response.ErrDefault",
+    "expr": "\"发送失败：\" + err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "notifier.sendWithRetry passes HTTP/provider error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "remoteSourceSave",
+    "line": 762,
+    "sink": "response.ErrDefault",
+    "expr": "\"订阅地址主机名格式无效：\" + err.Error()",
+    "verdict": "request-validation",
+    "basis": "URL syntax and encodeRemoteSourceNodePreferences (typed maps/string lists), no repository inside error source",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "remoteSourceSave",
+    "line": 778,
+    "sink": "response.ErrDefault",
+    "expr": "\"获取订阅失败：\" + err.Error()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "fetchSubscriptionInfo raw URL/HTTP error; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "remoteSourceSave",
+    "line": 804,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "URL syntax and encodeRemoteSourceNodePreferences (typed maps/string lists), no repository inside error source",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "respondRemoteSync",
+    "line": 966,
+    "sink": "response.R.Msg",
+    "expr": "msg",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "respondRemoteSync isRepoError replaces raw storage text; summary uses aggregate counts; operational fetch remainder still raw; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "respondRemoteSync",
+    "line": 971,
+    "sink": "response.R.Msg",
+    "expr": "res.summary()",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "respondRemoteSync isRepoError replaces raw storage text; summary uses aggregate counts; operational fetch remainder still raw; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "function": "remoteSourceDelete",
+    "line": 1058,
+    "sink": "response.ErrDefault",
+    "expr": "msg + \"，或删除时保留节点\"",
+    "verdict": "fixed-domain",
+    "basis": "chainInUseMessageFromRefs returns resource-labelled business text from an already-checked snapshot",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1633,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "subscriptionRequest.validateDetailed + subPipeline.normalize only validate request/snapshot, no repository calls",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1640,
+    "sink": "response.ErrDefault",
+    "expr": "sre.msg",
+    "verdict": "typed-domain",
+    "basis": "subscriptionSourceRefError / guarded checkPipelineTemplates then errText; non-typed internal error generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1653,
+    "sink": "response.ErrDefault",
+    "expr": "string(te)",
+    "verdict": "typed-domain",
+    "basis": "subscriptionSourceRefError / guarded checkPipelineTemplates then errText; non-typed internal error generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionSave",
+    "line": 1775,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已保存，但下发到节点失败\", err)",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "respondAfterSubPush",
+    "line": 1790,
+    "sink": "response.R.Msg",
+    "expr": "msg",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionDelete",
+    "line": 1823,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已标记删除，但下发到节点失败，后台将自动重试\", err)",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionReset",
+    "line": 1961,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已重置，但下发到节点失败\", applyErr)",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "subscriptionPreview",
+    "line": 2062,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "request-validation",
+    "basis": "subscriptionRequest.validateDetailed + subPipeline.normalize only validate request/snapshot, no repository calls",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "inboundSubInfo",
+    "line": 2163,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "function": "inboundSubInfo",
+    "line": 2168,
+    "sink": "response.R.Msg",
+    "expr": "pushFailureMsg(\"已重置，但下发到节点失败\", applyErr)",
+    "verdict": "repaired-mixed-chain",
+    "basis": "F01: source marking and receipt/warning sanitizer; prior expression remains but contributing helpers were rechecked and repaired; see family-closure.md and injected query tests",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateCheck",
+    "line": 288,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "template-render-validation",
+    "basis": "kernel.CheckTemplate is pure YAML/JSON/Surge parser with input validation errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateCheck",
+    "line": 315,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "template-render-validation",
+    "basis": "kernel.CheckTemplate is pure YAML/JSON/Surge parser with input validation errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateSave",
+    "line": 385,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "template-render-validation",
+    "basis": "kernel.CheckTemplate is pure YAML/JSON/Surge parser with input validation errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateSave",
+    "line": 393,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "template-render-validation",
+    "basis": "kernel.CheckTemplate is pure YAML/JSON/Surge parser with input validation errors",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateRefresh",
+    "line": 474,
+    "sink": "response.ErrDefault",
+    "expr": "templateRefreshUserMessage(err)",
+    "verdict": "repo-guarded",
+    "basis": "dominating respondInternalIfRepoError then templateRefreshUserMessage fixed whitelist",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "function": "subscriptionTemplateDelete",
+    "line": 516,
+    "sink": "response.ErrDefault",
+    "expr": "\"有 \" + strconv.Itoa(n) + \" 个订阅在用这个模板，先在订阅里换掉\"",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "respondSystemUpgradeInternalError",
+    "line": 2846,
+    "sink": "response.Err",
+    "expr": "operation + \"失败，请检查升级状态或服务日志\"",
+    "verdict": "fixed-operation",
+    "basis": "F02: only caller-controlled operation label/fixed guidance is emitted; original diagnostics logged; path-error regression test",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "respondSystemUpgradeDownloadError",
+    "line": 2859,
+    "sink": "response.Err",
+    "expr": "msg",
+    "verdict": "fixed-operation",
+    "basis": "F02: only caller-controlled operation label/fixed guidance is emitted; original diagnostics logged; path-error regression test",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 3947,
+    "sink": "response.ErrDefault",
+    "expr": "systemUpgradeConflictError",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 3962,
+    "sink": "response.ErrDefault",
+    "expr": "systemUpgradeConflictError + \"（升级状态文件损坏，helper 心跳新鲜，保守拦截）\"",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 3967,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"%s（目标版本 %s，开始于 %s）\", systemUpgradeConflictError, st.Version, st.StartedAt)",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 3998,
+    "sink": "response.ErrDefault",
+    "expr": "errDevChannelNotSupported.Error()",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 4003,
+    "sink": "response.ErrDefault",
+    "expr": "\"当前环境不支持面板自升级: \" + strings.Join(capability.Reasons, \"; \")",
+    "verdict": "fixed-validation-or-guidance",
+    "basis": "F02: pure version validation, static capability diagnostics and explicit recovery guidance; files/Docker/provider error objects removed from these surfaces",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 4012,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"获取最新%s失败，请稍后重试\", releaseChannelLabel(channel))",
+    "verdict": "fixed-operation",
+    "basis": "F02: only caller-controlled operation label/fixed guidance is emitted; original diagnostics logged; path-error regression test",
+    "provenance": "new/changed expression reviewed in this audit"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 4019,
+    "sink": "response.ErrDefault",
+    "expr": "\"版本号不合法: \" + err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 4033,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"版本号 %s 或当前版本 %s 无法比较，已拒绝升级: %v\", version, currentVer, cmpErr)",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/system_upgrade.go",
+    "function": "systemUpgrade",
+    "line": 4038,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"目标版本 %s 低于当前版本 %s，不允许降级。如确需降级请手动操作。\", version, currentVer)",
+    "verdict": "fixed-domain",
+    "basis": "named conflict sentinel / capability reason list / version parser-comparator, no arbitrary repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "function": "tunnelBatchDeletePreview",
+    "line": 158,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "unreachable-currently",
+    "basis": "buildTunnelBatchDeletePreview currently returns data,nil on all paths; per-item failures separately sanitized",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "function": "tunnelBatchDeletePreview",
+    "line": 161,
+    "sink": "response.Err",
+    "expr": "err.Error()",
+    "verdict": "unreachable-currently",
+    "basis": "buildTunnelBatchDeletePreview currently returns data,nil on all paths; per-item failures separately sanitized",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "function": "tunnelBatchDeleteWithForwards",
+    "line": 278,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "validateTunnelDeleteReplaceTargetFull maps lookup failure to fixed target-not-found; status/type validation fixed",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "function": "respondForwardDeleteDisclosureErrorWithNote",
+    "line": 1038,
+    "sink": "response.Err",
+    "expr": "msg",
+    "verdict": "typed-domain",
+    "basis": "forwardDeleteDisclosureError / mixedNftForwardStateRejection message checked; raw cause logged, unknown errors generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "function": "respondForwardDeleteDisclosureErrorWithNote",
+    "line": 1052,
+    "sink": "response.Err",
+    "expr": "msg",
+    "verdict": "typed-domain",
+    "basis": "forwardDeleteDisclosureError / mixedNftForwardStateRejection message checked; raw cause logged, unknown errors generic",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 709,
+    "sink": "response.ErrDefault",
+    "expr": "reason",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 717,
+    "sink": "response.ErrDefault",
+    "expr": "errDevChannelNotSupported.Error()",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 725,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"获取最新%s失败: %v\", releaseChannelLabel(channel), err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "GitHub release HTTP / authenticated upgrade or rollback command receipt; raw external error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 744,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 759,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v\", version, cur, cmpErr)",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 763,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"目标版本 %s 低于节点当前版本 %s，已拒绝。如确需降级请使用节点回滚功能。\", version, cur)",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 789,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"该节点已有%s操作正在进行，请等待其完成后再试\", existing)",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeUpgrade",
+    "line": 872,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"升级失败: %v\", err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "GitHub release HTTP / authenticated upgrade or rollback command receipt; raw external error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 936,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"单次批量升级最多 %d 台节点，请分批提交\", maxBatchUpgradeNodes)",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 948,
+    "sink": "response.ErrDefault",
+    "expr": "errDevChannelNotSupported.Error()",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 956,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"获取最新%s失败: %v\", releaseChannelLabel(channel), err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "GitHub release HTTP / authenticated upgrade or rollback command receipt; raw external error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeBatchUpgrade",
+    "line": 974,
+    "sink": "response.ErrDefault",
+    "expr": "err.Error()",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "listReleases",
+    "line": 1184,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"获取版本列表失败: %v\", err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "GitHub release HTTP / authenticated upgrade or rollback command receipt; raw external error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeRollback",
+    "line": 1242,
+    "sink": "response.ErrDefault",
+    "expr": "reason",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeRollback",
+    "line": 1255,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"该节点已有%s操作正在进行，请等待其完成后再试\", existing)",
+    "verdict": "fixed-domain",
+    "basis": "pending-operation reason / retired-channel sentinel / version grammar-direction / bounded batch count; no repository error interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "function": "nodeRollback",
+    "line": 1296,
+    "sink": "response.Err",
+    "expr": "fmt.Sprintf(\"回退失败: %v\", err)",
+    "verdict": "operator-diagnostic-reviewed",
+    "basis": "GitHub release HTTP / authenticated upgrade or rollback command receipt; raw external error text; deliberately retained authenticated operation/domain diagnostics; no repository text through these sources; accepting operational detail is distinct from filesystem/SQL disclosure",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade_verify.go",
+    "function": "clearNodeUpgradeVerification",
+    "line": 458,
+    "sink": "response.ErrDefault",
+    "expr": "legacyNodeOperationRetryMessage",
+    "verdict": "fixed-domain",
+    "basis": "constant legacyNodeOperationRetryMessage",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_subscription.go",
+    "function": "userSubscriptionSet",
+    "line": 81,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"订阅 ID 无效: %d\", id)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_subscription.go",
+    "function": "userSubscriptionSet",
+    "line": 94,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"订阅不存在（ID %d）\", id)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_subscription.go",
+    "function": "userSubscriptionSet",
+    "line": 100,
+    "sink": "response.ErrDefault",
+    "expr": "fmt.Sprintf(\"订阅删除中，无法分配（ID %d）\", id)",
+    "verdict": "fixed-domain",
+    "basis": "format string + request/resource ID/name/count or compile-time constant; no error-value interpolation",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 302,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusRequestEntityTooLarge)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 307,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusBadRequest)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 313,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusUnsupportedMediaType)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 322,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusInternalServerError)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 326,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusRequestEntityTooLarge)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 331,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusMethodNotAllowed)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 338,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusBadRequest)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  },
+  {
+    "file": "go-gost/x/listener/dns/listener.go",
+    "function": "ServeHTTP",
+    "line": 351,
+    "sink": "http.Error",
+    "expr": "http.StatusText(http.StatusInternalServerError)",
+    "verdict": "fixed-http-status",
+    "basis": "http.StatusText with a compile-time HTTP status constant",
+    "provenance": "same-expression prior review + changed-source return-chain review"
+  }
+]

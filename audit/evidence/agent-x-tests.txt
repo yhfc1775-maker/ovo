@@ -1,0 +1,218 @@
+?   	github.com/go-gost/x/admission	[no test files]
+?   	github.com/go-gost/x/admission/plugin	[no test files]
+ok  	github.com/go-gost/x/admission/wrapper	0.020s
+ok  	github.com/go-gost/x/api	0.518s
+ok  	github.com/go-gost/x/api/service	0.052s
+?   	github.com/go-gost/x/auth	[no test files]
+?   	github.com/go-gost/x/auth/plugin	[no test files]
+ok  	github.com/go-gost/x/bypass	0.019s
+?   	github.com/go-gost/x/bypass/plugin	[no test files]
+ok  	github.com/go-gost/x/chain	82.074s
+ok  	github.com/go-gost/x/config	0.169s
+?   	github.com/go-gost/x/config/cmd	[no test files]
+ok  	github.com/go-gost/x/config/loader	4.081s
+?   	github.com/go-gost/x/config/parsing	[no test files]
+ok  	github.com/go-gost/x/config/parsing/admission	0.011s
+ok  	github.com/go-gost/x/config/parsing/auth	0.011s
+ok  	github.com/go-gost/x/config/parsing/bypass	0.024s
+ok  	github.com/go-gost/x/config/parsing/chain	0.011s
+?   	github.com/go-gost/x/config/parsing/hop	[no test files]
+ok  	github.com/go-gost/x/config/parsing/hosts	0.019s
+ok  	github.com/go-gost/x/config/parsing/ingress	0.021s
+ok  	github.com/go-gost/x/config/parsing/limiter	0.009s
+ok  	github.com/go-gost/x/config/parsing/logger	0.009s
+ok  	github.com/go-gost/x/config/parsing/node	0.016s
+?   	github.com/go-gost/x/config/parsing/observer	[no test files]
+?   	github.com/go-gost/x/config/parsing/parser	[no test files]
+ok  	github.com/go-gost/x/config/parsing/recorder	0.009s
+ok  	github.com/go-gost/x/config/parsing/resolver	0.014s
+ok  	github.com/go-gost/x/config/parsing/router	0.009s
+?   	github.com/go-gost/x/config/parsing/sd	[no test files]
+?   	github.com/go-gost/x/config/parsing/selector	[no test files]
+ok  	github.com/go-gost/x/config/parsing/service	0.032s
+?   	github.com/go-gost/x/connector/direct	[no test files]
+?   	github.com/go-gost/x/connector/forward	[no test files]
+?   	github.com/go-gost/x/connector/http	[no test files]
+?   	github.com/go-gost/x/connector/http2	[no test files]
+ok  	github.com/go-gost/x/connector/relay	0.834s
+ok  	github.com/go-gost/x/connector/router	0.010s
+?   	github.com/go-gost/x/connector/serial	[no test files]
+?   	github.com/go-gost/x/connector/sni	[no test files]
+?   	github.com/go-gost/x/connector/socks/v4	[no test files]
+ok  	github.com/go-gost/x/connector/socks/v5	0.032s
+ok  	github.com/go-gost/x/connector/ss	0.009s
+ok  	github.com/go-gost/x/connector/ss/udp	0.006s
+?   	github.com/go-gost/x/connector/sshd	[no test files]
+?   	github.com/go-gost/x/connector/tcp	[no test files]
+ok  	github.com/go-gost/x/connector/tunnel	0.012s
+?   	github.com/go-gost/x/connector/unix	[no test files]
+?   	github.com/go-gost/x/ctx	[no test files]
+?   	github.com/go-gost/x/dialer/direct	[no test files]
+ok  	github.com/go-gost/x/dialer/dtls	0.006s
+?   	github.com/go-gost/x/dialer/ftcp	[no test files]
+ok  	github.com/go-gost/x/dialer/grpc	0.065s
+?   	github.com/go-gost/x/dialer/http2	[no test files]
+ok  	github.com/go-gost/x/dialer/http2/h2	0.008s
+ok  	github.com/go-gost/x/dialer/http3	0.008s
+ok  	github.com/go-gost/x/dialer/http3/wt	0.006s
+?   	github.com/go-gost/x/dialer/icmp	[no test files]
+ok  	github.com/go-gost/x/dialer/kcp	0.015s
+ok  	github.com/go-gost/x/dialer/mtcp	0.006s
+ok  	github.com/go-gost/x/dialer/mtls	0.006s
+ok  	github.com/go-gost/x/dialer/mws	0.007s
+?   	github.com/go-gost/x/dialer/obfs/http	[no test files]
+?   	github.com/go-gost/x/dialer/obfs/tls	[no test files]
+ok  	github.com/go-gost/x/dialer/pht	0.011s
+?   	github.com/go-gost/x/dialer/quic	[no test files]
+?   	github.com/go-gost/x/dialer/serial	[no test files]
+ok  	github.com/go-gost/x/dialer/ssh	0.215s
+ok  	github.com/go-gost/x/dialer/sshd	0.020s
+?   	github.com/go-gost/x/dialer/tcp	[no test files]
+?   	github.com/go-gost/x/dialer/tls	[no test files]
+ok  	github.com/go-gost/x/dialer/udp	0.005s
+?   	github.com/go-gost/x/dialer/unix	[no test files]
+?   	github.com/go-gost/x/dialer/wg	[no test files]
+?   	github.com/go-gost/x/dialer/ws	[no test files]
+ok  	github.com/go-gost/x/envcompat	0.003s
+ok  	github.com/go-gost/x/handler/api	6.021s
+?   	github.com/go-gost/x/handler/auto	[no test files]
+?   	github.com/go-gost/x/handler/dns	[no test files]
+?   	github.com/go-gost/x/handler/file	[no test files]
+ok  	github.com/go-gost/x/handler/forward/local	0.013s
+ok  	github.com/go-gost/x/handler/forward/remote	0.009s
+ok  	github.com/go-gost/x/handler/http	5.212s
+ok  	github.com/go-gost/x/handler/http2	5.114s
+?   	github.com/go-gost/x/handler/http3	[no test files]
+ok  	github.com/go-gost/x/handler/metrics	6.018s
+?   	github.com/go-gost/x/handler/redirect/tcp	[no test files]
+?   	github.com/go-gost/x/handler/redirect/udp	[no test files]
+ok  	github.com/go-gost/x/handler/relay	0.011s
+ok  	github.com/go-gost/x/handler/router	0.693s
+?   	github.com/go-gost/x/handler/serial	[no test files]
+?   	github.com/go-gost/x/handler/sni	[no test files]
+?   	github.com/go-gost/x/handler/socks/v4	[no test files]
+ok  	github.com/go-gost/x/handler/socks/v5	0.517s
+ok  	github.com/go-gost/x/handler/ss	0.008s
+--- FAIL: TestRelayPacketForeignTimeoutArmedWindowStillStallsOut (0.30s)
+    relay_foreign_timeout_test.go:106: relayPacket error = use of closed network connection, want errSSRelayIdleTimeout once the armed window elapses
+FAIL
+FAIL	github.com/go-gost/x/handler/ss/udp	3.042s
+?   	github.com/go-gost/x/handler/sshd	[no test files]
+ok  	github.com/go-gost/x/handler/tap	0.004s
+ok  	github.com/go-gost/x/handler/tun	0.004s
+ok  	github.com/go-gost/x/handler/tunnel	0.210s
+?   	github.com/go-gost/x/handler/unix	[no test files]
+ok  	github.com/go-gost/x/hop	0.013s
+?   	github.com/go-gost/x/hop/plugin	[no test files]
+ok  	github.com/go-gost/x/hosts	0.012s
+?   	github.com/go-gost/x/hosts/plugin	[no test files]
+ok  	github.com/go-gost/x/ingress	0.006s
+?   	github.com/go-gost/x/ingress/plugin	[no test files]
+ok  	github.com/go-gost/x/internal/connlog	0.004s
+?   	github.com/go-gost/x/internal/ctx	[no test files]
+ok  	github.com/go-gost/x/internal/idle	0.003s
+?   	github.com/go-gost/x/internal/io	[no test files]
+ok  	github.com/go-gost/x/internal/keepalive	0.005s
+?   	github.com/go-gost/x/internal/loader	[no test files]
+ok  	github.com/go-gost/x/internal/matcher	0.008s
+ok  	github.com/go-gost/x/internal/net	15.813s
+ok  	github.com/go-gost/x/internal/net/dialer	0.006s
+ok  	github.com/go-gost/x/internal/net/http	0.310s
+?   	github.com/go-gost/x/internal/net/ip	[no test files]
+ok  	github.com/go-gost/x/internal/net/proxyproto	0.005s
+ok  	github.com/go-gost/x/internal/net/udp	11.600s
+?   	github.com/go-gost/x/internal/plugin	[no test files]
+ok  	github.com/go-gost/x/internal/reap	0.003s
+ok  	github.com/go-gost/x/internal/sessionbudget	0.005s
+ok  	github.com/go-gost/x/internal/util/cache	0.034s
+?   	github.com/go-gost/x/internal/util/crypto	[no test files]
+ok  	github.com/go-gost/x/internal/util/download	22.257s
+?   	github.com/go-gost/x/internal/util/dtls	[no test files]
+ok  	github.com/go-gost/x/internal/util/eventlog	0.064s
+ok  	github.com/go-gost/x/internal/util/forwarder	0.224s
+?   	github.com/go-gost/x/internal/util/grpc/proto	[no test files]
+?   	github.com/go-gost/x/internal/util/icmp	[no test files]
+ok  	github.com/go-gost/x/internal/util/kcp	0.003s
+?   	github.com/go-gost/x/internal/util/mux	[no test files]
+ok  	github.com/go-gost/x/internal/util/pht	1.384s
+ok  	github.com/go-gost/x/internal/util/port	4.641s
+?   	github.com/go-gost/x/internal/util/quic	[no test files]
+?   	github.com/go-gost/x/internal/util/relay	[no test files]
+ok  	github.com/go-gost/x/internal/util/resolver	0.044s
+?   	github.com/go-gost/x/internal/util/serial	[no test files]
+ok  	github.com/go-gost/x/internal/util/sessionretire	0.055s
+ok  	github.com/go-gost/x/internal/util/sniffing	0.229s
+?   	github.com/go-gost/x/internal/util/socks	[no test files]
+ok  	github.com/go-gost/x/internal/util/ss	0.007s
+?   	github.com/go-gost/x/internal/util/ssh	[no test files]
+?   	github.com/go-gost/x/internal/util/sshd	[no test files]
+ok  	github.com/go-gost/x/internal/util/stats	0.003s
+?   	github.com/go-gost/x/internal/util/tap	[no test files]
+?   	github.com/go-gost/x/internal/util/tls	[no test files]
+?   	github.com/go-gost/x/internal/util/tun	[no test files]
+?   	github.com/go-gost/x/internal/util/ws	[no test files]
+?   	github.com/go-gost/x/internal/util/wt	[no test files]
+ok  	github.com/go-gost/x/kernel	313.959s
+ok  	github.com/go-gost/x/limiter/conn	0.041s
+ok  	github.com/go-gost/x/limiter/conn/wrapper	0.005s
+ok  	github.com/go-gost/x/limiter/rate	0.026s
+ok  	github.com/go-gost/x/limiter/traffic	0.004s
+?   	github.com/go-gost/x/limiter/traffic/cache	[no test files]
+?   	github.com/go-gost/x/limiter/traffic/plugin	[no test files]
+ok  	github.com/go-gost/x/limiter/traffic/wrapper	0.007s
+ok  	github.com/go-gost/x/listener/dns	0.017s
+?   	github.com/go-gost/x/listener/dtls	[no test files]
+ok  	github.com/go-gost/x/listener/ftcp	0.013s
+ok  	github.com/go-gost/x/listener/grpc	0.027s
+ok  	github.com/go-gost/x/listener/http2	0.024s
+ok  	github.com/go-gost/x/listener/http2/h2	0.026s
+ok  	github.com/go-gost/x/listener/http3	0.011s
+?   	github.com/go-gost/x/listener/http3/h3	[no test files]
+?   	github.com/go-gost/x/listener/http3/wt	[no test files]
+?   	github.com/go-gost/x/listener/icmp	[no test files]
+ok  	github.com/go-gost/x/listener/kcp	0.017s
+?   	github.com/go-gost/x/listener/mtcp	[no test files]
+?   	github.com/go-gost/x/listener/mtls	[no test files]
+?   	github.com/go-gost/x/listener/mws	[no test files]
+?   	github.com/go-gost/x/listener/obfs/http	[no test files]
+?   	github.com/go-gost/x/listener/obfs/tls	[no test files]
+?   	github.com/go-gost/x/listener/pht	[no test files]
+?   	github.com/go-gost/x/listener/quic	[no test files]
+?   	github.com/go-gost/x/listener/redirect/tcp	[no test files]
+?   	github.com/go-gost/x/listener/redirect/udp	[no test files]
+ok  	github.com/go-gost/x/listener/rtcp	0.013s
+ok  	github.com/go-gost/x/listener/rudp	0.014s
+ok  	github.com/go-gost/x/listener/serial	0.027s
+?   	github.com/go-gost/x/listener/ssh	[no test files]
+?   	github.com/go-gost/x/listener/sshd	[no test files]
+ok  	github.com/go-gost/x/listener/tap	0.016s
+ok  	github.com/go-gost/x/listener/tcp	0.015s
+?   	github.com/go-gost/x/listener/tls	[no test files]
+ok  	github.com/go-gost/x/listener/tun	0.018s
+ok  	github.com/go-gost/x/listener/udp	0.021s
+?   	github.com/go-gost/x/listener/unix	[no test files]
+?   	github.com/go-gost/x/listener/ws	[no test files]
+?   	github.com/go-gost/x/logger	[no test files]
+?   	github.com/go-gost/x/metadata	[no test files]
+?   	github.com/go-gost/x/metadata/util	[no test files]
+?   	github.com/go-gost/x/metrics	[no test files]
+?   	github.com/go-gost/x/metrics/service	[no test files]
+ok  	github.com/go-gost/x/metrics/wrapper	0.009s
+?   	github.com/go-gost/x/observer/plugin	[no test files]
+ok  	github.com/go-gost/x/observer/stats	0.020s
+ok  	github.com/go-gost/x/observer/stats/wrapper	0.011s
+?   	github.com/go-gost/x/recorder	[no test files]
+?   	github.com/go-gost/x/recorder/plugin	[no test files]
+ok  	github.com/go-gost/x/registry	0.009s
+?   	github.com/go-gost/x/resolver	[no test files]
+ok  	github.com/go-gost/x/resolver/exchanger	0.012s
+?   	github.com/go-gost/x/resolver/plugin	[no test files]
+ok  	github.com/go-gost/x/router	0.007s
+?   	github.com/go-gost/x/router/plugin	[no test files]
+ok  	github.com/go-gost/x/routing	0.020s
+ok  	github.com/go-gost/x/routing/rules	0.011s
+?   	github.com/go-gost/x/sd/plugin	[no test files]
+ok  	github.com/go-gost/x/selector	0.014s
+ok  	github.com/go-gost/x/service	7.258s
+ok  	github.com/go-gost/x/socket	44.264s
+FAIL

@@ -1,0 +1,31 @@
+=== RUN   TestAuditDiffSQLSumOverflow
+2026/11/28 14:29:51 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (400.793µs)
+2026/11/28 14:29:51 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (219.696µs)
+2026/11/28 14:29:51 migration r5b4_v1_port_user_unique: created index idx_node_inbound_node_port on node_inbound (node_id, port) (234.506µs)
+2026/11/28 14:29:51 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (204.791µs)
+2026/11/28 14:29:51 migration r5b4_v1_port_user_unique applied
+2026/11/28 14:29:51 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/28 14:29:51 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/28 14:29:51 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (377.026µs)
+2026/11/28 14:29:51 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (166.673µs)
+2026/11/28 14:29:51 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (311.131µs)
+2026/11/28 14:29:51 migration c12_v4_forward_lookup_indexes applied
+2026/11/28 14:29:51 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (227.835µs)
+2026/11/28 14:29:51 migration k10_v5_username_casefold_unique applied
+2026/11/28 14:29:51 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/28 14:29:51 migration rmshare_v6_federation_removal applied
+2026/11/28 14:29:51 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/28 14:29:51 migration rmann_v1_announcement_removed applied
+2026/11/28 14:29:51 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/28 14:29:51 migration tunnel_flow_bidi_v1 applied
+2026/11/28 14:29:51 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/28 14:29:51 migration quota_decimal_v1 applied
+2026/11/28 14:29:51 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/28 14:29:51 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAuditDiffSQLSumOverflow4145847393/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/28 14:29:51 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/28 14:29:51 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+    audit_sum_probe_test.go:6: REPRODUCED aggregate failure: SQL logic error: integer overflow (1)
+    audit_sum_probe_test.go:9: REPRODUCED migration failure: build tunnel_metric dedupe table: SQL logic error: integer overflow (1)
+--- PASS: TestAuditDiffSQLSumOverflow (0.24s)
+PASS
+ok  	go-backend/internal/store/repo	0.248s
