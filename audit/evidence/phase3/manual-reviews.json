@@ -345,7 +345,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "备份用户哈希预算纯计算；只计备份内容中需要 bcrypt 的行并给固定上限拒绝，无事务读写。",
+    "basis": "备份用户哈希预算纯计算；只计备份内容中需要 bcrypt 的行并给固定上限拒绝，无事务读写。复核 go-backend/internal/http/handler/handler.go:3293 的 backupImport 及 ValidateBackupImportUserHashBudget 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "ValidateBackupImportUserHashBudget"
     ],
@@ -371,7 +371,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "来源是请求 Context.Err，仅取消/超时；不是 Import 的仓储返回。",
+    "basis": "来源是请求 Context.Err，仅取消/超时；不是 Import 的仓储返回。复核 go-backend/internal/http/handler/handler.go:3326 的 backupImport 及 backupImport 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "backupImport"
     ],
@@ -453,7 +453,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "版本列表/输入版本的格式和面板-agent 兼容性纯校验；发布列表下载故障在调用前独立分支处理。",
+    "basis": "版本列表/输入版本的格式和面板-agent 兼容性纯校验；发布列表下载故障在调用前独立分支处理。复核 go-backend/internal/http/handler/kernel.go:584 的 kernelInstall 及 ResolveVersion、checkAgentUpgradePanelCompatibility 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "ResolveVersion",
       "checkAgentUpgradePanelCompatibility"
@@ -642,7 +642,7 @@
     },
     "prior_verdict": "repo-guarded",
     "verdict": "request-validation",
-    "basis": "ParseAllowList 纯 IP/CIDR/条数校验，无仓储来源；此前 repo-guarded 分类过宽。",
+    "basis": "ParseAllowList 纯 IP/CIDR/条数校验，无仓储来源；此前 repo-guarded 分类过宽。复核 go-backend/internal/http/handler/kernel.go:1530 的 inboundSave 及 ParseAllowList、NormalizeAllowEntry 返回链，错误仅来自请求校验；判定 request-validation 原判为 repo-guarded。",
     "inspected_functions": [
       "ParseAllowList",
       "NormalizeAllowEntry"
@@ -887,7 +887,7 @@
     },
     "prior_verdict": "typed-domain",
     "verdict": "fixed-domain",
-    "basis": "ssMeteringShapeBlock 四种固定形态拒绝，无仓储和动态错误。",
+    "basis": "ssMeteringShapeBlock 四种固定形态拒绝，无仓储和动态错误。复核 go-backend/internal/http/handler/kernel.go:1800 的 inboundSave 及 ssMeteringShapeBlock 返回链，错误仅为固定领域文案；判定 fixed-domain 原判为 typed-domain。",
     "inspected_functions": [
       "ssMeteringShapeBlock"
     ],
@@ -1351,7 +1351,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "operator-diagnostic-reviewed",
-    "basis": "Regenerate 更新内存凭据后 Normalize；可能返回密码/协议约束或随机源错误，无仓储来源。",
+    "basis": "Regenerate 更新内存凭据后 Normalize；可能返回密码/协议约束或随机源错误，无仓储来源。复核 go-backend/internal/http/handler/kernel.go:2786 的 inboundRegenerate 及 Regenerate、Normalize 返回链，错误仅为运维诊断文案；判定 operator-diagnostic-reviewed 原判为 request-validation。",
     "inspected_functions": [
       "Regenerate",
       "Normalize"
@@ -1523,7 +1523,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。",
+    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。复核 go-backend/internal/http/handler/kernel_chain.go:730 的 inboundSplitSave 及 NormalizeOutboundIPStrategy、validateOutboundIPVersion、ValidateOutboundIPExtra 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "NormalizeOutboundIPStrategy",
       "validateOutboundIPVersion",
@@ -1551,7 +1551,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。",
+    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。复核 go-backend/internal/http/handler/kernel_chain.go:736 的 inboundSplitSave 及 NormalizeOutboundIPStrategy、validateOutboundIPVersion、ValidateOutboundIPExtra 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "NormalizeOutboundIPStrategy",
       "validateOutboundIPVersion",
@@ -1579,7 +1579,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。",
+    "basis": "出口地址策略、版本及 extra 字段解析校验，输入仅为已解码请求/模型字段，错误为自著约束文案。复核 go-backend/internal/http/handler/kernel_chain.go:740 的 inboundSplitSave 及 NormalizeOutboundIPStrategy、validateOutboundIPVersion、ValidateOutboundIPExtra 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "NormalizeOutboundIPStrategy",
       "validateOutboundIPVersion",
@@ -2135,7 +2135,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "share host 的域名/IP/空标签输入校验；查询订阅和渲染错误另行处理。",
+    "basis": "share host 的域名/IP/空标签输入校验；查询订阅和渲染错误另行处理。复核 go-backend/internal/http/handler/kernel_relay.go:1049 的 inboundRelayCreate 及 validateShareHostValue 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateShareHostValue"
     ],
@@ -2462,7 +2462,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。",
+    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。复核 go-backend/internal/http/handler/mutations.go:113 的 userCreate 及 parseTrafficLimit 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTrafficLimit"
     ],
@@ -2568,7 +2568,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。",
+    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。复核 go-backend/internal/http/handler/mutations.go:264 的 userUpdate 及 parseTrafficLimit 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTrafficLimit"
     ],
@@ -2673,7 +2673,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "空闲超时设置来自请求，validate 仅范围校验；模型保存错误单独泛化。",
+    "basis": "空闲超时设置来自请求，validate 仅范围校验；模型保存错误单独泛化。复核 go-backend/internal/http/handler/mutations.go:958 的 nodeCreate 及 nodeIdleTimeoutFromReq 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "nodeIdleTimeoutFromReq"
     ],
@@ -2699,7 +2699,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "reap 超时与 trickle 参数来自请求，验证边界/组合固定文案，无仓储。",
+    "basis": "reap 超时与 trickle 参数来自请求，验证边界/组合固定文案，无仓储。复核 go-backend/internal/http/handler/mutations.go:963 的 nodeCreate 及 nodeReapSettingsFromReq 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "nodeReapSettingsFromReq"
     ],
@@ -2753,7 +2753,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:982 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -2782,7 +2782,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。",
+    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。复核 go-backend/internal/http/handler/mutations.go:1003 的 nodeCreate 及 validateWritableNodeDisplayGroup、normalizeNodeDisplayGroup、validateNodeGroupName 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateWritableNodeDisplayGroup",
       "normalizeNodeDisplayGroup",
@@ -2836,7 +2836,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1022 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -2865,7 +2865,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1027 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -2894,7 +2894,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1034 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -2923,7 +2923,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1039 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -2952,7 +2952,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1046 的 nodeCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3060,7 +3060,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "空闲超时设置来自请求，validate 仅范围校验；模型保存错误单独泛化。",
+    "basis": "空闲超时设置来自请求，validate 仅范围校验；模型保存错误单独泛化。复核 go-backend/internal/http/handler/mutations.go:1198 的 nodeUpdate 及 nodeIdleTimeoutFromReq 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "nodeIdleTimeoutFromReq"
     ],
@@ -3086,7 +3086,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "reap 超时与 trickle 参数来自请求，验证边界/组合固定文案，无仓储。",
+    "basis": "reap 超时与 trickle 参数来自请求，验证边界/组合固定文案，无仓储。复核 go-backend/internal/http/handler/mutations.go:1203 的 nodeUpdate 及 nodeReapSettingsFromReq 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "nodeReapSettingsFromReq"
     ],
@@ -3140,7 +3140,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1268 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3196,7 +3196,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1344 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3225,7 +3225,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1350 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3254,7 +3254,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1358 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3309,7 +3309,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。",
+    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。复核 go-backend/internal/http/handler/mutations.go:1403 的 nodeUpdate 及 validateWritableNodeDisplayGroup、normalizeNodeDisplayGroup、validateNodeGroupName 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateWritableNodeDisplayGroup",
       "normalizeNodeDisplayGroup",
@@ -3337,7 +3337,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1441 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3366,7 +3366,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:1453 的 nodeUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3477,7 +3477,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "版本列表/输入版本的格式和面板-agent 兼容性纯校验；发布列表下载故障在调用前独立分支处理。",
+    "basis": "版本列表/输入版本的格式和面板-agent 兼容性纯校验；发布列表下载故障在调用前独立分支处理。复核 go-backend/internal/http/handler/mutations.go:2681 的 nodeInstall 及 ResolveVersion、checkAgentUpgradePanelCompatibility 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "ResolveVersion",
       "checkAgentUpgradePanelCompatibility"
@@ -3504,7 +3504,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "安装地址/secret 的形态校验；secret 拒绝文案固定且不含 secret，地址仅解析请求值。",
+    "basis": "安装地址/secret 的形态校验；secret 拒绝文案固定且不含 secret，地址仅解析请求值。复核 go-backend/internal/http/handler/mutations.go:2714 的 nodeInstall 及 validatePanelInstallAddr、validateNodeSecretForInstall 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validatePanelInstallAddr",
       "validateNodeSecretForInstall"
@@ -3531,7 +3531,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "安装地址/secret 的形态校验；secret 拒绝文案固定且不含 secret，地址仅解析请求值。",
+    "basis": "安装地址/secret 的形态校验；secret 拒绝文案固定且不含 secret，地址仅解析请求值。复核 go-backend/internal/http/handler/mutations.go:2745 的 nodeInstall 及 validatePanelInstallAddr、validateNodeSecretForInstall 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validatePanelInstallAddr",
       "validateNodeSecretForInstall"
@@ -3558,7 +3558,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。",
+    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。复核 go-backend/internal/http/handler/mutations.go:3215 的 tunnelCreate 及 validateTunnelConnectIPConstraints、validateTunnelTrafficRatio、validateTunnelFlow、validateTunnelType、validateTunnelStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateTunnelConnectIPConstraints",
       "validateTunnelTrafficRatio",
@@ -3615,7 +3615,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。",
+    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。复核 go-backend/internal/http/handler/mutations.go:3265 的 tunnelCreate 及 validateTunnelConnectIPConstraints、validateTunnelTrafficRatio、validateTunnelFlow、validateTunnelType、validateTunnelStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateTunnelConnectIPConstraints",
       "validateTunnelTrafficRatio",
@@ -3645,7 +3645,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。",
+    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。复核 go-backend/internal/http/handler/mutations.go:3269 的 tunnelCreate 及 validateTunnelConnectIPConstraints、validateTunnelTrafficRatio、validateTunnelFlow、validateTunnelType、validateTunnelStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateTunnelConnectIPConstraints",
       "validateTunnelTrafficRatio",
@@ -3675,7 +3675,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。",
+    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。复核 go-backend/internal/http/handler/mutations.go:3275 的 tunnelCreate 及 validateTunnelConnectIPConstraints、validateTunnelTrafficRatio、validateTunnelFlow、validateTunnelType、validateTunnelStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateTunnelConnectIPConstraints",
       "validateTunnelTrafficRatio",
@@ -3705,7 +3705,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。",
+    "basis": "隧道 ConnectIP、倍率、流量、type/status 是请求/状态纯约束；库读失败不经过这些错误值。复核 go-backend/internal/http/handler/mutations.go:3279 的 tunnelCreate 及 validateTunnelConnectIPConstraints、validateTunnelTrafficRatio、validateTunnelFlow、validateTunnelType、validateTunnelStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateTunnelConnectIPConstraints",
       "validateTunnelTrafficRatio",
@@ -3735,7 +3735,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:3290 的 tunnelCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -3764,7 +3764,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。",
+    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。复核 go-backend/internal/http/handler/mutations.go:3296 的 tunnelCreate 及 parseTunnelProbeTargetFromRequest、normalizeTunnelEngine 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTunnelProbeTargetFromRequest",
       "normalizeTunnelEngine"
@@ -3791,7 +3791,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。",
+    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。复核 go-backend/internal/http/handler/mutations.go:3307 的 tunnelCreate 及 parseTunnelProbeTargetFromRequest、normalizeTunnelEngine 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTunnelProbeTargetFromRequest",
       "normalizeTunnelEngine"
@@ -4140,7 +4140,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。",
+    "basis": "请求探测目标与隧道引擎枚举解析，错误自著且仅含输入片段。复核 go-backend/internal/http/handler/mutations.go:3865 的 tunnelUpdate 及 parseTunnelProbeTargetFromRequest、normalizeTunnelEngine 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTunnelProbeTargetFromRequest",
       "normalizeTunnelEngine"
@@ -4514,7 +4514,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。",
+    "basis": "parseTrafficLimit 对请求流量值做整数字符/范围/非负校验；不读取数据库。复核 go-backend/internal/http/handler/mutations.go:5691 的 userTunnelUpdate 及 parseTrafficLimit 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "parseTrafficLimit"
     ],
@@ -4626,7 +4626,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。",
+    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。复核 go-backend/internal/http/handler/mutations.go:5978 的 forwardCreate 及 validateNoEmptyLabelAddr、validateNoEmptyLabelURLHost 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateNoEmptyLabelAddr",
       "validateNoEmptyLabelURLHost"
@@ -4934,7 +4934,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:6097 的 forwardCreate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -5169,7 +5169,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。",
+    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。复核 go-backend/internal/http/handler/mutations.go:6243 的 forwardUpdate 及 validateNoEmptyLabelAddr、validateNoEmptyLabelURLHost 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateNoEmptyLabelAddr",
       "validateNoEmptyLabelURLHost"
@@ -5569,7 +5569,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。",
+    "basis": "地址、附加 IP 列表、监听地址均经纯输入解析器；返回固定文案或用户提供的地址片段，无网络/仓储诊断。复核 go-backend/internal/http/handler/mutations.go:6429 的 forwardUpdate 及 stripAndValidateNodeAddress、stripAndValidateNodeAddressList、validateListenAddrValue、IsValidNodeAddress 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "stripAndValidateNodeAddress",
       "stripAndValidateNodeAddressList",
@@ -6262,7 +6262,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。",
+    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。复核 go-backend/internal/http/handler/mutations.go:7798 的 speedLimitCreate 及 validateSpeedLimitSpeed、validateSpeedLimitStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateSpeedLimitSpeed",
       "validateSpeedLimitStatus"
@@ -6289,7 +6289,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。",
+    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。复核 go-backend/internal/http/handler/mutations.go:7802 的 speedLimitCreate 及 validateSpeedLimitSpeed、validateSpeedLimitStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateSpeedLimitSpeed",
       "validateSpeedLimitStatus"
@@ -6343,7 +6343,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。",
+    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。复核 go-backend/internal/http/handler/mutations.go:7876 的 speedLimitUpdate 及 validateSpeedLimitSpeed、validateSpeedLimitStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateSpeedLimitSpeed",
       "validateSpeedLimitStatus"
@@ -6370,7 +6370,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。",
+    "basis": "限速数值与状态枚举的纯范围校验，数据库保存另行泛化。复核 go-backend/internal/http/handler/mutations.go:7882 的 speedLimitUpdate 及 validateSpeedLimitSpeed、validateSpeedLimitStatus 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateSpeedLimitSpeed",
       "validateSpeedLimitStatus"
@@ -6425,7 +6425,7 @@
     },
     "prior_verdict": "typed-domain",
     "verdict": "typed-domain",
-    "basis": "nodeOpInFlightError 仅由在途表中已知操作标签生成；仓储守卫错误不包装为此型。",
+    "basis": "nodeOpInFlightError 仅由在途表中已知操作标签生成；仓储守卫错误不包装为此型。复核 go-backend/internal/http/handler/mutations.go:10541 的 respondNodeOpInFlightError 及 checkNodeDeleteGuards 返回链，错误仅为类型化领域文案；判定 typed-domain 与原判一致。",
     "inspected_functions": [
       "checkNodeDeleteGuards"
     ],
@@ -6618,7 +6618,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。",
+    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。复核 go-backend/internal/http/handler/node_display_group.go:194 的 nodeGroupCreate 及 validateWritableNodeDisplayGroup、normalizeNodeDisplayGroup、validateNodeGroupName 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateWritableNodeDisplayGroup",
       "normalizeNodeDisplayGroup",
@@ -6646,7 +6646,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。",
+    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。复核 go-backend/internal/http/handler/node_display_group.go:247 的 nodeGroupRename 及 validateWritableNodeDisplayGroup、normalizeNodeDisplayGroup、validateNodeGroupName 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateWritableNodeDisplayGroup",
       "normalizeNodeDisplayGroup",
@@ -6728,7 +6728,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。",
+    "basis": "节点显示组名称长度/保留组/已加载注册表成员校验；注册表查询错误在调用前被处理，纯名称函数只返固定/输入名称文案。复核 go-backend/internal/http/handler/node_display_group.go:375 的 nodeBatchSetGroup 及 validateWritableNodeDisplayGroup、normalizeNodeDisplayGroup、validateNodeGroupName 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateWritableNodeDisplayGroup",
       "normalizeNodeDisplayGroup",
@@ -6913,7 +6913,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "定时重启 type/HH:mm/interval/jitter 的纯输入边界校验。",
+    "basis": "定时重启 type/HH:mm/interval/jitter 的纯输入边界校验。复核 go-backend/internal/http/handler/node_restart.go:208 的 nodeRestartScheduleSet 及 validateRestartSchedule 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateRestartSchedule"
     ],
@@ -6997,7 +6997,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。",
+    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。复核 go-backend/internal/http/handler/node_tune.go:223 的 nodeTune 及 validateNoEmptyLabelAddr、validateNoEmptyLabelURLHost 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateNoEmptyLabelAddr",
       "validateNoEmptyLabelURLHost"
@@ -7108,7 +7108,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。",
+    "basis": "域名/URL 空标签解析器，仅处理请求文本，不读取仓储。复核 go-backend/internal/http/handler/remote_source.go:762 的 remoteSourceSave 及 validateNoEmptyLabelAddr、validateNoEmptyLabelURLHost 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "validateNoEmptyLabelAddr",
       "validateNoEmptyLabelURLHost"
@@ -7163,7 +7163,7 @@
     },
     "prior_verdict": "request-validation",
     "verdict": "request-validation",
-    "basis": "远程订阅偏好编码只处理数量受限的字符串列表/map，排序后 JSON 编码，不读取来源或仓储。",
+    "basis": "远程订阅偏好编码只处理数量受限的字符串列表/map，排序后 JSON 编码，不读取来源或仓储。复核 go-backend/internal/http/handler/remote_source.go:804 的 remoteSourceSave 及 encodeRemoteSourceNodePreferences 返回链，错误仅来自请求校验；判定 request-validation 与原判一致。",
     "inspected_functions": [
       "encodeRemoteSourceNodePreferences"
     ],
@@ -7216,7 +7216,7 @@
     },
     "prior_verdict": "operator-diagnostic-reviewed",
     "verdict": "fixed-domain",
-    "basis": "summary 是计数固定模板；连带 Data 的三种仓储来源已在生产点净化，已用完整 JSON 回执注入确认。",
+    "basis": "summary 是计数固定模板；连带 Data 的三种仓储来源已在生产点净化，已用完整 JSON 回执注入确认。复核 go-backend/internal/http/handler/remote_source.go:971 的 respondRemoteSync 及 summary、syncRemoteSource、respondRemoteSync 返回链，错误仅为固定领域文案；判定 fixed-domain 原判为 operator-diagnostic-reviewed。",
     "inspected_functions": [
       "summary",
       "syncRemoteSource",
@@ -7586,7 +7586,7 @@
     },
     "prior_verdict": "template-render-validation",
     "verdict": "template-render-validation",
-    "basis": "kernel.CheckTemplate 只解析管理员模板内容与名称列表；无仓储、文件或执行模板代码的副作用。",
+    "basis": "kernel.CheckTemplate 只解析管理员模板内容与名称列表；无仓储、文件或执行模板代码的副作用。复核 go-backend/internal/http/handler/subscription_template.go:315 的 subscriptionTemplateCheck 及 CheckTemplate 返回链，错误仅来自模板渲染校验；判定 template-render-validation 与原判一致。",
     "inspected_functions": [
       "CheckTemplate"
     ],
@@ -7640,7 +7640,7 @@
     },
     "prior_verdict": "template-render-validation",
     "verdict": "template-render-validation",
-    "basis": "kernel.CheckTemplate 只解析管理员模板内容与名称列表；无仓储、文件或执行模板代码的副作用。",
+    "basis": "kernel.CheckTemplate 只解析管理员模板内容与名称列表；无仓储、文件或执行模板代码的副作用。复核 go-backend/internal/http/handler/subscription_template.go:393 的 subscriptionTemplateSave 及 CheckTemplate 返回链，错误仅来自模板渲染校验；判定 template-render-validation 与原判一致。",
     "inspected_functions": [
       "CheckTemplate"
     ],

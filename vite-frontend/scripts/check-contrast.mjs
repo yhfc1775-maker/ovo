@@ -1383,7 +1383,7 @@ const BLACK_SCRIM_REGISTERED = [
   { loc: "src/pages/config.tsx:1184", token: "bg-black/70", note: "config 壁纸预览标签芯片（白字）" },
   { loc: "src/components/ui/dialog.tsx:39", token: "bg-black/40", note: "Dialog 遮罩" },
   { loc: "src/layouts/admin.tsx:428", token: "bg-black/40", note: "admin 遮罩" },
-  { loc: "src/pages/index.tsx:351", token: "bg-black/60", note: "登录页验证码遮罩" },
+  { loc: "src/pages/index.tsx:357", token: "bg-black/60", note: "登录页验证码遮罩" },
 ];
 {
   const foundScrims = [];

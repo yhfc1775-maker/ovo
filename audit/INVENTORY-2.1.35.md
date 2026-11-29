@@ -2,7 +2,7 @@
 
 > 历史工作底稿，保留原始结论与计数。本文件生成于 #17 合流及后续 mux 修复之前，表内“已查”“无发现”“不合入、不修改”和各批次归属均属于当时记录，不能直接作为当前代码的验收结论。当前快照与边界见 [本轮收尾报告](./CLOSURE-20261129.md)，mux 修复见 [专项记录](./MUX-CLOSURE-20261128.md)。
 >
-> 2026-11-29 对账：当前实际注册路由为 **203** 条（管理员 151 / 普通用户 34 / 公开面 18）；源代码 census 为 **821** 个非测试、非生成 Go 文件、**7418** 个函数/方法及包级函数字面量，非字面量回执候选为 **349** 项。旧日志中的 200/148、818/7349、335 与未完成的 349/335 清单均保留作历史，不代表本轮计数。
+> 2026-11-29 对账：当前实际注册路由为 **203** 条（管理员 151 / 普通用户 34 / 公开面 18）；源代码 census 为 **822** 个非测试、非生成 Go 文件、**7429** 个函数/方法及包级函数字面量，非字面量回执候选为 **349** 项。旧日志中的 200/148、818/7349、335 与未完成的 349/335 清单均保留作历史，不代表本轮计数。
 
 This inventory was generated from the audit branch (`audit/20261128-full-v2`) by filesystem, AST route census, and symbol searches. It is the Phase 0 coverage list used by the full audit. A finding names the inventory item it belongs to; an item with no finding is explicitly marked below.
 
