@@ -13875,7 +13875,12 @@ run_agent_coexistence_case() (
   if [[ "$expected" == current ]]; then
     diff -r "$root/before" "$layout" >/dev/null || fail "F03 $label: all existing layouts must be preserved"
     grep -q '原样保留' "$root/result.log" || fail "F03 $label: skipped legacy dirs must be named"
-    if grep -Eq '^(stop|disable|start|enable) ' "$root/calls"; then fail "F03 $label: no legacy migration allowed"; fi
+    # AUD-24 (2.1.35 audit): the skip branch disables the legacy units
+    # (no stop/start/enable, no removal) so a reboot cannot double-start
+    # the old agent alongside the new ovo_agent.
+    if grep -Eq '^(stop|start|enable) ' "$root/calls"; then fail "F03 $label: no legacy migration allowed"; fi
+    grep -Fxq "disable flux_agent" "$root/calls" || fail "F03 $label: skip must disable flux_agent"
+    grep -Fxq "disable flmx_agent" "$root/calls" || fail "F03 $label: skip must disable flmx_agent"
   else
     diff -q "$root/binary.before" "$INSTALL_DIR/ovo_agent" >/dev/null || fail "F03 $label: selected generation must migrate"
     diff -q "$root/config.before" "$INSTALL_DIR/config.json" >/dev/null || fail "F03 $label: live config must survive verbatim"

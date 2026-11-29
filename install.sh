@@ -3217,7 +3217,12 @@ migrate_coexisting_legacy_agents() {
       echo "   请先核对三处配置与节点归属，备份旧目录，人工停止并禁用确认不再使用的 flux_agent / flmx_agent 服务后重试。"
       return 1
     fi
-    echo "ℹ️ $INSTALL_DIR 已有现版安装，两个旧服务均未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 与 $LEGACY2_INSTALL_DIR 原样保留，继续现版流程。"
+    # AUD-24 (2.1.35 audit): 旧服务虽未运行，但其 unit 仍为 enabled——
+    # 重启会让旧 agent 与新 ovo_agent 双拉起。跳过迁移仍要摘除自启：
+    # 只 disable（不停、不删目录、不删 unit 文件），目录原样保留。
+    disable_legacy_flux_agent_service
+    disable_legacy_flmx_agent_service
+    echo "ℹ️ $INSTALL_DIR 已有现版安装，两个旧服务均未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 与 $LEGACY2_INSTALL_DIR 原样保留，旧 unit（flux_agent / flmx_agent）已禁用自启，继续现版流程。"
     return 0
   fi
 
@@ -4438,6 +4443,11 @@ uninstall_ovo_agent() {
   fi
 
   echo "✅ 卸载完成"
+  # AUD-28 (2.1.35 audit): 两处已知残留不在完成判决内，须在回执里
+  # 点名——MSS 钳制规则删除失败不计 failures（尽力而为，残留至宿主
+  # 机重启或人工清理）；面板侧节点记录不随卸载删除，须在面板
+  # 「服务器」页手动删除该节点。
+  echo "ℹ️ 已知残留：MSS 钳制规则如删除失败不影响本回执（见上 ⚠️ 行），残留规则随宿主机重启消失或人工清理；面板侧节点记录未删除，请在面板「服务器」页手动删除该节点。"
 }
 
 # R4B11-004: 前置 root 检查（对齐 panel_install.sh 的 F-125）。安装/
