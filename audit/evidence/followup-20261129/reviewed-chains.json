@@ -1,0 +1,467 @@
+{
+  "base_commit": "3a0711e",
+  "fresh_dispositions": 12,
+  "limits": "Manual review of these twelve expressions only. The other 318 inherited dispositions were not promoted. Existing nineteen earlier reviews retain their original provenance. Two newly proven paths invalidate the old broad no-repository assumptions. Source review of command and validation paths is not a runtime fault-injection claim.",
+  "chains": {
+    "tls": {
+      "functions": [
+        "tunnelCreate",
+        "tunnelUpdate",
+        "applyTunnelRuntime",
+        "applyTunnelRuntimeUpsert",
+        "applyTunnelRuntimeWithMode",
+        "tunnelTLSReadyForState",
+        "nodeTunnelTLSWasIssued",
+        "tunnelTLSReadyMapErr",
+        "distributeNodeTunnelTLS",
+        "respondInternalIfRepoError",
+        "markRepoError",
+        "deferTunnelRuntimeApplyReason"
+      ],
+      "tests": [
+        "TestAuditTunnelTLSStorageErrorsStayOutOfReceipts",
+        "TestTunnelTLSReadyForStateRejectsFinalBatchReadFailure",
+        "TestTunnelTLSReadyForStateRefusesWhenIssuedReadFails"
+      ],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/handler.go",
+          "name": "markRepoError",
+          "line": 719,
+          "end": 728
+        },
+        {
+          "file": "go-backend/internal/http/handler/handler.go",
+          "name": "respondInternalIfRepoError",
+          "line": 743,
+          "end": 749
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "tunnelCreate",
+          "line": 3190,
+          "end": 3580
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "tunnelUpdate",
+          "line": 3759,
+          "end": 4456
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "applyTunnelRuntime",
+          "line": 9211,
+          "end": 9213
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "applyTunnelRuntimeUpsert",
+          "line": 9215,
+          "end": 9217
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "applyTunnelRuntimeWithMode",
+          "line": 9219,
+          "end": 9342
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "deferTunnelRuntimeApplyReason",
+          "line": 9562,
+          "end": 9579
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_tls.go",
+          "name": "distributeNodeTunnelTLS",
+          "line": 129,
+          "end": 162
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_tls.go",
+          "name": "nodeTunnelTLSWasIssued",
+          "line": 296,
+          "end": 312
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_tls.go",
+          "name": "tunnelTLSReadyForState",
+          "line": 328,
+          "end": 396
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_tls.go",
+          "name": "tunnelTLSReadyMapErr",
+          "line": 438,
+          "end": 444
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/handler.go": "c58269c548e4c69d8708f1099997d61bec75acd9237cee93385cc73ec70d1eb6",
+        "go-backend/internal/http/handler/mutations.go": "0f9c74710604f0d4926d02448c496a5974bac7fc91179312dd9f28bc51f058e2",
+        "go-backend/internal/http/handler/tunnel_tls.go": "088ca0f0082d8bd8aa6808ec114d8c5618883c242b8f29bb62e02440cf290d3d"
+      }
+    },
+    "diagnosis": {
+      "functions": [
+        "forwardDiagnose",
+        "diagnoseForwardRuntime",
+        "prepareForwardDiagnosisPlan",
+        "tunnelUsesNftables",
+        "tunnelEntryNodeIDs",
+        "respondInternalIfRepoError"
+      ],
+      "tests": [
+        "TestAuditForwardDiagnosisStorageGuardPrecedesMessageMatching"
+      ],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "name": "diagnoseForwardRuntime",
+          "line": 1096,
+          "end": 1115
+        },
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "name": "prepareForwardDiagnosisPlan",
+          "line": 1135,
+          "end": 1172
+        },
+        {
+          "file": "go-backend/internal/http/handler/handler.go",
+          "name": "respondInternalIfRepoError",
+          "line": 743,
+          "end": 749
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "forwardDiagnose",
+          "line": 7051,
+          "end": 7085
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "tunnelEntryNodeIDs",
+          "line": 10926,
+          "end": 10933
+        },
+        {
+          "file": "go-backend/internal/http/handler/nftables_runtime.go",
+          "name": "tunnelUsesNftables",
+          "line": 80,
+          "end": 95
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/control_plane.go": "0b718a1c5351177164cf2723b35de21094dfd4f25b42805357e46f7141b8c946",
+        "go-backend/internal/http/handler/handler.go": "c58269c548e4c69d8708f1099997d61bec75acd9237cee93385cc73ec70d1eb6",
+        "go-backend/internal/http/handler/mutations.go": "0f9c74710604f0d4926d02448c496a5974bac7fc91179312dd9f28bc51f058e2",
+        "go-backend/internal/http/handler/nftables_runtime.go": "62af8bc6617d2f7311f5ea08d09ba020ae6c933abe68d7fc5c73e5d7bc247b3a"
+      }
+    },
+    "command": {
+      "functions": [
+        "kernelLogs",
+        "applyNodeProtocolChange",
+        "sendNodeCommand",
+        "sendNodeCommandWithTimeout",
+        "SendCommand",
+        "SendCommandContext"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "name": "applyNodeProtocolChange",
+          "line": 1053,
+          "end": 1060
+        },
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "name": "sendNodeCommand",
+          "line": 1062,
+          "end": 1064
+        },
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "name": "sendNodeCommandWithTimeout",
+          "line": 1066,
+          "end": 1094
+        },
+        {
+          "file": "go-backend/internal/http/handler/kernel.go",
+          "name": "kernelLogs",
+          "line": 1009,
+          "end": 1046
+        },
+        {
+          "file": "go-backend/internal/ws/server.go",
+          "name": "SendCommand",
+          "line": 1123,
+          "end": 1125
+        },
+        {
+          "file": "go-backend/internal/ws/server.go",
+          "name": "SendCommandContext",
+          "line": 1137,
+          "end": 1275
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/control_plane.go": "0b718a1c5351177164cf2723b35de21094dfd4f25b42805357e46f7141b8c946",
+        "go-backend/internal/http/handler/kernel.go": "f64ec30fb30adf9169d568302aea825d798ea3a399e45972f0af91f7f37de25f",
+        "go-backend/internal/ws/server.go": "da491af41f3c709e80fd32723d979bf86adec9a1a9e91a4aa49f1b0b82894498"
+      }
+    },
+    "address": {
+      "functions": [
+        "IsValidNodeAddress"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/security_utils.go",
+          "name": "IsValidNodeAddress",
+          "line": 308,
+          "end": 377
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/security_utils.go": "4f11342c7667794a0646e2c5640f30829d90421302cec3f97a70cc519ed1e6b5"
+      }
+    },
+    "ports": {
+      "functions": [
+        "validateNodePortSpec"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "name": "validateNodePortSpec",
+          "line": 11833,
+          "end": 11867
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/mutations.go": "0f9c74710604f0d4926d02448c496a5974bac7fc91179312dd9f28bc51f058e2"
+      }
+    },
+    "flow": {
+      "functions": [
+        "validateTunnelFlow"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/traffic_limit.go",
+          "name": "validateTunnelFlow",
+          "line": 23,
+          "end": 28
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/traffic_limit.go": "586512335fbdb305ecd7d290fdbb3811549db0a37675de8360146c55eb3c4a7d"
+      }
+    },
+    "ratio": {
+      "functions": [
+        "validateTunnelTrafficRatio"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/traffic_limit.go",
+          "name": "validateTunnelTrafficRatio",
+          "line": 13,
+          "end": 18
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/traffic_limit.go": "586512335fbdb305ecd7d290fdbb3811549db0a37675de8360146c55eb3c4a7d"
+      }
+    },
+    "type": {
+      "functions": [
+        "validateTunnelType"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/traffic_limit.go",
+          "name": "validateTunnelType",
+          "line": 37,
+          "end": 42
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/traffic_limit.go": "586512335fbdb305ecd7d290fdbb3811549db0a37675de8360146c55eb3c4a7d"
+      }
+    },
+    "status": {
+      "functions": [
+        "validateTunnelStatus"
+      ],
+      "tests": [],
+      "source_functions": [
+        {
+          "file": "go-backend/internal/http/handler/traffic_limit.go",
+          "name": "validateTunnelStatus",
+          "line": 44,
+          "end": 49
+        }
+      ],
+      "source_files": {
+        "go-backend/internal/http/handler/traffic_limit.go": "586512335fbdb305ecd7d290fdbb3811549db0a37675de8360146c55eb3c4a7d"
+      }
+    }
+  },
+  "dispositions": [
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/kernel.go",
+        "function": "kernelLogs",
+        "line": 1023,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "command",
+      "conclusion": "sendNodeCommandWithTimeout → ws.Server.SendCommand; the error is transport/agent rejection, and no repository lookup result reaches this local err. SendCommandContext also has encoding/encryption and cancellation/timeout errors; it reads in-memory sessions and command replies, with no repository calls."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "nodeUpdate",
+        "line": 1282,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "address",
+      "conclusion": "IsValidNodeAddress checks string shape, host/port syntax and netip.ParseAddr; every returned error is a fixed validation sentence."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "nodeUpdate",
+        "line": 1419,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "ports",
+      "conclusion": "validateNodePortSpec parses request text with strconv.Atoi; failures format only the supplied port expression."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "nodeUpdate",
+        "line": 1482,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "command",
+      "conclusion": "applyNodeProtocolChange → sendNodeCommand → sendNodeCommandWithTimeout → ws.Server.SendCommand; the local err is command transport/rejection, not a repository result. SendCommandContext also has encoding/encryption and cancellation/timeout errors; it reads in-memory sessions and command replies, with no repository calls."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelCreate",
+        "line": 3564,
+        "sink": "response.ErrDefault",
+        "expr": "applyErr.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "tls",
+      "conclusion": "applyTunnelRuntime → tunnelTLSReadyForState → nodeTunnelTLSWasIssued / tunnelTLSReadyMapErr can return repository errors. Both sources are now marked and tunnelCreate guards the applyErr after rollback, before raw response."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelUpdate",
+        "line": 3799,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "flow",
+      "conclusion": "validateTunnelFlow returns a fixed format containing only the numeric request value; no repository call or error argument."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelUpdate",
+        "line": 3805,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "ratio",
+      "conclusion": "validateTunnelTrafficRatio tests IsNaN/IsInf and numeric range; returned format contains only the numeric request value."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelUpdate",
+        "line": 3814,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "type",
+      "conclusion": "validateTunnelType returns a fixed format containing only the numeric request value; no repository error source."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelUpdate",
+        "line": 3820,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "status",
+      "conclusion": "validateTunnelStatus returns a fixed format containing only the numeric request value; no repository error source."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "tunnelUpdate",
+        "line": 4384,
+        "sink": "response.ErrDefault",
+        "expr": "applyErr.Error()"
+      },
+      "prior_verdict": "operator-diagnostic-reviewed",
+      "family": "tls",
+      "conclusion": "applyTunnelRuntimeUpsert → applyTunnelRuntimeWithMode → tunnelTLSReadyForState has the same two storage sources as create. tunnelUpdate now guards tagged applyErr before the raw response; issuance failure remains fail-closed. deferTunnelRuntimeApplyReason excludes typed storage errors before timeout/offline message matching, so SQL timeout text cannot yield a success receipt."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "forwardDiagnose",
+        "line": 7078,
+        "sink": "response.ErrDefault",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "repo-guarded",
+      "family": "diagnosis",
+      "conclusion": "diagnoseForwardRuntime → prepareForwardDiagnosisPlan → tunnelUsesNftables → tunnelEntryNodeIDs marks repository errors. The storage guard now dominates substring matching, including diagnostics containing 不存在 / 不能为空 / 错误."
+    },
+    {
+      "identity": {
+        "file": "go-backend/internal/http/handler/mutations.go",
+        "function": "forwardDiagnose",
+        "line": 7081,
+        "sink": "response.Err",
+        "expr": "err.Error()"
+      },
+      "prior_verdict": "repo-guarded",
+      "family": "diagnosis",
+      "conclusion": "The remaining diagnoseForwardRuntime err.Error exit is dominated by respondInternalIfRepoError; storage errors cannot reach it after the guard moved before message matching."
+    }
+  ],
+  "code_commit": "b41cbe51cdb21d168931a2e0d1402d2b8b2fc3a8"
+}

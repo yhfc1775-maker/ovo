@@ -205,7 +205,7 @@ func (h *Handler) realmNodeEndpoints(nodeID int64, override map[int64]bool) ([]k
 				// 剔除——与下方 listForwardPorts 失败同口径回错。
 				// 注：GetTunnelRecord 对「行不存在」回 (nil, nil)，
 				// 只有真存储错误才进本分支，不误伤已删隧道。
-				return nil, nil, terr
+				return nil, nil, markRepoError(terr)
 			}
 			tunnels[f.TunnelID] = tunnel
 		}

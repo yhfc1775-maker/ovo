@@ -1,0 +1,735 @@
+OK:   nodes.md「Clash / Mihomo」行与 share.go 的 XHTTP 渲染一致
+OK:   nodes.md「Shadowrocket」行与 share.go 的 XHTTP 渲染一致
+OK:   技能包覆盖 handler.go＋router.go 全部 193 条 /api/v1 路由
+OK:   技能包版本三处一致：2.1.34
+OK:   install.md 维护菜单与 panel_install.sh 一致（7 项）
+OK:   install.md Caddy 示例反代目标与脚本一致（127.0.0.1）
+OK:   默认账号字面量一致：admin@user
+OK:   notify.md event 枚举与代码 notifyEvent* 常量全集一致（14 项）
+OK:   超时预算登记表与产品代码逐格一致（185 格）
+OK:   nginx 代理超时与服务端写截止逐路对齐（25 路）
+OK:   安装脚本文档站链接全部命中 doc 路由表（1 条）
+OK:   计数对账：TestPostgres* 用例数文档声称与实数一致（16）
+OK:   计数对账：x 模块包计数与 go list 实数一致（有测试 111 / 无测试 103 / 共 214）
+OK:   SCRIPT_VERSION 门：panel_install.sh 字面量格式合法（20261128.01，恰一处）
+OK:   私网拦截正本段集两处拷贝逐段一致（21 段）
+站内锚点对账：共 62 条，失效 0 条
+OK:   站内锚点对账门：doc 全部站内链接锚点命中标题 id 集
+
+=== check-contrast.mjs ===
+PASS  对比度基线恰 25 对
+PASS  --foreground on --content1 = 17.72（钉值 17.72、底线 4.5）
+PASS  --foreground on --background = 16.97（钉值 16.97、底线 4.5）
+PASS  --default-700 on --content1 = 10.44（钉值 10.44、底线 4.5）
+PASS  --default-700 on --background = 10.01（钉值 10.01、底线 4.5）
+PASS  --default-800 on --content1 = 14.89（钉值 14.89、底线 4.5）
+PASS  --default-900 on --background = 16.97（钉值 16.97、底线 4.5）
+PASS  --primary-700 on --content1 = 7.90（钉值 7.9、底线 4.5）
+PASS  --primary-700 on --background = 7.57（钉值 7.57、底线 4.5）
+PASS  --primary-800 on --content1 = 9.93（钉值 9.93、底线 4.5）
+PASS  --secondary-700 on --content1 = 7.10（钉值 7.1、底线 4.5）
+PASS  --success-700 on --content1 = 5.02（钉值 5.02、底线 4.5）
+PASS  --success-700 on --background = 4.81（钉值 4.81、底线 4.5）
+PASS  --warning-700 on --content1 = 5.02（钉值 5.02、底线 4.5）
+PASS  --warning-700 on --background = 4.81（钉值 4.81、底线 4.5）
+PASS  --danger-700 on --content1 = 6.47（钉值 6.47、底线 4.5）
+PASS  --danger-700 on --background = 6.20（钉值 6.2、底线 4.5）
+PASS  --tray-primary-foreground on --tray-primary = 9.27（钉值 9.27、底线 4.5）
+PASS  --tray-secondary-foreground on --tray-secondary = 9.23（钉值 9.23、底线 4.5）
+PASS  --tray-success-foreground on --tray-success = 8.30（钉值 8.3、底线 4.5）
+PASS  --tray-warning-foreground on --tray-warning = 8.15（钉值 8.15、底线 4.5）
+PASS  --tray-danger-foreground on --tray-danger = 8.20（钉值 8.2、底线 4.5）
+PASS  --tray-default-foreground on --tray-default = 9.50（钉值 9.5、底线 4.5）
+PASS  #ffffff on --primary-800 = 9.93（钉值 9.93、底线 4.5）
+PASS  #ffffff on --success-800 = 7.13（钉值 7.13、底线 4.5）
+PASS  #ffffff on --danger-800 = 8.31（钉值 8.31、底线 4.5）
+PASS  玻璃停点钉值：卡片 glass-card = [0.78, 0.66, 0.6]、blur 14px
+PASS  玻璃停点钉值：浮层 glass-surface = [0.85, 0.75, 0.7]、blur 18px
+PASS  玻璃停点钉值：内嵌 glass-inset = [0.5, 0.35, 0.28]、blur 10px
+PASS  玻璃合成：--toaster-bg 与浮层 --glass-bg 同停点（浮层档）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点1(0.78) × 纯黑 = 10.47（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点2(0.66) × 纯黑 = 7.48（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点3(0.6) × 纯黑 = 6.22（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点1(0.78) × 壁纸暗区 #01043c = 10.65（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点2(0.66) × 壁纸暗区 #01043c = 7.71（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点3(0.6) × 壁纸暗区 #01043c = 6.46（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点1(0.78) × 壁纸明区 #d4d2b7 = 16.22（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点2(0.66) × 壁纸明区 #d4d2b7 = 15.44（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点3(0.6) × 壁纸明区 #d4d2b7 = 15.05（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点1(0.78) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点2(0.66) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 卡片 glass-card 停点3(0.6) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点1(0.85) × 纯黑 = 12.52（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点2(0.75) × 纯黑 = 9.66（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点3(0.7) × 纯黑 = 8.40（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点1(0.85) × 壁纸暗区 #01043c = 12.66（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点2(0.75) × 壁纸暗区 #01043c = 9.86（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点3(0.7) × 壁纸暗区 #01043c = 8.62（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点1(0.85) × 壁纸明区 #d4d2b7 = 16.69（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点2(0.75) × 壁纸明区 #d4d2b7 = 16.02（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点3(0.7) × 壁纸明区 #d4d2b7 = 15.69（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点1(0.85) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点2(0.75) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 浮层 glass-surface 停点3(0.7) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点1(0.5) × 纯黑 = 11.03（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点2(0.35) × 纯黑 = 9.40（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点3(0.28) × 纯黑 = 8.69（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点1(0.5) × 壁纸暗区 #01043c = 11.20（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点2(0.35) × 壁纸暗区 #01043c = 9.60（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点3(0.28) × 壁纸暗区 #01043c = 8.91（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点1(0.5) × 壁纸明区 #d4d2b7 = 16.35（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点2(0.35) × 壁纸明区 #d4d2b7 = 15.95（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点3(0.28) × 壁纸明区 #d4d2b7 = 15.77（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点1(0.5) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点2(0.35) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成格：--foreground on 内嵌 glass-inset 停点3(0.28) × 纯白 = 17.72（底线 4.5）
+PASS  玻璃合成目标格：--foreground on 卡片中位停点 × 纯黑 = 7.48（目标 7）
+PASS  玻璃合成目标格：--foreground on 卡片中位停点 × 壁纸暗区 #01043c = 7.71（目标 7）
+PASS  玻璃合成目标格：--foreground on 卡片中位停点 × 壁纸明区 #d4d2b7 = 15.44（目标 7）
+PASS  玻璃合成目标格：--foreground on 卡片中位停点 × 纯白 = 17.72（目标 7）
+PASS  玻璃合成最差格钉值：卡片 glass-card|纯黑|2 = 6.22（钉值 6.22）
+PASS  玻璃合成最差格钉值：卡片 glass-card|壁纸暗区 #01043c|2 = 6.46（钉值 6.46）
+PASS  玻璃合成最差格钉值：浮层 glass-surface|纯黑|2 = 8.40（钉值 8.4）
+PASS  玻璃合成最差格钉值：内嵌 glass-inset|纯黑|2 = 8.69（钉值 8.69）
+PASS  低透明前景普查差集 ∅（text-foreground/<alpha> 实扫 197 文件、命中 0 处，最差格底线 4.5）
+PASS  低透明前景普查面有效（实扫文件数 > 0）
+PASS  托盘 hover 对：--tray-primary-foreground on --tray-primary-hover = 7.66（钉值 7.66、目标 7）
+PASS  托盘 hover 对：--tray-secondary-foreground on --tray-secondary-hover = 7.89（钉值 7.89、目标 7）
+PASS  托盘 hover 对：--tray-success-foreground on --tray-success-hover = 7.52（钉值 7.52、目标 7）
+PASS  托盘 hover 对：--tray-warning-foreground on --tray-warning-hover = 7.28（钉值 7.28、目标 7）
+PASS  托盘 hover 对：--tray-danger-foreground on --tray-danger-hover = 7.18（钉值 7.18、目标 7）
+PASS  托盘 hover 对：--tray-default-foreground on --tray-default-hover = 8.23（钉值 8.23、目标 7）
+PASS  托盘类 tray-plate 使用点普查闭合（实扫 2 处、登记 2 处）
+PASS  半透黑遮罩载体普查闭合（实扫 6 处、登记 6 处）
+PASS  config 预览芯片白字对比下限（bg-black/70 覆纯白底 = 8.52、底线 4.5）
+PASS  玻璃语境覆盖块在册（GLASS-TEXT-OVERRIDES 标记对完整）
+PASS  --glass-text-primary 已定义为 #rrggbb
+PASS  --glass-text-secondary 已定义为 #rrggbb
+PASS  --glass-text-success 已定义为 #rrggbb
+PASS  --glass-text-warning 已定义为 #rrggbb
+PASS  --glass-text-danger 已定义为 #rrggbb
+PASS  --glass-text-rose 已定义为 #rrggbb
+PASS  --glass-text-orange 已定义为 #rrggbb
+PASS  --glass-text-sky 已定义为 #rrggbb
+PASS  --glass-text-emerald 已定义为 #rrggbb
+PASS  --glass-text-blue 已定义为 #rrggbb
+PASS  --glass-text-purple 已定义为 #rrggbb
+PASS  --glass-text-teal 已定义为 #rrggbb
+PASS  玻璃语境深档：--glass-text-primary 全 36 格最低 = 5.95（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-primary 最差格钉值 = 5.95（钉值 5.95）、卡片中位×纯黑 = 7.16（目标 7）
+PASS  玻璃语境深档：--glass-text-secondary 全 36 格最低 = 5.90（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-secondary 最差格钉值 = 5.90（钉值 5.9）、卡片中位×纯黑 = 7.09（目标 7）
+PASS  玻璃语境深档：--glass-text-success 全 36 格最低 = 5.93（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-success 最差格钉值 = 5.93（钉值 5.93）、卡片中位×纯黑 = 7.12（目标 7）
+PASS  玻璃语境深档：--glass-text-warning 全 36 格最低 = 5.91（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-warning 最差格钉值 = 5.91（钉值 5.91）、卡片中位×纯黑 = 7.11（目标 7）
+PASS  玻璃语境深档：--glass-text-danger 全 36 格最低 = 5.91（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-danger 最差格钉值 = 5.91（钉值 5.91）、卡片中位×纯黑 = 7.10（目标 7）
+PASS  玻璃语境深档：--glass-text-rose 全 36 格最低 = 5.91（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-rose 最差格钉值 = 5.91（钉值 5.91）、卡片中位×纯黑 = 7.10（目标 7）
+PASS  玻璃语境深档：--glass-text-orange 全 36 格最低 = 5.92（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-orange 最差格钉值 = 5.92（钉值 5.92）、卡片中位×纯黑 = 7.12（目标 7）
+PASS  玻璃语境深档：--glass-text-sky 全 36 格最低 = 5.94（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-sky 最差格钉值 = 5.94（钉值 5.94）、卡片中位×纯黑 = 7.15（目标 7）
+PASS  玻璃语境深档：--glass-text-emerald 全 36 格最低 = 5.92（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-emerald 最差格钉值 = 5.92（钉值 5.92）、卡片中位×纯黑 = 7.12（目标 7）
+PASS  玻璃语境深档：--glass-text-blue 全 36 格最低 = 5.95（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-blue 最差格钉值 = 5.95（钉值 5.95）、卡片中位×纯黑 = 7.15（目标 7）
+PASS  玻璃语境深档：--glass-text-purple 全 36 格最低 = 5.91（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-purple 最差格钉值 = 5.91（钉值 5.91）、卡片中位×纯黑 = 7.11（目标 7）
+PASS  玻璃语境深档：--glass-text-teal 全 36 格最低 = 5.93（卡片 glass-card|纯黑|2，底线 4.5）
+PASS  玻璃语境深档：--glass-text-teal 最差格钉值 = 5.93（钉值 5.93）、卡片中位×纯黑 = 7.13（目标 7）
+PASS  玻璃语境 tint 格：--glass-text-danger on danger-500/10 叠卡片最低停点×纯黑 = 5.57（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-warning on warning-500/10 叠卡片最低停点×纯黑 = 6.02（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-primary on primary-500/10 叠卡片最低停点×纯黑 = 5.66（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-success on success-500/10 叠卡片最低停点×纯黑 = 5.95（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-orange on orange-500/10 叠卡片最低停点×纯黑 = 5.82（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-blue on blue-500/10 叠卡片最低停点×纯黑 = 5.74（底线 4.5）
+PASS  玻璃语境 tint 格：--glass-text-teal on teal-500/10 叠卡片最低停点×纯黑 = 5.91（底线 4.5）
+PASS  玻璃语境覆盖块含 primary 族（裸/hover/focus 类＋--glass-text-primary 引用）
+PASS  玻璃语境覆盖块含 secondary 族（裸/hover/focus 类＋--glass-text-secondary 引用）
+PASS  玻璃语境覆盖块含 success 族（裸/hover/focus 类＋--glass-text-success 引用）
+PASS  玻璃语境覆盖块含 warning 族（裸/hover/focus 类＋--glass-text-warning 引用）
+PASS  玻璃语境覆盖块含 danger 族（裸/hover/focus 类＋--glass-text-danger 引用）
+PASS  玻璃语境覆盖块含 rose 族（裸/hover/focus 类＋--glass-text-rose 引用）
+PASS  玻璃语境覆盖块含 orange 族（裸/hover/focus 类＋--glass-text-orange 引用）
+PASS  玻璃语境覆盖块含 sky 族（裸/hover/focus 类＋--glass-text-sky 引用）
+PASS  玻璃语境覆盖块含 emerald 族（裸/hover/focus 类＋--glass-text-emerald 引用）
+PASS  玻璃语境覆盖块含 blue 族（裸/hover/focus 类＋--glass-text-blue 引用）
+PASS  玻璃语境覆盖块含 purple 族（裸/hover/focus 类＋--glass-text-purple 引用）
+PASS  玻璃语境覆盖块含 teal 族（裸/hover/focus 类＋--glass-text-teal 引用）
+PASS  玻璃语境覆盖块含 indigo 族（裸/hover/focus 类＋--glass-text-primary 引用）
+PASS  玻璃语境覆盖块含 violet 族（裸/hover/focus 类＋--glass-text-secondary 引用）
+PASS  玻璃语境覆盖块含 green 族（裸/hover/focus 类＋--glass-text-success 引用）
+PASS  玻璃语境覆盖块含 amber 族（裸/hover/focus 类＋--glass-text-warning 引用）
+PASS  玻璃语境覆盖块含 red 族（裸/hover/focus 类＋--glass-text-danger 引用）
+PASS  语义文字类普查非空（实扫 346 处，含浅档 0 处、透明后缀 0 处，中性 default 登记边界除外）
+PASS  语义文字类普查差集 ∅（集外色族/变体、浅档、裸类无档位、未建模或合成不达标的透明后缀即红）
+PASS  任意值文字色普查差集 ∅（实扫 0 处：#/rgb/hsl/oklch/var/关键词形态与 v4 变量简写按实值在玻璃格合成复算、/alpha 后缀相乘合成，< 4.5 或无法静态求值即红）
+PASS  中性 default-700 玻璃边界格记录：卡片最低停点×纯黑 = 3.67（登记值 3.67，仅记录 token 漂移、非通过断言）
+PASS  中性 default-800 玻璃最差格：卡片最低停点×纯黑 = 5.23（钉值 5.23、底线 4.5）
+PASS  中性 default-700 内嵌安全格：全底最低 = 5.13（钉值 5.15、底线 4.5）
+PASS  中性 default-700 留置普查（实扫 13 处、逐文件钉数对表）
+PASS  中性 default-500/-600 用量恒为 0（实扫 0 处）
+PASS  图表系列色 #007aff 默认底常态格 = 3.95（钉值 3.95、非文本底线 3）
+PASS  图表系列色 #007aff 纯黑壁纸界格记录 = 1.41（登记值 1.41，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #6366f1 默认底常态格 = 4.39（钉值 4.39、非文本底线 3）
+PASS  图表系列色 #6366f1 纯黑壁纸界格记录 = 1.57（登记值 1.57，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #059669 默认底常态格 = 3.70（钉值 3.7、非文本底线 3）
+PASS  图表系列色 #059669 纯黑壁纸界格记录 = 1.32（登记值 1.32，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #d97706 默认底常态格 = 3.13（钉值 3.13、非文本底线 3）
+PASS  图表系列色 #d97706 纯黑壁纸界格记录 = 1.12（登记值 1.12，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #8b5cf6 默认底常态格 = 4.16（钉值 4.16、非文本底线 3）
+PASS  图表系列色 #8b5cf6 纯黑壁纸界格记录 = 1.49（登记值 1.49，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #ef4444 默认底常态格 = 3.70（钉值 3.7、非文本底线 3）
+PASS  图表系列色 #ef4444 纯黑壁纸界格记录 = 1.32（登记值 1.32，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #0891b2 默认底常态格 = 3.62（钉值 3.62、非文本底线 3）
+PASS  图表系列色 #0891b2 纯黑壁纸界格记录 = 1.29（登记值 1.29，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #ec4899 默认底常态格 = 3.47（钉值 3.47、非文本底线 3）
+PASS  图表系列色 #ec4899 纯黑壁纸界格记录 = 1.24（登记值 1.24，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #65a30d 默认底常态格 = 3.04（钉值 3.04、非文本底线 3）
+PASS  图表系列色 #65a30d 纯黑壁纸界格记录 = 1.08（登记值 1.08，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #ea580c 默认底常态格 = 3.50（钉值 3.5、非文本底线 3）
+PASS  图表系列色 #ea580c 纯黑壁纸界格记录 = 1.25（登记值 1.25，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #475569 默认底常态格 = 7.45（钉值 7.45、非文本底线 3）
+PASS  图表系列色 #475569 纯黑壁纸界格记录 = 2.66（登记值 2.66，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色 #3b82f6 默认底常态格 = 3.62（钉值 3.62、非文本底线 3）
+PASS  图表系列色 #3b82f6 纯黑壁纸界格记录 = 1.29（登记值 1.29，靠图例/tooltip 冗余、非通过断言）
+PASS  图表系列色普查闭合（实扫 12 色、登记 12 色）
+PASS  桥 Button wash 退役签名不存在：bg-white/25
+PASS  桥 Button wash 退役签名不存在：bg-white/30
+PASS  桥 Button wash 退役签名不存在：backdrop-blur-[3px]
+PASS  桥 Button borderedColorClassMap 全走托盘（六色 tray 引用在册、无 bg-white）
+PASS  桥 Button flatColorClassMap 全走托盘（六色 tray 引用在册、无 bg-white）
+PASS  桥 Button lightColorClassMap 全走托盘（六色 tray 引用在册、无 bg-white）
+PASS  solid default 标签对：#ffffff on --default-800 = 14.89（钉值 14.89、底线 4.5）
+PASS  ghost 类串逐字钉住（btn-ghost 标记＋原 hover wash，覆盖语境外逐值不变）
+PASS  桥 mapVariant ghost→ghost 定义链在册
+PASS  ghost 覆盖规则只在 GLASS-TEXT-OVERRIDES 区域内（区域外 .btn-ghost 零命中）
+PASS  ghost 覆盖块齐备（玻璃语境＋壁纸双模式选择器＋托盘三声明）
+PASS  ghost 玻璃/壁纸语境有效对（静止）：--tray-default-foreground on --tray-default = 9.50（钉值 9.50、目标 7）
+PASS  ghost 玻璃/壁纸语境有效对（hover）：--tray-default-foreground on --tray-default-hover = 8.23（钉值 8.23、目标 7）
+PASS  ghost 使用面普查（实扫 197 文件、variant="ghost" 0 处，定义级覆盖自动落入）
+PASS  求值器钉格：@media all 尾置坏值按恒真走查胜出（R9-16）
+PASS  求值器钉格：@media all 存档好值胜出、顶层坏值不假红（R9-16）
+PASS  求值器钉格：@media screen 与 (min-width: 0px) 恒真走查（R9-16）
+PASS  求值器钉格：@media print 恒假排除、视口条件不可判维持排除（R9-16 对照）
+PASS  求值器钉格：@supports (display: block) 恒真走查、未知属性不可判排除（R9-16）
+PASS  求值器钉格：:root 内嵌 @media all 仍按本规则体走查（R9-16）
+PASS  求值器钉格：预登记非法层名记为建模问题且不入层序（R9-17）
+PASS  求值器钉格：匿名层存档不胜无层出厂值（R8-02 对照）
+PASS  求值器钉格：:ROOT 大写伪类按大小写不敏感计数（R9-18）
+PASS  求值器钉格：html:root 特异度恒胜裸 :root、与位置无关（R9-19）
+PASS  求值器钉格：嵌套 &:root 展开 :root:root 恒胜（R9-20）
+PASS  求值器钉格：&:hover 静止态不计、祖先内 :root 恒不匹配（对照）
+PASS  实色面浅档边界自证（default 色阶实值亮度 ≥0.5 恰为 50/100/200/300、-400 在界外）
+PASS  实色面登记差集 ∅（浅实色全集钉册 50 处组件填充：bg-content1 17＋bg-default-100/200/300，bg-content2+/bg-default-50 登记 0 处）
+
+全部断言通过
+--- check-contrast.mjs: PASS
+
+=== check-dark-mode-pinned.mjs ===
+PASS  ① src 内 classList.add/toggle 不含 'dark'（实扫 add 0 处、toggle 2 处调用）
+PASS  ② src/themes/ 目录已随主题系统删除
+PASS  ② src 内主题/模式运行时面零残留（扫描 197 个源文件 × 13 个标识符）
+PASS  ③ index.html 引导脚本含 classList.remove('dark')
+PASS  ④ site.ts 全文无深色壁纸键（公开拉取/缓存/回写管线已拆）
+PASS  ④ App.tsx 无深色壁纸键、无 effectiveMode === "dark" 选择支
+
+深色模式防复活门：四项断言全过
+--- check-dark-mode-pinned.mjs: PASS
+
+=== check-load-failure-markers.mjs ===
+PASS  加载点普查基数（调用点 247 ≥ 190、文件 49 ≥ 38、不同 apiFn 174 ≥ 140）
+PASS  三元分发形态覆盖锚点（traffic-stats.tsx getSubscriptionTraffic 以 dispatch 形态入普查）
+PASS  登记表无重复（file, apiFn）键
+PASS  登记锚：src/pages/node.tsx 的 getNodeList 在普查内
+PASS  已修面标记在场：src/pages/node.tsx nodesLoadFailed
+PASS  登记锚：src/pages/inbound.tsx 的 getInboundList 在普查内
+PASS  已修面标记在场：src/pages/inbound.tsx loadFailed
+PASS  登记锚：src/pages/relay.tsx 的 getInboundRelays 在普查内
+PASS  已修面标记在场：src/pages/relay.tsx relaysLoaded
+PASS  登记锚：src/pages/dashboard/admin-overview.tsx 的 getNodeList 在普查内
+PASS  已修面标记在场：src/pages/dashboard/admin-overview.tsx loadError
+PASS  登记锚：src/pages/my-subscription.tsx 的 getMySubscriptions 在普查内
+PASS  已修面标记在场：src/pages/my-subscription.tsx loadError
+PASS  登记锚：src/pages/subscription/assign.tsx 的 getUserSubscriptions 在普查内
+PASS  已修面标记在场：src/pages/subscription/assign.tsx assignLoadError
+PASS  登记锚：src/pages/inbound/share.tsx 的 getInboundShare 在普查内
+PASS  已修面标记在场：src/pages/inbound/share.tsx loadFailed
+PASS  登记锚：src/pages/node/monitor-view.tsx 的 getNodeMetrics 在普查内
+PASS  已修面标记在场：src/pages/node/monitor-view.tsx metricsError
+PASS  登记锚：src/pages/node/tunnel-monitor-view.tsx 的 getMonitorTunnels 在普查内
+PASS  已修面标记在场：src/pages/node/tunnel-monitor-view.tsx tunnelsError
+PASS  登记锚：src/pages/forward.tsx 的 useForwards 在普查内
+PASS  已修面标记在场：src/pages/forward.tsx forwardsLoadFailed
+PASS  登记锚：src/pages/tunnel.tsx 的 useTunnels 在普查内
+PASS  已修面标记在场：src/pages/tunnel.tsx tunnelsLoadFailed
+PASS  登记锚：src/pages/subscription.tsx 的 getSubscriptions 在普查内
+PASS  已修面标记在场：src/pages/subscription.tsx subsLoadFailed
+PASS  登记锚：src/pages/user.tsx 的 getAllUsers 在普查内
+PASS  已修面标记在场：src/pages/user.tsx usersLoadFailed
+PASS  登记锚：src/pages/limit.tsx 的 useSpeedLimits 在普查内
+PASS  已修面标记在场：src/pages/limit.tsx rulesLoadFailed
+PASS  登记锚：src/pages/subscription/templates.tsx 的 getSubscriptionTemplates 在普查内
+PASS  已修面标记在场：src/pages/subscription/templates.tsx itemsLoadFailed
+PASS  登记锚：src/pages/monitor.tsx 的 getMonitorNodes 在普查内
+PASS  已修面标记在场：src/pages/monitor.tsx nodesLoadFailed
+PASS  登记锚：src/pages/config.tsx 的 getCachedConfigs 在普查内
+PASS  已修面标记在场：src/pages/config.tsx configsLoadFailed
+PASS  登记锚：src/pages/dashboard/admin-overview.tsx 的 getKernelList 在普查内
+PASS  已修面标记在场：src/pages/dashboard/admin-overview.tsx loadError
+PASS  登记锚：src/pages/dashboard/admin-overview.tsx 的 getInboundList 在普查内
+PASS  已修面标记在场：src/pages/dashboard/admin-overview.tsx loadError
+PASS  登记锚：src/pages/dashboard/admin-overview.tsx 的 getInboundRelays 在普查内
+PASS  已修面标记在场：src/pages/dashboard/admin-overview.tsx loadError
+PASS  登记锚：src/pages/dashboard/admin-overview.tsx 的 getSubscriptions 在普查内
+PASS  已修面标记在场：src/pages/dashboard/admin-overview.tsx loadError
+PASS  登记锚：src/pages/tunnel.tsx 的 getNodeList 在普查内
+PASS  已修面标记在场：src/pages/tunnel.tsx nodesLoadFailed
+PASS  登记锚：src/pages/subscription.tsx 的 getInboundList 在普查内
+PASS  已修面标记在场：src/pages/subscription.tsx inboundsLoadFailed
+PASS  登记锚：src/pages/subscription.tsx 的 getRemoteSources 在普查内
+PASS  已修面标记在场：src/pages/subscription.tsx sourcesLoadFailed
+PASS  登记锚：src/pages/subscription.tsx 的 getInboundRelays 在普查内
+PASS  已修面标记在场：src/pages/subscription.tsx relaysLoadFailed
+PASS  登记锚：src/pages/subscription.tsx 的 getSubscriptionTemplates 在普查内
+PASS  已修面标记在场：src/pages/subscription.tsx templatesLoadFailed
+PASS  登记锚：src/pages/subscription/templates.tsx 的 getTemplateCatalog 在普查内
+PASS  已修面标记在场：src/pages/subscription/templates.tsx auxLoadFailed
+PASS  登记锚：src/pages/subscription/templates.tsx 的 getSubscriptions 在普查内
+PASS  已修面标记在场：src/pages/subscription/templates.tsx auxLoadFailed
+PASS  登记锚：src/pages/user.tsx 的 getTunnelList 在普查内
+PASS  已修面标记在场：src/pages/user.tsx tunnelsLoadFailed
+PASS  登记锚：src/pages/user.tsx 的 getUserTunnelList 在普查内
+PASS  已修面标记在场：src/pages/user.tsx userTunnelsLoadFailed
+PASS  登记锚：src/pages/node/monitor-view.tsx 的 getServiceMonitorList 在普查内
+PASS  已修面标记在场：src/pages/node/monitor-view.tsx monitorsError
+PASS  登记锚：src/pages/node/monitor-view.tsx 的 getServiceMonitorLatestResults 在普查内
+PASS  已修面标记在场：src/pages/node/monitor-view.tsx latestResultsError
+PASS  登记锚：src/pages/node/kernels-tab.tsx 的 getKernelList 在普查内
+PASS  已修面标记在场：src/pages/node/kernels-tab.tsx loadFailed
+PASS  登记锚：src/pages/node/kernels-tab.tsx 的 getNodeList 在普查内
+PASS  已修面标记在场：src/pages/node/kernels-tab.tsx loadFailed
+PASS  登记锚：src/pages/node/kernels-tab.tsx 的 getKernelCapabilities 在普查内
+PASS  已修面标记在场：src/pages/node/kernels-tab.tsx loadFailed
+PASS  登记锚：src/pages/forward.tsx 的 getTunnelList 在普查内
+PASS  豁免登记带机制理由：src/pages/forward.tsx getTunnelList
+PASS  登记锚：src/pages/forward.tsx 的 getNodeList 在普查内
+PASS  豁免登记带机制理由：src/pages/forward.tsx getNodeList
+PASS  登记锚：src/pages/forward.tsx 的 getSpeedLimitList 在普查内
+PASS  豁免登记带机制理由：src/pages/forward.tsx getSpeedLimitList
+PASS  登记锚：src/pages/forward.tsx 的 userTunnel 在普查内
+PASS  豁免登记带机制理由：src/pages/forward.tsx userTunnel
+PASS  登记锚：src/pages/subscription/assign.tsx 的 getAllUsers 在普查内
+PASS  豁免登记带机制理由：src/pages/subscription/assign.tsx getAllUsers
+PASS  登记锚：src/pages/subscription/assign.tsx 的 getSubscriptions 在普查内
+PASS  豁免登记带机制理由：src/pages/subscription/assign.tsx getSubscriptions
+PASS  登记锚：src/pages/monitor.tsx 的 getMonitorAccess 在普查内
+PASS  豁免登记带机制理由：src/pages/monitor.tsx getMonitorAccess
+PASS  登记锚：src/pages/subscription.tsx 的 previewSubscription 在普查内
+PASS  豁免登记带机制理由：src/pages/subscription.tsx previewSubscription
+PASS  登记锚：src/pages/node/monitor-view.tsx 的 getServiceMonitorResults 在普查内
+PASS  豁免登记带机制理由：src/pages/node/monitor-view.tsx getServiceMonitorResults
+PASS  登记锚：src/pages/node/monitor-view.tsx 的 getServiceMonitorLimits 在普查内
+PASS  豁免登记带机制理由：src/pages/node/monitor-view.tsx getServiceMonitorLimits
+PASS  登记锚：src/pages/user.tsx 的 getSpeedLimitList 在普查内
+PASS  豁免登记带机制理由：src/pages/user.tsx getSpeedLimitList
+PASS  登记锚：src/pages/user.tsx 的 getMonitorPermissionList 在普查内
+PASS  豁免登记带机制理由：src/pages/user.tsx getMonitorPermissionList
+PASS  登记锚：src/pages/inbound/kernel-panel.tsx 的 getKernelLogs 在普查内
+PASS  豁免登记带机制理由：src/pages/inbound/kernel-panel.tsx getKernelLogs
+PASS  登记锚：src/pages/inbound/kernel-panel.tsx 的 getKernelVersions 在普查内
+PASS  豁免登记带机制理由：src/pages/inbound/kernel-panel.tsx getKernelVersions
+PASS  登记锚：src/pages/config.tsx 的 getStorageSummary 在普查内
+PASS  豁免登记带机制理由：src/pages/config.tsx getStorageSummary
+PASS  登记锚：src/pages/config.tsx 的 getSystemUpgradeVersion 在普查内
+PASS  豁免登记带机制理由：src/pages/config.tsx getSystemUpgradeVersion
+PASS  登记锚：src/pages/config.tsx 的 getSystemUpgradeStatus 在普查内
+PASS  豁免登记带机制理由：src/pages/config.tsx getSystemUpgradeStatus
+PASS  登记锚：src/pages/node/swap-modal.tsx 的 getNodeSwapInfo 在普查内
+PASS  已修面标记在场：src/pages/node/swap-modal.tsx swapInfoLoadFailed
+PASS  登记锚：src/components/latency-trend-modal.tsx 的 getNodeLatencyHistory 在普查内
+PASS  已修面标记在场：src/components/latency-trend-modal.tsx trendLoadFailed
+PASS  登记锚：src/components/route-modal.tsx 的 getNodeRoute 在普查内
+PASS  已修面标记在场：src/components/route-modal.tsx routeLoadFailed
+
+加载点普查：247 调用点、49 文件、174 不同 apiFn；登记 55 面（fixed 38／missing 0／exempt 17）
+
+全部断言通过
+--- check-load-failure-markers.mjs: PASS
+
+=== check-node-card-tags.mjs ===
+PASS  推导模块无运行时 require（纯函数）
+PASS  导出 computeNodeCardTags
+PASS  导出 trafficDownShare
+PASS  活路节点 1：用户去重为 1 人
+PASS  活路节点 1：限速解名为限速A
+PASS  活路节点 2：用户去重为 1 人
+PASS  活路节点 2：限速解名为限速A
+PASS  活路节点 3：用户去重为 1 人
+PASS  活路节点 3：限速解名为限速A
+PASS  链外节点：用户 0 人、无限速名
+PASS  暂停转发：用户 0 人、无限速名
+PASS  禁用隧道：用户 0 人、无限速名
+PASS  未知限速 id 兜底为规则#id，IP 限速名直取
+PASS  同名限速去重为一条
+PASS  零流量不渲染（null）
+PASS  无数据不渲染（null）
+PASS  上下行各半为 50
+PASS  纯下行为 100
+PASS  纯上行为 0
+PASS  三标签容器锚点 data-node-card-tags 在位
+PASS  流量进度条锚点 data-traffic-progress 在位
+PASS  流量进度条 role=progressbar 在位
+PASS  卡片视图渲染三标签
+PASS  卡片视图渲染流量进度条
+PASS  用户标签文案在位
+PASS  分组标签文案在位
+PASS  限速标签兜底文案在位
+PASS  节点页拉取转发清单
+PASS  节点页拉取隧道清单
+PASS  节点页拉取限速规则清单
+PASS  节点页调用标签推导
+PASS  两视图均传入 cardTags
+
+全部断言通过
+--- check-node-card-tags.mjs: PASS
+
+=== check-pure-enc-preset.mjs ===
+PASS  转译产物无运行时 require
+PASS  导出 applyPureEncPreset
+PASS  字段 protocol === "vless"
+PASS  字段 transportType === "tcp"
+PASS  字段 securityType === "none"
+PASS  字段 flowVision === false
+PASS  字段 encryptionEnabled === true
+PASS  字段 encryptionAuth === "mlkem768"
+PASS  字段 encryptionMode === "xorpub"
+PASS  字段 sni === ""
+PASS  字段 connIdleSeconds === "-1"
+PASS  残留字段 realityDest 已清空
+PASS  残留字段 realityPrivateKey 已清空
+PASS  残留字段 realityShortIds 已清空
+PASS  残留字段 realityMinClientVer 已清空
+PASS  保留字段 nodeId === "3"
+PASS  保留字段 port === "8443"
+PASS  保留字段 name === "my-inbound"
+PASS  不修改原表单对象
+PASS  幂等：二次点击结果不变
+PASS  src/pages/inbound/inbound-form-modal.tsx：「IEPL专用」标签 1 处
+PASS  src/pages/inbound/inbound-form-modal.tsx：「IEPL专用」标签均为红色（danger）
+PASS  src/pages/inbound.tsx：「IEPL专用」标签 3 处
+PASS  src/pages/inbound.tsx：「IEPL专用」标签均为红色（danger）
+PASS  src/pages/relay.tsx：「IEPL专用」标签 2 处
+PASS  src/pages/relay.tsx：「IEPL专用」标签均为红色（danger）
+PASS  表单已无独立「纯ENC」快捷标签
+PASS  ENC 开关自动填充不写入 Vision 流控
+PASS  presets.ts 转译产物无运行时 require
+PASS  纯 ENC 预设产物 payload 无 Vision flow
+PASS  纯 ENC 预设产物 payload 携带 ENC 认证与空闲超时不限
+PASS  Reality 形态 visionAllowed 仍为 true
+PASS  Reality 形态 payload 仍下发 xtls-rprx-vision
+PASS  src 全仓无旧文案「IX 中转专用协议」
+
+全部断言通过
+--- check-pure-enc-preset.mjs: PASS
+
+=== check-quality-history-bar.mjs ===
+PASS  转译产物无运行时 require
+PASS  导出 classifyQualityHistoryBar
+PASS  ①入口段实测健康不被整行错误牵连
+PASS  ①出口段哨兵+行错误 → 错误
+PASS  ②入口段未测+行错误 → 错误
+PASS  ②出口段实测健康 → 优秀
+PASS  ③未测段无错误 → 中性无数据
+PASS  ③实测段 → 优秀
+PASS  ④整轮失败入口段 → 错误
+PASS  ④整轮失败出口段 → 错误
+PASS  ⑤丢包段 → 红/丢包
+PASS  ⑤150ms → 黄/较差
+PASS  ⑤250ms → 红/极差
+PASS  ⑥部分未测入口段 → 绿/优秀（部分未测）
+PASS  ⑥同行出口段不附注记
+PASS  ⑥部分未测较差段 → 黄/较差（部分未测）
+
+全部断言通过
+--- check-quality-history-bar.mjs: PASS
+
+=== check-route-lists.mjs ===
+PASS  loader 集 13 项（基线）
+PASS  每个 loader 恰被一个 lazy 组件包装（无遗漏、无重复）
+PASS  预加载两批清单均存在
+PASS  预加载集与 loader 集逐项相等（COMMON 与 ADMIN 不重叠）
+PASS  <Route> 总数 16 条
+PASS  path 集与基线逐项相等
+PASS  路由 element 的页面组件全部出自 lazy 集（LoginRoute 除外）
+PASS  每个 lazy 组件至少被一条路由使用（无死组件）
+
+全部断言通过
+--- check-route-lists.mjs: PASS
+
+=== check-secret-material.mjs ===
+PASS  check-secret-material：2961 个入库文本文件无秘密材料形态（合成自检 8 格全过）
+--- check-secret-material.mjs: PASS
+
+=== check-sensitive-keys.mjs ===
+敏感配置键清单一致：共 13 键（jwt_secret, license_key, license_expiry, license_machine_id, machine_fingerprint, cloudflare_secret_key, node_sub_token, notify_telegram_bot_token, notify_telegram_chat_id, notify_telegram_api_base, notify_webhook_url, kcp_fec_mode, kcp_node_mem_mb）
+配置缓存读面无裸读：直读 vite_config_ 前缀仅存于缓存层本体
+--- check-sensitive-keys.mjs: PASS
+
+=== check-small-text-weight.mjs ===
+G5 普查：197 个源文件、17313 个字符串字面量，小字无字重命中 3 处（登记保留 3 处＝表单控件本体，违规 0 处）
+REGISTERED  src/pages/subscription/templates.tsx:571: font-mono text-xs（表单控件本体，R9-13 裁定保留）
+REGISTERED  src/pages/subscription/templates.tsx:612: font-mono text-xs（表单控件本体，R9-13 裁定保留）
+REGISTERED  src/pages/subscription/templates.tsx:683: mt-1 font-mono text-xs（表单控件本体，R9-13 裁定保留）
+RESULT: PASS
+--- check-small-text-weight.mjs: PASS
+
+=== check-split-referrer-filter.mjs ===
+PASS  computeBrokenReferrers 顶层函数声明恰一份（AST 定位）
+PASS  computeBrokenReferrers 在 node.tsx 内有声明体外的活调用点（调用点绑定）
+PASS  函数转译产物无运行时 require（自包含可执行）
+PASS  computeBrokenReferrers 可执行
+PASS  proxy 规则指向被删节点入站 → 计入，呈现 名称（节点名）
+PASS  direct 规则残留 outboundId → 不计入（R2-039）
+PASS  block 规则残留 outboundId → 不计入
+PASS  本体 outboundId 指向目标 → 计入
+PASS  引用方自身在被删节点 → 不计入
+PASS  proxy 规则 outboundId 缺失（按 0）→ 不计入
+PASS  同一引用方多条命中 → 按入站 id 去重只报一次
+
+删除引用清单口径钉：行为实测与后端 outboundTargets 对齐
+--- check-split-referrer-filter.mjs: PASS
+
+=== check-system-info-counters.mjs ===
+PASS  转译产物无运行时 require
+PASS  导出 buildNodeSystemInfo
+PASS  ① 无计数帧回填 previous（1000/2000/500）
+PASS  ① 同帧可选字段照常取帧值（cpuUsage 12.5）
+PASS  ② 部分计数帧逐字段回填（7000/2000/500）
+PASS  ③ 全量帧取帧值（5000/6000/560，速率 0）
+PASS  ④ 窗内速率推导（100/100）
+PASS  ⑤ 无 previous 时计数器初值 0
+PASS  ⑥ 未过门槛帧返回 null
+
+buildNodeSystemInfo 计数器口径：与 metric 合并路径对齐
+--- check-system-info-counters.mjs: PASS
+
+=== check-topayload-reality-guard.mjs ===
+PASS  转译产物无运行时 require
+PASS  导出 toPayload
+PASS  reality 路径：security.type === reality
+PASS  reality 路径：realityDest 仍发出
+PASS  reality 路径：realityPrivateKey 仍发出
+PASS  reality 路径：realityShortIds 仍发出
+PASS  reality 路径：realityMinClientVer 仍发出
+PASS  none 路径：security.type === none
+PASS  none 路径：realityDest 不发出
+PASS  none 路径：realityPrivateKey 不发出
+PASS  none 路径：realityShortIds 不发出
+PASS  none 路径：realityMinClientVer 不发出
+PASS  tls 路径：security.type === tls
+PASS  tls 路径：realityDest 不发出
+PASS  tls 路径：realityPrivateKey 不发出
+PASS  tls 路径：realityShortIds 不发出
+PASS  tls 路径：realityMinClientVer 不发出
+
+全部断言通过
+--- check-topayload-reality-guard.mjs: PASS
+
+=== check-tunnel-quality-switch.mjs ===
+隧道质量开关判读单点门禁通过：真源函数行为实测合口径，全仓判读收敛 resolveTunnelQualityEnabled
+--- check-tunnel-quality-switch.mjs: PASS
+
+=== check-wallpaper-chain.mjs ===
+PASS  壁纸链①行为：内置壁纸 wallpaper → has-wallpaper-bg 置位、custom 变量清除
+PASS  壁纸链①行为：自定义图片 URL → has-custom-bg 置位、image=url(...)、color=transparent
+PASS  壁纸链①行为：自定义纯色 → has-custom-bg 置位、image=none、color=色值
+PASS  壁纸链①行为：未设置（空）→ 两 class 皆不置位、变量清除
+PASS  壁纸链①行为：登录页独立壁纸优先 → login_bg_image=wallpaper 时置 has-wallpaper-bg
+PASS  壁纸链②：globals.css has-wallpaper-bg 绘制规则以 background 声明引用 bg-light.jpg（剥注释后声明级判定）
+PASS  壁纸链②：globals.css has-custom-bg 绘制规则以 background 声明消费 --custom-bg-image（剥注释后声明级判定）
+PASS  壁纸链②：globals.css has-custom-bg 基座以 background 声明消费 --custom-bg-color（剥注释后声明级判定）
+PASS  壁纸链③：public/images/bg-light.jpg 存在且体积 > 100KB
+PASS  资源环③附：public/favicon.ico 存在且体积 > 1KB
+PASS  资源环③附：index.html 引用 /favicon.ico（缺省图标回落目标）
+PASS  壁纸链④：config.tsx CONFIG_ITEMS 含 app_bg_image / login_bg_image 且 type=bg_image
+PASS  壁纸链④：site.ts PUBLIC_BRAND_CONFIG_KEYS 键清单含 app_bg_image / login_bg_image
+PASS  壁纸链④：site.ts preloadWallpaper 定义在位且以 login/app 壁纸值调用（预加载接线）
+
+全部断言通过
+--- check-wallpaper-chain.mjs: PASS
+
+=== check-warning-consumption.mjs ===
+PASS  OKWithWarning 生产者文件集 8 个（登记册＋GAP 登记）
+PASS  OKWithWarning 调用点总数 25（消费登记 23＋GAP 登记 2，一处一登记）
+PASS  ApiResponse 合同仍声明 warning?: string
+PASS  installKernel 定义存在且接线 /kernel/install
+PASS  installKernel 至少有一个调用点
+PASS  installKernel 全部调用文件实读 .warning
+PASS  installKernel 登记消费文件 src/pages/inbound/kernel-panel.tsx 确在调用之列
+PASS  installKernel 每次调用附近 60 行内实读 .warning
+PASS  getNodeInstallCommand 定义存在且接线 /node/install
+PASS  getNodeInstallCommand 至少有一个调用点
+PASS  getNodeInstallCommand 全部调用文件实读 .warning
+PASS  getNodeInstallCommand 登记消费文件 src/pages/node.tsx 确在调用之列
+PASS  getNodeInstallCommand 每次调用附近 60 行内实读 .warning
+PASS  deleteRemoteSource 定义存在且接线 /subscription/source/delete
+PASS  deleteRemoteSource 至少有一个调用点
+PASS  deleteRemoteSource 全部调用文件实读 .warning
+PASS  deleteRemoteSource 登记消费文件 src/pages/inbound/sources.tsx 确在调用之列
+PASS  deleteRemoteSource 每次调用附近 60 行内实读 .warning
+PASS  saveRemoteSource 定义存在且接线 /subscription/source/save
+PASS  saveRemoteSource 至少有一个调用点
+PASS  saveRemoteSource 全部调用文件实读 .warning
+PASS  saveRemoteSource 登记消费文件 src/pages/inbound/sources.tsx, src/pages/inbound/external.tsx 确在调用之列
+PASS  saveRemoteSource 每次调用附近 60 行内实读 .warning
+PASS  deleteNode 定义存在且接线 /node/delete
+PASS  deleteNode 至少有一个调用点
+PASS  deleteNode 全部调用文件实读 .warning
+PASS  deleteNode 登记消费文件 src/pages/node.tsx 确在调用之列
+PASS  deleteNode 每次调用附近 60 行内实读 .warning
+PASS  forceDeleteForward 定义存在且接线 /forward/force-delete
+PASS  forceDeleteForward 至少有一个调用点
+PASS  forceDeleteForward 全部调用文件实读 .warning
+PASS  forceDeleteForward 登记消费文件 src/pages/forward.tsx 确在调用之列
+PASS  forceDeleteForward 每次调用附近 60 行内实读 .warning
+PASS  setUserSubscriptions 定义存在且接线 /user-subscription/set
+PASS  setUserSubscriptions 至少有一个调用点
+PASS  setUserSubscriptions 全部调用文件实读 .warning
+PASS  setUserSubscriptions 登记消费文件 src/pages/subscription/assign.tsx 确在调用之列
+PASS  setUserSubscriptions 每次调用附近 60 行内实读 .warning
+PASS  updateConfigs 定义存在且接线 /config/update
+PASS  updateConfigs 至少有一个调用点
+PASS  updateConfigs 全部调用文件实读 .warning
+PASS  updateConfigs 登记消费文件 src/pages/config.tsx 确在调用之列
+PASS  updateConfigs 每次调用附近 60 行内实读 .warning
+PASS  updateConfig 定义存在且接线 /config/update-single
+PASS  updateConfig 至少有一个调用点
+PASS  updateConfig 全部调用文件实读 .warning
+PASS  updateConfig 登记消费文件 src/pages/forward.tsx, src/pages/node.tsx 确在调用之列
+PASS  updateConfig 每次调用附近 60 行内实读 .warning
+PASS  createInboundRelay 定义存在且接线 /inbound/relay/create
+PASS  createInboundRelay 至少有一个调用点
+PASS  createInboundRelay 全部调用文件实读 .warning
+PASS  createInboundRelay 登记消费文件 src/pages/inbound/relay-modal.tsx 确在调用之列
+PASS  createInboundRelay 每次调用附近 60 行内实读 .warning
+PASS  deleteInboundRelay 定义存在且接线 /inbound/relay/delete
+PASS  deleteInboundRelay 至少有一个调用点
+PASS  deleteInboundRelay 全部调用文件实读 .warning
+PASS  deleteInboundRelay 登记消费文件 src/pages/inbound/relay-modal.tsx 确在调用之列
+PASS  deleteInboundRelay 每次调用附近 60 行内实读 .warning
+PASS  deleteUser 定义存在且接线 /user/delete
+PASS  deleteUser 至少有一个调用点
+PASS  deleteUser 全部调用文件实读 .warning
+PASS  deleteUser 登记消费文件 src/pages/user.tsx 确在调用之列
+PASS  deleteUser 每次调用附近 60 行内实读 .warning
+PASS  updateNode 定义存在且接线 /node/update
+PASS  updateNode 至少有一个调用点
+PASS  updateNode 全部调用文件实读 .warning
+PASS  updateNode 登记消费文件 src/pages/node.tsx 确在调用之列
+PASS  updateNode 每次调用附近 60 行内实读 .warning
+PASS  repushNodeConnLogConfig 定义存在且接线 /node/connlog-repush
+PASS  repushNodeConnLogConfig 至少有一个调用点
+PASS  repushNodeConnLogConfig 全部调用文件实读 .warning
+PASS  repushNodeConnLogConfig 登记消费文件 src/pages/node/connlog-modal.tsx 确在调用之列
+PASS  repushNodeConnLogConfig 每次调用附近 60 行内实读 .warning
+PASS  createTunnel 定义存在且接线 /tunnel/create
+PASS  createTunnel 至少有一个调用点
+PASS  createTunnel 全部调用文件实读 .warning
+PASS  createTunnel 登记消费文件 src/pages/tunnel.tsx 确在调用之列
+PASS  createTunnel 每次调用附近 60 行内实读 .warning
+PASS  removeUserTunnel 定义存在且接线 /tunnel/user/remove
+PASS  removeUserTunnel 至少有一个调用点
+PASS  removeUserTunnel 全部调用文件实读 .warning
+PASS  removeUserTunnel 登记消费文件 src/pages/user.tsx 确在调用之列
+PASS  removeUserTunnel 每次调用附近 60 行内实读 .warning
+PASS  deleteForward 定义存在且接线 /forward/delete
+PASS  deleteForward 至少有一个调用点
+PASS  deleteForward 全部调用文件实读 .warning
+PASS  deleteForward 登记消费文件 src/pages/forward.tsx 确在调用之列
+PASS  deleteForward 每次调用附近 60 行内实读 .warning
+PASS  resetUserQuota 定义存在且接线 /user/quota/reset
+PASS  resetUserQuota 至少有一个调用点
+PASS  resetUserQuota 全部调用文件实读 .warning
+PASS  resetUserQuota 登记消费文件 src/pages/user.tsx 确在调用之列
+PASS  resetUserQuota 每次调用附近 60 行内实读 .warning
+PASS  warning 近处读 unbound-fallback 回退点 0 个，全部已登记且登记无失效
+PASS  GAP 登记带缺口理由：/node/rotate-secret
+PASS  GAP rotateNodeSecret 定义存在且接线 /node/rotate-secret
+PASS  GAP rotateNodeSecret 调用文件集与登记一致（）
+PASS  GAP rotateNodeSecret 调用点近处确无 .warning 读（缺口形态未变）
+PASS  GAP 登记带缺口理由：/tunnel/delete
+PASS  GAP /tunnel/delete 确无前端封装与调用面
+
+全部断言通过
+--- check-warning-consumption.mjs: PASS
+
+=== demo/check-fixtures-content.mjs ===
+code gate: 11 non-zero recording(s) against the 11-cell whitelist: ok
+ok    admin "node/traffic/month" recording #0: data covers 2 node(s)
+ok    admin "node/traffic/month" recording #1: data covers 2 node(s)
+ok    admin "subscription/traffic" recording #0: data.points has 24 point(s)
+ok    admin "subscription/traffic" recording #1: data.points has 24 point(s)
+ok    admin "subscription/traffic" recording #2: data.points has 30 point(s)
+ok    admin "subscription/traffic" recording #3: data.points has 12 point(s)
+ok    user "user/subscription/traffic" recording #0: data.points has 24 point(s)
+ok    user "user/subscription/traffic" recording #1: data.points has 30 point(s)
+ok    user "user/subscription/traffic" recording #2: data.points has 12 point(s)
+ok    user "user/subscription/traffic" recording #3: data.points has 24 point(s)
+ok    user "user/subscription/traffic" recording #4: data.points has 30 point(s)
+ok    user "user/subscription/traffic" recording #5: data.points has 12 point(s)
+ok    user "user/subscription/traffic" recording #6: data.points has 24 point(s)
+ok    user "user/subscription/traffic" recording #7: data.points has 30 point(s)
+ok    user "user/subscription/traffic" recording #8: data.points has 12 point(s)
+ok    admin "kernel/versions" recording #0 (kernelType=xray): code 0, 15 version(s), first=26.10.21
+ok    admin "kernel/versions" recording #1 (kernelType=singbox): code 0, 15 version(s), first=1.15.0-alpha.13
+skip  admin "kernel/versions" recording #2: kernelType=realm (static list, out of scope)
+
+fixtures content ok: every key on the content list carries non-empty data.
+--- demo/check-fixtures-content.mjs: PASS
+
+=== demo/check-shape-drift.mjs ===
+shape ok: 267 recorded object(s) cover every required field declared in types.ts / api/index.ts (44 fixture key(s) out of scope).
+--- demo/check-shape-drift.mjs: PASS
+
+前端 check 全集：18 个，失败 0 个
+OK:   前端 check 全集门：vite-frontend/scripts/check-*.mjs 全数通过
+OK:   迁移预处理字面量门：panel_install.sh 删除目标与后端 v5 常量逐字一致（idx_user_username_fold_unique / k10_v5_username_casefold_unique）
+OK:   技能包示例面门：228 条方法声明全部落入路由方法集
+OK:   技能包示例面门：config.md 呈现的 31 个键全部 ∈ config_policy 键集（61 键）
+OK:   初始口令口径门：doc/guide/getting-started.md 与随机播种口径一致
+OK:   初始口令口径门：doc/guide/install.md 与随机播种口径一致
+OK:   初始口令口径门：README.md 与随机播种口径一致
+OK:   初始口令口径门：initial_admin.go 以 crypto/rand 随机播种
+OK:   计量伴生端口口径门：subscription.md 原地计量口径与代码面（伴生退役、无伴生创建点）一致
+OK:   监控目标口径门：monitoring.md 两面口径与 monitor_ssrf.go 两校验函数一致
+OK:   服务监控限值披露门：monitoring.md 对 limits.go 7 个 service_monitor_* 键的缺省/上限披露一致
+OK:   探活参数钉子：forward.md 拆除节含 180 秒 / 60 秒 / 6 次与 OVO_KEEPALIVE
+OK:   探活参数钉子：keepalive.go 缺省值与文档一致（180/60/6，OVO_KEEPALIVE 开关在场）
+OK:   节点分组钉子：nodes.md「节点展示分组」节在场且含「不参与订阅」
+OK:   节点分组钉子：DisplayGroup 未进入订阅渲染（share.go 零引用）
+OK:   协议开关钉子：nodes.md 协议开关节含「屏蔽开关」且无「监听是否开启」
+OK:   协议开关钉子：SetProtocol 下发→屏蔽应用面一致
+OK:   残留词钉子：「远程节点」index＋guide 零命中、index.md Snell 零命中、guide/ 内 Snell 全在导入/移除语境
+OK:   子网示例钉子：install.md 示例子网与模板缺省不同（v4 172.27.0.0/16 ≠ 172.30.0.0/16、v6 fd00:dead:beec::/48 ≠ fd00:dead:beef::/48），且属 RFC1918/ULA
+OK:   身份六键钉子：两文档六键清单与脚本写入、两模板引用同一集合（6 键）
+OK:   机器人菜单钉子：notify.md 菜单小节与 notify_bot.go 注册命令/按钮一致（4 命令＋3 按钮）
+OK:   V1-01 残留段钉子：upgrade.md 残留段版本与 kernel.go 两处版本门一致（2.1.13）
+OK:   F1-N2 回归测试钉子：report_compose_up_failure 双分支回归测试在场且已注册
+OK:   S05 前端计量默认门（hist-metering）：原地计量默认关且 toPayload 设防
+OK:   E-05-NEW-1：tunnels.md 例文节点项均为 nodeId 对象，asMapSlice 对象守卫在场
+OK:   E-05-NEW-2：forwards.md 例文无 speedId 且标 admin-only，普通用户拒绝锚点在场
+OK:   E-02：companionSplitNote 后端字段／前端类型／节点页渲染三侧同在
+OK:   R3-E-LOW-02：repush 回执 companionSplitNote 三侧同退（伴生已删）
+OK:   C NEW-2：nodes.md 原子交换＋离线缓存安装包口径与 install.go 三锚点同在
+OK:   R4D-01：请求体例文 remoteAddr 与 ai-skill 对话例目标地址均无私网地址，IsSafeRemoteAddr 守卫两处在场
+OK:   R18-A5-01：auth.md updatePassword 例文键与后端 changePasswordRequest 一致（confirmPassword currentPassword newPassword newUsername )，skills 内无 oldPassword
+OK:   R18-A2-02：panel_install.sh 全部 docker run 镜像引用均已钉 digest（字面或迁移镜像常量）
+OK:   R18-A2-06：安装预检函数组 6 个均在 test-install-scripts-proxy.sh 中有测试引用
+OK:   R18-A2-11：v6 判别锚与 docker-compose-v6.yml 的 IPv6 子网前缀一致（fd00:dead:beef）
+OK:   R18-A4-02：发版 Release notes Quick Install 4 条命令均先下 .sha256 再 sha256sum -c
+OK:   R18-A4-04：proxy 套件测试定义与调用普查一致（定义 333 个＝调用 333 个，无重复/漏注册）
+----
+RESULT: PASS（known-pending 项不计失败）

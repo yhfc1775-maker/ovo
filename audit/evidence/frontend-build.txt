@@ -1,0 +1,85 @@
+
+> ovo@0.0.0 build /home/adminuser/ovo-audit/vite-frontend
+> tsc && vite build
+
+rolldown-vite v7.3.1 building client environment for production...
+[2Ktransforming...✓ 3038 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                            0.42 kB
+dist/index.html                                      6.86 kB │ gzip:   2.63 kB
+dist/assets/index-DEAzBB9I.css                     122.95 kB │ gzip:  20.18 kB
+dist/assets/chevron-right-ClqN24Cj.js                0.12 kB │ gzip:   0.13 kB
+dist/assets/latency-targets-CtC1lwyl.js              0.13 kB │ gzip:   0.13 kB
+dist/assets/search-C_BgN4tV.js                       0.16 kB │ gzip:   0.16 kB
+dist/assets/arrow-up-DwK7kkbT.js                     0.26 kB │ gzip:   0.19 kB
+dist/assets/refresh-cw-AwySjHpj.js                   0.31 kB │ gzip:   0.22 kB
+dist/assets/server-B5NewgL3.js                       0.32 kB │ gzip:   0.20 kB
+dist/assets/query-hooks-CdYExaU1.js                  0.34 kB │ gzip:   0.22 kB
+dist/assets/trash-2-DHBynzhk.js                      0.41 kB │ gzip:   0.25 kB
+dist/assets/subscription-front-Ca9TsraA.js           0.43 kB │ gzip:   0.30 kB
+dist/assets/use-local-storage-state-Bu0nY3Jv.js      0.44 kB │ gzip:   0.29 kB
+dist/assets/tunnel-quality-JNvE87lS.js               0.51 kB │ gzip:   0.36 kB
+dist/assets/LineChart-BQHFDSV9.js                    0.52 kB │ gzip:   0.35 kB
+dist/assets/dist-CS0MP12U.js                         0.52 kB │ gzip:   0.33 kB
+dist/assets/checkbox-qfkgmyLs.js                     0.52 kB │ gzip:   0.36 kB
+dist/assets/list-C3_r0tNB.js                         0.58 kB │ gzip:   0.27 kB
+dist/assets/use-entity-refresh-eulOfFLz.js           0.70 kB │ gzip:   0.36 kB
+dist/assets/divider-guwHZ7U9.js                      0.72 kB │ gzip:   0.42 kB
+dist/assets/traffic-BHJMvWk-.js                      0.93 kB │ gzip:   0.61 kB
+dist/assets/animated-page-Dy8VD61G.js                0.97 kB │ gzip:   0.50 kB
+dist/assets/clipboard-TRDSzbfl.js                    1.00 kB │ gzip:   0.67 kB
+dist/assets/dist-CibbygHa.js                         1.28 kB │ gzip:   0.63 kB
+dist/assets/search-bar-d-xyCAFr.js                   1.52 kB │ gzip:   0.77 kB
+dist/assets/group-uREAXvQd.js                        2.04 kB │ gzip:   1.02 kB
+dist/assets/useIdemKey-BigA13CB.js                   2.39 kB │ gzip:   1.06 kB
+dist/assets/switch-j8jDZ0Hp.js                       2.65 kB │ gzip:   1.30 kB
+dist/assets/diagnosis-stream-DqVEoARr.js             3.34 kB │ gzip:   1.47 kB
+dist/assets/dist-TcdwqSRU.js                         3.49 kB │ gzip:   1.56 kB
+dist/assets/batch-action-result-modal-Cy6WKwgw.js    3.79 kB │ gzip:   1.60 kB
+dist/assets/radio-BX5mIxxj.js                        4.79 kB │ gzip:   2.10 kB
+dist/assets/workbox-window.prod.es5-DJu8psiR.js      5.74 kB │ gzip:   2.25 kB
+dist/assets/progress-D05OcnjT.js                     5.75 kB │ gzip:   2.24 kB
+dist/assets/page-kit-DmpeiPZg.js                     5.82 kB │ gzip:   2.15 kB
+dist/assets/useQuery-3k14Q4rV.js                     7.93 kB │ gzip:   2.91 kB
+dist/assets/relay-modal-BukiB5ly.js                  8.14 kB │ gzip:   3.31 kB
+dist/assets/select-DRtOJQTx.js                       9.40 kB │ gzip:   3.65 kB
+dist/assets/relay-DkgDec16.js                       10.36 kB │ gzip:   3.96 kB
+dist/assets/profile-DMTHUt1M.js                     11.49 kB │ gzip:   4.08 kB
+dist/assets/presets-4gQyvDco.js                     12.92 kB │ gzip:   4.60 kB
+dist/assets/my-subscription-BIcmHKp6.js             13.28 kB │ gzip:   4.08 kB
+dist/assets/latency-cell-s0p8q6QD.js                13.60 kB │ gzip:   4.70 kB
+dist/assets/traffic-stats-Bf-rSvay.js               23.87 kB │ gzip:   8.49 kB
+dist/assets/inbound-form-modal-Jv_hZ7Oh.js          34.58 kB │ gzip:  11.31 kB
+dist/assets/change-password-RG2YC-OC.js             34.96 kB │ gzip:  12.46 kB
+dist/assets/tunnel-monitor-view-7R-tU66I.js         35.47 kB │ gzip:  10.27 kB
+dist/assets/dashboard-C5ho2PKu.js                   38.10 kB │ gzip:  10.93 kB
+dist/assets/share-CBNbwRhX.js                       42.19 kB │ gzip:  14.95 kB
+dist/assets/dropdown-CHFhD11N.js                    45.40 kB │ gzip:  15.43 kB
+dist/assets/order-storage-5yemsMZ3.js               52.25 kB │ gzip:  17.14 kB
+dist/assets/monitor-D8qUvVY5.js                     60.14 kB │ gzip:  19.49 kB
+dist/assets/subscription-g1MNLt5q.js                61.11 kB │ gzip:  18.07 kB
+dist/assets/config-C_BZC_nH.js                      65.61 kB │ gzip:  20.69 kB
+dist/assets/user-hub-BYsKtUGU.js                    70.81 kB │ gzip:  17.66 kB
+dist/assets/tunnel-DrLUtOkM.js                      76.11 kB │ gzip:  19.28 kB
+dist/assets/inbound-BqGnasZJ.js                     82.91 kB │ gzip:  24.51 kB
+dist/assets/forward-BX4uHzxn.js                    102.55 kB │ gzip:  25.44 kB
+dist/assets/node-hub-DZIs1n5_.js                   186.70 kB │ gzip:  54.34 kB
+dist/assets/CartesianChart-4TlV-97D.js             337.03 kB │ gzip:  99.45 kB
+dist/assets/index-BNQEqkmt.js                      504.22 kB │ gzip: 165.46 kB
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.81s
+Browserslist: browsers data (caniuse-lite) is 7 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+PWA v1.2.0
+mode      generateSW
+precache  66 entries (2067.20 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-71258bf4.js

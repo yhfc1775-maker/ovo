@@ -178,6 +178,15 @@ func TestLatestNodeMetricTimes(t *testing.T) {
 	}
 }
 
+func TestAttachNodeMetricStalenessLookupFailureLeavesStateUnknown(t *testing.T) {
+	items := []map[string]interface{}{{"id": int64(1), "lastMetricAt": int64(123), "metricStale": false}}
+	h := &Handler{repo: &repo.Repository{}}
+	h.attachNodeMetricStaleness(items)
+	if items[0]["lastMetricAt"] != int64(123) || items[0]["metricStale"] != false {
+		t.Fatalf("lookup failure must leave freshness unknown, got %#v", items[0])
+	}
+}
+
 // TestAttachNodeMetricStalenessAndNicShared pins the node-list
 // markers (A-低-5/A-低-6): fresh vs stale vs never-reported metric
 // streams, and the same-IP NIC-sharing group.

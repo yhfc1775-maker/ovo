@@ -1,0 +1,27 @@
+{
+  "postgres_top_level_passes": [
+    "TestPostgresCompanionPartialUniqueIndex",
+    "TestPostgresApplySubscriptionCounterSamplesConcurrentDoubleApplyContract",
+    "TestPostgresApplyInboundCounterSamplesConcurrentDoubleApplyContract",
+    "TestPostgresLegacySeqContract",
+    "TestPostgresFederationRemovalMigrationEndState",
+    "TestPostgresLegacyConstraintRenameEndState",
+    "TestPostgresViteConfigValueMigrationEndState",
+    "TestPostgresTrafficBigIntMigrationEndState",
+    "TestPostgresLegacyTableIDDefaultEndState",
+    "TestPostgresStorageSummaryEndState",
+    "TestPostgresNodeCreateRepairsMissingIDDefaultContract",
+    "TestPostgresSeqConcurrentDoubleApplyContract",
+    "TestPostgresUsernameFoldChecksAndRename",
+    "TestPostgresUsernameFoldConcurrentVariants",
+    "TestPostgresUsernameFoldLockFoldFromSQL",
+    "TestPostgresUsernameFoldDirtyDataReopenDegrades"
+  ],
+  "postgres_count": 16,
+  "evidence": "postgres-final.jsonl",
+  "additional_tests": [
+    "TestAudit2135MetricAggregationDialects",
+    "TestPortMuxStorageDialects",
+    "TestPhase3KernelsContract"
+  ]
+}

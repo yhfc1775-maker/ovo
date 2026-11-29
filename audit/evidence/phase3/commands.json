@@ -1,0 +1,465 @@
+{
+  "complete": true,
+  "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
+  "records": [
+    {
+      "command": [
+        "go",
+        "list",
+        "-f",
+        "{{.ImportPath}} {{len .TestGoFiles}} {{len .XTestGoFiles}}",
+        "./..."
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 0.485,
+      "evidence": "backend-packages.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-p",
+        "2",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "30m",
+        "./..."
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 969.568,
+      "evidence": "backend-final.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-p",
+        "2",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "30m",
+        "./..."
+      ],
+      "cwd": "go-gost",
+      "exit": 0,
+      "seconds": 18.103,
+      "evidence": "agent-tests.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-p",
+        "2",
+        "-short",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "30m",
+        "./..."
+      ],
+      "cwd": "go-gost/x",
+      "exit": 0,
+      "seconds": 479.102,
+      "evidence": "agent-x-tests.log"
+    },
+    {
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "go-gost",
+      "exit": 0,
+      "seconds": 0.878,
+      "evidence": "agent-vet.log"
+    },
+    {
+      "command": [
+        "go",
+        "build",
+        "-o",
+        "/tmp/ovo-phase3-final/gost",
+        "."
+      ],
+      "cwd": "go-gost",
+      "exit": 0,
+      "seconds": 2.903,
+      "evidence": "agent-build.log"
+    },
+    {
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "go-gost/x",
+      "exit": 0,
+      "seconds": 6.627,
+      "evidence": "agent-x-vet.log"
+    },
+    {
+      "command": [
+        "go",
+        "build",
+        "./..."
+      ],
+      "cwd": "go-gost/x",
+      "exit": 0,
+      "seconds": 0.594,
+      "evidence": "agent-x-build.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "./internal/http/handler",
+        "-run",
+        "TestAuditPhase3|TestAuditTunnelTLS|TestAuditForwardDiagnosis",
+        "-count=1",
+        "-v",
+        "-timeout",
+        "8m"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 205.507,
+      "evidence": "phase3-race.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "./internal/auth",
+        "./internal/ws",
+        "-count=1",
+        "-timeout",
+        "8m"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 187.232,
+      "evidence": "session-race.log"
+    },
+    {
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 5.19,
+      "evidence": "backend-vet.log"
+    },
+    {
+      "command": [
+        "go",
+        "build",
+        "-o",
+        "/tmp/ovo-phase3-final/paneld",
+        "./cmd/paneld"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 1.536,
+      "evidence": "backend-build.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-c",
+        "-o",
+        "/tmp/ovo-phase3-final/handler.test",
+        "./internal/http/handler"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 18.522,
+      "evidence": "root-binary.log"
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "0",
+        "--entrypoint",
+        "/audit-handler.test",
+        "-v",
+        "/tmp/ovo-phase3-final/handler.test:/audit-handler.test:ro",
+        "ghcr.io/yhfc1775-maker/ovo-panel-backend:2.1.34",
+        "-test.run",
+        "^TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir$",
+        "-test.v"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.886,
+      "evidence": "root-supplement.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "node",
+        "--version"
+      ],
+      "cwd": "vite-frontend",
+      "exit": 0,
+      "seconds": 16.7,
+      "evidence": "node-version.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "pnpm",
+        "run",
+        "check:all"
+      ],
+      "cwd": "vite-frontend",
+      "exit": 0,
+      "seconds": 60.929,
+      "evidence": "frontend-checks.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "pnpm",
+        "run",
+        "test"
+      ],
+      "cwd": "vite-frontend",
+      "exit": 0,
+      "seconds": 15.693,
+      "evidence": "frontend-tests.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "pnpm",
+        "run",
+        "build"
+      ],
+      "cwd": "vite-frontend",
+      "exit": 0,
+      "seconds": 119.027,
+      "evidence": "frontend-build.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "pnpm",
+        "exec",
+        "eslint",
+        "."
+      ],
+      "cwd": "vite-frontend",
+      "exit": 0,
+      "seconds": 58.645,
+      "evidence": "frontend-eslint.log"
+    },
+    {
+      "command": [
+        "bash",
+        "scripts/check-doc-consistency.sh"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 144.194,
+      "evidence": "doc-consistency.log"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/check-release-workflows-selftest.py"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 1.394,
+      "evidence": "release-workflows.log"
+    },
+    {
+      "command": [
+        "bash",
+        "scripts/check-skill-e2e-gates.sh"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.105,
+      "evidence": "skill-e2e-gates.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "doc",
+      "exit": 0,
+      "seconds": 44.337,
+      "evidence": "docs-build.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "bash",
+        "scripts/check-doc-consistency.sh"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 35.745,
+      "evidence": "doc-consistency-final.log"
+    },
+    {
+      "command": [
+        "npx",
+        "--yes",
+        "--package=node@22",
+        "--",
+        "/tmp/ovo-final-e2e/bin/python",
+        "tests/e2e/with_server.py",
+        "--db-path",
+        "/tmp/ovo-phase3-final/e2e-ba86.db",
+        "--",
+        "/tmp/ovo-final-e2e/bin/python",
+        "-m",
+        "pytest",
+        "tests/e2e",
+        "-v",
+        "--junitxml=/tmp/ovo-phase3-final/e2e.xml"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 112.871,
+      "evidence": "e2e.log"
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "-d",
+        "--name",
+        "ovo-phase3-final-pg",
+        "-e",
+        "POSTGRES_HOST_AUTH_METHOD=trust",
+        "-p",
+        "127.0.0.1::5432",
+        "postgres:16-alpine"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.423,
+      "evidence": "postgres-container.log"
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "ovo-phase3-final-pg",
+        "psql",
+        "-U",
+        "postgres",
+        "-c",
+        "CREATE DATABASE ovo_audit LOCALE_PROVIDER icu ICU_LOCALE 'und' TEMPLATE template0;"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.189,
+      "evidence": "postgres-database.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-p",
+        "2",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "10m",
+        "./tests/contract",
+        "-run",
+        "TestPostgres|TestPortMuxStorageDialects|TestAudit2135"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 115.466,
+      "evidence": "postgres-final.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_snapshot.py",
+        "--selftest"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 1.922,
+      "evidence": "snapshot.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_phase3.py",
+        "--selftest"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 4.255,
+      "evidence": "phase3-closure-check.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_validation.py"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 2.191,
+      "evidence": "evidence-check.log"
+    },
+    {
+      "command": [
+        "python3",
+        "audit/tools/check_validation_selftest.py"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 8.123,
+      "evidence": "evidence-selftest.log"
+    }
+  ]
+}

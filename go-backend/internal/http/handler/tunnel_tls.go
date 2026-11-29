@@ -156,7 +156,7 @@ func (h *Handler) distributeNodeTunnelTLS(nodeID int64) error {
 		return fmt.Errorf("节点 %d 的隧道证书回执指纹不匹配（下发 %s/%s，回执 %s/%s），拒绝标记就绪", nodeID, caSHA, certSHA, ackCA, ackCert)
 	}
 	if err := h.repo.MarkNodeTunnelTLSReady(nodeID, caSHA, certSHA, serverName, time.Now().Unix()); err != nil {
-		return fmt.Errorf("记录节点 %d 的隧道证书就绪态失败: %w", nodeID, err)
+		return fmt.Errorf("记录节点 %d 的隧道证书就绪态失败: %w", nodeID, markRepoError(err))
 	}
 	return nil
 }
@@ -306,7 +306,7 @@ func (h *Handler) nodeTunnelTLSWasIssued(nodeID int64) (bool, error) {
 	}
 	if err != nil {
 		log.Printf("tunnel-tls: 读取节点 %d 的证书下发记录失败，按曾下发处理（fail-closed）: %v", nodeID, err)
-		return false, err
+		return false, markRepoError(err)
 	}
 	return st != nil, nil
 }
@@ -439,7 +439,8 @@ func (h *Handler) tunnelTLSReadyMapErr(nodeIDs []int64) (map[int64]bool, error) 
 	if h == nil || h.repo == nil || len(nodeIDs) == 0 {
 		return map[int64]bool{}, nil
 	}
-	return h.repo.ListNodeTunnelTLSReady(nodeIDs)
+	ready, err := h.repo.ListNodeTunnelTLSReady(nodeIDs)
+	return ready, markRepoError(err)
 }
 
 // tunnelTLSReadyMap reads the ready set for a batch of nodes in one

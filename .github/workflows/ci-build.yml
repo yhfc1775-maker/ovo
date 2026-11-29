@@ -35,6 +35,9 @@ jobs:
       - name: Test three-generation rename and rollback
         run: bash scripts/check-ovo-rename.sh
 
+      - name: Test release rebuild, Pages deployment and manual guidance
+        run: python3 scripts/check-release-workflows-selftest.py
+
       - name: Test Alpine bootstrap and OpenRC lifecycle
         run: docker run --rm -v "$PWD:/workspace:ro" alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f sh /workspace/test-install-scripts-alpine.sh
 
@@ -289,7 +292,7 @@ jobs:
       - name: Run PostgreSQL contract test
         env:
           OVO_POSTGRES_TEST_DSN: 'postgres://flux_test:flux_test_pass@127.0.0.1:5432/flux_test?sslmode=disable'
-        run: go test ./tests/contract -run 'TestPostgres' -count=1 -v -timeout 30m
+        run: go test ./tests/contract -run 'TestPostgres|TestAudit2135MetricAggregationDialects' -count=1 -v -timeout 30m
 
   agent:
     name: Build Agent

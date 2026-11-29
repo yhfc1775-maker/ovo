@@ -302,10 +302,10 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 			if row.Name != requestedName {
 				res.Warnings = append(res.Warnings, fmt.Sprintf("%s：名称重名，已自动命名为 %s", requestedName, row.Name))
 			}
-			err = h.repo.CreateNodeInbound(&row)
+			err = markRepoError(h.repo.CreateNodeInbound(&row))
 		}
 		if err != nil {
-			res.Errors = append(res.Errors, fmt.Sprintf("%s：%v", node.Name, err))
+			res.Errors = append(res.Errors, fmt.Sprintf("%s：%s", node.Name, batchFailureErr(err).Error()))
 			continue
 		}
 		res.Created = append(res.Created, row.ID)
@@ -468,7 +468,7 @@ func (h *Handler) inboundExternalUpdate(w http.ResponseWriter, r *http.Request) 
 		proxy["server"], proxy["port"] = host, req.Port
 		raw, err := json.Marshal(proxy)
 		if err != nil {
-			response.WriteJSON(w, response.Err(-2, err.Error()))
+			respondInternalError(w, "inboundExternalUpdate: encode proxy", err)
 			return
 		}
 		row.Extra = string(raw)

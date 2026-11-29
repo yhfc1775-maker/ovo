@@ -1,0 +1,30 @@
+{
+  "status": "reconciled",
+  "candidate_count": 349,
+  "reviewed_count": 349,
+  "candidate_minus_reviewed": [],
+  "reviewed_minus_candidate": [],
+  "duplicates": 0,
+  "class_counts": {
+    "fixed-domain": 85,
+    "repo-guarded": 42,
+    "request-validation": 109,
+    "typed-domain": 21,
+    "sanitized-receipt": 9,
+    "operator-diagnostic-reviewed": 29,
+    "internal-encoding": 6,
+    "repaired-mixed-chain": 29,
+    "template-render-validation": 5,
+    "fixed-operation": 3,
+    "fixed-validation-or-guidance": 1,
+    "unreachable-currently": 2,
+    "fixed-http-status": 8
+  },
+  "review_level_counts": {
+    "current-return-chain-review": 344,
+    "inherited-justified-by-unchanged-body": 5
+  },
+  "newly_reviewed_remaining_count": 318,
+  "inherited_dispositions_remaining": 5,
+  "scope": "Manual return-chain review; selected runtime injections, not a whole-program taint proof."
+}

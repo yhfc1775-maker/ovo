@@ -45,7 +45,7 @@ export const reinitializeBaseURL = () => {
 
 reinitializeBaseURL();
 
-interface ApiResponse<T = unknown> {
+export interface ApiResponse<T = unknown> {
   code: number;
   msg: string;
   data: T;

@@ -1,0 +1,70 @@
+rolldown-vite v7.3.1 building client environment for production...
+[2Ktransforming...✓ 3038 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../../tmp/ovo-audit-2135/demo/index.html                                        6.84 kB │ gzip:   2.61 kB
+../../../../tmp/ovo-audit-2135/demo/assets/index-GWiQyaHI.css                       122.96 kB │ gzip:  20.19 kB
+../../../../tmp/ovo-audit-2135/demo/assets/chevron-right-DPJb-4ys.js                  0.12 kB │ gzip:   0.13 kB
+../../../../tmp/ovo-audit-2135/demo/assets/latency-targets-CtC1lwyl.js                0.13 kB │ gzip:   0.13 kB
+../../../../tmp/ovo-audit-2135/demo/assets/search-BiQ8XX9Y.js                         0.16 kB │ gzip:   0.16 kB
+../../../../tmp/ovo-audit-2135/demo/assets/arrow-up-BAgqdYbO.js                       0.26 kB │ gzip:   0.19 kB
+../../../../tmp/ovo-audit-2135/demo/assets/refresh-cw-B-RiozlR.js                     0.31 kB │ gzip:   0.21 kB
+../../../../tmp/ovo-audit-2135/demo/assets/server-CXM2Qswo.js                         0.32 kB │ gzip:   0.20 kB
+../../../../tmp/ovo-audit-2135/demo/assets/query-hooks-DN4NaQpo.js                    0.34 kB │ gzip:   0.22 kB
+../../../../tmp/ovo-audit-2135/demo/assets/trash-2-Cw2jS5RZ.js                        0.41 kB │ gzip:   0.25 kB
+../../../../tmp/ovo-audit-2135/demo/assets/subscription-front-DAzgaagt.js             0.43 kB │ gzip:   0.30 kB
+../../../../tmp/ovo-audit-2135/demo/assets/use-local-storage-state-BcgqVC-L.js        0.44 kB │ gzip:   0.29 kB
+../../../../tmp/ovo-audit-2135/demo/assets/tunnel-quality-JNvE87lS.js                 0.51 kB │ gzip:   0.36 kB
+../../../../tmp/ovo-audit-2135/demo/assets/LineChart-AsryCzM9.js                      0.52 kB │ gzip:   0.35 kB
+../../../../tmp/ovo-audit-2135/demo/assets/dist-DEH2aL3u.js                           0.52 kB │ gzip:   0.33 kB
+../../../../tmp/ovo-audit-2135/demo/assets/checkbox-DKrFEVrv.js                       0.52 kB │ gzip:   0.35 kB
+../../../../tmp/ovo-audit-2135/demo/assets/list-D-RtBaDS.js                           0.58 kB │ gzip:   0.27 kB
+../../../../tmp/ovo-audit-2135/demo/assets/use-entity-refresh-novob5U3.js             0.70 kB │ gzip:   0.36 kB
+../../../../tmp/ovo-audit-2135/demo/assets/divider-DB9XYPLk.js                        0.72 kB │ gzip:   0.42 kB
+../../../../tmp/ovo-audit-2135/demo/assets/traffic-BHJMvWk-.js                        0.93 kB │ gzip:   0.61 kB
+../../../../tmp/ovo-audit-2135/demo/assets/animated-page-BLlCMm18.js                  0.97 kB │ gzip:   0.50 kB
+../../../../tmp/ovo-audit-2135/demo/assets/clipboard-BCVdA9EU.js                      1.00 kB │ gzip:   0.67 kB
+../../../../tmp/ovo-audit-2135/demo/assets/dist-B7Q7-niL.js                           1.28 kB │ gzip:   0.63 kB
+../../../../tmp/ovo-audit-2135/demo/assets/search-bar-z2qFbIIY.js                     1.52 kB │ gzip:   0.77 kB
+../../../../tmp/ovo-audit-2135/demo/assets/group-CvB6qwLl.js                          2.04 kB │ gzip:   1.02 kB
+../../../../tmp/ovo-audit-2135/demo/assets/useIdemKey-DBiUTOHR.js                     2.39 kB │ gzip:   1.05 kB
+../../../../tmp/ovo-audit-2135/demo/assets/switch-D2K2YdAI.js                         2.65 kB │ gzip:   1.30 kB
+../../../../tmp/ovo-audit-2135/demo/assets/diagnosis-stream-DF4Mcl_v.js               3.27 kB │ gzip:   1.45 kB
+../../../../tmp/ovo-audit-2135/demo/assets/dist-DVZ-Qnmb.js                           3.49 kB │ gzip:   1.56 kB
+../../../../tmp/ovo-audit-2135/demo/assets/batch-action-result-modal-iyIn_jo2.js      3.79 kB │ gzip:   1.59 kB
+../../../../tmp/ovo-audit-2135/demo/assets/radio-Dml4ymhD.js                          4.79 kB │ gzip:   2.10 kB
+../../../../tmp/ovo-audit-2135/demo/assets/progress-C_le5xGN.js                       5.75 kB │ gzip:   2.24 kB
+../../../../tmp/ovo-audit-2135/demo/assets/page-kit-CxrAAvvk.js                       5.82 kB │ gzip:   2.15 kB
+../../../../tmp/ovo-audit-2135/demo/assets/useQuery-Bn-y6Og9.js                       7.93 kB │ gzip:   2.91 kB
+../../../../tmp/ovo-audit-2135/demo/assets/relay-modal-Dm08R4vd.js                    8.14 kB │ gzip:   3.31 kB
+../../../../tmp/ovo-audit-2135/demo/assets/select-RwEe2gWc.js                         9.40 kB │ gzip:   3.64 kB
+../../../../tmp/ovo-audit-2135/demo/assets/relay-CDmYf4-c.js                         10.36 kB │ gzip:   3.95 kB
+../../../../tmp/ovo-audit-2135/demo/assets/profile-D1YF0G92.js                       11.49 kB │ gzip:   4.08 kB
+../../../../tmp/ovo-audit-2135/demo/assets/presets-BUBijSmT.js                       12.92 kB │ gzip:   4.59 kB
+../../../../tmp/ovo-audit-2135/demo/assets/my-subscription-BaSAaJYf.js               13.28 kB │ gzip:   4.08 kB
+../../../../tmp/ovo-audit-2135/demo/assets/latency-cell-BXQn-0nA.js                  13.60 kB │ gzip:   4.70 kB
+../../../../tmp/ovo-audit-2135/demo/assets/traffic-stats-D-Ii6VmY.js                 23.87 kB │ gzip:   8.48 kB
+../../../../tmp/ovo-audit-2135/demo/assets/inbound-form-modal-BX2rVQvw.js            34.58 kB │ gzip:  11.31 kB
+../../../../tmp/ovo-audit-2135/demo/assets/change-password-ocOXZlQc.js               34.96 kB │ gzip:  12.46 kB
+../../../../tmp/ovo-audit-2135/demo/assets/tunnel-monitor-view-BnAhmNUn.js           35.47 kB │ gzip:  10.26 kB
+../../../../tmp/ovo-audit-2135/demo/assets/dashboard-BVfGP-Zp.js                     38.10 kB │ gzip:  10.93 kB
+../../../../tmp/ovo-audit-2135/demo/assets/share-DDPIfpLL.js                         42.19 kB │ gzip:  14.95 kB
+../../../../tmp/ovo-audit-2135/demo/assets/dropdown-Cago3Qzd.js                      45.40 kB │ gzip:  15.43 kB
+../../../../tmp/ovo-audit-2135/demo/assets/order-storage-NQqBwEpU.js                 52.25 kB │ gzip:  17.14 kB
+../../../../tmp/ovo-audit-2135/demo/assets/monitor-DF8Japp5.js                       59.12 kB │ gzip:  19.05 kB
+../../../../tmp/ovo-audit-2135/demo/assets/subscription-DDHLHBF9.js                  61.11 kB │ gzip:  18.06 kB
+../../../../tmp/ovo-audit-2135/demo/assets/config-CyOE53cJ.js                        65.61 kB │ gzip:  20.69 kB
+../../../../tmp/ovo-audit-2135/demo/assets/user-hub-CxbzVJWz.js                      70.81 kB │ gzip:  17.66 kB
+../../../../tmp/ovo-audit-2135/demo/assets/tunnel-BaQSyYE-.js                        76.11 kB │ gzip:  19.28 kB
+../../../../tmp/ovo-audit-2135/demo/assets/inbound-DNzLSE-U.js                       82.91 kB │ gzip:  24.51 kB
+../../../../tmp/ovo-audit-2135/demo/assets/forward-BRkcHmR9.js                      102.55 kB │ gzip:  25.43 kB
+../../../../tmp/ovo-audit-2135/demo/assets/node-hub-CV16dKFd.js                     186.70 kB │ gzip:  54.33 kB
+../../../../tmp/ovo-audit-2135/demo/assets/CartesianChart-B5mUxf_8.js               337.03 kB │ gzip:  99.45 kB
+../../../../tmp/ovo-audit-2135/demo/assets/index-Dxupll8-.js                        530.68 kB │ gzip: 174.21 kB
+../../../../tmp/ovo-audit-2135/demo/assets/fixtures-DNYBst85.js                   1,728.00 kB │ gzip: 260.14 kB
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.86s

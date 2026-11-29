@@ -1,3 +1,4 @@
+import type { ApiResponse } from "./network";
 import { handleTokenExpired } from "@/utils/token-expired";
 import type {
   BatchOperationResult,
@@ -61,6 +62,8 @@ import type {
   InboundRelayApiItem,
   SubInfoApiData,
   NodeRoute,
+  NodePortMuxApiData,
+  NodePortMuxSavePayload,
   LatencyTrend,
   RelayLatency,
 } from "./types";
@@ -212,10 +215,40 @@ export const deleteUser = (id: number) => Network.post("/user/delete", { id });
 export const getUserPackageInfo = () =>
   Network.post<UserPackageInfoApiData>("/user/package");
 
+// Fetch bounded server pages while retaining complete lists for local
+// search, grouping and cross-entity selectors. Never expose a partial success.
+async function collectListPages<T extends { id: number }>(
+  fetchPage: (current: number, size: number) => Promise<ApiResponse<T[]>>,
+): Promise<ApiResponse<T[]>> {
+  const size = 200;
+  const rows: T[] = [];
+  const seen = new Set<number>();
+
+  for (let current = 1; ; current++) {
+    const response = await fetchPage(current, size);
+
+    if (response.code !== 0) return response;
+    if (!Array.isArray(response.data) || response.data.length > size) {
+      return { code: -1, msg: "列表分页响应无效，请刷新后重试", data: [] };
+    }
+    for (const row of response.data) {
+      if (seen.has(row.id)) {
+        return { code: -1, msg: "列表在读取期间发生变化，请重试", data: [] };
+      }
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if (response.data.length < size) return { ...response, data: rows };
+  }
+}
+
 // 节点CRUD操作 - 全部使用POST请求
 export const createNode = (data: NodeMutationPayload, idemKey?: string) =>
   Network.post("/node/create", data, { idemKey });
-export const getNodeList = () => Network.post<NodeApiItem[]>("/node/list");
+export const getNodeList = () =>
+  collectListPages((current, size) =>
+    Network.post<NodeApiItem[]>("/node/list", { current, size }),
+  );
 export const getNodeConnLog = (data: NodeConnLogQuery) => {
   const params: Record<string, string> = {
     nodeId: String(data.nodeId),
@@ -1061,8 +1094,22 @@ export const controlKernel = (
   Network.post("/kernel/control", { id, action, force }, { timeout: 330_000 });
 export const getKernelLogs = (id: number) =>
   Network.post<KernelStateApiData>("/kernel/logs", { id });
+export const getNodePortMux = (nodeId: number) =>
+  Network.post<NodePortMuxApiData>("/node/port-mux/get", { nodeId });
+export const getNodePortMuxList = () =>
+  Network.post<NodePortMuxApiData[]>("/node/port-mux/list");
+export const saveNodePortMux = (data: NodePortMuxSavePayload, kernelCount = 1) =>
+  Network.post<NodePortMuxApiData>(
+    "/node/port-mux/save",
+    data,
+    // B11-001 家族（R2-K2）：保存尾部对受影响内核逐个下发（去重），
+    // 每次带 300s 条件界，按内核数放宽（登记表 T072）。
+    { timeout: batchCallTimeoutKernelApply(kernelCount) },
+  );
 export const getInboundList = () =>
-  Network.post<InboundApiItem[]>("/inbound/list");
+  collectListPages((current, size) =>
+    Network.post<InboundApiItem[]>("/inbound/list", { current, size }),
+  );
 export const createInbound = (data: InboundMutationPayload, idemKey?: string) =>
   // R8-T-01：保存末尾在内核未装版本时条件性继承 300s 内核应用预算，
   // 前端与 installKernel 同口径 ≥330s。

@@ -265,35 +265,7 @@ type inboundRequest struct {
 // ---- conversion ----
 
 func inboundFromModel(row model.NodeInbound) (kernel.Inbound, error) {
-	in := kernel.Inbound{ID: row.ID, Protocol: row.Protocol, Listen: row.Listen, Port: row.Port,
-		AcceptProxyProtocol: row.AcceptProxyProtocol == 1, OutboundIPStrategy: row.OutboundIPStrategy,
-		ConnIdleSeconds: row.ConnIdleSeconds,
-		// The in-place switch is stored/API-named SSSubscriptionUsers
-		// (node_inbound.ss_subscription_users) and rendered as
-		// kernel InplaceUsers: this is the single mapping point
-		// between the two names (integration ruling).
-		InplaceUsers: row.SSSubscriptionUsers == 1,
-		Companion:    row.CompanionOf > 0}
-	if err := unmarshalOptional(row.Settings, &in.Settings); err != nil {
-		return in, fmt.Errorf("入站 %d settings 损坏: %v", row.ID, err)
-	}
-	if err := unmarshalOptional(row.Transport, &in.Transport); err != nil {
-		return in, fmt.Errorf("入站 %d transport 损坏: %v", row.ID, err)
-	}
-	if err := unmarshalOptional(row.Security, &in.Security); err != nil {
-		return in, fmt.Errorf("入站 %d security 损坏: %v", row.ID, err)
-	}
-	if strings.TrimSpace(row.Extra) != "" {
-		in.Extra = json.RawMessage(row.Extra)
-	}
-	return in, nil
-}
-
-func unmarshalOptional(raw string, out interface{}) error {
-	if strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	return json.Unmarshal([]byte(raw), out)
+	return repo.InboundFromModel(row)
 }
 
 func applyInboundToModel(in kernel.Inbound, row *model.NodeInbound) error {
@@ -724,6 +696,10 @@ func (h *Handler) kernelInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.applyKernel(k.ID, true); err != nil {
+		if info.Type == kernel.TypeMieru && strings.Contains(err.Error(), "不支持的内核类型") {
+			err = errors.New("节点 Agent 暂不支持 Mieru，请先升级到包含本次 Mieru 移植的 Agent")
+		}
+
 		// F2-APPLY-01：确认待定不是失败——版本登记保留（pending 态
 		// 不回滚，见 rollbackKernelInstallAfterFailure），回执只说
 		// 「已发出、正在确认」。
@@ -738,10 +714,10 @@ func (h *Handler) kernelInstall(w http.ResponseWriter, r *http.Request) {
 		// receipt keeps the established "registered, dispatch failed"
 		// wording (R2-F2-A2/A3).
 		if rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {
-			response.WriteJSON(w, response.ErrDefault("内核安装失败: "+err.Error()+"（版本已回滚）"))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("内核安装失败（版本已回滚）", err)))
 			return
 		}
-		response.WriteJSON(w, response.ErrDefault("内核已登记，但下发失败: "+err.Error()))
+		response.WriteJSON(w, response.ErrDefault(pushFailureMsg("内核已登记，但下发失败", err)))
 		return
 	}
 	// 伴生时代残留：主核换版成功后，若节点上还有伴生内核行（行
@@ -854,7 +830,7 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 			// B11-002：enabled 已先行落库（节点重连时按新状态对账生效），
 			// 与 kernelInstall 的部分成功口径对齐——回执必须明示状态已
 			// 更新、仅下发失败，不得只回原始错误让用户误判启停未生效。
-			response.WriteJSON(w, response.ErrDefault("已更新启停状态，但下发失败: "+err.Error()))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("已更新启停状态，但下发失败", err)))
 			return
 		}
 	case "restart":
@@ -875,6 +851,9 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		// 详情记服务端日志，回执只给通用文案（须含“版本过旧”，
 		// 与 nft_isolation_gate_test.go 的 restart 断言一致）。
 		if err := h.requireNftIsolatedAgent(k.NodeID); err != nil {
+			if respondInternalIfRepoError(w, "kernelControl restart: nft version lookup", err) {
+				return
+			}
 			log.Printf("kernelControl restart: node_id=%d blocked by nft version gate: %v", k.NodeID, err)
 			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推", nftIsolatedAgentMinVersion)))
 			return
@@ -885,6 +864,9 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		}, kernelCommandTimeout, false, false)
 		unlock()
 		if err != nil {
+			if respondInternalIfRepoError(w, "kernelControl restart", err) {
+				return
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -917,7 +899,7 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 		}, kernelCommandTimeout, false, true)
 		if dispatchErr != nil && !req.Force {
 			unlock()
-			response.WriteJSON(w, response.ErrDefault("节点卸载失败: "+dispatchErr.Error()+"（可强制删除面板记录）"))
+			response.WriteJSON(w, response.ErrDefault(pushFailureMsg("节点卸载失败", dispatchErr)+"（可强制删除面板记录）"))
 			return
 		}
 		// R9-08（I-F2-03）：落库前按最终引用集复检——守卫与删除之间
@@ -1070,7 +1052,15 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	var req struct {
+		Current int `json:"current"`
+		Size    int `json:"size"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil && err != io.EOF {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	rows, err := h.repo.ListNodeInbounds(req.Current, req.Size)
 	if err != nil {
 		respondInternalError(w, "inboundList", err)
 		return
@@ -1102,7 +1092,19 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	for _, k := range kernels {
 		kernelByID[k.ID] = k
 	}
-	nodes := make(map[int64]*model.Node)
+	nodeIDs := make([]int64, 0, len(rows))
+	seenNodes := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		if row.CompanionOf <= 0 && !seenNodes[row.NodeID] {
+			seenNodes[row.NodeID] = true
+			nodeIDs = append(nodeIDs, row.NodeID)
+		}
+	}
+	nodes, err := h.repo.ListInboundNodes(nodeIDs)
+	if err != nil {
+		respondInternalError(w, "inboundList: nodes", err)
+		return
+	}
 	sourceNames := map[int64]string{}
 	if sources, err := h.repo.ListRemoteSources(); err == nil {
 		for _, s := range sources {
@@ -1112,6 +1114,24 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	names := make(map[int64]string, len(rows))
 	for _, row := range rows {
 		names[row.ID] = row.Name
+	}
+	if req.Current > 0 && req.Size > 0 {
+		ids := make([]int64, 0, len(rows))
+		seen := make(map[int64]bool)
+		for _, row := range rows {
+			if row.OutboundID != 0 && !seen[row.OutboundID] {
+				seen[row.OutboundID] = true
+				ids = append(ids, row.OutboundID)
+			}
+		}
+		targets, err := h.repo.ListInboundNames(ids)
+		if err != nil {
+			respondInternalError(w, "inboundList: outbound names", err)
+			return
+		}
+		for id, name := range targets {
+			names[id] = name
+		}
 	}
 	// Companion inbounds are system-managed derived rows: they never
 	// appear in the list; their origins report meteringActive instead.
@@ -1146,11 +1166,7 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Printf("kernel: %v", err)
 		}
-		node, ok := nodes[row.NodeID]
-		if !ok {
-			node, _ = h.repo.GetNodeByID(row.NodeID)
-			nodes[row.NodeID] = node
-		}
+		node := nodes[row.NodeID]
 		k := kernelByID[row.KernelID]
 		v := inboundView{
 			ID:                  row.ID,
@@ -1356,7 +1372,10 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 			req.RelayOnly = row.RelayOnly == 1
 		}
 		if !present["acceptProxyProtocol"] {
-			req.AcceptProxyProtocol = row.AcceptProxyProtocol == 1
+			// A mux injects PROXY headers for a normal public inbound. Do
+			// not reinterpret that generated switch as a manual relay-only
+			// setting on edits or when moving the inbound out of the mux.
+			req.AcceptProxyProtocol = row.AcceptProxyProtocol == 1 && (row.MuxPort <= 0 || row.RelayOnly == 1)
 		}
 		if !present["relayWhitelist"] {
 			req.RelayWhitelist = row.RelayWhitelist == 1
@@ -1518,11 +1537,7 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	// 自身的段，避免把自己的监听器误判为占用。探针失败 fail-open
 	// （只记日志），DB 结论不变。
 	if in.Port != 0 {
-		spans := inboundSpans(in)
-		if oldIn != nil {
-			spans = subtractPortSpans(spans, inboundSpans(*oldIn))
-		}
-		if msg := h.checkLivePortsOccupied([]livePortProbeTarget{{NodeID: row.NodeID, Spans: spans}}); msg != "" {
+		if msg := h.checkLivePortsOccupied(inboundLivePortTargets(row.NodeID, in, oldIn)); msg != "" {
 			response.WriteJSON(w, response.ErrDefault(msg))
 			return
 		}
@@ -1593,7 +1608,7 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 			respondChainValidationError(w, "inboundSave", err)
 			return
 		}
-		if msg, err := h.inboundPortConflict(row.NodeID, in, row.ID); err != nil {
+		if msg, err := h.inboundPortConflict(row.NodeID, k.KernelType, in, row.ID); err != nil {
 			releasePortAlloc()
 			// R-068：损坏行无法恢复时的 fail-closed 拒绝须点名该行，
 			// 不走吞文案的通用 Internal error。
@@ -1623,6 +1638,36 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		}
 		response.WriteJSON(w, response.ErrDefault(lastInboundPortErr.Error()))
 		return
+	}
+
+	// 443 端口复用：本入站是否进复用表（Xray + TCP + 在复用端口上）。
+	// wasMuxed 记更新前的复用态——端口移出复用也要同步一次复用表。
+	// 读错不吞：复用态不明时整单拒绝，绝不把复用入站静默存成直连。
+	mux, merr := h.repo.GetNodePortMux(row.NodeID)
+	if merr != nil {
+		releasePortAlloc()
+		log.Printf("inboundSave: GetNodePortMux failed: %v", merr)
+		response.WriteJSON(w, response.Err(-2, "Internal error"))
+		return
+	}
+	willMux := inboundEligibleForMux(in, k.KernelType, mux)
+	wasMuxed := update && row.MuxPort > 0
+	// New inbounds have no relay rows. ListInboundRelays(0) means all
+	// relays, so only check the existing inbound when updating.
+	if willMux && row.ID > 0 {
+		relays, rerr := h.repo.ListInboundRelays(row.ID)
+		if rerr != nil {
+			releasePortAlloc()
+			respondInternalError(w, "inboundSave: ListInboundRelays failed", rerr)
+			return
+		}
+		for _, rel := range relays {
+			if rel.Managed == 1 && rel.ForwardExists {
+				releasePortAlloc()
+				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）", row.Name)))
+				return
+			}
+		}
 	}
 
 	if err := applyInboundToModel(in, &row); err != nil {
@@ -1690,6 +1735,28 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	if row.AcceptProxyProtocol == 1 {
 		// Clients cannot speak PROXY protocol, so direct access stops working.
 		row.RelayOnly = 1
+	}
+	// 443 端口复用：复用中的 Xray 入站由分流器发 PROXY 头，必须接头。
+	// 写在 RelayOnly 强制之后——复用的 1 是分流器驱动的，不触发中继
+	// 强制；退出复用时恢复直连监听（MuxPort 清零，PROXY 开关回用户值）。
+	if willMux {
+		if row.MuxPort <= 0 || row.MuxPort == in.Port {
+			mp, merr := h.pickFreeMuxPort(row.NodeID, row.ID, in.Port)
+			if merr != nil {
+				releasePortAlloc()
+				if errors.Is(merr, errNoFreeMuxPort) {
+					response.WriteJSON(w, response.ErrDefault("未找到可用的复用内部端口"))
+					return
+				}
+				log.Printf("inboundSave: pickFreeMuxPort failed: %v", merr)
+				response.WriteJSON(w, response.ErrDefault("Internal error"))
+				return
+			}
+			row.MuxPort = mp
+		}
+		row.AcceptProxyProtocol = 1
+	} else {
+		row.MuxPort = 0
 	}
 	row.RelayWhitelist = boolToInt(req.RelayWhitelist)
 	row.WhitelistExtra = strings.Join(allowExtra, ", ")
@@ -1829,7 +1896,13 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 			// 绝不缀「下发失败」。
 			warnings = append([]string{"节点离线，下发待节点重连后自动重推"}, warnings...)
 		} else {
-			warnings = append([]string{"下发到节点失败: " + err.Error()}, warnings...)
+			warnings = append([]string{pushFailureMsg("下发到节点失败", err)}, warnings...)
+		}
+	}
+	// 443 端口复用：入站进出复用表后同步一次 agent 的路由表。
+	if willMux || wasMuxed {
+		if err := h.syncNodePortMuxIfEnabled(row.NodeID); err != nil {
+			warnings = append(warnings, pushFailureMsg("下发端口复用配置失败", err))
 		}
 	}
 	if update {
@@ -1873,7 +1946,7 @@ func (h *Handler) pickFreeInboundPortExcluding(nodeID, excludeInboundID int64, e
 		if exclude[port] {
 			return true, nil
 		}
-		msg, err := h.inboundPortConflict(nodeID, kernel.Inbound{Port: port}, excludeInboundID)
+		msg, err := h.inboundPortConflict(nodeID, "", kernel.Inbound{Port: port}, excludeInboundID)
 		return msg != "", err
 	})
 }
@@ -1971,10 +2044,49 @@ func damagedInboundHopConflict(row model.NodeInbound, spans []portSpan) (string,
 
 // inboundPortConflict describes the first clash between the ports an
 // inbound needs and what already runs on the node ("" when there is none).
-func (h *Handler) inboundPortConflict(nodeID int64, in kernel.Inbound, excludeInboundID int64) (string, error) {
+// Multiple SNI-bearing Xray TCP inbounds may share the node's configured
+// NodePortMux port when their SNIs are distinct (443 port reuse); the
+// mux's own loopback ports are treated as occupied spans.
+func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel.Inbound, excludeInboundID int64) (string, error) {
+	// 复用态不明时整单拒绝：静默按无复用算会把复用入站误判成端口冲突
+	// 或放行 SNI 冲突。
+	mux, err := h.repo.GetNodePortMux(nodeID)
+	if err != nil {
+		return "", err
+	}
+	muxEnabled := mux != nil && mux.Enabled == 1 && mux.Port > 0
+	// willMux mirrors inboundEligibleForMux for the *new* inbound: only an
+	// Xray TCP inbound on the mux port can share it.
+	willMux := muxEnabled && kernelType == kernel.TypeXray && in.Port == mux.Port && networkHasTCP(in.Network())
+	muxedInboundIDs := make([]int64, 0)
+	if muxEnabled {
+		if rows, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
+			for _, row := range rows {
+				if row.ID != excludeInboundID && row.MuxPort > 0 {
+					muxedInboundIDs = append(muxedInboundIDs, row.ID)
+				}
+			}
+		}
+	}
+
 	spans := inboundSpans(in)
+	network := repo.InboundPortNetwork(in)
 	for _, sp := range spans {
-		occ, err := h.repo.NodePortRangeOccupant(nodeID, sp.lo, sp.hi, excludeInboundID)
+		if willMux && sp.lo == mux.Port && sp.hi == mux.Port {
+			// The mux port itself: only non-muxed occupants conflict.
+			// Every other muxed inbound on this port is behind the same
+			// mux and shares it by SNI.
+			excl := append(append([]int64{}, muxedInboundIDs...), excludeInboundID)
+			occ, err := h.repo.NodePortRangeOccupantExcluding(nodeID, sp.lo, sp.hi, excl, network)
+			if err != nil {
+				return "", err
+			}
+			if occ != "" {
+				return fmt.Sprintf("%s 已被%s占用", sp, occ), nil
+			}
+			continue
+		}
+		occ, err := h.repo.NodePortRangeOccupant(nodeID, sp.lo, sp.hi, excludeInboundID, network)
 		if err != nil {
 			return "", err
 		}
@@ -2010,6 +2122,31 @@ func (h *Handler) inboundPortConflict(nodeID int64, in kernel.Inbound, excludeIn
 	if err != nil {
 		return "", err
 	}
+	// A muxed inbound must carry a TLS SNI the mux can route on, and its
+	// SNI must not collide with another muxed inbound or an external rule.
+	if willMux {
+		inSNI := inboundMuxSNI(in)
+		if inSNI == "" {
+			return fmt.Sprintf("服务器已开启端口 %d 复用，TCP 入站需配置 TLS / Reality / ShadowTLS 的 SNI 域名", mux.Port), nil
+		}
+		for _, ext := range parseMuxRulesJSON(mux.Rules) {
+			if normalizeMuxSNI(ext.SNI) == inSNI {
+				return fmt.Sprintf("SNI「%s」与端口复用的外部规则冲突", inSNI), nil
+			}
+		}
+		for _, row := range others {
+			if row.ID == excludeInboundID || row.MuxPort <= 0 {
+				continue
+			}
+			other, err := inboundFromModel(row)
+			if err != nil {
+				continue
+			}
+			if inboundMuxSNI(other) == inSNI {
+				return fmt.Sprintf("SNI「%s」与入站「%s」冲突", inSNI, row.Name), nil
+			}
+		}
+	}
 	for _, row := range others {
 		if row.ID == excludeInboundID {
 			continue
@@ -2031,7 +2168,17 @@ func (h *Handler) inboundPortConflict(nodeID int64, in kernel.Inbound, excludeIn
 			return "", &inboundConflictBlockedError{msg: fmt.Sprintf("入站「%s」（ID %d）数据损坏，无法校验端口冲突：%v；请先修复或删除该入站后再创建", row.Name, row.ID, err)}
 		}
 		// Listen ports were checked by the query above; compare the rest.
-		for _, os := range inboundSpans(other)[1:] {
+		// A muxed inbound's loopback port is an occupied span too, but only
+		// for TCP inbounds: the MuxPort is a TCP loopback listener, so a
+		// UDP hop range landing on the same number does not conflict.
+		var otherSpans []portSpan
+		if repo.PortNetworksOverlap(network, repo.InboundPortNetwork(other)) {
+			otherSpans = inboundSpans(other)[1:]
+		}
+		if row.MuxPort > 0 && repo.PortNetworksOverlap(network, "tcp") {
+			otherSpans = append(otherSpans, portSpan{row.MuxPort, row.MuxPort, "复用内部端口"})
+		}
+		for _, os := range otherSpans {
 			for _, sp := range spans {
 				if sp.overlaps(os) {
 					return fmt.Sprintf("%s 与入站「%s」的%s 冲突", sp, row.Name, os), nil
@@ -2148,7 +2295,7 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if isExternalInbound(row) {
 		if shieldErr != nil {
-			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: " + shieldErr.Error(), TS: time.Now().UnixMilli()})
+			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: " + batchFailureErr(markRepoError(shieldErr)).Error(), TS: time.Now().UnixMilli()})
 			return
 		}
 		if row.SourceID > 0 {
@@ -2165,7 +2312,7 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，下发已发出，正在确认生效状态", TS: time.Now().UnixMilli()})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已删除，但下发到节点失败: " + err.Error(), TS: time.Now().UnixMilli()})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已删除，但下发到节点失败", err), TS: time.Now().UnixMilli()})
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -2409,7 +2556,7 @@ func (h *Handler) inboundBatchDelete(w http.ResponseWriter, r *http.Request) {
 				pending = true
 				continue
 			}
-			msg = "已删除，但下发到节点失败: " + err.Error()
+			msg = pushFailureMsg("已删除，但下发到节点失败", err)
 		}
 	}
 	if msg == "操作成功" && pending {
@@ -2505,7 +2652,7 @@ func (h *Handler) inboundBatchToggle(w http.ResponseWriter, r *http.Request) {
 				pending = true
 				continue
 			}
-			msg = "已保存，但下发到节点失败: " + err.Error()
+			msg = pushFailureMsg("已保存，但下发到节点失败", err)
 		}
 	}
 	if msg == "操作成功" && pending {
@@ -2564,7 +2711,7 @@ func (h *Handler) inboundToggle(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，下发已发出，正在确认生效状态", TS: row.UpdatedTime})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但下发到节点失败: " + err.Error(), TS: row.UpdatedTime})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已保存，但下发到节点失败", err), TS: row.UpdatedTime})
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -2655,7 +2802,7 @@ func (h *Handler) inboundRegenerate(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，下发已发出，正在确认生效状态", TS: row.UpdatedTime})
 			return
 		}
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已重新生成，但下发到节点失败: " + err.Error(), TS: row.UpdatedTime})
+		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已重新生成，但下发到节点失败", err), TS: row.UpdatedTime})
 		return
 	}
 	if warnings := h.applyChainReferrers(row.ID); len(warnings) > 0 {
@@ -2727,6 +2874,9 @@ type agentKernelStatus struct {
 	// MissingLogsFor mirrors the agent's Status signal (F2-23):
 	// the requested kernel type has no instance on the node.
 	MissingLogsFor string `json:"missingLogsFor,omitempty"`
+	// Mux mirrors the agent's Status.Mux (443 port reuse); nil when the
+	// agent predates mux support.
+	Mux *agentMuxState `json:"mux,omitempty"`
 }
 
 func remarshal(in interface{}, out interface{}) error {
@@ -2780,7 +2930,19 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	}
 	rows, err := h.repo.ListNodeInboundsByKernel(k.ID)
 	if err != nil {
-		return nil, "", err
+		return nil, "", markRepoError(err)
+	}
+	// 443 端口复用：复用中的入站改走回环监听（见下方循环内 muxed
+	// 分支），公网 443 由分流器接管；白名单改由分流器在真实客户
+	// IP 上执行，nft 不再对该入站下 allow。读错不吞：复用态不明
+	// 时整单拒绝，绝不把复用入站渲染成公网直连。
+	mux, err := h.repo.GetNodePortMux(k.NodeID)
+	if err != nil {
+		// P2-1 (PR #21 fix): mark the raw storage error so the receipt
+		// and persisted last_error carry only the generic text —
+		// an unmarked GORM error here leaked "no such table:
+		// node_port_mux" verbatim via pushFailureMsg/batchFailureErr.
+		return nil, "", markRepoError(err)
 	}
 	// 入站连接日志（U7）：中转落地入站亦采集（R2-D-P2-1）——
 	// 公开入站可同时收直连与中转落地，把“是中转落地目标”当作
@@ -2806,7 +2968,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	connlogEntries := make([]map[string]interface{}, 0, len(rows))
 	users, err := h.activeUsersByInbound(time.Now())
 	if err != nil {
-		return nil, "", err
+		return nil, "", markRepoError(err)
 	}
 	// A companion inbound renders only while its origin renders: if the
 	// origin is disabled (or gone), the companion must not keep serving
@@ -2818,7 +2980,7 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	originEnabled := make(map[int64]bool)
 	nodeRows, err := h.repo.ListNodeInboundsByNode(k.NodeID)
 	if err != nil {
-		return nil, "", fmt.Errorf("查询节点入站失败: %w", err)
+		return nil, "", fmt.Errorf("查询节点入站失败: %w", markRepoError(err))
 	}
 	for _, row := range nodeRows {
 		if row.CompanionOf == 0 {
@@ -2842,6 +3004,14 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 		in, err := inboundFromModel(row)
 		if err != nil {
 			return nil, "", err
+		}
+		// 443 端口复用：复用中的入站只在回环上监听（MuxPort），公网
+		// 端口由分流器接管；分流器发 PROXY 头带真实客户 IP，入站
+		// 的 AcceptProxyProtocol 开关（inboundSave 置 1）接头。
+		muxed := mux != nil && mux.Enabled == 1 && row.MuxPort > 0 && inboundEligibleForMux(in, k.KernelType, mux)
+		if muxed {
+			in.Listen = "127.0.0.1"
+			in.Port = row.MuxPort
 		}
 		// 下发前复检：组合必须在内核 catalog 内，历史脏数据不得被渲染层静默降级。
 		if !kernel.ComboSupported(renderType, in.Protocol, in.Transport.Type, in.Security.Type) {
@@ -2911,7 +3081,10 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 		if werr != nil {
 			return nil, "", werr
 		}
-		if effWhitelist {
+		// 复用中的入站不下 nft allow：分流器已在真实客户 IP 上
+		// 执行白名单；nft 只会看到回环对端 127.0.0.1，下 allow
+		// 会把所有直连拦掉（见 buildNodePortMuxPayload 的 Allow）。
+		if effWhitelist && !muxed {
 			// R3X-015：白名单的链式拨号节点查询失败则整单中止，不
 			// 下发少算拨号节点的白名单。
 			if chainIx == nil {
@@ -3738,7 +3911,7 @@ func agentSupportsNftIsolation(raw string) bool {
 func (h *Handler) requireNftIsolatedAgent(nodeID int64) error {
 	node, err := h.repo.GetNodeByID(nodeID)
 	if err != nil {
-		return err
+		return markRepoError(err)
 	}
 	if node == nil {
 		return errors.New("节点不存在")
@@ -3845,9 +4018,10 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 	payload, hash, err := h.buildKernelApplyPayloadWith(k, realmOverride)
 	now := time.Now().UnixMilli()
 	if err != nil {
-		h.observeKernelStatusTransition(*k, kernelStatusError, err.Error())
+		publicReason := batchFailureErr(err).Error()
+		h.observeKernelStatusTransition(*k, kernelStatusError, publicReason)
 		_ = h.repo.UpdateNodeKernelFields(k.ID, map[string]interface{}{
-			"status": kernelStatusError, "last_error": err.Error(), "updated_time": now,
+			"status": kernelStatusError, "last_error": publicReason, "updated_time": now,
 		})
 		return err
 	}
@@ -3917,7 +4091,7 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 		fields["installed_version"] = truncate(state.Version, 100)
 	}
 	if err := h.repo.UpdateNodeKernelFields(k.ID, fields); err != nil {
-		return err
+		return markRepoError(err)
 	}
 	// FIX-BASELINE（R2-E2-01）：下发成功后立即拉一次计数面，把计
 	// 数基线钉在下发时刻。agent 侧累计计数自本次下发重建 nft 表
@@ -3950,6 +4124,15 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 	// （基线由次个周期轮询钉定），不引入新窗口。
 	if settleCounters && h.importTailBatchDepth.Load() == 0 {
 		h.settleKernelCountersAfterApply(k.NodeID)
+	}
+	// 443 端口复用：Xray 内核下发成功后，若节点开了端口复用，把
+	// 最新的路由表补推给 agent（入站增删改走入站保存面显式同步，
+	// 这里是安装/重启/drift 重推等旁路的安全网）。非 Xray 内核的
+	// 入站不进复用表，无需同步。
+	if k.KernelType == kernel.TypeXray {
+		if err := h.syncNodePortMuxIfEnabled(k.NodeID); err != nil {
+			log.Printf("kernel apply: mux sync failed node_id=%d err=%v", k.NodeID, err)
+		}
 	}
 	return nil
 }
@@ -4118,6 +4301,11 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) kernelPollOutco
 	// 询钉定，见 FIX-BASELINE 注释）。
 	h.ingestKernelCounters(nodeID, status, now)
 	h.ingestNodeNftablesStatus(nodeID, status)
+	// 443 端口复用对账：agent 上报的 Mux 状态与面板记录漂移时补推，
+	// 面板已关但 agent 仍在跑的孤儿 mux 停掉（见 kernel_mux.go）。
+	if mux, merr := h.repo.GetNodePortMux(nodeID); merr == nil {
+		h.reconcilePolledNodePortMux(nodeID, mux, status.Mux, now)
+	}
 	// R3A-NEW-1/C NEW-1：agent 计数表丢失的 WS 面——表丢时 agent
 	// 的 ConfigHash 不变，drift 对账看不出；ingest 又静默跳过空
 	// 计数，故此处单独处理：记一轮采集失败（与 SSH 路共用阈值＋

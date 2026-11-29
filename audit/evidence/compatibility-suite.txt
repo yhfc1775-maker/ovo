@@ -1,0 +1,25 @@
+PASS image owner and generation pairing (positive and negative)
+STUB flux container=flux-panel-backend image=ghcr.io/iiiiiiiii7125-art/flux-panel-backend:2.1.29 compose_working_dir=/tmp/ovo-rename.VVXUmx/flux compose_project=existing-project compose_service=backend
+PASS flux cwd update/uninstall/migrate resolution gates
+PASS flux explicit update/uninstall/migrate resolution gates
+PASS flux arbitrary update/uninstall/migrate resolution gates
+PASS flux identity migration, UUID/volume preservation and configuration rollback
+STUB flmx container=flmx-panel-backend image=ghcr.io/iiiiiiiii7125-art/flmx-panel-backend:2.1.29 compose_working_dir=/tmp/ovo-rename.VVXUmx/flmx compose_project=existing-project compose_service=backend
+PASS flmx cwd update/uninstall/migrate resolution gates
+PASS flmx explicit update/uninstall/migrate resolution gates
+PASS flmx arbitrary update/uninstall/migrate resolution gates
+PASS flmx identity migration, UUID/volume preservation and configuration rollback
+STUB ovo container=ovo-panel-backend image=ghcr.io/yhfc1775-maker/ovo-panel-backend:2.1.34 compose_working_dir=/tmp/ovo-rename.VVXUmx/ovo compose_project=existing-project compose_service=backend
+PASS ovo cwd update/uninstall/migrate resolution gates
+PASS ovo explicit update/uninstall/migrate resolution gates
+PASS ovo arbitrary update/uninstall/migrate resolution gates
+PASS ovo identity migration, UUID/volume preservation and configuration rollback
+PASS flux direct agent migration success
+PASS flux direct agent migration rollback
+PASS flux direct agent migration snapshot-failure
+PASS flmx direct agent migration success
+PASS flmx direct agent migration rollback
+PASS flmx direct agent migration snapshot-failure
+PASS kernel directory current-key priority and previous-key fallback
+PASS PostgreSQL URL identity preserved; unknown identity fails closed
+PASS all three-generation rename regression cases

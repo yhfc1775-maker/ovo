@@ -63,7 +63,7 @@ func (h *Handler) forwardTargetPolicyForRetarget(fwd *forwardRecord, newAddr str
 	}
 	user, err := h.repo.GetUserByID(fwd.UserID)
 	if err != nil {
-		return "", err
+		return "", markRepoError(err)
 	}
 	roleID := 1
 	if user != nil {
@@ -82,7 +82,7 @@ func (h *Handler) policyRemoteAddr(f *forwardRecord) (string, error) {
 	}
 	stored, err := h.repo.GetForwardRecord(f.ID)
 	if err != nil {
-		return "", err
+		return "", markRepoError(err)
 	}
 	if stored == nil {
 		return "", nil
@@ -101,7 +101,7 @@ func (h *Handler) resolveStoredTargetPolicy(id int64, remoteAddr, policy string)
 	if policy == "public" && forwardTargetHasNonPublicLiteral(remoteAddr) {
 		if id > 0 {
 			if err := h.repo.UpdateForwardTargetPolicy(id, "any"); err != nil {
-				return false, err
+				return false, markRepoError(err)
 			}
 		}
 		return false, nil
@@ -119,7 +119,7 @@ func (h *Handler) forwardTargetPublicOnly(f *forwardRecord) (bool, error) {
 	case "public":
 		remote, err := h.policyRemoteAddr(f)
 		if err != nil {
-			return false, err
+			return false, markRepoError(err)
 		}
 		return h.resolveStoredTargetPolicy(f.ID, remote, "public")
 	case "any":
@@ -135,7 +135,7 @@ func (h *Handler) forwardTargetPublicOnly(f *forwardRecord) (bool, error) {
 	// from the newest row instead of failing the sync.
 	user, err := h.repo.GetUserByID(f.UserID)
 	if err != nil {
-		return false, err
+		return false, markRepoError(err)
 	}
 	roleID := 1
 	if user != nil {
@@ -148,7 +148,7 @@ func (h *Handler) forwardTargetPublicOnly(f *forwardRecord) (bool, error) {
 	for attempt := 0; attempt < 2; attempt++ {
 		stored, err := h.repo.GetForwardRecord(f.ID)
 		if err != nil {
-			return false, err
+			return false, markRepoError(err)
 		}
 		if stored == nil {
 			return inferForwardTargetPolicy(roleID, allowLocal, f.RemoteAddr) == "public", nil
@@ -165,7 +165,7 @@ func (h *Handler) forwardTargetPublicOnly(f *forwardRecord) (bool, error) {
 				return policy == "public", nil
 			}
 			if !errors.Is(err, repo.ErrForwardTargetChanged) {
-				return false, err
+				return false, markRepoError(err)
 			}
 			// Target moved between the read and the freeze: loop
 			// once and re-infer from the newest row.

@@ -65,14 +65,14 @@ func (h *Handler) connlogMasterEnabled() (bool, error) {
 func (h *Handler) connlogEnabledForNode(nodeID int64) (bool, error) {
 	masterOn, err := h.connlogMasterEnabled()
 	if err != nil {
-		return false, err
+		return false, markRepoError(err)
 	}
 	if !masterOn {
 		return false, nil
 	}
 	node, err := h.repo.GetNodeByID(nodeID)
 	if err != nil {
-		return false, err
+		return false, markRepoError(err)
 	}
 	if node == nil {
 		return false, nil
@@ -96,14 +96,14 @@ func (h *Handler) connlogEnabledForNode(nodeID int64) (bool, error) {
 func (h *Handler) connlogEntryForwardIDs() (map[int64]bool, error) {
 	enabled, err := h.connlogMasterEnabled()
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	if !enabled {
 		return map[int64]bool{}, nil
 	}
 	rels, err := h.repo.ListNodeInboundRelays()
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	ids := make(map[int64]bool, len(rels))
 	for _, rel := range rels {
@@ -113,7 +113,7 @@ func (h *Handler) connlogEntryForwardIDs() (map[int64]bool, error) {
 	// 端口行进集；无端口的 forward 无入口可标，不进集亦无影响。
 	allIDs, err := h.repo.ListForwardIDs()
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	for _, id := range allIDs {
 		ids[id] = true
@@ -131,7 +131,7 @@ func (h *Handler) connlogEntryForwardIDs() (map[int64]bool, error) {
 func (h *Handler) connlogChainTargetInboundIDs() (map[int64]bool, error) {
 	rows, err := h.repo.ListNodeInbounds()
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	ids := make(map[int64]bool)
 	for _, row := range rows {

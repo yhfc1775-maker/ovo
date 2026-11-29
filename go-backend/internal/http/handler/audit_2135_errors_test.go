@@ -1,0 +1,168 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"go-backend/internal/kernel"
+	"go-backend/internal/store/model"
+	"go-backend/internal/store/repo"
+	"gorm.io/gorm"
+)
+
+// Exercise the real apply/receipt chain, including the stored last_error read
+// surface. Inject each repository query failure before GORM executes it; this
+// avoids relying on SQLite's platform-specific error wording.
+func TestAudit2135KernelStorageErrorsStayOutOfReceipts(t *testing.T) {
+	for _, table := range []string{"node", "node_inbound", "vite_config", "subscription"} {
+		t.Run(table, func(t *testing.T) {
+			r, err := repo.Open(t.TempDir() + "/errors.db")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			h := New(r, "test-secret")
+			nodeID := seedRelayTargetNode(t, r, "node", "192.0.2.1")
+			k := seedChainKernel(t, r, nodeID, kernel.TypeXray)
+			if err := r.UpdateNodeKernelFields(k.ID, map[string]interface{}{"version": "26.10.21"}); err != nil {
+				t.Fatal(err)
+			}
+			const marker = "private-repository-diagnostic-2135"
+			if err := r.DB().Callback().Query().Before("gorm:query").Register("audit2135_fault", func(tx *gorm.DB) {
+				if tx.Statement.Table == table {
+					tx.AddError(errors.New(marker))
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			defer r.DB().Callback().Query().Remove("audit2135_fault")
+			env := c10CallControl(t, h, k.ID, "start")
+			if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, marker) {
+				t.Fatalf("storage error escaped or progress lost: %+v", env)
+			}
+			if table == "node" {
+				env := c10CallControl(t, h, k.ID, "restart")
+				if env.Code != -2 || env.Msg != "Internal error" {
+					t.Fatalf("restart misreported a storage failure as an old agent: %+v", env)
+				}
+			}
+			stored, err := r.GetNodeKernel(k.ID)
+			if err != nil || stored == nil || strings.Contains(stored.LastError, marker) {
+				t.Fatalf("persisted lastError leaks: row=%+v err=%v", stored, err)
+			}
+		})
+	}
+}
+
+func TestAudit2135KernelMuxStorageErrorStaysOutOfReceipts(t *testing.T) {
+	// P2-1 (PR #21 fix): GetNodePortMux in buildKernelApplyPayloadWith
+	// returned a raw GORM error; dropping node_port_mux makes SQLite
+	// return "no such table: node_port_mux", which used to flow verbatim
+	// into the control receipt (via pushFailureMsg) and the persisted
+	// last_error (via batchFailureErr). Both must stay free of the raw
+	// table name after the markRepoError fix.
+	r, err := repo.Open(t.TempDir() + "/mux-errors.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test-secret")
+	nodeID := seedRelayTargetNode(t, r, "node", "192.0.2.1")
+	k := seedChainKernel(t, r, nodeID, kernel.TypeXray)
+	if err := r.UpdateNodeKernelFields(k.ID, map[string]interface{}{"version": "26.10.21"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DB().Migrator().DropTable(&model.NodePortMux{}); err != nil {
+		t.Fatal(err)
+	}
+	env := c10CallControl(t, h, k.ID, "start")
+	if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, "node_port_mux") || strings.Contains(env.Msg, "no such table") {
+		t.Fatalf("mux storage error escaped into receipt: %+v", env)
+	}
+	stored, err := r.GetNodeKernel(k.ID)
+	if err != nil || stored == nil || strings.Contains(stored.LastError, "node_port_mux") || strings.Contains(stored.LastError, "no such table") {
+		t.Fatalf("persisted lastError leaks mux table: row=%+v err=%v", stored, err)
+	}
+}
+
+func TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts(t *testing.T) {
+	h, r, _, _, k, _ := setupKernelNotifyRig(t)
+	const marker = "private-apply-receipt-write-diagnostic"
+	const callback = "audit2135_apply_receipt_write_fault"
+	if err := r.DB().Callback().Update().Before("gorm:update").Register(callback, func(tx *gorm.DB) {
+		if fields, ok := tx.Statement.Dest.(map[string]interface{}); ok && tx.Statement.Table == "node_kernel" {
+			if _, applies := fields["applied_hash"]; applies {
+				tx.AddError(errors.New(marker))
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	defer r.DB().Callback().Update().Remove(callback)
+	env := c10CallControl(t, h, k.ID, "start")
+	if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, marker) {
+		t.Fatalf("apply receipt write exposed storage error or lost progress: %+v", env)
+	}
+}
+
+func TestAudit2135ChainWarningSanitizesStorage(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/chain-errors.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test-secret")
+	if err := r.DB().Migrator().DropTable(&model.NodeInbound{}); err != nil {
+		t.Fatal(err)
+	}
+	warnings := h.applyChainReferrers(1)
+	if len(warnings) != 1 || strings.Contains(warnings[0], "no such table") || strings.Contains(warnings[0], "node_inbound") {
+		t.Fatalf("chain storage diagnostic escaped: %v", warnings)
+	}
+}
+
+func TestAudit2135UpgradeErrorsHidePathsAndPreserveGuidance(t *testing.T) {
+	for _, operation := range []string{"读取 compose", "备份 compose", "备份 .env", "存量容器改名", "替换 compose", "更新版本配置", "创建升级前数据库快照", "写入升级状态", "启动升级助手"} {
+		rr := httptest.NewRecorder()
+		respondSystemUpgradeInternalError(rr, operation, &os.PathError{Op: "open", Path: "/private/deploy/secret.env", Err: os.ErrPermission})
+		if strings.Contains(rr.Body.String(), "/private/") || !strings.Contains(rr.Body.String(), operation) {
+			t.Fatal(rr.Body.String())
+		}
+	}
+	rr := httptest.NewRecorder()
+	respondSystemUpgradeDownloadError(rr, errors.New("private network not allowlisted: 192.168.1.10/private/path"))
+	if strings.Contains(rr.Body.String(), "192.168.1.10") || !strings.Contains(rr.Body.String(), "OVO_FETCH_PRIVATE_ALLOWLIST") {
+		t.Fatal(rr.Body.String())
+	}
+	var env struct {
+		Code int `json:"code"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &env); err != nil || env.Code != -2 {
+		t.Fatalf("invalid error envelope: %v %s", err, rr.Body.String())
+	}
+}
+
+func TestAudit2135NotificationsSaturateTraffic(t *testing.T) {
+	h, r, sent := setupNotifyHandler(t)
+	if err := r.DB().Exec(`INSERT INTO user(user,pwd,role_id,status,flow,exp_time,flow_reset_time,num,created_time,in_flow,out_flow) VALUES('large-user','x',1,1,1,0,0,10,0,?,1)`, int64(1<<63-1)).Error; err != nil {
+		t.Fatal(err)
+	}
+	h.checkUserReminders(time.Now())
+	found := false
+	for _, msg := range sent() {
+		if msg.Title == "用户流量已用完" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("overflow suppressed a valid quota reminder")
+	}
+	if got := h.telegramBotTrafficText(); strings.Contains(got, "查询失败") || strings.Contains(got, "-8") || !strings.Contains(got, formatBytes(int64(1<<63-1))) {
+		t.Fatalf("bot wrapped traffic: %s", got)
+	}
+}

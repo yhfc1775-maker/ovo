@@ -1,0 +1,60 @@
+[server-26387] Starting: go run ./cmd/paneld
+[server-26387] Working directory: /home/adminuser/ovo-audit/go-backend
+[server-26387] Expecting port: 26387
+[server-26387] Log: /home/adminuser/ovo-audit/tests/e2e/.server-26387.log
+[server-26387] Ready on port 26387
+[server-26388] Starting: pnpm exec vite --host 127.0.0.1 --port 26388 --strictPort
+[server-26388] Working directory: /home/adminuser/ovo-audit/vite-frontend
+[server-26388] Expecting port: 26388
+[server-26388] Log: /home/adminuser/ovo-audit/tests/e2e/.server-26388.log
+[server-26388] Ready on port 26388
+Running: python -m pytest -m e2e
+/tmp/ovo-audit-2135/e2e-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:300: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /tmp/ovo-audit-2135/e2e-venv/bin/python
+cachedir: .pytest_cache
+metadata: {'Python': '3.12.3', 'Platform': 'Linux-6.8.0-151-generic-x86_64-with-glibc2.39', 'Packages': {'pytest': '9.2.0', 'pluggy': '1.7.0'}, 'Plugins': {'metadata': '3.1.1', 'html': '4.2.0', 'playwright': '0.10.0', 'asyncio': '1.4.1.post1', 'timeout': '2.4.0'}}
+rootdir: /home/adminuser/ovo-audit/tests/e2e
+configfile: pyproject.toml
+testpaths: .
+plugins: metadata-3.1.1, html-4.2.0, playwright-0.10.0, asyncio-1.4.1.post1, timeout-2.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 41 items / 20 deselected / 21 selected
+
+test_auth.py::TestAuthentication::test_login_page_loads[chromium] PASSED [  4%]
+test_auth.py::TestAuthentication::test_login_with_invalid_credentials[chromium] PASSED [  9%]
+test_auth.py::TestAuthentication::test_login_with_empty_username[chromium] PASSED [ 14%]
+test_auth.py::TestAuthentication::test_login_with_empty_password[chromium] PASSED [ 19%]
+test_auth.py::TestAuthentication::test_protected_route_redirects_to_login[chromium] PASSED [ 23%]
+test_auth.py::TestAuthentication::test_session_persists_on_refresh[chromium] PASSED [ 28%]
+test_auth.py::TestAuthentication::test_logout_clears_session[chromium] PASSED [ 33%]
+test_dashboard.py::TestDashboard::test_login_redirects_to_dashboard[chromium] PASSED [ 38%]
+test_dashboard.py::TestDashboard::test_dashboard_shows_overview[chromium] PASSED [ 42%]
+test_dashboard.py::TestDashboard::test_sidebar_navigation[chromium] PASSED [ 47%]
+test_dashboard.py::TestDashboard::test_dashboard_responsive_layout[chromium] PASSED [ 52%]
+test_dashboard.py::TestNavigation::test_navigate_to_user_page[chromium] PASSED [ 57%]
+test_dashboard.py::TestNavigation::test_navigate_to_node_page[chromium] PASSED [ 61%]
+test_dashboard.py::TestNavigation::test_navigate_to_tunnel_page[chromium] PASSED [ 66%]
+test_dashboard.py::TestNavigation::test_navigate_to_forward_page[chromium] PASSED [ 71%]
+test_dashboard.py::TestNavigation::test_navigate_to_config_page[chromium] PASSED [ 76%]
+test_user_ui.py::TestUserManagementUI::test_user_page_loads[chromium] PASSED [ 80%]
+test_user_ui.py::TestUserManagementUI::test_user_list_displays[chromium] PASSED [ 85%]
+test_user_ui.py::TestUserManagementUI::test_create_user_dialog[chromium] PASSED [ 90%]
+test_user_ui.py::TestUserManagementUI::test_search_users[chromium] PASSED [ 95%]
+test_user_ui.py::TestUserManagementUI::test_user_pagination[chromium] PASSED [100%]
+
+=============================== warnings summary ===============================
+utils/api_client.py:253
+  /home/adminuser/ovo-audit/tests/e2e/utils/api_client.py:253: PytestCollectionWarning: cannot collect test class 'TestUser' because it has a __init__ constructor (from: test_api.py)
+    class TestUser:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 21 passed, 20 deselected, 1 warning in 47.74s =================
+[server-26388] Stopped
+[server-26387] Stopped

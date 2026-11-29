@@ -1,0 +1,107 @@
+{
+  "candidate_count": 349,
+  "reviewed_count": 335,
+  "candidate_minus_reviewed": [
+    [
+      "go-backend/internal/http/handler/kernel.go",
+      "inboundSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "err.Error()"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "err.Error()"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "\"默认回落目标\" + err.Error()"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"端口 %d 已被其他服务占用\", port)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站「%s」不是 Xray 内核，端口复用 v1 仅支持 Xray 入站\", row.Name)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"SNI「%s」存在冲突（%s 与入站「%s」）\", sni, prevOwner, row.Name)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.ErrDefault",
+      "fmt.Sprintf(\"入站「%s」与「%s」共用端口 %d，请先修改端口或删除多余入站后再关闭端口复用\", prevName, row.Name, row.Port)"
+    ],
+    [
+      "go-backend/internal/http/handler/kernel_mux.go",
+      "nodePortMuxSave",
+      "response.R.Msg",
+      "\"已保存，但\" + strings.Join(warnings, \"；\")"
+    ]
+  ],
+  "reviewed_minus_candidate": [],
+  "duplicates": 0,
+  "class_counts": {
+    "fixed-domain": 77,
+    "repo-guarded": 57,
+    "request-validation": 87,
+    "typed-domain": 23,
+    "sanitized-receipt": 8,
+    "operator-diagnostic-reviewed": 35,
+    "repaired-mixed-chain": 26,
+    "template-render-validation": 5,
+    "internal-encoding": 3,
+    "fixed-operation": 3,
+    "fixed-validation-or-guidance": 1,
+    "unreachable-currently": 2,
+    "fixed-http-status": 8
+  }
+}

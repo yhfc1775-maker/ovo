@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -66,6 +67,102 @@ func (r *Repository) GetNodeKernelByType(nodeID int64, kernelType string) (*mode
 		return nil, nil
 	}
 	return &k, err
+}
+
+func (r *Repository) GetNodePortMux(nodeID int64) (*model.NodePortMux, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var m model.NodePortMux
+	err := r.db.Where("node_id = ?", nodeID).First(&m).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &m, err
+}
+
+func (r *Repository) ListNodePortMuxes() ([]model.NodePortMux, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodePortMux
+	return rows, r.db.Order("node_id ASC").Find(&rows).Error
+}
+
+// ListNodePortMuxBindings loads only nodes which have a mux record, in two
+// bounded-count queries. A mux-list read must not issue queries per node.
+func (r *Repository) ListNodePortMuxBindings() ([]model.NodeKernel, []model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, nil, errors.New("repository not initialized")
+	}
+	var kernels []model.NodeKernel
+	var inbounds []model.NodeInbound
+	nodes := r.db.Model(&model.NodePortMux{}).Select("node_id")
+	if err := r.db.Where("node_id IN (?)", nodes).Order("node_id, id").Find(&kernels).Error; err != nil {
+		return nil, nil, err
+	}
+	if err := r.db.Where("node_id IN (?)", nodes).Order("inx, id").Find(&inbounds).Error; err != nil {
+		return nil, nil, err
+	}
+	return kernels, inbounds, nil
+}
+
+func (r *Repository) UpsertNodePortMux(m *model.NodePortMux) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return upsertNodePortMux(r.db, m)
+}
+
+func upsertNodePortMux(db *gorm.DB, m *model.NodePortMux) error {
+	return db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "node_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"enabled", "listen", "port", "rules", "fallback_target", "fallback_proxy",
+			"status", "last_error", "config_hash", "applied_hash", "updated_time",
+		}),
+	}).Create(m).Error
+}
+
+type InboundMuxState struct {
+	Port        int
+	AcceptProxy int
+}
+
+// SaveNodePortMuxWithInbounds commits the public listener and every native
+// listener's loopback/PROXY state together. The caller holds the node's port
+// allocation lock across validation and this transaction, releasing before IO.
+func (r *Repository) SaveNodePortMuxWithInbounds(m *model.NodePortMux, states map[int64]InboundMuxState, now int64) error {
+	if r == nil || r.db == nil || m == nil {
+		return errors.New("repository not initialized or mux missing")
+	}
+	ids := make([]int64, 0, len(states))
+	for id := range states {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		for _, id := range ids {
+			state := states[id]
+			res := tx.Model(&model.NodeInbound{}).Where("id = ? AND node_id = ?", id, m.NodeID).Updates(map[string]interface{}{
+				"mux_port": state.Port, "accept_proxy_protocol": state.AcceptProxy, "updated_time": now,
+			})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return errors.New("inbound changed during mux save")
+			}
+		}
+		return upsertNodePortMux(tx, m)
+	})
+}
+
+func (r *Repository) UpdateNodePortMuxFields(nodeID int64, fields map[string]interface{}) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.NodePortMux{}).Where("node_id = ?", nodeID).Updates(fields).Error
 }
 
 func (r *Repository) CreateNodeKernel(k *model.NodeKernel) error {
@@ -239,12 +336,17 @@ func deleteNodeKernelsTx(tx *gorm.DB, nodeID int64) error {
 	return tx.Where("node_id = ?", nodeID).Delete(&model.NodeKernel{}).Error
 }
 
-func (r *Repository) ListNodeInbounds() ([]model.NodeInbound, error) {
+func (r *Repository) ListNodeInbounds(page ...int) ([]model.NodeInbound, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 	var rows []model.NodeInbound
-	return rows, r.db.Order("inx ASC, id ASC").Find(&rows).Error
+	q := r.db.Order("inx ASC, id ASC")
+	if len(page) == 2 && page[0] > 0 && page[1] > 0 {
+		// Hidden companion rows must not consume a visible page slot.
+		q = q.Where("companion_of <= 0 OR companion_of IS NULL")
+	}
+	return rows, applyListPage(q, page).Find(&rows).Error
 }
 
 // ListNodeInboundRelays returns all inbound-relay links.
@@ -342,6 +444,7 @@ func (r *Repository) SaveNodeInbound(in *model.NodeInbound) error {
 		"protocol":              in.Protocol,
 		"listen":                in.Listen,
 		"port":                  in.Port,
+		"mux_port":              in.MuxPort,
 		"transport":             in.Transport,
 		"security":              in.Security,
 		"settings":              in.Settings,
@@ -443,8 +546,8 @@ func listNodeInboundPortsTx(tx *gorm.DB, nodeID int64, excludeInboundID int64) (
 }
 
 // NodePortOccupant names what already uses port on a node, or "" when free.
-func (r *Repository) NodePortOccupant(nodeID int64, port int, excludeInboundID int64) (string, error) {
-	return r.NodePortRangeOccupant(nodeID, port, port, excludeInboundID)
+func (r *Repository) NodePortOccupant(nodeID int64, port int, excludeInboundID int64, network ...string) (string, error) {
+	return r.NodePortRangeOccupant(nodeID, port, port, excludeInboundID, network...)
 }
 
 // ListNodeInboundsByNode returns every inbound on a node (all kernels).
@@ -462,7 +565,7 @@ func (r *Repository) ListNodeInboundsByNode(nodeID int64) ([]model.NodeInbound, 
 // four-source predicate (NodePortRangeOccupancyTx); this function only
 // maps sources to display names, keeping the historical precedence
 // (inbound → forward → tunnel, with the companion special case).
-func (r *Repository) NodePortRangeOccupant(nodeID int64, lo, hi int, excludeInboundID int64) (string, error) {
+func (r *Repository) NodePortRangeOccupant(nodeID int64, lo, hi int, excludeInboundID int64, network ...string) (string, error) {
 	if r == nil || r.db == nil {
 		return "", errors.New("repository not initialized")
 	}
@@ -470,7 +573,7 @@ func (r *Repository) NodePortRangeOccupant(nodeID int64, lo, hi int, excludeInbo
 	if excludeInboundID > 0 {
 		excl.InboundIDs = []int64{excludeInboundID}
 	}
-	occ, err := r.NodePortRangeOccupancyTx(r.db, nodeID, lo, hi, excl)
+	occ, err := r.NodePortRangeOccupancyTx(r.db, nodeID, lo, hi, excl, network...)
 	if err != nil {
 		return "", err
 	}
@@ -494,6 +597,56 @@ func (r *Repository) NodePortRangeOccupant(nodeID int64, lo, hi int, excludeInbo
 		// P1-01：伴生 Clash API 派生口——agent 常驻监听，无行可点名，
 		// 报来源即可。
 		return "伴生 Clash API", nil
+	}
+	return "", nil
+}
+
+// NodePortRangeOccupantExcluding is NodePortRangeOccupant with a list of
+// inbound IDs to exclude (NodePortRangeOccupant takes only one). The
+// port-mux conflict check uses it to ignore the other muxed inbounds
+// sharing the mux port while still reporting any other occupant.
+func (r *Repository) NodePortRangeOccupantExcluding(nodeID int64, lo, hi int, excludeInboundIDs []int64, network ...string) (string, error) {
+	if r == nil || r.db == nil {
+		return "", errors.New("repository not initialized")
+	}
+	occ, err := r.NodePortRangeOccupancyTx(r.db, nodeID, lo, hi, PortExclusions{InboundIDs: excludeInboundIDs}, network...)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case occ.Sources[PortSourceInbound]:
+		if occ.InboundCompanion {
+			return "SS 计量伴生入站", nil
+		}
+		return "其他节点服务", nil
+	case occ.Sources[PortSourceForward]:
+		return "转发", nil
+	case occ.Sources[PortSourceChain]:
+		return "隧道", nil
+	case occ.Sources[PortSourceCompanion]:
+		return "伴生 Clash API", nil
+	}
+	return "", nil
+}
+
+// NodeForwardOrTunnelPortRangeOccupant reports whether a forward or chain
+// tunnel listens on any port in [lo, hi] of a node ("" when free). The
+// port-mux save path uses this narrow check (not NodePortRangeOccupant):
+// the inbounds on the mux port are the ones being multiplexed, so they
+// must not count as occupants — only forwards and tunnels conflict.
+func (r *Repository) NodeForwardOrTunnelPortRangeOccupant(nodeID int64, lo, hi int) (string, error) {
+	if r == nil || r.db == nil {
+		return "", errors.New("repository not initialized")
+	}
+	occ, err := r.NodePortRangeOccupancyTx(r.db, nodeID, lo, hi, PortExclusions{})
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case occ.Sources[PortSourceForward]:
+		return "转发", nil
+	case occ.Sources[PortSourceChain]:
+		return "隧道", nil
 	}
 	return "", nil
 }
@@ -848,6 +1001,22 @@ func (r *Repository) SetNodeInboundRelayOnly(id int64, relayOnly int) error {
 		return errors.New("repository not initialized")
 	}
 	return r.db.Model(&model.NodeInbound{}).Where("id = ?", id).Update("relay_only", relayOnly).Error
+}
+
+// SetNodeInboundMuxState moves one inbound into or out of the node's port
+// mux: muxPort is the loopback port (0 = not muxed) and acceptProxy is the
+// PROXY-protocol switch the Xray render needs while muxed (the mux is the
+// relay that sends the header, so the inbound must accept it). The two
+// fields are written together so a muxed row is never half-configured.
+func (r *Repository) SetNodeInboundMuxState(id int64, muxPort int, acceptProxy int, now int64) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return r.db.Model(&model.NodeInbound{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"mux_port":              muxPort,
+		"accept_proxy_protocol": acceptProxy,
+		"updated_time":          now,
+	}).Error
 }
 
 // ---- user inbound permissions ----

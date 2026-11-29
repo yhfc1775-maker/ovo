@@ -72,11 +72,13 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 
 脚本与面板内升级都拒绝降级；确需手动回退到旧版本时注意：如果用过 Shadowsocks「按订阅计量」（1.4.2 起），**回退前必须先关闭全部入站的「按订阅计量」开关，并确认入站列表不再显示「计量中」徽标再回退（原地计量不分配额外端口）**。旧版本不认识原地计量的多用户配置，会把它当作普通 Shadowsocks 入站对外分发，其凭据可被直接使用且不计量。
 
+使用过 443 端口复用的部署，回退到不支持复用的面板前，先把共用公开端口的 TCP 入站改成各自独立的端口，再关闭节点的端口复用并确认下发生效。新版会自动迁移入站唯一索引，允许不同内部端口共用公开端口；这些合法复用行不应当作重复数据删除。
+
 **备份跨版本恢复的保真边界**：备份文件的版本号新旧恒为 `1.0`、不随格式加段升版。用**新版本面板导出的备份恢复进旧版本面板**时，旧代码不认识的新增段/字段会被忽略、恢复回执仍报全成功——受影响项按旧面板版本分：旧面板为 **1.9.5** 时只丢一项，即 `inbounds` 段内的 `shields` 字段（1.9.6 起导入节点的删除屏蔽登记随该字段往返；节点本身照常恢复，只是恢复后重新同步同一来源时，被手工删过的导入节点可能再次出现，重新删除即可）；旧面板为 **1.9.4 及更旧** 时再加 `templates`（订阅模板）一段，恢复后订阅按无模板渲染（节点与凭据本身不受影响）。备份文件本体无损，没有数据被写坏：把面板重新升级到导出时的版本（或更高）后**重新导入同一份备份**即可完整恢复。反向（旧备份恢复进新面板）无此问题，缺失的段按空集处理。
 
 ## 节点 agent 升级
 
-**节点** 页选择节点 → **升级**，留空版本即使用最新版。也可以在节点上重新运行节点安装脚本。通过脚本更新同样防降级：目标版本低于节点现装版本时脚本会拒绝更新并说明（如确需降级请手动处理），同版本按重装继续；两侧版本皆非空而不可比时同样拒绝，仅现装版本不可读时放行。
+**服务器** 页选择节点 → **升级**，留空版本即使用最新版。也可以在节点上重新运行节点安装脚本。通过脚本更新同样防降级：目标版本低于节点现装版本时脚本会拒绝更新并说明（如确需降级请手动处理），同版本按重装继续；两侧版本皆非空而不可比时同样拒绝，仅现装版本不可读时放行。
 
 > **旧版 agent 的 v1 流量上报日落**：旧版节点 agent 的 v1 流量上报继续入账至 **2027-02-02**；此后无序号（无重放防护）的旧上报形态整批拒收——到期后旧 agent 的流量会突然整批入不了账，看起来像故障，实际是日落生效。请在此之前把节点 agent 升级到当前版本。带序号的 v1 与 v2 上报不受影响。
 
@@ -106,7 +108,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 - **以上校验与点名以新版 agent 为前提**：代际配对校验、跨代回退拒绝与目标版本点名（回执的 `expectedVersion`），都是带配对记录机制的新版 agent 才有的行为。**旧版 agent**（配对机制之前的版本）没有配对记录与代际校验：回退会直接把 `.old` 备份换回执行，脚本更新居中造成的跨代落点不会被拒绝，回执也不点名目标版本；这类回退的面板回执会补注与存量备份同口径的未校验提示（该备份无代际配对记录，未经紧邻上一代校验）。在面板先升、节点后升的混跑窗口内对旧 agent 节点执行回退时，见到该提示请结合节点实际版本自行核对落点；要获得完整的代际校验与目标版本点名，先把该节点 agent 升级到当前版本。
 - 与升级当场的**自动回滚**区分：新版本重启后健康检查不过时节点本地自动换回备份，那是升级流程内部的闭环（见下一段）；本节的手动回退是事后由管理员主动发起的操作，两者用的是同一份 `.old` 备份。
 
-**自检**：回退完成后，节点重新在线，在节点页核对该节点的版本已变为回执点名的目标版本（`expectedVersion`），即落点正确；若重连后版本未变，说明回退没有落点，按未落点处理，不要凭回执的下发成功认定完成。
+**自检**：回退完成后，节点重新在线，在服务器页核对该节点的版本已变为回执点名的目标版本（`expectedVersion`），即落点正确；若重连后版本未变，说明回退没有落点，按未落点处理，不要凭回执的下发成功认定完成。
 
 **自动核验**：升级下发都会落一条待核验记录（回退在能确定目标版本时同样落记录；旧版 agent 的无目标回退不新建记录，只把该节点既有的待核验记录置结案）。面板自动把节点重连后的自报版本与下发目标比对：命中即核销；超时先标了「未落地」之后又迟到回连、且自报命中目标版本的，会自动翻正为已落地、标记随之清除。核验窗为 15 分钟，但**从 agent 确认接单（ACK）起算**——下载、校验、换版都发生在这之前，所以从点击升级起算，「升级未落地」标记最迟可能在约 20 分钟后才出现，慢节点别按 15 分钟误判已失败。标记在节点卡片与列表视图的版本行下都会出现（两视图共用同一渲染），并可经通知事件 `node_upgrade_failed` 收到一条告警（可在通知设置中开关该事件；从未保存过事件选择时默认开启）。待核验记录保存在数据库中，面板重启不会丢失。「未落地」标记旁有个 × 按钮，可手动清除这条核验记录；清除只对已终局的记录生效（已落地、未落地、已被回退接管），核验仍在进行中（窗口未到）的记录清除会被拒绝——先等它自己核销或超时，不要在窗口内手动清掉。
 
@@ -147,13 +149,15 @@ sqlite3 /tmp/gost.db.bak << 'SQLEOF'
 SELECT node_id, port, COUNT(*) FROM forward_port GROUP BY node_id, port HAVING COUNT(*) > 1;
 SELECT fp.node_id, fp.port FROM forward_port fp LEFT JOIN "forward" f ON f.id = fp.forward_id WHERE f.id IS NULL;
 SELECT node_id, port, COUNT(*) FROM chain_tunnel WHERE port > 0 GROUP BY node_id, port HAVING COUNT(*) > 1;
-SELECT node_id, port, COUNT(*) FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port HAVING COUNT(*) > 1;
+SELECT node_id, port, protocol, transport, mux_port, COUNT(*) FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, protocol, transport, mux_port HAVING COUNT(*) > 1;
 SELECT "user", COUNT(*) FROM "user" GROUP BY "user" HAVING COUNT(*) > 1;
 SELECT LOWER("user"), COUNT(*) FROM "user" GROUP BY LOWER("user") HAVING COUNT(*) > 1;
 SQLEOF
 ```
 
 > 以上 SQL 中的前 4 条重复检查与代码启动预检逻辑（`runV1Precheck`）一致；`forward_port` 孤儿检查不在启动预检内，只包含在 `scripts/phase_a_dryrun.sql` 的 dry-run 清单中。最后一条是用户名**大小写折叠**重复检查，与 v5 迁移（`k10_v5_username_casefold_unique`，1.7.5 起）的预检同形，即 dry-run 清单的第 6b 节：1.7.5 起用户名判重不区分大小写，仅大小写不同的同名用户（如 `Admin` 与 `admin`）同样算重复，不清理会使折叠唯一索引降级缺席（见 §5）。
+
+> 入站查询按 `protocol`、`transport` 区分允许共用数字端口的 TCP/UDP 监听，`mux_port` 区分共用公开端口的合法 SNI 复用行（直连为 0）。这五列只对应数据库兜底索引，实际同网络冲突仍由保存时的统一端口检查拒绝；不同协议名不代表可以共用 TCP 监听。若旧版备份尚无该列，将入站查询的 SELECT、GROUP BY 和分组键中的 `mux_port` 删除后再执行。升级后的索引迁移若遇到真正重复的行，会保留数据并在迁移健康状态中提示清理。
 
 > 注意：上面六条都是**计数定位**查询，只输出分组键与计数；§3 保留判据需要的明细列不在其中，清理前先用下面的明细查询把重复组逐行拉出来再对照 §3 判定。特别注意 `status` 是父表 `forward` 的列（经 `forward_id` 关联），`forward_port` 表本身**没有** status 列——在 forward_port 上按 status 过滤会直接报错。
 
@@ -163,7 +167,7 @@ sqlite3 /tmp/gost.db.bak << 'SQLEOF'
 .mode column
 SELECT fp.id, fp.node_id, fp.port, fp.forward_id, f.status FROM forward_port fp JOIN "forward" f ON f.id = fp.forward_id WHERE (fp.node_id, fp.port) IN (SELECT node_id, port FROM forward_port GROUP BY node_id, port HAVING COUNT(*) > 1) ORDER BY fp.node_id, fp.port, fp.forward_id;
 SELECT node_id, port, tunnel_id FROM chain_tunnel WHERE port > 0 AND (node_id, port) IN (SELECT node_id, port FROM chain_tunnel WHERE port > 0 GROUP BY node_id, port HAVING COUNT(*) > 1) ORDER BY node_id, port, tunnel_id;
-SELECT id, node_id, port, kernel_id, enabled FROM node_inbound WHERE kernel_id > 0 AND (node_id, port) IN (SELECT node_id, port FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port HAVING COUNT(*) > 1) ORDER BY node_id, port, id;
+SELECT id, node_id, port, protocol, transport, mux_port, kernel_id, enabled FROM node_inbound WHERE kernel_id > 0 AND (node_id, port, protocol, transport, mux_port) IN (SELECT node_id, port, protocol, transport, mux_port FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port, protocol, transport, mux_port HAVING COUNT(*) > 1) ORDER BY node_id, port, protocol, transport, mux_port, id;
 SELECT id, "user", status, created_time FROM "user" WHERE "user" IN (SELECT "user" FROM "user" GROUP BY "user" HAVING COUNT(*) > 1) OR LOWER("user") IN (SELECT LOWER("user") FROM "user" GROUP BY LOWER("user") HAVING COUNT(*) > 1) ORDER BY LOWER("user"), created_time;
 SQLEOF
 ```
@@ -175,7 +179,7 @@ SQLEOF
 | forward_port 重复 | forward.status=1 的行；都有则保留 forward_id 最小 | 活跃优先（status 是父表 forward 的列，forward_port 本身没有 status 列） |
 | forward_port 孤儿 | 删除 | 转发已不存在 |
 | chain_tunnel 重复 | tunnel_id 最小 | 先建优先 |
-| node_inbound 重复（仅 kernel_id > 0 的内核入站） | enabled=1；都有则 id 最小 | 启用优先；导入节点（kernel_id=0）同端口不同主机是合法数据，不要清理 |
+| node_inbound 重复（仅 kernel_id > 0 且 node_id、port、protocol、transport、mux_port 都相同） | enabled=1；都有则 id 最小 | 启用优先；TCP/UDP 分离的监听、不同内部复用端口的共享公开端口入站，以及导入节点（kernel_id=0）同端口不同主机，都是合法数据，不要清理 |
 | 用户名重复 | 最早创建未停用；其余改名加 `_dup` | 不删账号 |
 | 用户名大小写折叠重复（仅大小写不同） | 保留其一；其余按上一行口径改名 | 1.7.5 起判重不区分大小写；系统只在启动日志中逐组点名，不自动合并/改名/删账号，保留哪个由管理员决定 |
 

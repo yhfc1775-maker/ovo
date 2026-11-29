@@ -102,7 +102,7 @@ func (h *Handler) checkUserReminders(now time.Time) {
 				continue
 			}
 			limit := flowLimitBytes(u.Flow, u.FlowMiB)
-			used := u.InFlow + u.OutFlow
+			used := repo.SaturatingAddInt64(u.InFlow, u.OutFlow)
 			flowKey := fmt.Sprintf("flow:%d:", u.ID)
 			switch {
 			case limit <= 0:

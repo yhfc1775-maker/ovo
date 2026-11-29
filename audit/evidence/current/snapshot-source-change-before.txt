@@ -1,0 +1,4 @@
+census: 821 source files, 7418 functions, 349 response candidates, 212 registration sites
+FAIL: source-files.json: source or census changed; perform a new review before replacing the snapshot
+FAIL: function-index.json: source or census changed; perform a new review before replacing the snapshot
+FAIL: raw-error-candidates.json: source or census changed; perform a new review before replacing the snapshot

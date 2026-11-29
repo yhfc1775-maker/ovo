@@ -517,6 +517,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/kernel/versions", h.kernelVersions)
 	mux.HandleFunc("/api/v1/kernel/control", h.kernelControl)
 	mux.HandleFunc("/api/v1/kernel/logs", h.kernelLogs)
+	mux.HandleFunc("/api/v1/node/port-mux/get", h.nodePortMuxGet)
+	mux.HandleFunc("/api/v1/node/port-mux/list", h.nodePortMuxList)
+	mux.HandleFunc("/api/v1/node/port-mux/save", h.nodePortMuxSave)
 	mux.HandleFunc("/api/v1/inbound/list", h.inboundList)
 	mux.HandleFunc("/api/v1/inbound/create", h.inboundCreate)
 	mux.HandleFunc("/api/v1/inbound/update", h.inboundUpdate)
@@ -754,6 +757,7 @@ func batchFailureErr(err error) error {
 		return nil
 	}
 	if isRepoError(err) {
+		log.Printf("batch failure (storage): %v", err)
 		return errors.New("内部错误，请稍后重试")
 	}
 	return err
@@ -1098,7 +1102,17 @@ func (h *Handler) nodeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, err := h.repo.ListNodes()
+	var req struct {
+		Current int `json:"current"`
+		Size    int `json:"size"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil && err != io.EOF {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	// Zero parameters preserve the legacy full list; explicit pages are
+	// selected in SQL before metadata enrichment, with a maximum size of 500.
+	items, err := h.repo.ListNodesPage(req.Current, req.Size)
 	if err != nil {
 		respondInternalError(w, "nodeList", err)
 		return
@@ -1108,7 +1122,31 @@ func (h *Handler) nodeList(w http.ResponseWriter, r *http.Request) {
 	h.attachNodeUninstallStates(items)
 	h.attachConnlogMarkStates(items)
 	h.attachNodeMetricStaleness(items)
-	h.attachNodeNicShared(items)
+	if req.Current > 0 && req.Size > 0 {
+		ids := make([]int64, 0, len(items))
+		for _, item := range items {
+			ids = append(ids, asInt64(item["id"], 0))
+		}
+		peers, err := h.repo.ListNodeNICPeers(ids)
+		if err != nil {
+			respondInternalError(w, "nodeList: NIC peers", err)
+			return
+		}
+		h.attachNodeNicShared(peers)
+		byID := make(map[int64]interface{}, len(peers))
+		for _, peer := range peers {
+			if shared, ok := peer["nicSharedWith"]; ok {
+				byID[asInt64(peer["id"], 0)] = shared
+			}
+		}
+		for _, item := range items {
+			if shared, ok := byID[asInt64(item["id"], 0)]; ok {
+				item["nicSharedWith"] = shared
+			}
+		}
+	} else {
+		h.attachNodeNicShared(items)
+	}
 	for _, item := range items {
 		verification, ok := item["upgradeVerification"].(map[string]interface{})
 		id, _ := item["id"].(int64)
@@ -3158,7 +3196,7 @@ func (h *Handler) backupExport(w http.ResponseWriter, r *http.Request) {
 	// 错误信封会追加到截断的残缺流后，客户端收到既非合法备份也非合法信封的损坏响应。
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(backup); err != nil {
-		response.WriteJSON(w, response.Err(-2, err.Error()))
+		respondInternalError(w, "backupExport: encode", err)
 		return
 	}
 	if _, err := w.Write(buf.Bytes()); err != nil {
@@ -3407,10 +3445,12 @@ func (h *Handler) runBackupImportTailHooks(result *model.ImportResult, backup *m
 	// 运行时全部撤销路径的 cleanupForwardsForUserTunnel 同口径），
 	// 不留「授权已撤、转发仍跑」的静默残留。
 	for _, pair := range result.RevokedUserTunnels {
-		// T-001：备份恢复面无回执可点名，刷新失败只记日志（内核
-		// 仍按旧名单放行，下次面板清扫/节点重连时收敛）。
-		if failed, pending := h.cleanupForwardsForUserTunnel(pair.UserID, pair.TunnelID); len(failed) > 0 || len(pending) > 0 {
-			log.Printf("backup restore: revoked user-tunnel forward cleanup whitelist refresh failed user_id=%d tunnel_id=%d %s %s", pair.UserID, pair.TunnelID, whitelistRefreshFailureNote(failed), whitelistRefreshPendingNote(pending))
+		failed, pending, warnings, cleanupErr := h.cleanupForwardsForUserTunnelWithWarnings(pair.UserID, pair.TunnelID)
+		result.ImportWarnings = append(result.ImportWarnings, warnings...)
+		result.ImportWarnings = append(result.ImportWarnings, whitelistRefreshNotes(failed, pending)...)
+		if cleanupErr != nil {
+			log.Printf("backup restore: revoked user-tunnel cleanup failed user_id=%d tunnel_id=%d: %v", pair.UserID, pair.TunnelID, cleanupErr)
+			result.ImportWarnings = append(result.ImportWarnings, fmt.Sprintf("用户 %d 隧道 %d 已撤权但转发清理未完成，请检查并重试删除残留转发", pair.UserID, pair.TunnelID))
 		}
 	}
 

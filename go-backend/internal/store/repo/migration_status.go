@@ -90,6 +90,13 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 			pendingIndex(migrationV2Version, "node_inbound", "索引 "+nodeInboundIndexName+" 仍为全量唯一定义或不匹配的部分定义，v2 部分索引迁移待处理（通常是 kernel 入站存在同节点同端口重复，需先清理）")
 		}
 	}
+	def, exists, err := nodeInboundIndexDefinition(r.db)
+	if !applied(migrationV4InboundVersion) && (err != nil || !exists || !nodeInboundIndexIsProtocolAware(def)) {
+		pendingIndex(migrationV4InboundVersion, "node_inbound", "入站协议索引迁移未完成；请按当前协议及复用索引清理提示处理")
+	}
+	if err != nil || !exists || !nodeInboundIndexIsMuxAware(def) {
+		pendingIndex(migrationPortMuxVersion, "node_inbound", "入站协议及复用索引缺失或定义不匹配；清理同节点同公开端口、协议、传输及复用端口的重复入站后重启面板")
+	}
 	if !applied(migrationV3Version) {
 		def, exists, err := chainTunnelIndexDefinition(r.db)
 		if err != nil {
