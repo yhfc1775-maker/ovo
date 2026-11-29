@@ -4800,7 +4800,7 @@
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "buildKernelApplyPayloadWith",
     "line": 2923,
-    "end": 3207,
+    "end": 3211,
     "params": [
       "k",
       "realmOverride"
@@ -4809,8 +4809,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelReleaseVersions",
-    "line": 3243,
-    "end": 3286,
+    "line": 3247,
+    "end": 3290,
     "params": [
       "info"
     ]
@@ -4818,8 +4818,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "sameVersionInstallWarning",
-    "line": 3302,
-    "end": 3310,
+    "line": 3306,
+    "end": 3314,
     "params": [
       "requestedLatest",
       "prevInstalled",
@@ -4829,8 +4829,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "sameInstalledVersion",
-    "line": 3317,
-    "end": 3332,
+    "line": 3321,
+    "end": 3336,
     "params": [
       "prevInstalled",
       "version"
@@ -4839,8 +4839,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "forkVersionSuffix",
-    "line": 3336,
-    "end": 3343,
+    "line": 3340,
+    "end": 3347,
     "params": [
       "v"
     ]
@@ -4848,8 +4848,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "installedVersionToken",
-    "line": 3357,
-    "end": 3364,
+    "line": 3361,
+    "end": 3368,
     "params": [
       "raw"
     ]
@@ -4857,8 +4857,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "latestFallbackWarning",
-    "line": 3371,
-    "end": 3376,
+    "line": 3375,
+    "end": 3380,
     "params": [
       "fellBack"
     ]
@@ -4866,8 +4866,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "resolveLatestConcreteVersion",
-    "line": 3382,
-    "end": 3396,
+    "line": 3386,
+    "end": 3400,
     "params": [
       "info"
     ]
@@ -4875,8 +4875,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsWithFallback",
-    "line": 3401,
-    "end": 3418,
+    "line": 3405,
+    "end": 3422,
     "params": [
       "info"
     ]
@@ -4884,8 +4884,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsPage",
-    "line": 3420,
-    "end": 3422,
+    "line": 3424,
+    "end": 3426,
     "params": [
       "url"
     ]
@@ -4893,8 +4893,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsPageCtx",
-    "line": 3424,
-    "end": 3465,
+    "line": 3428,
+    "end": 3469,
     "params": [
       "ctx",
       "url",
@@ -4904,8 +4904,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelVersions",
-    "line": 3467,
-    "end": 3503,
+    "line": 3471,
+    "end": 3507,
     "params": [
       "w",
       "r"
@@ -4914,8 +4914,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow",
-    "line": 3507,
-    "end": 3518,
+    "line": 3511,
+    "end": 3522,
     "params": [
       "version",
       "major",
@@ -4925,8 +4925,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow3",
-    "line": 3524,
-    "end": 3542,
+    "line": 3528,
+    "end": 3546,
     "params": [
       "version",
       "major",
@@ -4937,8 +4937,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionFloorExempt",
-    "line": 3548,
-    "end": 3551,
+    "line": 3552,
+    "end": 3555,
     "params": [
       "version"
     ]
@@ -4946,8 +4946,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "stripForkVersionSuffixForCompare",
-    "line": 3580,
-    "end": 3589,
+    "line": 3584,
+    "end": 3593,
     "params": [
       "v"
     ]
@@ -4955,8 +4955,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelowStrict",
-    "line": 3591,
-    "end": 3615,
+    "line": 3595,
+    "end": 3619,
     "params": [
       "version",
       "major",
@@ -4966,8 +4966,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow3Strict",
-    "line": 3619,
-    "end": 3641,
+    "line": 3623,
+    "end": 3645,
     "params": [
       "version",
       "major",
@@ -4978,8 +4978,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelVersionGate",
-    "line": 3657,
-    "end": 3682,
+    "line": 3661,
+    "end": 3686,
     "params": [
       "kernelType",
       "version",
@@ -4989,8 +4989,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "singboxUpstreamInstallWarning",
-    "line": 3702,
-    "end": 3710,
+    "line": 3706,
+    "end": 3714,
     "params": [
       "kernelType",
       "version"
@@ -4999,8 +4999,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "xrayPrivateBlockWarning",
-    "line": 3712,
-    "end": 3717,
+    "line": 3716,
+    "end": 3721,
     "params": [
       "kernelType",
       "version"
@@ -5009,8 +5009,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "encDialGate",
-    "line": 3725,
-    "end": 3730,
+    "line": 3729,
+    "end": 3734,
     "params": [
       "kernelType",
       "version",
@@ -5020,8 +5020,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "naiveDialGate",
-    "line": 3738,
-    "end": 3743,
+    "line": 3742,
+    "end": 3747,
     "params": [
       "kernelType",
       "version",
@@ -5031,8 +5031,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundRowIsNaive",
-    "line": 3747,
-    "end": 3759,
+    "line": 3751,
+    "end": 3763,
     "params": [
       "target"
     ]
@@ -5040,8 +5040,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundRowHasENC",
-    "line": 3764,
-    "end": 3773,
+    "line": 3768,
+    "end": 3777,
     "params": [
       "target"
     ]
@@ -5049,15 +5049,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "Error",
-    "line": 3781,
-    "end": 3781,
+    "line": 3785,
+    "end": 3785,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "checkKernelVersionGates",
-    "line": 3783,
-    "end": 3818,
+    "line": 3787,
+    "end": 3822,
     "params": [
       "kernelID",
       "kernelType",
@@ -5067,8 +5067,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "removeStaleCompanionKernel",
-    "line": 3846,
-    "end": 3865,
+    "line": 3850,
+    "end": 3869,
     "params": [
       "nodeID"
     ]
@@ -5076,8 +5076,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "agentSupportsPortProbe",
-    "line": 3871,
-    "end": 3881,
+    "line": 3875,
+    "end": 3885,
     "params": [
       "raw"
     ]
@@ -5085,8 +5085,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "agentSupportsNftIsolation",
-    "line": 3888,
-    "end": 3898,
+    "line": 3892,
+    "end": 3902,
     "params": [
       "raw"
     ]
@@ -5094,8 +5094,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "requireNftIsolatedAgent",
-    "line": 3907,
-    "end": 3923,
+    "line": 3911,
+    "end": 3927,
     "params": [
       "nodeID"
     ]
@@ -5103,8 +5103,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelApplyVersionMismatch",
-    "line": 3935,
-    "end": 3949,
+    "line": 3939,
+    "end": 3953,
     "params": [
       "kernelType",
       "requested",
@@ -5114,8 +5114,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernel",
-    "line": 3951,
-    "end": 3953,
+    "line": 3955,
+    "end": 3957,
     "params": [
       "kernelID",
       "install"
@@ -5124,8 +5124,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernelWith",
-    "line": 3955,
-    "end": 3957,
+    "line": 3959,
+    "end": 3961,
     "params": [
       "kernelID",
       "install",
@@ -5135,8 +5135,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernelWithMode",
-    "line": 3965,
-    "end": 4134,
+    "line": 3969,
+    "end": 4138,
     "params": [
       "kernelID",
       "install",
@@ -5147,8 +5147,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelStateStatus",
-    "line": 4136,
-    "end": 4147,
+    "line": 4140,
+    "end": 4151,
     "params": [
       "state",
       "enabled"
@@ -5157,8 +5157,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "truncate",
-    "line": 4149,
-    "end": 4154,
+    "line": 4153,
+    "end": 4158,
     "params": [
       "s",
       "n"
@@ -5167,8 +5167,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "reconcileNodeKernels",
-    "line": 4158,
-    "end": 4185,
+    "line": 4162,
+    "end": 4189,
     "params": [
       "nodeID"
     ]
@@ -5176,8 +5176,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "reconcileNodeKernelsCollect",
-    "line": 4199,
-    "end": 4216,
+    "line": 4203,
+    "end": 4220,
     "params": [
       "nodeID"
     ]
@@ -5185,8 +5185,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "refreshNodeKernelStatus",
-    "line": 4219,
-    "end": 4221,
+    "line": 4223,
+    "end": 4225,
     "params": [
       "nodeID"
     ]
@@ -5194,8 +5194,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "observeKernelStatusTransition",
-    "line": 4244,
-    "end": 4272,
+    "line": 4248,
+    "end": 4276,
     "params": [
       "k",
       "newStatus",
@@ -5205,8 +5205,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "pollNodeKernels",
-    "line": 4274,
-    "end": 4404,
+    "line": 4278,
+    "end": 4408,
     "params": [
       "nodeID",
       "evenIfNone"
@@ -5215,8 +5215,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestNodeNftablesStatus",
-    "line": 4416,
-    "end": 4448,
+    "line": 4420,
+    "end": 4452,
     "params": [
       "nodeID",
       "status"
@@ -5225,8 +5225,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestKernelCounters",
-    "line": 4453,
-    "end": 4455,
+    "line": 4457,
+    "end": 4459,
     "params": [
       "nodeID",
       "status",
@@ -5236,8 +5236,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestKernelCountersMode",
-    "line": 4489,
-    "end": 4560,
+    "line": 4493,
+    "end": 4564,
     "params": [
       "nodeID",
       "status",
@@ -5248,8 +5248,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "settleKernelCountersAfterApply",
-    "line": 4573,
-    "end": 4591,
+    "line": 4577,
+    "end": 4595,
     "params": [
       "nodeID"
     ]
@@ -5257,8 +5257,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "runKernelStatusLoop",
-    "line": 4600,
-    "end": 4612,
+    "line": 4604,
+    "end": 4616,
     "params": [
       "ctx"
     ]
@@ -5266,15 +5266,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "refreshKernelStatuses",
-    "line": 4619,
-    "end": 4652,
+    "line": 4623,
+    "end": 4656,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "convergeKernelOrphanRecheck",
-    "line": 4658,
-    "end": 4666,
+    "line": 4662,
+    "end": 4670,
     "params": [
       "nodeID"
     ]
@@ -5282,8 +5282,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "removeNodeKernelsFromAgent",
-    "line": 4676,
-    "end": 4701,
+    "line": 4680,
+    "end": 4705,
     "params": [
       "nodeID"
     ]
@@ -5291,8 +5291,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "runParallelNodeTasks",
-    "line": 4704,
-    "end": 4720,
+    "line": 4708,
+    "end": 4724,
     "params": [
       "ids",
       "limit",
@@ -6843,7 +6843,7 @@
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "name": "inboundEndpoints",
     "line": 1556,
-    "end": 1705,
+    "end": 1719,
     "params": [
       "rows"
     ]
@@ -6851,8 +6851,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "name": "inboundShare",
-    "line": 1707,
-    "end": 1732,
+    "line": 1721,
+    "end": 1746,
     "params": [
       "w",
       "r"
@@ -6861,8 +6861,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "name": "openSubscription",
-    "line": 1748,
-    "end": 1961,
+    "line": 1762,
+    "end": 1975,
     "params": [
       "w",
       "r"
@@ -6871,8 +6871,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "name": "constantTimeEqual",
-    "line": 1963,
-    "end": 1972,
+    "line": 1977,
+    "end": 1986,
     "params": [
       "a",
       "b"
@@ -19215,7 +19215,7 @@
     "file": "go-backend/internal/http/handler/user_inbound.go",
     "name": "getMyInbounds",
     "line": 242,
-    "end": 344,
+    "end": 362,
     "params": [
       "w",
       "r"
@@ -26523,9 +26523,18 @@
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
+    "name": "ListNodesByIDs",
+    "line": 1305,
+    "end": 1320,
+    "params": [
+      "ids"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpdateNodeOnline",
-    "line": 1306,
-    "end": 1314,
+    "line": 1328,
+    "end": 1336,
     "params": [
       "nodeID",
       "status",
@@ -26538,8 +26547,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpdateNodeOnlineReport",
-    "line": 1340,
-    "end": 1368,
+    "line": 1362,
+    "end": 1390,
     "params": [
       "nodeID",
       "report"
@@ -26548,8 +26557,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpdateNodeStatus",
-    "line": 1370,
-    "end": 1377,
+    "line": 1392,
+    "end": 1399,
     "params": [
       "nodeID",
       "status"
@@ -26558,36 +26567,36 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ResetLocalNodeStatusesAtStartup",
-    "line": 1385,
-    "end": 1395,
+    "line": 1407,
+    "end": 1417,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListNodeIDs",
-    "line": 1399,
-    "end": 1406,
+    "line": 1421,
+    "end": 1428,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListOnlineLocalNodeIDs",
-    "line": 1411,
-    "end": 1420,
+    "line": 1433,
+    "end": 1442,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListOnlineLocalNodes",
-    "line": 1426,
-    "end": 1435,
+    "line": 1448,
+    "end": 1457,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "AddFlow",
-    "line": 1439,
-    "end": 1472,
+    "line": 1461,
+    "end": 1494,
     "params": [
       "forwardID",
       "userID",
@@ -26599,15 +26608,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListNodes",
-    "line": 1476,
-    "end": 1478,
+    "line": 1498,
+    "end": 1500,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListNodesPage",
-    "line": 1480,
-    "end": 1602,
+    "line": 1502,
+    "end": 1624,
     "params": [
       "current",
       "size"
@@ -26616,29 +26625,29 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListUsers",
-    "line": 1604,
-    "end": 1642,
+    "line": 1626,
+    "end": 1664,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListSpeedLimits",
-    "line": 1644,
-    "end": 1662,
+    "line": 1666,
+    "end": 1684,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListForwards",
-    "line": 1664,
-    "end": 1798,
+    "line": 1686,
+    "end": 1820,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpdateForwardPortBindWarning",
-    "line": 1803,
-    "end": 1813,
+    "line": 1825,
+    "end": 1835,
     "params": [
       "forwardID",
       "nodeID",
@@ -26649,8 +26658,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ClearForwardPortBindWarning",
-    "line": 1817,
-    "end": 1827,
+    "line": 1839,
+    "end": 1849,
     "params": [
       "forwardID",
       "nodeID",
@@ -26660,8 +26669,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "asInt64Value",
-    "line": 1829,
-    "end": 1840,
+    "line": 1851,
+    "end": 1862,
     "params": [
       "v"
     ]
@@ -26669,8 +26678,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListUserAccessibleTunnels",
-    "line": 1842,
-    "end": 1878,
+    "line": 1864,
+    "end": 1900,
     "params": [
       "userID"
     ]
@@ -26678,15 +26687,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListEnabledTunnelSummaries",
-    "line": 1880,
-    "end": 1911,
+    "line": 1902,
+    "end": 1933,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "getTunnelEntryPortRanges",
-    "line": 1918,
-    "end": 1990,
+    "line": 1940,
+    "end": 2012,
     "params": [
       "tunnelIDs"
     ]
@@ -26694,8 +26703,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "parsePortRangeMinMax",
-    "line": 1992,
-    "end": 2044,
+    "line": 2014,
+    "end": 2066,
     "params": [
       "input"
     ]
@@ -26703,8 +26712,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "parseIntPort",
-    "line": 2046,
-    "end": 2050,
+    "line": 2068,
+    "end": 2072,
     "params": [
       "s"
     ]
@@ -26712,15 +26721,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListTunnels",
-    "line": 2052,
-    "end": 2187,
+    "line": 2074,
+    "end": 2209,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "withContext",
-    "line": 2195,
-    "end": 2202,
+    "line": 2217,
+    "end": 2224,
     "params": [
       "ctx"
     ]
@@ -26728,8 +26737,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "withDB",
-    "line": 2206,
-    "end": 2213,
+    "line": 2228,
+    "end": 2235,
     "params": [
       "db"
     ]
@@ -26737,8 +26746,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "runExportInSnapshot",
-    "line": 2222,
-    "end": 2231,
+    "line": 2244,
+    "end": 2253,
     "params": [
       "fn"
     ]
@@ -26746,8 +26755,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ExportAllContext",
-    "line": 2234,
-    "end": 2236,
+    "line": 2256,
+    "end": 2258,
     "params": [
       "ctx"
     ]
@@ -26755,8 +26764,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ExportPartialContext",
-    "line": 2239,
-    "end": 2241,
+    "line": 2261,
+    "end": 2263,
     "params": [
       "ctx",
       "types"
@@ -26765,8 +26774,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ImportContext",
-    "line": 2245,
-    "end": 2247,
+    "line": 2267,
+    "end": 2269,
     "params": [
       "ctx",
       "backup",
@@ -26776,22 +26785,22 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ExportAll",
-    "line": 2249,
-    "end": 2263,
+    "line": 2271,
+    "end": 2285,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportAll",
-    "line": 2265,
-    "end": 2359,
+    "line": 2287,
+    "end": 2381,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateBackupTypes",
-    "line": 2382,
-    "end": 2393,
+    "line": 2404,
+    "end": 2415,
     "params": [
       "types"
     ]
@@ -26799,8 +26808,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ExportPartial",
-    "line": 2395,
-    "end": 2412,
+    "line": 2417,
+    "end": 2434,
     "params": [
       "types"
     ]
@@ -26808,8 +26817,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportPartial",
-    "line": 2414,
-    "end": 2523,
+    "line": 2436,
+    "end": 2545,
     "params": [
       "types"
     ]
@@ -26817,36 +26826,36 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportUsers",
-    "line": 2525,
-    "end": 2566,
+    "line": 2547,
+    "end": 2588,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportNodes",
-    "line": 2568,
-    "end": 2631,
+    "line": 2590,
+    "end": 2653,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportNodeSSHConfigs",
-    "line": 2634,
-    "end": 2650,
+    "line": 2656,
+    "end": 2672,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportTunnels",
-    "line": 2652,
-    "end": 2678,
+    "line": 2674,
+    "end": 2700,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportChainTunnels",
-    "line": 2680,
-    "end": 2700,
+    "line": 2702,
+    "end": 2722,
     "params": [
       "tunnelID"
     ]
@@ -26854,8 +26863,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullInt64Ptr",
-    "line": 2704,
-    "end": 2710,
+    "line": 2726,
+    "end": 2732,
     "params": [
       "v"
     ]
@@ -26863,8 +26872,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullStringPtr",
-    "line": 2712,
-    "end": 2718,
+    "line": 2734,
+    "end": 2740,
     "params": [
       "v"
     ]
@@ -26872,8 +26881,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ptrToNullInt64",
-    "line": 2722,
-    "end": 2727,
+    "line": 2744,
+    "end": 2749,
     "params": [
       "p"
     ]
@@ -26881,8 +26890,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ptrToNullString",
-    "line": 2729,
-    "end": 2734,
+    "line": 2751,
+    "end": 2756,
     "params": [
       "p"
     ]
@@ -26890,15 +26899,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportForwards",
-    "line": 2736,
-    "end": 2779,
+    "line": 2758,
+    "end": 2801,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportForwardPorts",
-    "line": 2781,
-    "end": 2799,
+    "line": 2803,
+    "end": 2821,
     "params": [
       "forwardID"
     ]
@@ -26906,8 +26915,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportForwardPortsBatch",
-    "line": 2805,
-    "end": 2829,
+    "line": 2827,
+    "end": 2851,
     "params": [
       "forwardIDs"
     ]
@@ -26915,57 +26924,57 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportUserTunnels",
-    "line": 2831,
-    "end": 2849,
+    "line": 2853,
+    "end": 2871,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportSpeedLimits",
-    "line": 2851,
-    "end": 2878,
+    "line": 2873,
+    "end": 2900,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportUserInbounds",
-    "line": 2881,
-    "end": 2893,
+    "line": 2903,
+    "end": 2915,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportUserSubscriptions",
-    "line": 2896,
-    "end": 2908,
+    "line": 2918,
+    "end": 2930,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportServiceMonitors",
-    "line": 2911,
-    "end": 2926,
+    "line": 2933,
+    "end": 2948,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "exportMonitorPermissions",
-    "line": 2929,
-    "end": 2943,
-    "params": null
-  },
-  {
-    "file": "go-backend/internal/store/repo/repository.go",
-    "name": "exportPasskeys",
-    "line": 2948,
+    "line": 2951,
     "end": 2965,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
+    "name": "exportPasskeys",
+    "line": 2970,
+    "end": 2987,
+    "params": null
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository.go",
     "name": "clampImportedCounter",
-    "line": 2989,
-    "end": 2995,
+    "line": 3011,
+    "end": 3017,
     "params": [
       "rep",
       "label",
@@ -26976,8 +26985,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "clampImportedLimit",
-    "line": 3004,
-    "end": 3010,
+    "line": 3026,
+    "end": 3032,
     "params": [
       "rep",
       "label",
@@ -26988,8 +26997,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "clampImportedQuotaGB",
-    "line": 3015,
-    "end": 3021,
+    "line": 3037,
+    "end": 3043,
     "params": [
       "rep",
       "label",
@@ -27000,8 +27009,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "addRevoked",
-    "line": 3023,
-    "end": 3039,
+    "line": 3045,
+    "end": 3061,
     "params": [
       "pairs"
     ]
@@ -27009,15 +27018,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "newImportReport",
-    "line": 3041,
-    "end": 3043,
+    "line": 3063,
+    "end": 3065,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "skip",
-    "line": 3045,
-    "end": 3050,
+    "line": 3067,
+    "end": 3072,
     "params": [
       "segment"
     ]
@@ -27025,8 +27034,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "warnf",
-    "line": 3052,
-    "end": 3057,
+    "line": 3074,
+    "end": 3079,
     "params": [
       "format",
       "args"
@@ -27035,8 +27044,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "rowExistsTx",
-    "line": 3060,
-    "end": 3069,
+    "line": 3082,
+    "end": 3091,
     "params": [
       "tx",
       "model",
@@ -27046,8 +27055,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "noteRemovedGroupSegments",
-    "line": 3079,
-    "end": 3093,
+    "line": 3101,
+    "end": 3115,
     "params": [
       "backup",
       "rep"
@@ -27056,8 +27065,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "noteRemovedFeatureSegments",
-    "line": 3118,
-    "end": 3148,
+    "line": 3140,
+    "end": 3170,
     "params": [
       "backup",
       "rep"
@@ -27066,15 +27075,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "Error",
-    "line": 3162,
-    "end": 3162,
+    "line": 3184,
+    "end": 3184,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "newImportValidationError",
-    "line": 3164,
-    "end": 3166,
+    "line": 3186,
+    "end": 3188,
     "params": [
       "format",
       "args"
@@ -27083,8 +27092,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "wrapImportValidationError",
-    "line": 3170,
-    "end": 3175,
+    "line": 3192,
+    "end": 3197,
     "params": [
       "err"
     ]
@@ -27092,8 +27101,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "Import",
-    "line": 3177,
-    "end": 3457,
+    "line": 3199,
+    "end": 3479,
     "params": [
       "backup",
       "types"
@@ -27102,8 +27111,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importUsers",
-    "line": 3459,
-    "end": 3633,
+    "line": 3481,
+    "end": 3655,
     "params": [
       "tx",
       "users",
@@ -27114,8 +27123,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importAdminState",
-    "line": 3643,
-    "end": 3651,
+    "line": 3665,
+    "end": 3673,
     "params": [
       "tx"
     ]
@@ -27123,8 +27132,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportAdminInvariant",
-    "line": 3671,
-    "end": 3683,
+    "line": 3693,
+    "end": 3705,
     "params": [
       "tx",
       "preAdminRow1"
@@ -27133,8 +27142,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importUserPasswordNeedsHash",
-    "line": 3692,
-    "end": 3694,
+    "line": 3714,
+    "end": 3716,
     "params": [
       "password"
     ]
@@ -27142,8 +27151,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ValidateBackupImportUserHashBudget",
-    "line": 3709,
-    "end": 3733,
+    "line": 3731,
+    "end": 3755,
     "params": [
       "backup",
       "types"
@@ -27152,8 +27161,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "normalizeImportedUserPassword",
-    "line": 3735,
-    "end": 3752,
+    "line": 3757,
+    "end": 3774,
     "params": [
       "password",
       "status"
@@ -27162,15 +27171,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "randomPasswordHash",
-    "line": 3754,
-    "end": 3760,
+    "line": 3776,
+    "end": 3782,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importNodeSecretHash",
-    "line": 3772,
-    "end": 3780,
+    "line": 3794,
+    "end": 3802,
     "params": [
       "n"
     ]
@@ -27178,8 +27187,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "normalizeImportedNodeRenewalCycle",
-    "line": 3786,
-    "end": 3793,
+    "line": 3808,
+    "end": 3815,
     "params": [
       "v"
     ]
@@ -27187,8 +27196,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "defaultImportedNodeForwardMode",
-    "line": 3798,
-    "end": 3803,
+    "line": 3820,
+    "end": 3825,
     "params": [
       "mode"
     ]
@@ -27196,8 +27205,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importNodes",
-    "line": 3805,
-    "end": 4097,
+    "line": 3827,
+    "end": 4119,
     "params": [
       "tx",
       "nodes",
@@ -27208,8 +27217,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importNodeSSHConfigs",
-    "line": 4104,
-    "end": 4191,
+    "line": 4126,
+    "end": 4213,
     "params": [
       "tx",
       "rows",
@@ -27220,8 +27229,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "normalizeBackupTunnelEngine",
-    "line": 4197,
-    "end": 4206,
+    "line": 4219,
+    "end": 4228,
     "params": [
       "raw"
     ]
@@ -27229,8 +27238,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportedTunnelFlow",
-    "line": 4213,
-    "end": 4218,
+    "line": 4235,
+    "end": 4240,
     "params": [
       "flow"
     ]
@@ -27238,8 +27247,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportedTunnelTrafficRatio",
-    "line": 4220,
-    "end": 4225,
+    "line": 4242,
+    "end": 4247,
     "params": [
       "ratio"
     ]
@@ -27247,8 +27256,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportedTunnelType",
-    "line": 4240,
-    "end": 4245,
+    "line": 4262,
+    "end": 4267,
     "params": [
       "typeVal"
     ]
@@ -27256,8 +27265,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportedTunnelStatus",
-    "line": 4247,
-    "end": 4252,
+    "line": 4269,
+    "end": 4274,
     "params": [
       "status"
     ]
@@ -27265,8 +27274,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validRestorePort",
-    "line": 4266,
-    "end": 4268,
+    "line": 4288,
+    "end": 4290,
     "params": [
       "port"
     ]
@@ -27274,8 +27283,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validRestoreNodePortSpec",
-    "line": 4277,
-    "end": 4308,
+    "line": 4299,
+    "end": 4330,
     "params": [
       "spec"
     ]
@@ -27283,8 +27292,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importTunnels",
-    "line": 4310,
-    "end": 4578,
+    "line": 4332,
+    "end": 4600,
     "params": [
       "tx",
       "tunnels",
@@ -27296,8 +27305,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullableBackupInt64",
-    "line": 4580,
-    "end": 4585,
+    "line": 4602,
+    "end": 4607,
     "params": [
       "v"
     ]
@@ -27305,8 +27314,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "restoreZeroValuedInt",
-    "line": 4598,
-    "end": 4603,
+    "line": 4620,
+    "end": 4625,
     "params": [
       "tx",
       "model",
@@ -27318,8 +27327,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "restoreZeroValuedFloat",
-    "line": 4611,
-    "end": 4616,
+    "line": 4633,
+    "end": 4638,
     "params": [
       "tx",
       "model",
@@ -27331,8 +27340,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importedUserRoleTx",
-    "line": 4622,
-    "end": 4632,
+    "line": 4644,
+    "end": 4654,
     "params": [
       "tx",
       "userID"
@@ -27341,8 +27350,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "sweepImportedAuthorizationTx",
-    "line": 4650,
-    "end": 4730,
+    "line": 4672,
+    "end": 4752,
     "params": [
       "tx",
       "forwards",
@@ -27353,8 +27362,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "sweepDanglingSpeedRefsTx",
-    "line": 4740,
-    "end": 4802,
+    "line": 4762,
+    "end": 4824,
     "params": [
       "tx",
       "forwards",
@@ -27365,8 +27374,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importForwards",
-    "line": 4804,
-    "end": 5178,
+    "line": 4826,
+    "end": 5200,
     "params": [
       "tx",
       "forwards",
@@ -27378,8 +27387,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importUserTunnels",
-    "line": 5180,
-    "end": 5245,
+    "line": 5202,
+    "end": 5267,
     "params": [
       "tx",
       "userTunnels",
@@ -27390,8 +27399,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importSpeedLimits",
-    "line": 5247,
-    "end": 5302,
+    "line": 5269,
+    "end": 5324,
     "params": [
       "tx",
       "speedLimits",
@@ -27402,8 +27411,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importUserInbounds",
-    "line": 5311,
-    "end": 5374,
+    "line": 5333,
+    "end": 5396,
     "params": [
       "tx",
       "rows",
@@ -27413,8 +27422,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importUserSubscriptions",
-    "line": 5383,
-    "end": 5433,
+    "line": 5405,
+    "end": 5455,
     "params": [
       "tx",
       "rows",
@@ -27424,8 +27433,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importServiceMonitorLimits",
-    "line": 5442,
-    "end": 5461,
+    "line": 5464,
+    "end": 5483,
     "params": [
       "tx"
     ]
@@ -27433,8 +27442,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importServiceMonitors",
-    "line": 5463,
-    "end": 5600,
+    "line": 5485,
+    "end": 5622,
     "params": [
       "tx",
       "rows",
@@ -27445,8 +27454,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importMonitorPermissions",
-    "line": 5607,
-    "end": 5638,
+    "line": 5629,
+    "end": 5660,
     "params": [
       "tx",
       "rows",
@@ -27456,8 +27465,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validImportedCredential",
-    "line": 5646,
-    "end": 5648,
+    "line": 5668,
+    "end": 5670,
     "params": [
       "credential"
     ]
@@ -27465,8 +27474,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importPasskeys",
-    "line": 5656,
-    "end": 5701,
+    "line": 5678,
+    "end": 5723,
     "params": [
       "tx",
       "rows",
@@ -27476,8 +27485,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "normalizeImportedMonitoringConfigValue",
-    "line": 5703,
-    "end": 5733,
+    "line": 5725,
+    "end": 5755,
     "params": [
       "name",
       "value"
@@ -27486,8 +27495,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importConfigs",
-    "line": 5735,
-    "end": 5866,
+    "line": 5757,
+    "end": 5888,
     "params": [
       "tx",
       "configs",
@@ -27498,8 +27507,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "PurgeOldStatisticsFlows",
-    "line": 5870,
-    "end": 5875,
+    "line": 5892,
+    "end": 5897,
     "params": [
       "cutoffMs"
     ]
@@ -27507,15 +27516,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListAllUserFlowSnapshots",
-    "line": 5877,
-    "end": 5891,
+    "line": 5899,
+    "end": 5913,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetLastStatisticsFlowTotal",
-    "line": 5893,
-    "end": 5906,
+    "line": 5915,
+    "end": 5928,
     "params": [
       "userID"
     ]
@@ -27523,8 +27532,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "CreateStatisticsFlow",
-    "line": 5908,
-    "end": 5916,
+    "line": 5930,
+    "end": 5938,
     "params": [
       "userID",
       "flow",
@@ -27536,8 +27545,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "SumStatisticsFlowsSince",
-    "line": 5922,
-    "end": 5942,
+    "line": 5944,
+    "end": 5964,
     "params": [
       "fromMs"
     ]
@@ -27545,8 +27554,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "monthlyResetMoment",
-    "line": 5950,
-    "end": 5964,
+    "line": 5972,
+    "end": 5986,
     "params": [
       "d",
       "now"
@@ -27555,8 +27564,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "monthlyFlowDue",
-    "line": 5984,
-    "end": 5993,
+    "line": 6006,
+    "end": 6015,
     "params": [
       "resetDay",
       "lastResetMs",
@@ -27566,8 +27575,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ResetUserMonthlyFlow",
-    "line": 6001,
-    "end": 6028,
+    "line": 6023,
+    "end": 6050,
     "params": [
       "now"
     ]
@@ -27575,8 +27584,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ResetUserTunnelMonthlyFlow",
-    "line": 6032,
-    "end": 6056,
+    "line": 6054,
+    "end": 6078,
     "params": [
       "now"
     ]
@@ -27584,8 +27593,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListExpiredActiveUserIDs",
-    "line": 6058,
-    "end": 6070,
+    "line": 6080,
+    "end": 6092,
     "params": [
       "nowMs"
     ]
@@ -27593,8 +27602,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "DisableUser",
-    "line": 6072,
-    "end": 6083,
+    "line": 6094,
+    "end": 6105,
     "params": [
       "userID",
       "nowMs"
@@ -27603,8 +27612,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListExpiredActiveUserTunnels",
-    "line": 6085,
-    "end": 6099,
+    "line": 6107,
+    "end": 6121,
     "params": [
       "nowMs"
     ]
@@ -27612,8 +27621,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "DisableUserTunnel",
-    "line": 6101,
-    "end": 6106,
+    "line": 6123,
+    "end": 6128,
     "params": [
       "id"
     ]
@@ -27621,8 +27630,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetUserTunnelByID",
-    "line": 6108,
-    "end": 6113,
+    "line": 6130,
+    "end": 6135,
     "params": [
       "id"
     ]
@@ -27630,8 +27639,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetUserTunnelByIDTx",
-    "line": 6115,
-    "end": 6120,
+    "line": 6137,
+    "end": 6142,
     "params": [
       "tx",
       "id"
@@ -27640,8 +27649,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "getUserTunnelByID",
-    "line": 6122,
-    "end": 6132,
+    "line": 6144,
+    "end": 6154,
     "params": [
       "db",
       "id"
@@ -27650,8 +27659,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "getSchemaVersion",
-    "line": 6151,
-    "end": 6163,
+    "line": 6173,
+    "end": 6185,
     "params": [
       "db"
     ]
@@ -27659,8 +27668,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "setSchemaVersion",
-    "line": 6168,
-    "end": 6177,
+    "line": 6190,
+    "end": 6199,
     "params": [
       "db",
       "ver"
@@ -27669,8 +27678,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateSchema",
-    "line": 6179,
-    "end": 6260,
+    "line": 6201,
+    "end": 6282,
     "params": [
       "db"
     ]
@@ -27678,8 +27687,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateRemoveGistConfigKeys",
-    "line": 6271,
-    "end": 6284,
+    "line": 6293,
+    "end": 6306,
     "params": [
       "db"
     ]
@@ -27687,8 +27696,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateConfigKeyCaseShadows",
-    "line": 6292,
-    "end": 6351,
+    "line": 6314,
+    "end": 6373,
     "params": [
       "db"
     ]
@@ -27696,8 +27705,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateViteConfigValueColumnType",
-    "line": 6353,
-    "end": 6390,
+    "line": 6375,
+    "end": 6412,
     "params": [
       "db"
     ]
@@ -27705,8 +27714,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateSpeedLimitTunnelBinding",
-    "line": 6392,
-    "end": 6411,
+    "line": 6414,
+    "end": 6433,
     "params": [
       "db"
     ]
@@ -27714,8 +27723,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migratePostgresTrafficInt64Columns",
-    "line": 6413,
-    "end": 6448,
+    "line": 6435,
+    "end": 6470,
     "params": [
       "db"
     ]
@@ -27723,8 +27732,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "migrateTunnelMetricBucketUniqueIndex",
-    "line": 6450,
-    "end": 6512,
+    "line": 6472,
+    "end": 6534,
     "params": [
       "db"
     ]
@@ -27732,8 +27741,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "alterPostgresColumnToBigIntIfNeeded",
-    "line": 6514,
-    "end": 6554,
+    "line": 6536,
+    "end": 6576,
     "params": [
       "db",
       "tableName",
@@ -27743,8 +27752,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ensurePostgresIDDefaults",
-    "line": 6556,
-    "end": 6586,
+    "line": 6578,
+    "end": 6608,
     "params": [
       "db"
     ]
@@ -27752,8 +27761,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ensurePostgresTableIDDefault",
-    "line": 6588,
-    "end": 6631,
+    "line": 6610,
+    "end": 6653,
     "params": [
       "db",
       "schemaName",
@@ -27763,8 +27772,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "syncPostgresTableIDSequence",
-    "line": 6633,
-    "end": 6655,
+    "line": 6655,
+    "end": 6677,
     "params": [
       "db",
       "schemaName",
@@ -27775,8 +27784,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "extractNextvalRegclass",
-    "line": 6657,
-    "end": 6673,
+    "line": 6679,
+    "end": 6695,
     "params": [
       "defaultExpr"
     ]
@@ -27784,8 +27793,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "quoteSQLIdentifier",
-    "line": 6675,
-    "end": 6677,
+    "line": 6697,
+    "end": 6699,
     "params": [
       "ident"
     ]
@@ -27793,8 +27802,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "quoteSQLLiteral",
-    "line": 6679,
-    "end": 6681,
+    "line": 6701,
+    "end": 6703,
     "params": [
       "value"
     ]
@@ -27802,8 +27811,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "assembleForwardIngress",
-    "line": 6700,
-    "end": 6738,
+    "line": 6722,
+    "end": 6760,
     "params": [
       "fpRows"
     ]
@@ -27811,8 +27820,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "resolveForwardIngress",
-    "line": 6740,
-    "end": 6757,
+    "line": 6762,
+    "end": 6779,
     "params": [
       "db",
       "forwardID",
@@ -27822,8 +27831,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "resolveForwardIngressBatch",
-    "line": 6774,
-    "end": 6809,
+    "line": 6796,
+    "end": 6831,
     "params": [
       "db",
       "forwardIDs"
@@ -27832,8 +27841,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "formatForwardIngressAddress",
-    "line": 6811,
-    "end": 6822,
+    "line": 6833,
+    "end": 6844,
     "params": [
       "host",
       "port"
@@ -27842,8 +27851,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "stripIngressHostPort",
-    "line": 6826,
-    "end": 6832,
+    "line": 6848,
+    "end": 6854,
     "params": [
       "value"
     ]
@@ -27851,8 +27860,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "stripIngressHostPortList",
-    "line": 6841,
-    "end": 6847,
+    "line": 6863,
+    "end": 6869,
     "params": [
       "value"
     ]
@@ -27860,8 +27869,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullableInIPString",
-    "line": 6854,
-    "end": 6859,
+    "line": 6876,
+    "end": 6881,
     "params": [
       "v"
     ]
@@ -27869,8 +27878,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "stripListenAddrPort",
-    "line": 6871,
-    "end": 6877,
+    "line": 6893,
+    "end": 6899,
     "params": [
       "value"
     ]
@@ -27878,8 +27887,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validImportNodeAddress",
-    "line": 6889,
-    "end": 6907,
+    "line": 6911,
+    "end": 6929,
     "params": [
       "addr"
     ]
@@ -27887,8 +27896,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validImportListenAddr",
-    "line": 6914,
-    "end": 6933,
+    "line": 6936,
+    "end": 6955,
     "params": [
       "addr"
     ]
@@ -27896,8 +27905,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validImportRestartTime",
-    "line": 6941,
-    "end": 6953,
+    "line": 6963,
+    "end": 6975,
     "params": [
       "s"
     ]
@@ -27905,8 +27914,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "stripAndValidateImportInIPList",
-    "line": 6961,
-    "end": 6974,
+    "line": 6983,
+    "end": 6996,
     "params": [
       "value"
     ]
@@ -27914,8 +27923,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validImportMonitorTarget",
-    "line": 6986,
-    "end": 7020,
+    "line": 7008,
+    "end": 7042,
     "params": [
       "typ",
       "target"
@@ -27924,8 +27933,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "addrHostHasEmptyLabel",
-    "line": 7029,
-    "end": 7035,
+    "line": 7051,
+    "end": 7057,
     "params": [
       "addr"
     ]
@@ -27933,8 +27942,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "addrsHaveEmptyLabel",
-    "line": 7039,
-    "end": 7048,
+    "line": 7061,
+    "end": 7070,
     "params": [
       "addr"
     ]
@@ -27942,8 +27951,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "remoteAddrHasNoTargets",
-    "line": 7059,
-    "end": 7068,
+    "line": 7081,
+    "end": 7090,
     "params": [
       "addr"
     ]
@@ -27951,8 +27960,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "repoRemotePartHasEffectiveTarget",
-    "line": 7077,
-    "end": 7086,
+    "line": 7099,
+    "end": 7108,
     "params": [
       "part"
     ]
@@ -27960,8 +27969,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportedRealmForwardStrategy",
-    "line": 7099,
-    "end": 7119,
+    "line": 7121,
+    "end": 7141,
     "params": [
       "engine",
       "remoteAddr",
@@ -27971,8 +27980,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importRemoteAddrSegmentCount",
-    "line": 7132,
-    "end": 7142,
+    "line": 7154,
+    "end": 7164,
     "params": [
       "addr"
     ]
@@ -27980,8 +27989,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateImportRemoteAddrPorts",
-    "line": 7149,
-    "end": 7170,
+    "line": 7171,
+    "end": 7192,
     "params": [
       "addr"
     ]
@@ -27989,8 +27998,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importIsDecimalPort",
-    "line": 7174,
-    "end": 7185,
+    "line": 7196,
+    "end": 7207,
     "params": [
       "s"
     ]
@@ -27998,8 +28007,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importPortInNodeSpec",
-    "line": 7192,
-    "end": 7205,
+    "line": 7214,
+    "end": 7227,
     "params": [
       "node",
       "port"
@@ -28008,8 +28017,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "importPortSpecContains",
-    "line": 7212,
-    "end": 7260,
+    "line": 7234,
+    "end": 7282,
     "params": [
       "spec",
       "port"
@@ -28018,8 +28027,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "repoNormalizeRemoteAddrInput",
-    "line": 7266,
-    "end": 7283,
+    "line": 7288,
+    "end": 7305,
     "params": [
       "s"
     ]
@@ -28027,8 +28036,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "urlHostHasEmptyLabel",
-    "line": 7287,
-    "end": 7293,
+    "line": 7309,
+    "end": 7315,
     "params": [
       "rawURL"
     ]
@@ -28036,8 +28045,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "configValueHasEmptyLabelHost",
-    "line": 7297,
-    "end": 7312,
+    "line": 7319,
+    "end": 7334,
     "params": [
       "name",
       "value"
@@ -28046,8 +28055,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateLatencyTargetsConfigValue",
-    "line": 7339,
-    "end": 7376,
+    "line": 7361,
+    "end": 7398,
     "params": [
       "raw"
     ]
@@ -28055,8 +28064,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateBrandAssetConfigValue",
-    "line": 7395,
-    "end": 7414,
+    "line": 7417,
+    "end": 7436,
     "params": [
       "raw"
     ]
@@ -28064,8 +28073,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validatePanelInstallAddrForRestore",
-    "line": 7429,
-    "end": 7438,
+    "line": 7451,
+    "end": 7460,
     "params": [
       "panelAddr"
     ]
@@ -28073,8 +28082,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isValidNodeAddressForRestore",
-    "line": 7449,
-    "end": 7489,
+    "line": 7471,
+    "end": 7511,
     "params": [
       "addr"
     ]
@@ -28082,8 +28091,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isNodeAddressCharset",
-    "line": 7492,
-    "end": 7506,
+    "line": 7514,
+    "end": 7528,
     "params": [
       "s"
     ]
@@ -28091,8 +28100,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isAllNumericDottedHost",
-    "line": 7509,
-    "end": 7519,
+    "line": 7531,
+    "end": 7541,
     "params": [
       "host"
     ]
@@ -28100,8 +28109,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validateLatencyTargetHostPort",
-    "line": 7524,
-    "end": 7539,
+    "line": 7546,
+    "end": 7561,
     "params": [
       "host",
       "port"
@@ -28110,8 +28119,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "validLatencyTargetHost",
-    "line": 7554,
-    "end": 7577,
+    "line": 7576,
+    "end": 7599,
     "params": [
       "host"
     ]
@@ -28119,8 +28128,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isValidLatencyTargetHostname",
-    "line": 7580,
-    "end": 7595,
+    "line": 7602,
+    "end": 7617,
     "params": [
       "host"
     ]
@@ -28128,8 +28137,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isLatencyTargetIPv4Like",
-    "line": 7598,
-    "end": 7608,
+    "line": 7620,
+    "end": 7630,
     "params": [
       "host"
     ]
@@ -28137,8 +28146,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "isLatencyTargetSchemeLikeHost",
-    "line": 7611,
-    "end": 7631,
+    "line": 7633,
+    "end": 7653,
     "params": [
       "host"
     ]
@@ -28146,8 +28155,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "latencyTargetIsASCIILetter",
-    "line": 7633,
-    "end": 7635,
+    "line": 7655,
+    "end": 7657,
     "params": [
       "r"
     ]
@@ -28155,8 +28164,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "latencyTargetIsASCIIDigit",
-    "line": 7637,
-    "end": 7639,
+    "line": 7659,
+    "end": 7661,
     "params": [
       "r"
     ]
@@ -28164,8 +28173,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "parseImportedIPLiteral",
-    "line": 7644,
-    "end": 7661,
+    "line": 7666,
+    "end": 7683,
     "params": [
       "raw"
     ]
@@ -28173,8 +28182,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "normalizeImportedIPAddress",
-    "line": 7663,
-    "end": 7671,
+    "line": 7685,
+    "end": 7693,
     "params": [
       "ip"
     ]
@@ -28182,8 +28191,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullableString",
-    "line": 7673,
-    "end": 7678,
+    "line": 7695,
+    "end": 7700,
     "params": [
       "v"
     ]
@@ -28191,8 +28200,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullableForwardIngress",
-    "line": 7680,
-    "end": 7686,
+    "line": 7702,
+    "end": 7708,
     "params": [
       "v"
     ]
@@ -28200,8 +28209,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "nullableInt64",
-    "line": 7688,
-    "end": 7693,
+    "line": 7710,
+    "end": 7715,
     "params": [
       "v"
     ]
@@ -28209,15 +28218,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "unixMilliNow",
-    "line": 7695,
-    "end": 7697,
+    "line": 7717,
+    "end": 7719,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ensureParentDir",
-    "line": 7699,
-    "end": 7708,
+    "line": 7721,
+    "end": 7730,
     "params": [
       "dbPath"
     ]
@@ -28225,8 +28234,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "InsertNodeMetric",
-    "line": 7717,
-    "end": 7722,
+    "line": 7739,
+    "end": 7744,
     "params": [
       "m"
     ]
@@ -28234,8 +28243,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "InsertNodeMetricBatch",
-    "line": 7724,
-    "end": 7729,
+    "line": 7746,
+    "end": 7751,
     "params": [
       "metrics"
     ]
@@ -28243,8 +28252,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetNodeMetrics",
-    "line": 7731,
-    "end": 7798,
+    "line": 7753,
+    "end": 7820,
     "params": [
       "nodeID",
       "startMs",
@@ -28254,8 +28263,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetLatestNodeMetric",
-    "line": 7800,
-    "end": 7813,
+    "line": 7822,
+    "end": 7835,
     "params": [
       "nodeID"
     ]
@@ -28263,8 +28272,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "LatestNodeMetricTimes",
-    "line": 7819,
-    "end": 7860,
+    "line": 7841,
+    "end": 7882,
     "params": [
       "nodeIDs"
     ]
@@ -28272,8 +28281,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "deleteRowsInBatches",
-    "line": 7873,
-    "end": 7885,
+    "line": 7895,
+    "end": 7907,
     "params": [
       "table",
       "whereClause",
@@ -28283,8 +28292,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "PruneNodeMetrics",
-    "line": 7887,
-    "end": 7892,
+    "line": 7909,
+    "end": 7914,
     "params": [
       "olderThanMs"
     ]
@@ -28292,8 +28301,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "AddNodeTraffic",
-    "line": 7896,
-    "end": 7907,
+    "line": 7918,
+    "end": 7929,
     "params": [
       "rows"
     ]
@@ -28301,8 +28310,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "NodeTrafficSince",
-    "line": 7918,
-    "end": 7969,
+    "line": 7940,
+    "end": 7991,
     "params": [
       "fromMs"
     ]
@@ -28310,15 +28319,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "NodeTrafficLastHour",
-    "line": 7976,
-    "end": 7994,
+    "line": 7998,
+    "end": 8016,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "PruneNodeTraffic",
-    "line": 7997,
-    "end": 8002,
+    "line": 8019,
+    "end": 8024,
     "params": [
       "beforeMs"
     ]
@@ -28326,8 +28335,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "InsertTunnelMetric",
-    "line": 8004,
-    "end": 8009,
+    "line": 8026,
+    "end": 8031,
     "params": [
       "m"
     ]
@@ -28335,8 +28344,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "InsertTunnelMetricBatch",
-    "line": 8011,
-    "end": 8016,
+    "line": 8033,
+    "end": 8038,
     "params": [
       "metrics"
     ]
@@ -28344,8 +28353,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpsertTunnelMetricBuckets",
-    "line": 8020,
-    "end": 8078,
+    "line": 8042,
+    "end": 8100,
     "params": [
       "metrics"
     ]
@@ -28353,8 +28362,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetTunnelMetrics",
-    "line": 8080,
-    "end": 8095,
+    "line": 8102,
+    "end": 8117,
     "params": [
       "tunnelID",
       "startMs",
@@ -28364,8 +28373,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetTunnelMetricsAggregated",
-    "line": 8099,
-    "end": 8108,
+    "line": 8121,
+    "end": 8130,
     "params": [
       "tunnelID",
       "startMs",
@@ -28375,8 +28384,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "readTunnelMetricAggregates",
-    "line": 8113,
-    "end": 8151,
+    "line": 8135,
+    "end": 8173,
     "params": [
       "q",
       "byNode",
@@ -28386,8 +28395,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "PruneTunnelMetrics",
-    "line": 8153,
-    "end": 8158,
+    "line": 8175,
+    "end": 8180,
     "params": [
       "olderThanMs"
     ]
@@ -28395,22 +28404,22 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListServiceMonitors",
-    "line": 8160,
-    "end": 8167,
+    "line": 8182,
+    "end": 8189,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "ListEnabledServiceMonitors",
-    "line": 8169,
-    "end": 8176,
+    "line": 8191,
+    "end": 8198,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetServiceMonitor",
-    "line": 8178,
-    "end": 8191,
+    "line": 8200,
+    "end": 8213,
     "params": [
       "id"
     ]
@@ -28418,8 +28427,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "CreateServiceMonitor",
-    "line": 8193,
-    "end": 8211,
+    "line": 8215,
+    "end": 8233,
     "params": [
       "m"
     ]
@@ -28427,8 +28436,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "UpdateServiceMonitor",
-    "line": 8213,
-    "end": 8218,
+    "line": 8235,
+    "end": 8240,
     "params": [
       "m"
     ]
@@ -28436,8 +28445,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "DeleteServiceMonitor",
-    "line": 8220,
-    "end": 8235,
+    "line": 8242,
+    "end": 8257,
     "params": [
       "id"
     ]
@@ -28445,8 +28454,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "InsertServiceMonitorResult",
-    "line": 8237,
-    "end": 8242,
+    "line": 8259,
+    "end": 8264,
     "params": [
       "result"
     ]
@@ -28454,8 +28463,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetServiceMonitorResults",
-    "line": 8244,
-    "end": 8257,
+    "line": 8266,
+    "end": 8279,
     "params": [
       "monitorID",
       "limit"
@@ -28464,8 +28473,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetServiceMonitorResultsByTimeRange",
-    "line": 8261,
-    "end": 8276,
+    "line": 8283,
+    "end": 8298,
     "params": [
       "monitorID",
       "startMs",
@@ -28475,15 +28484,15 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "GetLatestServiceMonitorResults",
-    "line": 8280,
-    "end": 8330,
+    "line": 8302,
+    "end": 8352,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "PruneServiceMonitorResults",
-    "line": 8332,
-    "end": 8337,
+    "line": 8354,
+    "end": 8359,
     "params": [
       "olderThanMs"
     ]
@@ -28491,8 +28500,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "NextIndex",
-    "line": 8355,
-    "end": 8409,
+    "line": 8377,
+    "end": 8431,
     "params": [
       "table"
     ]
@@ -28500,8 +28509,8 @@
   {
     "file": "go-backend/internal/store/repo/repository.go",
     "name": "osMkdirAll",
-    "line": 7710,
-    "end": 7712,
+    "line": 7732,
+    "end": 7734,
     "params": [
       "path"
     ]

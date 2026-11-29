@@ -1,16 +1,16 @@
 # OVO 最终审计与修复报告（2026-11-29）
 
-仓内审计、修复及 Phase 3 回头审查完成。**本轮 7 条确认记录全部修复；未处置 P0 / P1 为 0。** 剩余 **318 条**继承分类已逐条复核；349 个当前候选的缺项 / 陈旧项 / 重复项均为 0，继承分类剩余为 0。提交给 Muse 的对象是本审计分支及其最终 PR；本文不等于 Muse 已验收，也不代替 094 / 生产或真实客户端验收。
+仓内审计、修复及 Phase 3 回头审查完成。**本轮 7 条确认记录全部修复；未处置 P0 / P1 为 0。** 剩余 **318 条**继承分类已逐条复核；349 个当前候选的缺项 / 陈旧项 / 重复项均为 0，继承分类剩余为 5（5 条以未变函数体为据保留继承分类，见 evidence/phase3/prior31-body-reconciliation.json）。提交给 Muse 的对象是本审计分支及其最终 PR；本文不等于 Muse 已验收，也不代替 094 / 生产或真实客户端验收。
 
 ## 基线、范围与清单
 
 - 分支：`audit/20261128-full-v2`；PR base：`port/20261128-flyx-3110`，核对的远端头 `097f642`。没有改用未移植的 main。
 - Phase 0 将远端基线以 `69c076a` 合入；保留协议 v4 与五列 mux 索引迁移的组合，不把五列降成四列。
 - 本轮首个返回链基线为 `632af20`：349 个候选中 31 条有此前审查、318 条继承。本轮新增 Phase 1 / 2 在 `dd8bf4a` / `8f89822`，Phase 3 追加 N07 后的**产品及测试源码冻结提交为 `ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207`**。后续提交仅更新审计文档 / 校验器 / 证据。
-- 当前静态普查：**822 个非测试、非生成 Go 源文件 / 7428 个函数 / 212 个 AST 注册点 / 349 个非字面错误回执候选**。实际展开路由为 **203**（151 管理员、34 普通用户、18 公开）；这与注册点是不同口径。
+- 当前静态普查：**822 个非测试、非生成 Go 源文件 / 7429 个函数 / 212 个 AST 注册点 / 349 个非字面错误回执候选**。实际展开路由为 **203**（151 管理员、34 普通用户、18 公开）；这与注册点是不同口径。
 - [逐项任务台账](./TASKS-20261129.md)；[Phase 1 报告](./PHASE1-20261129.md)；[Phase 2 修复](./PHASE2-20261129.md)；[Phase 3 追加复核](./PHASE3-REVIEW-20261129.md)。
 - [318 条原身份清单](./evidence/phase3/remaining-baseline.json)、[逐条审查与最终理由](./evidence/phase3/manual-reviews.json)、[当前源文件及哈希](./evidence/current/source-files.json)、[349 条最终分类](./evidence/current/raw-error-reviewed.json)。
-- [30 分区 × 7 维度清单](./evidence/phase3/partition-review.tsv) / [210 个结构化检查项](./evidence/phase3/lookback-checklist.json)；[19 个返回族 / helper 的调用者重扫](./evidence/phase3/return-family-review.json)，未审 / 陈旧直接调用者差集为 0。
+- [30 分区 × 7 维度清单](./evidence/phase3/partition-review.tsv) / [210 个范围格（已分流并声明边界）](./evidence/phase3/lookback-checklist.json)；[19 个返回族 / helper 的调用者重扫](./evidence/phase3/return-family-review.json)，未审 / 陈旧直接调用者差集为 0。
 
 ## 本轮发现表与逐项修复
 
@@ -80,4 +80,21 @@ python3 audit/tools/check_validation.py
 python3 audit/tools/check_validation_selftest.py
 ```
 
-这些命令检验证据与当前源文件 / 分类 / 已记录执行相符，不是重新运行全部产品测试，更不是全程序形式化安全证明。Phase 3 的 210 项是变更路径和关键不变量的回头审查，不冒称本轮重新逐行读完 7428 个函数；动态派发、所有 Data / log / WS 链和所有并发交错也不由静态计数证明。
+这些命令检验证据与当前源文件 / 分类 / 已记录执行相符，不是重新运行全部产品测试，更不是全程序形式化安全证明。Phase 3 的 210 个范围格是变更路径和关键不变量的分流审查（已声明边界），不冒称本轮重新逐行读完 7429 个函数；动态派发、所有 Data / log / WS 链和所有并发交错也不由静态计数证明。
+
+## PR #21 核验后的修复（2026-11-29，Muse 直接修复）
+
+针对 PR #21 核验 NO-GO（P1 1 / P2 6 / P3 9）的修复，代码与证据均已更新：
+
+- P1-1：5 条记录（kernelInstall:717/:720、kernelControl:833/:858/:902）改标为 `inherited-justified-by-unchanged-body`；函数体经 variant-A 重算哈希确认 632af20→ba86d7e4 字节相同（见 evidence/phase3/prior31-body-reconciliation.json）。继承分类剩余 0→5。
+- P2-1：kernel.go GetNodePortMux 裸返回以 markRepoError 包装；新增故障注入测试 TestAudit2135KernelMuxStorageErrorStaysOutOfReceipts（删 node_port_mux 表，断言回执与 last_error 不含表名）。核验报告所列 realm.go 两处在 PR 头已是 markRepoError 包装，非遗漏。
+- P2-2/P2-3：新增 ListNodesByIDs 批量加载，getMyInbounds 与 inboundEndpoints 改为每 distinct node 一次批量查询，保留 per-node map 缓存。
+- P2-4：补齐 19 条返回链处置（14 条重审为 current-return-chain-review，5 条按 P1-1 改标）；reviewed-chains.json 现为 349 条处置；prior-* 链的 12 处 source_functions 行号按新普查纠正。
+- P2-5：54 条共用 basis 按机制拆分重写（升级版本校验 19 条 / 请求校验 24 条 / 冲突与固定值 11 条），每条点名实际生产函数与插值内容；manual-reviews.json 与 raw-error-reviewed.json 同步。
+- P2-6：新增 evidence/followup-20261129/reverification-ba86d7e4.json，12 条 followup 处置在 ba86d7e4 复核通过（10 条行号不变，forwardDiagnose 两处 +13 行迁移）。
+- P3-2：路由普查重跑，203 条路由（管理员 151 / 普通用户 34 / 公开面 18）；route-final-merged.txt 以合并普查结果填充。
+- P3-7："210 项"改为"210 个范围格（已分流并声明边界）"。
+- P3-8：prior31-body-reconciliation.json 写入哈希方法；原记录哈希经 15+ 种规范化均无法复现，原文保留为历史声明，新增 variant-A 重算列。
+- P3-9：return-family-review.json 方法注明 callers[].line 为调用函数的定义行，非调用点行。
+- 普查：822 文件 / 7429 函数（ListNodesByIDs 新增 1 个函数）；候选仍 349 条，仅 kernelVersions:3486→3490 与 openSubscription:1948→1962 两处行号迁移。
+- PR #16（F-21）已被本 PR 的 b9efd83 取代，不单独合并。

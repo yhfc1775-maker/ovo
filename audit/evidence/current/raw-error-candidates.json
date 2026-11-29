@@ -474,7 +474,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelVersions",
-    "line": 3486,
+    "line": 3490,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tinfo, ok := kernel.Lookup(req.KernelType)\n\tif !ok || !info.Implemented {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"未知内核\"))\n\t\treturn\n\t}\n\titems, err := kernelReleaseVersions(info)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -778,7 +778,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "function": "openSubscription",
-    "line": 1948,
+    "line": 1962,
     "sink": "http.Error",
     "expr": "err.Error()",
     "context": "\t\tsubOpts.SingboxSnell = kernel.SingboxClientHasSnell(r.UserAgent())\n\t\t// R9X-005 连带格：sing-box 客户端 ≥1.13 才下发 Naive 节点；低于\n\t\t// 1.13 略过该节点（其余节点照常下发），不整份拒绝。\n\t\tsubOpts.SingboxNaive = kernel.SingboxClientHasNaive(r.UserAgent())\n\t\tbody, contentType, err = kernel.Subscription(format, endpoints, subOpts)\n\t}\n\tif err != nil {\n\t\thttp.Error(w, err.Error(), http.StatusBadRequest)\n\t\treturn\n\t}"

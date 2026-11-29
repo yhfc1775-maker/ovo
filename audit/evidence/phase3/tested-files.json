@@ -845,7 +845,7 @@
   },
   {
     "path": "go-backend/internal/http/handler/audit_2135_errors_test.go",
-    "sha256": "88ad0be9e9eb1f39040e12cdb15ae5733561ab4b904eff0d7af7ce801f26c318"
+    "sha256": "37897e1aaaee62f7640fefac82b25ff14a990ec9b77f8731785819444f8527e7"
   },
   {
     "path": "go-backend/internal/http/handler/audit_2135_mux_test.go",
@@ -1737,7 +1737,7 @@
   },
   {
     "path": "go-backend/internal/http/handler/kernel.go",
-    "sha256": "f64ec30fb30adf9169d568302aea825d798ea3a399e45972f0af91f7f37de25f"
+    "sha256": "b5caf00e44ddd937192a7fded7305db6424cc0a592795095f3ee4b813d4c1ddf"
   },
   {
     "path": "go-backend/internal/http/handler/kernel_apply_f1_pending_test.go",
@@ -1829,7 +1829,7 @@
   },
   {
     "path": "go-backend/internal/http/handler/kernel_relay.go",
-    "sha256": "fecdd95506215958d20907a59934e39da6509fb065d77f6768559f1709b9d093"
+    "sha256": "69cea6db25a4afbbd9818edaebbf8ebb5c6225e04f38c18657f6a450bde864b7"
   },
   {
     "path": "go-backend/internal/http/handler/kernel_relay_target_test.go",
@@ -3641,7 +3641,7 @@
   },
   {
     "path": "go-backend/internal/http/handler/user_inbound.go",
-    "sha256": "59d5644f73fe348f54461cb3b2663f041851aa431045ad91a15629ac49637135"
+    "sha256": "9db9adbd48db1b81b40c8741afd96b97805bd3eef272ff3e88169969770f8772"
   },
   {
     "path": "go-backend/internal/http/handler/user_quota.go",
@@ -5168,6 +5168,10 @@
     "sha256": "806e01c347dff77309c11aefd5e4b0cc41adba9cbfc3659d0301aeb0fee6bcae"
   },
   {
+    "path": "go-backend/internal/store/repo/list_nodes_by_ids_test.go",
+    "sha256": "8a3661c32791b7f00dd5e1983fd78f951ccdb87623a20cd2b8d0917b2af56bd8"
+  },
+  {
     "path": "go-backend/internal/store/repo/migration_c12_v4.go",
     "sha256": "eb1102f0ceab5236e0aa6c033a8ed197da6b67515acb558b702bef21cfb361a4"
   },
@@ -5489,7 +5493,7 @@
   },
   {
     "path": "go-backend/internal/store/repo/repository.go",
-    "sha256": "b30c0f2541150d80c3058ba98f2ac9264e64a8f4b3aaf78ce3bb6d162b9c2b1e"
+    "sha256": "01508ff041ba7437ee33ea8608512af2e5304f7b8643805759a0ccb253bc41c8"
   },
   {
     "path": "go-backend/internal/store/repo/repository_auth.go",

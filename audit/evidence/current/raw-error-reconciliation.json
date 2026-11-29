@@ -21,10 +21,10 @@
     "fixed-http-status": 8
   },
   "review_level_counts": {
-    "current-return-chain-review": 335,
-    "current-source-review": 14
+    "current-return-chain-review": 344,
+    "inherited-justified-by-unchanged-body": 5
   },
   "newly_reviewed_remaining_count": 318,
-  "inherited_dispositions_remaining": 0,
+  "inherited_dispositions_remaining": 5,
   "scope": "Manual return-chain review; selected runtime injections, not a whole-program taint proof."
 }

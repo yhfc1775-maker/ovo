@@ -125,7 +125,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"配置值不能为空：%s\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateConfigs: an empty config value is rejected; the fixed format interpolates only the request config key.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/handler.go",
@@ -142,7 +142,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"配置键冲突：%q 与 %q 归一后同为 %q 且取值不一致，请只保留一个\", prev.rawKey, k, key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateConfigs: two request keys normalize to the same key with different values; the fixed format interpolates only the request keys prev.rawKey, k and the normalized key.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/handler.go",
@@ -176,7 +176,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"配置值不能为空：%s\", name)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateSingleConfig: an empty config value is rejected; the fixed format interpolates only the request config name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/handler.go",
@@ -193,7 +193,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"请求参数错误：备份包含未知字段 %q\", field)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "backupImport: the uploaded backup contains an unknown field; the fixed format interpolates only that field name from the backup JSON.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/handler.go",
@@ -261,7 +261,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelInstall: the sing-box fork installs concrete versions only; the fixed format interpolates only the constant kernel.SingboxForkVersion.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
@@ -312,7 +312,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"版本 %s 不存在：%s 在 GitHub 上没有该版本的发布\", version, info.Name)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelInstall: the requested version has no GitHub release; the fixed format interpolates only the request version and the static catalog name info.Name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
@@ -329,19 +329,20 @@
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核安装失败（版本已回滚）\", err)",
     "verdict": "sanitized-receipt",
-    "basis": "applyKernelWithMode marks GetNodeKernel, requireNftIsolatedAgent node lookup, payload repository errors and final UpdateNodeKernelFields errors; pushFailureMsg strips marked storage causes; pending and operator diagnostics retain existing behavior.",
-    "review_level": "current-return-chain-review",
+    "basis": "Inherited classification retained: entry function kernelInstall is byte-identical between 632af20 and ba86d7e4 (body_sha256 881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b in audit/evidence/phase3/prior31-body-reconciliation.json, baseline I019). The prior verdict (sanitized-receipt) was not re-proved by a new full dataflow review in this round; it stands on the unchanged body plus the named regression evidence (TestAudit2135KernelStorageErrorsStayOutOfReceipts/node, TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts, TestPushFailureMsgPending).",
+    "review_level": "inherited-justified-by-unchanged-body",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 745
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review",
+    "provenance": "audit/evidence/phase3/prior31-body-reconciliation.json baseline I019; entry function body unchanged 632af20->ba86d7e4 (body_sha256 881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b); classification inherited rather than a new full dataflow review",
     "evidence": [
       "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
       "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts",
       "TestPushFailureMsgPending"
     ],
-    "context": "\t\t// H131-KVER: when the agent was reached and the attempt failed,\n\t\t// roll the version write back instead of leaving a version the\n\t\t// node does not run. When dispatch never reached the agent the\n\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}"
+    "context": "\t\t// H131-KVER: when the agent was reached and the attempt failed,\n\t\t// roll the version write back instead of leaving a version the\n\t\t// node does not run. When dispatch never reached the agent the\n\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I019"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -350,19 +351,20 @@
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核已登记，但下发失败\", err)",
     "verdict": "sanitized-receipt",
-    "basis": "applyKernelWithMode marks GetNodeKernel, requireNftIsolatedAgent node lookup, payload repository errors and final UpdateNodeKernelFields errors; pushFailureMsg strips marked storage causes; pending and operator diagnostics retain existing behavior.",
-    "review_level": "current-return-chain-review",
+    "basis": "Inherited classification retained: entry function kernelInstall is byte-identical between 632af20 and ba86d7e4 (body_sha256 881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b in audit/evidence/phase3/prior31-body-reconciliation.json, baseline I020). The prior verdict (sanitized-receipt) was not re-proved by a new full dataflow review in this round; it stands on the unchanged body plus the named regression evidence (TestAudit2135KernelStorageErrorsStayOutOfReceipts/node, TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts, TestPushFailureMsgPending).",
+    "review_level": "inherited-justified-by-unchanged-body",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 748
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review",
+    "provenance": "audit/evidence/phase3/prior31-body-reconciliation.json baseline I020; entry function body unchanged 632af20->ba86d7e4 (body_sha256 881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b); classification inherited rather than a new full dataflow review",
     "evidence": [
       "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
       "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts",
       "TestPushFailureMsgPending"
     ],
-    "context": "\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核已登记，但下发失败\", err)))\n\t\treturn\n\t}"
+    "context": "\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核已登记，但下发失败\", err)))\n\t\treturn\n\t}",
+    "review_family": "prior31-I020"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -371,19 +373,20 @@
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"已更新启停状态，但下发失败\", err)",
     "verdict": "sanitized-receipt",
-    "basis": "applyKernelWithMode marks GetNodeKernel, requireNftIsolatedAgent node lookup, payload repository errors and final UpdateNodeKernelFields errors; pushFailureMsg strips marked storage causes; pending and operator diagnostics retain existing behavior.",
-    "review_level": "current-return-chain-review",
+    "basis": "Inherited classification retained: entry function kernelControl is byte-identical between 632af20 and ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7 in audit/evidence/phase3/prior31-body-reconciliation.json, baseline I021). The prior verdict (sanitized-receipt) was not re-proved by a new full dataflow review in this round; it stands on the unchanged body plus the named regression evidence (TestAudit2135KernelStorageErrorsStayOutOfReceipts/node, TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts, TestPushFailureMsgPending).",
+    "review_level": "inherited-justified-by-unchanged-body",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 861
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review",
+    "provenance": "audit/evidence/phase3/prior31-body-reconciliation.json baseline I021; entry function body unchanged 632af20->ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7); classification inherited rather than a new full dataflow review",
     "evidence": [
       "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
       "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts",
       "TestPushFailureMsgPending"
     ],
-    "context": "\t\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"已更新启停状态，下发已发出，正在确认生效状态\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\t// B11-002：enabled 已先行落库（节点重连时按新状态对账生效），\n\t\t\t// 与 kernelInstall 的部分成功口径对齐——回执必须明示状态已\n\t\t\t// 更新、仅下发失败，不得只回原始错误让用户误判启停未生效。\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"已更新启停状态，但下发失败\", err)))\n\t\t\treturn\n\t\t}"
+    "context": "\t\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"已更新启停状态，下发已发出，正在确认生效状态\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\t// B11-002：enabled 已先行落库（节点重连时按新状态对账生效），\n\t\t\t// 与 kernelInstall 的部分成功口径对齐——回执必须明示状态已\n\t\t\t// 更新、仅下发失败，不得只回原始错误让用户误判启停未生效。\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"已更新启停状态，但下发失败\", err)))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I021"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -392,18 +395,19 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)",
     "verdict": "fixed-domain",
-    "basis": "requireNftIsolatedAgent marks repository failures; a dominating respondInternalIfRepoError returns Internal error before this fixed agent-version guidance.",
-    "review_level": "current-return-chain-review",
+    "basis": "Inherited classification retained: entry function kernelControl is byte-identical between 632af20 and ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7 in audit/evidence/phase3/prior31-body-reconciliation.json, baseline I022). The prior verdict (fixed-domain) was not re-proved by a new full dataflow review in this round; it stands on the unchanged body plus the named regression evidence (TestAudit2135KernelStorageErrorsStayOutOfReceipts/node, TestRequireNftIsolatedAgent).",
+    "review_level": "inherited-justified-by-unchanged-body",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 883
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review",
+    "provenance": "audit/evidence/phase3/prior31-body-reconciliation.json baseline I022; entry function body unchanged 632af20->ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7); classification inherited rather than a new full dataflow review",
     "evidence": [
       "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
       "TestRequireNftIsolatedAgent"
     ],
-    "context": "\t\t// 详情记服务端日志，回执只给通用文案（须含“版本过旧”，\n\t\t// 与 nft_isolation_gate_test.go 的 restart 断言一致）。\n\t\tif err := h.requireNftIsolatedAgent(k.NodeID); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"kernelControl restart: nft version lookup\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tlog.Printf(\"kernelControl restart: node_id=%d blocked by nft version gate: %v\", k.NodeID, err)\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)))\n\t\t\treturn\n\t\t}"
+    "context": "\t\t// 详情记服务端日志，回执只给通用文案（须含“版本过旧”，\n\t\t// 与 nft_isolation_gate_test.go 的 restart 断言一致）。\n\t\tif err := h.requireNftIsolatedAgent(k.NodeID); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"kernelControl restart: nft version lookup\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tlog.Printf(\"kernelControl restart: node_id=%d blocked by nft version gate: %v\", k.NodeID, err)\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I022"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -446,19 +450,20 @@
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"节点卸载失败\", dispatchErr) + \"（可强制删除面板记录）\"",
     "verdict": "sanitized-receipt",
-    "basis": "applyKernelWithMode marks GetNodeKernel, requireNftIsolatedAgent node lookup, payload repository errors and final UpdateNodeKernelFields errors; pushFailureMsg strips marked storage causes; pending and operator diagnostics retain existing behavior.",
-    "review_level": "current-return-chain-review",
+    "basis": "Inherited classification retained: entry function kernelControl is byte-identical between 632af20 and ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7 in audit/evidence/phase3/prior31-body-reconciliation.json, baseline I025). The prior verdict (sanitized-receipt) was not re-proved by a new full dataflow review in this round; it stands on the unchanged body plus the named regression evidence (TestAudit2135KernelStorageErrorsStayOutOfReceipts/node, TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts, TestPushFailureMsgPending).",
+    "review_level": "inherited-justified-by-unchanged-body",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "line": 927
     },
-    "provenance": "audit/evidence/raw-error-reviewed.json; expression matched in order, classification inherited rather than a new full dataflow review",
+    "provenance": "audit/evidence/phase3/prior31-body-reconciliation.json baseline I025; entry function body unchanged 632af20->ba86d7e4 (body_sha256 9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7); classification inherited rather than a new full dataflow review",
     "evidence": [
       "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
       "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts",
       "TestPushFailureMsgPending"
     ],
-    "context": "\t\t}\n\t\tunlock := lockKernelApply(k.ID)\n\t\t_, dispatchErr := h.sendNodeCommandWithTimeout(k.NodeID, \"KernelControl\", map[string]interface{}{\n\t\t\t\"type\": k.KernelType, \"action\": \"remove\",\n\t\t}, kernelCommandTimeout, false, true)\n\t\tif dispatchErr != nil && !req.Force {\n\t\t\tunlock()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"节点卸载失败\", dispatchErr)+\"（可强制删除面板记录）\"))\n\t\t\treturn\n\t\t}"
+    "context": "\t\t}\n\t\tunlock := lockKernelApply(k.ID)\n\t\t_, dispatchErr := h.sendNodeCommandWithTimeout(k.NodeID, \"KernelControl\", map[string]interface{}{\n\t\t\t\"type\": k.KernelType, \"action\": \"remove\",\n\t\t}, kernelCommandTimeout, false, true)\n\t\tif dispatchErr != nil && !req.Force {\n\t\t\tunlock()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"节点卸载失败\", dispatchErr)+\"（可强制删除面板记录）\"))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I025"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -501,7 +506,7 @@
     "sink": "response.ErrDefault",
     "expr": "\"节点上未安装 \" + k.KernelType + \" 内核，无法查询日志\"",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelLogs: the kernel is not installed on the node; the message concatenates only the stored kernel type k.KernelType.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel.go",
@@ -637,14 +642,15 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)",
     "verdict": "fixed-domain",
-    "basis": "Fixed eligibility sentence interpolates inbound name only. Existing-inbound relay query errors return through respondInternalError; new ID=0 inbounds skip the all-relays query.",
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure",
+    "basis": "Reviewed inboundSave at ba86d7e4: the fixed eligibility sentence interpolates only row.Name. The two storage reads on this path fail closed before it — GetNodePortMux errors return Err(-2, \"Internal error\") and ListInboundRelays errors return via respondInternalError — so no repository text can reach this exit. New inbounds (row.ID 0) skip the relay check entirely.",
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
     "evidence": [
       "TestInboundMuxUpdateRejectsRelayReadFailure",
       "TestInboundMuxCreateIgnoresUnrelatedManagedRelays"
     ],
-    "context": "\t\t\treleasePortAlloc()\n\t\t\trespondInternalError(w, \"inboundSave: ListInboundRelays failed\", rerr)\n\t\t\treturn\n\t\t}\n\t\tfor _, rel := range relays {\n\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\treturn\n\t\t\t}"
+    "context": "\t\t\treleasePortAlloc()\n\t\t\trespondInternalError(w, \"inboundSave: ListInboundRelays failed\", rerr)\n\t\t\treturn\n\t\t}\n\t\tfor _, rel := range relays {\n\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\treturn\n\t\t\t}",
+    "review_family": "prior31-I036"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
@@ -1023,7 +1029,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelVersions",
-    "line": 3486,
+    "line": 3490,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -1146,7 +1152,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"一次最多导入 %d 个节点\", maxImportNodes)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundImportPreview: import cap; the fixed format interpolates only the constant maxImportNodes.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel_external.go",
@@ -1180,7 +1186,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"一次最多导入 %d 个节点\", maxImportNodes)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundImport: import cap; the fixed format interpolates only the constant maxImportNodes.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel_external.go",
@@ -1316,7 +1322,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"已存在地址、端口与凭据完全相同的导入节点（%s），不能重复\", externalKey(row.Listen, row.Port))",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundExternalUpdate: a node with identical listen address, port and credentials already exists; the fixed format interpolates only externalKey(row.Listen, row.Port) derived from the stored row.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel_external.go",
@@ -1367,14 +1373,15 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
-    "basis": "Only validateMuxSNIPattern or validateMuxTargetAddr produces this error. Both parse administrator input without repository or filesystem access; the validated input may be echoed.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: this err.Error() exit is produced only by validateMuxSNIPattern(rule.SNI) in the external-rules loop. The validator is pure string parsing (length/charset/label rules) with no repository or filesystem access; its errors are fixed templates interpolating only the administrator-supplied SNI (%q). Storage reads in this function (GetNodePortMux, ListNodeKernels, ListNodeInboundsByNode) fail to Err(-2, \"Internal error\") before any validation exit.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxSNIPattern",
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxTargetAddr"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t}\n\n\tcleanRules := make([]muxExternalRule, 0, len(req.Rules))\n\tseenExternalSNI := make(map[string]struct{}, len(req.Rules))\n\tfor _, rule := range req.Rules {\n\t\tsni, err := validateMuxSNIPattern(rule.SNI)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t}\n\n\tcleanRules := make([]muxExternalRule, 0, len(req.Rules))\n\tseenExternalSNI := make(map[string]struct{}, len(req.Rules))\n\tfor _, rule := range req.Rules {\n\t\tsni, err := validateMuxSNIPattern(rule.SNI)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I079"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1383,13 +1390,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed duplicate-SNI sentence interpolates only the validated SNI string from validateMuxSNIPattern. Storage reads fail to Err(-2, \"Internal error\") before this branch.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\tfor _, rule := range req.Rules {\n\t\tsni, err := validateMuxSNIPattern(rule.SNI)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif _, dup := seenExternalSNI[sni]; dup {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)))\n\t\t\treturn\n\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\tfor _, rule := range req.Rules {\n\t\tsni, err := validateMuxSNIPattern(rule.SNI)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif _, dup := seenExternalSNI[sni]; dup {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I080"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1398,14 +1406,15 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
-    "basis": "Only validateMuxSNIPattern or validateMuxTargetAddr produces this error. Both parse administrator input without repository or filesystem access; the validated input may be echoed.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: this err.Error() exit is produced only by validateMuxTargetAddr(rule.Target). The validator is pure net.SplitHostPort plus port-range parsing with no repository or filesystem access; its errors are fixed templates interpolating only the administrator-supplied target (%q).",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxSNIPattern",
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxTargetAddr"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\tif _, dup := seenExternalSNI[sni]; dup {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)))\n\t\t\treturn\n\t\t}\n\t\tseenExternalSNI[sni] = struct{}{}\n\t\ttarget, err := validateMuxTargetAddr(rule.Target)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\tif _, dup := seenExternalSNI[sni]; dup {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"外部规则中存在重复的 SNI「%s」\", sni)))\n\t\t\treturn\n\t\t}\n\t\tseenExternalSNI[sni] = struct{}{}\n\t\ttarget, err := validateMuxTargetAddr(rule.Target)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I081"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1414,14 +1423,15 @@
     "sink": "response.ErrDefault",
     "expr": "\"默认回落目标\" + err.Error()",
     "verdict": "request-validation",
-    "basis": "Only validateMuxSNIPattern or validateMuxTargetAddr produces this error. Both parse administrator input without repository or filesystem access; the validated input may be echoed.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: this exit is produced only by validateMuxTargetAddr(fallbackTarget) for the default fallback target; same pure validator as the :487 site, and the message prefixes its fixed-template error with the constant \"默认回落目标\".",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxSNIPattern",
       "go-backend/internal/http/handler/kernel_mux.go:validateMuxTargetAddr"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t}\n\n\tfallbackTarget := strings.TrimSpace(req.FallbackTarget)\n\tif fallbackTarget != \"\" {\n\t\tvar err error\n\t\tfallbackTarget, err = validateMuxTargetAddr(fallbackTarget)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"默认回落目标\"+err.Error()))\n\t\t\treturn\n\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t}\n\n\tfallbackTarget := strings.TrimSpace(req.FallbackTarget)\n\tif fallbackTarget != \"\" {\n\t\tvar err error\n\t\tfallbackTarget, err = validateMuxTargetAddr(fallbackTarget)\n\t\tif err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"默认回落目标\"+err.Error()))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I082"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1430,13 +1440,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"端口 %d 已被其他服务占用\", port)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed port-occupied sentence interpolates only the integer port. The NodeForwardOrTunnelPortRangeOccupant read error returns Err(-2, \"Internal error\") before this branch; the occupant name is logged server-side only.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\tif req.Enabled {\n\t\tif occ, err := h.repo.NodeForwardOrTunnelPortRangeOccupant(req.NodeID, port, port); err != nil {\n\t\t\tlog.Printf(\"nodePortMuxSave: NodeForwardOrTunnelPortRangeOccupant failed: %v\", err)\n\t\t\tresponse.WriteJSON(w, response.Err(-2, \"Internal error\"))\n\t\t\treturn\n\t\t} else if occ != \"\" {\n\t\t\tlog.Printf(\"nodePortMuxSave: port %d occupied by %s\", port, occ)\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"端口 %d 已被其他服务占用\", port)))\n\t\t\treturn\n\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\tif req.Enabled {\n\t\tif occ, err := h.repo.NodeForwardOrTunnelPortRangeOccupant(req.NodeID, port, port); err != nil {\n\t\t\tlog.Printf(\"nodePortMuxSave: NodeForwardOrTunnelPortRangeOccupant failed: %v\", err)\n\t\t\tresponse.WriteJSON(w, response.Err(-2, \"Internal error\"))\n\t\t\treturn\n\t\t} else if occ != \"\" {\n\t\t\tlog.Printf(\"nodePortMuxSave: port %d occupied by %s\", port, occ)\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"端口 %d 已被其他服务占用\", port)))\n\t\t\treturn\n\t\t}",
+    "review_family": "prior31-I083"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1445,13 +1456,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed invalid-inbound sentence interpolates only the integer row.ID. The inboundFromModel error is not interpolated; it only selects this branch.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\tsniOwners[r.SNI] = \"外部规则\"\n\t\t}\n\t\tallocated := make([]int, 0)\n\t\twasEnabledOnSamePort := prevMux != nil && prevMux.Enabled == 1 && prevMux.Port == port\n\t\tfor _, row := range inbounds {\n\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\tsniOwners[r.SNI] = \"外部规则\"\n\t\t}\n\t\tallocated := make([]int, 0)\n\t\twasEnabledOnSamePort := prevMux != nil && prevMux.Enabled == 1 && prevMux.Port == port\n\t\tfor _, row := range inbounds {\n\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}",
+    "review_family": "prior31-I084"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1460,13 +1472,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」不是 Xray 内核，端口复用 v1 仅支持 Xray 入站\", row.Name)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed non-Xray sentence interpolates only row.Name; the kernel-type lookup comes from the already-loaded kernels map (ListNodeKernels errors return Err(-2, \"Internal error\") before this branch).",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tkt := kernelTypeByID[row.KernelID]\n\t\t\tif row.Port == port && networkHasTCP(in.Network()) {\n\t\t\t\tif kt != kernel.TypeXray {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」不是 Xray 内核，端口复用 v1 仅支持 Xray 入站\", row.Name)))\n\t\t\t\t\treturn\n\t\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tkt := kernelTypeByID[row.KernelID]\n\t\t\tif row.Port == port && networkHasTCP(in.Network()) {\n\t\t\t\tif kt != kernel.TypeXray {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」不是 Xray 内核，端口复用 v1 仅支持 Xray 入站\", row.Name)))\n\t\t\t\t\treturn\n\t\t\t\t}",
+    "review_family": "prior31-I085"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1475,13 +1488,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed managed-forward sentence interpolates only row.Name. The ListInboundRelays read error returns via respondInternalError before this branch.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\t\trelays, rerr := h.repo.ListInboundRelays(row.ID)\n\t\t\t\tif rerr != nil {\n\t\t\t\t\trespondInternalError(w, \"nodePortMuxSave relays\", rerr)\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tfor _, rel := range relays {\n\t\t\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\t\t\treturn\n\t\t\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\t\trelays, rerr := h.repo.ListInboundRelays(row.ID)\n\t\t\t\tif rerr != nil {\n\t\t\t\t\trespondInternalError(w, \"nodePortMuxSave relays\", rerr)\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tfor _, rel := range relays {\n\t\t\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\t\t\treturn\n\t\t\t\t\t}",
+    "review_family": "prior31-I086"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1490,13 +1504,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed missing-SNI sentence interpolates only row.Name and the integer port; the SNI comes from inboundMuxSNI(in), a pure function of the parsed inbound model.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\t\t\treturn\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tsni := inboundMuxSNI(in)\n\t\t\t\tif sni == \"\" {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)))\n\t\t\t\t\treturn\n\t\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\t\t\tif rel.Managed == 1 && rel.ForwardExists {\n\t\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\t\t\treturn\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tsni := inboundMuxSNI(in)\n\t\t\t\tif sni == \"\" {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)))\n\t\t\t\t\treturn\n\t\t\t\t}",
+    "review_family": "prior31-I087"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1505,13 +1520,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"SNI「%s」存在冲突（%s 与入站「%s」）\", sni, prevOwner, row.Name)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed SNI-conflict sentence interpolates only the validated SNI, the previous-owner label (\"外部规则\" or \"入站「name」\") and row.Name; no error text is interpolated.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\t\t}\n\t\t\t\tsni := inboundMuxSNI(in)\n\t\t\t\tif sni == \"\" {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)))\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tif prevOwner, dup := sniOwners[sni]; dup {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"SNI「%s」存在冲突（%s 与入站「%s」）\", sni, prevOwner, row.Name)))\n\t\t\t\t\treturn\n\t\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\t\t}\n\t\t\t\tsni := inboundMuxSNI(in)\n\t\t\t\tif sni == \"\" {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」监听端口 %d 但未配置 TLS / Reality / ShadowTLS 的 SNI，无法启用端口复用\", row.Name, port)))\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tif prevOwner, dup := sniOwners[sni]; dup {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"SNI「%s」存在冲突（%s 与入站「%s」）\", sni, prevOwner, row.Name)))\n\t\t\t\t\treturn\n\t\t\t\t}",
+    "review_family": "prior31-I088"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1520,13 +1536,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed invalid-inbound sentence (disable branch) interpolates only the integer row.ID. The inboundFromModel error is not interpolated; it only selects this branch.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t}\n\t} else {\n\t\t// Disabling mux: refuse if multiple TCP inbounds share the same port.\n\t\ttcpPortOwners := make(map[int]string)\n\t\tfor _, row := range inbounds {\n\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t}\n\t} else {\n\t\t// Disabling mux: refuse if multiple TCP inbounds share the same port.\n\t\ttcpPortOwners := make(map[int]string)\n\t\tfor _, row := range inbounds {\n\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}",
+    "review_family": "prior31-I089"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1535,13 +1552,14 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」与「%s」共用端口 %d，请先修改端口或删除多余入站后再关闭端口复用\", prevName, row.Name, row.Port)",
     "verdict": "fixed-domain",
-    "basis": "Fixed mux validation sentence interpolates only inbound names, IDs, SNI or port values. Storage query errors take respondInternalError before this branch.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the fixed shared-port sentence interpolates only the two inbound names and the integer port; both names come from the already-loaded inbounds list.",
     "evidence": [
       "go-backend/internal/http/handler/kernel_mux.go:nodePortMuxSave"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif networkHasTCP(in.Network()) {\n\t\t\t\tif prevName, dup := tcpPortOwners[row.Port]; dup {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」与「%s」共用端口 %d，请先修改端口或删除多余入站后再关闭端口复用\", prevName, row.Name, row.Port)))\n\t\t\t\t\treturn\n\t\t\t\t}"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\t\tin, err := inboundFromModel(row)\n\t\t\tif err != nil {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站 %d 配置无效，请修复后重试\", row.ID)))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif networkHasTCP(in.Network()) {\n\t\t\t\tif prevName, dup := tcpPortOwners[row.Port]; dup {\n\t\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」与「%s」共用端口 %d，请先修改端口或删除多余入站后再关闭端口复用\", prevName, row.Name, row.Port)))\n\t\t\t\t\treturn\n\t\t\t\t}",
+    "review_family": "prior31-I090"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_mux.go",
@@ -1550,15 +1568,16 @@
     "sink": "response.R.Msg",
     "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
     "verdict": "sanitized-receipt",
-    "basis": "Warnings from applyKernel and applyNodePortMux pass through pushFailureMsg. Repository sources retain markRepoError, while node/agent operation diagnostics remain visible.",
+    "basis": "Reviewed nodePortMuxSave at ba86d7e4: the \"已保存，但\" receipt joins warnings that pass only through pushFailureMsg, which strips marked storage errors to the fixed prefix (isRepoError yields the prefix only, details logged server-side). The warning producers are applyKernel and applyNodePortMux; repository sources retain markRepoError. Non-storage agent/transport diagnostics may appear, as in the accepted kernelControl:833 pattern.",
     "evidence": [
       "audit/MUX-CLOSURE-20261128.md",
       "TestApplyNodePortMuxDoesNotPersistRepositoryDiagnostics",
       "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts"
     ],
-    "review_level": "current-source-review",
-    "provenance": "Added in this evidence closure; checked against current mux implementation",
-    "context": "\t\tlog.Printf(\"nodePortMuxSave: buildNodePortMuxView failed: %v\", err)\n\t\tresponse.WriteJSON(w, response.Err(-2, \"Internal error\"))\n\t\treturn\n\t}\n\tif len(warnings) > 0 {\n\t\tresponse.WriteJSON(w, response.R{\n\t\t\tCode: 0,\n\t\t\tMsg:  \"已保存，但\" + strings.Join(warnings, \"；\"),\n\t\t\tTS:   time.Now().UnixMilli(),\n\t\t\tData: view,"
+    "review_level": "current-return-chain-review",
+    "provenance": "Re-reviewed on ba86d7e4 in the PR #21 fix round (return-chain review); prior provenance 'Added in this evidence closure; checked against current mux implementation' superseded.",
+    "context": "\t\tlog.Printf(\"nodePortMuxSave: buildNodePortMuxView failed: %v\", err)\n\t\tresponse.WriteJSON(w, response.Err(-2, \"Internal error\"))\n\t\treturn\n\t}\n\tif len(warnings) > 0 {\n\t\tresponse.WriteJSON(w, response.R{\n\t\t\tCode: 0,\n\t\t\tMsg:  \"已保存，但\" + strings.Join(warnings, \"；\"),\n\t\t\tTS:   time.Now().UnixMilli(),\n\t\t\tData: view,",
+    "review_family": "prior31-I091"
   },
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
@@ -1618,7 +1637,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"该入站已建有经同一隧道到相同落地目标的中转「%s」，请勿重复创建\", rel.Name)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundRelayCreate: a relay to the same landing target via the same tunnel already exists; the fixed format interpolates only the existing relay name rel.Name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/kernel_relay.go",
@@ -1648,7 +1667,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel_relay.go",
     "function": "openSubscription",
-    "line": 1948,
+    "line": 1962,
     "sink": "http.Error",
     "expr": "err.Error()",
     "verdict": "template-render-validation",
@@ -1805,7 +1824,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (flow/num/expTime/flowResetTime/status/maxConn).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -1822,7 +1841,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userCreate: presentFloatFieldInvalid rejects a request float field; the fixed format interpolates only the literal field name (dailyQuotaGB/monthlyQuotaGB).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -1873,7 +1892,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (flow/num/expTime/flowResetTime/status/maxConn).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -1890,7 +1909,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userUpdate: presentFloatFieldInvalid rejects a request float field; the fixed format interpolates only the literal field name (dailyQuotaGB/monthlyQuotaGB).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -1958,7 +1977,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (http/tls/socks/expiryTime/idleTimeoutSeconds/edgeIdleTimeoutSeconds/backstopIdleTimeoutSeconds/backstopTrickleBps).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2179,7 +2198,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"已存在同名同地址的节点（名称 %q，地址 %s），请勿重复创建\", name, serverIP)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeCreate: a node with the same name and address already exists; the fixed format interpolates only the request name and serverIP.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2196,7 +2215,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (http/tls/socks/expiryTime/idleTimeoutSeconds/edgeIdleTimeoutSeconds/backstopIdleTimeoutSeconds/backstopTrickleBps).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2298,7 +2317,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"节点 %s 是隧道 %s（ID %d）的入口节点，该隧道下已有转发；请先删除或移出转发后再切换转发模式\", currentNode.Name, ref.Name, ref.ID)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: the node is the entry of a tunnel that already has forwards; the fixed format interpolates only currentNode.Name, ref.Name and ref.ID; the entryNodeTunnelWithForwards query error returns via respondInternalError above and never enters this message.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2366,7 +2385,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"已存在同名同地址的节点（名称 %q，地址 %s），请勿重复创建\", nodeName, serverIP)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: a node with the same name and address already exists; the fixed format interpolates only the request nodeName and serverIP.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2587,7 +2606,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "tunnelCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (type/flow/status).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -2910,7 +2929,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "tunnelUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (type/flow/status).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -3828,7 +3847,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入口端口不可变更：转发创建后入口端口固定，提交的入口端口 %d 不是该转发任一入口节点现行端口，如需更换端口请删除该转发后重新创建\", explicitPort)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "forwardUpdate: the entry port is immutable after creation; the fixed format interpolates only the submitted explicitPort (request integer).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -4270,7 +4289,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "speedLimitCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (speed/status).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -4321,7 +4340,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "speedLimitUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (speed/status).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -4423,7 +4442,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"单次批量操作最多 %d 条，请分批提交\", maxBatchIDs)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "checkBatchIDsCap: batch-size cap; the fixed format interpolates only the constant maxBatchIDs.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/mutations.go",
@@ -4593,7 +4612,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"一次最多设置 %d 个节点的测试点\", maxLatencyTargetSetIDs)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: target-set cap; the fixed format interpolates only the constant maxLatencyTargetSetIDs.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/node_latency.go",
@@ -4610,7 +4629,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"节点不存在：%d\", id)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: the requested node ID does not exist; the fixed format interpolates only the request ID.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/node_latency.go",
@@ -4627,7 +4646,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"测试点不存在：%s\", n)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: the requested target name does not exist; the fixed format interpolates only the request name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/node_latency.go",
@@ -4644,7 +4663,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"卡片最多固定显示 %d 个测试点\", maxPinnedLatencyTargets)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: pinned-card cap; the fixed format interpolates only the constant maxPinnedLatencyTargets.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/node_latency.go",
@@ -4678,7 +4697,7 @@
     "sink": "response.R.Msg",
     "expr": "fmt.Sprintf(\"节点较多，本次仅探测前 %d 个在线节点，剩余节点将由后台任务轮询\", maxProbeAllNodes)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyProbe: probe truncation note; the fixed format interpolates only the constant maxProbeAllNodes.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/node_latency.go",
@@ -5171,7 +5190,7 @@
     "sink": "response.ErrDefault",
     "expr": "\"有 \" + strconv.Itoa(n) + \" 个订阅在用这个模板，先在订阅里换掉\"",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "subscriptionTemplateDelete: the template is in use; the message interpolates only the count n of subscriptions using it (a number, no error text).",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/subscription_template.go",
@@ -5222,7 +5241,7 @@
     "sink": "response.ErrDefault",
     "expr": "systemUpgradeConflictError",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: the mutex is already held, so the constant systemUpgradeConflictError (\"已有面板升级任务执行中\") is returned; nothing is interpolated and no error-object text appears.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5239,7 +5258,7 @@
     "sink": "response.ErrDefault",
     "expr": "systemUpgradeConflictError + \"（升级状态文件损坏，helper 心跳新鲜，保守拦截）\"",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: assessUpgradeStatus reports Corrupt && Blocking; the constant systemUpgradeConflictError plus the fixed parenthetical about the corrupt status file and fresh helper heartbeat is returned; nothing is interpolated.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5256,7 +5275,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s（目标版本 %s，开始于 %s）\", systemUpgradeConflictError, st.Version, st.StartedAt)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: assessUpgradeStatus reports Blocking; the message interpolates only st.Version and st.StartedAt from the on-disk upgrade status record (assessUpgradeStatus().Raw); no error-object text.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5273,7 +5292,7 @@
     "sink": "response.ErrDefault",
     "expr": "errDevChannelNotSupported.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5324,7 +5343,7 @@
     "sink": "response.ErrDefault",
     "expr": "\"版本号不合法: \" + err.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: validateUpgradeVersion(version) — a pure version-format validator with no repository or filesystem access — produces the error; the message prefixes it with the fixed \"版本号不合法: \".",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5341,7 +5360,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"版本号 %s 或当前版本 %s 无法比较，已拒绝升级: %v\", version, currentVer, cmpErr)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: comparePanelUpgradeVersions(version, currentVer) — a pure version comparator — produces cmpErr; the message interpolates only the two version strings and cmpErr.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5358,7 +5377,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"目标版本 %s 低于当前版本 %s，不允许降级。如确需降级请手动操作。\", version, currentVer)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: comparePanelUpgradeVersions returns cmp<0; the fixed downgrade-refusal format interpolates only version and currentVer.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/system_upgrade.go",
@@ -5460,7 +5479,7 @@
     "sink": "response.ErrDefault",
     "expr": "reason",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: nodePendingUninstallBlockReason(req.ID) returns the pending-uninstall reason; a read failure yields a fixed retry string (error logged server-side only) and a pending record yields a fixed format interpolating only the uninstall state enum. The message is that reason string verbatim.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5477,7 +5496,7 @@
     "sink": "response.ErrDefault",
     "expr": "errDevChannelNotSupported.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5511,7 +5530,7 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: checkAgentUpgradePanelCompatibility(version) — a pure panel-version gate with no repository access — produces the error; the message is err.Error() verbatim.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5528,7 +5547,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v\", version, cur, cmpErr)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: compareWithReportedVersion(version, cur) — a pure version comparator over the reported node version string — produces cmpErr; the message interpolates only version, cur and cmpErr.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5545,7 +5564,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"目标版本 %s 低于节点当前版本 %s，已拒绝。如确需降级请使用节点回滚功能。\", version, cur)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: compareWithReportedVersion returns cmp<0; the fixed downgrade-refusal format interpolates only version and cur.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5562,7 +5581,7 @@
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"该节点已有%s操作正在进行，请等待其完成后再试\", existing)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: acquireNodeUpgradeOpChecked returns the in-flight operation name (existing, from the in-memory op registry); the fixed format interpolates only that name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5596,7 +5615,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"单次批量升级最多 %d 台节点，请分批提交\", maxBatchUpgradeNodes)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: batch-size cap; the fixed format interpolates only the constant maxBatchUpgradeNodes.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5613,7 +5632,7 @@
     "sink": "response.ErrDefault",
     "expr": "errDevChannelNotSupported.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5647,7 +5666,7 @@
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: checkAgentUpgradePanelCompatibility(version) — a pure panel-version gate — produces the error; the message is err.Error() verbatim.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5681,7 +5700,7 @@
     "sink": "response.ErrDefault",
     "expr": "reason",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeRollback: nodePendingUninstallBlockReason(req.ID) returns the pending-uninstall reason (fixed retry string on read failure, fixed format with only the uninstall state enum on a pending record); the message is that reason string verbatim.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5698,7 +5717,7 @@
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"该节点已有%s操作正在进行，请等待其完成后再试\", existing)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeRollback: acquireNodeUpgradeOpChecked returns the in-flight operation name (existing, from the in-memory op registry); the fixed format interpolates only that name.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade.go",
@@ -5732,7 +5751,7 @@
     "sink": "response.ErrDefault",
     "expr": "legacyNodeOperationRetryMessage",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "clearNodeUpgradeVerification: nodeOperationRetryUnsafe(rec) gates the clear; the constant legacyNodeOperationRetryMessage is returned; nothing is interpolated.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/upgrade_verify.go",
@@ -5749,7 +5768,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"订阅 ID 无效: %d\", id)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription ID is invalid; the fixed format interpolates only the request ID.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/user_subscription.go",
@@ -5766,7 +5785,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"订阅不存在（ID %d）\", id)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription does not exist; the fixed format interpolates only the request ID.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/user_subscription.go",
@@ -5783,7 +5802,7 @@
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"订阅删除中，无法分配（ID %d）\", id)",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription is being deleted; the fixed format interpolates only the request ID.",
     "review_level": "current-return-chain-review",
     "prior_location": {
       "file": "go-backend/internal/http/handler/user_subscription.go",

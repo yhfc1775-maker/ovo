@@ -7,18 +7,18 @@
     "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
     "audit/tools/check_phase3.py": "35a8049da540c6d103944577c08d6bbfdfac18adfe7e4c2fcb97019ea1512410",
     "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291",
-    "audit/tools/check_validation.py": "400b313ef223ea5f3af42d193202728366ea44586913d263712314d291a1d04a",
+    "audit/tools/check_validation.py": "5c6f02796efcea866e6e719a6d78046d10c1f614059a44273b105f1c6687fee4",
     "audit/tools/check_validation_selftest.py": "50994cfa9dc705a4b8fce13ac0414e28c120a10c053d7ae46c619da09df4587c"
   },
   "source_snapshot": {
-    "functions": 7428,
+    "functions": 7429,
     "go_source_files": 822,
     "nonliteral_error_sinks": 349,
     "route_registration_sites": 212
   },
-  "source_files_manifest_sha256": "4205c41abd74f3e6a0d7f681fc7906187be44183f291f8a409a04a2039bd6e14",
+  "source_files_manifest_sha256": "3b09279606fa9496b179d5f22ac3a3df0981d127d8a88c0851a837668bce31dc",
   "tested_files_manifest": "audit/evidence/phase3/tested-files.json",
-  "tested_files_manifest_sha256": "5036169d376e2298d30bdafcc17524d0bb39135570549ae16bcbbe21995ab04e",
+  "tested_files_manifest_sha256": "4629322c62023fc9f9a4d203f07c06329242f3f6b0e42becaef5827b91f2798b",
   "raw_artifact_manifest": "audit/evidence/phase3/manifest.json",
   "raw_artifact_manifest_sha256": "0c66e0566897a97f030b198a1bd84a7d8a5b3d2fbd522a31a7232a7d9df7b02f",
   "results": {
@@ -314,25 +314,26 @@
     "audit/evidence/phase3/commands.json"
   ],
   "manual_return_chain_reviews": "audit/evidence/phase3/reviewed-chains.json",
-  "manual_return_chain_reviews_sha256": "669d907be80da7c4b251ba68df0eff0517ebeb4c8224cdeccae86da80d2e7738",
+  "manual_return_chain_reviews_sha256": "4a27b0d4eb7a0b5ff3d8b83d0930802468ece9ac3020a247dcc3e11d8871e3ab",
   "disposition_scope": {
     "newly_reviewed_remaining_count": 318,
-    "prior_dispositions_retained_with_unchanged_entry_bodies": 31,
-    "inherited_dispositions_remaining": 0,
+    "prior_dispositions_retained_with_unchanged_entry_bodies": 17,
+    "inherited_dispositions_remaining": 5,
     "candidate_count": 349,
-    "manual_chain_records": 330
+    "manual_chain_records": 349,
+    "prior31_freshly_reviewed": 14
   },
   "final_report": "audit/FINAL-AUDIT-20261129.md",
   "postgres_test_results": "audit/evidence/phase3/postgres-test-results.json",
   "phase3_closure_files": {
     "audit/evidence/phase3/remaining-baseline.json": "09420173a110a33a076c4bd000d02ecff0e86f4f080d708bfd79812e6cc4f75f",
-    "audit/evidence/phase3/manual-reviews.json": "24384154b7f3e1abee37ced94f451434ceaddc1078ab2b9eee4826ae9ce9b4ca",
-    "audit/evidence/phase3/reviewed-chains.json": "669d907be80da7c4b251ba68df0eff0517ebeb4c8224cdeccae86da80d2e7738",
-    "audit/evidence/phase3/lookback-checklist.json": "9fc027151633a07a50c80774971e746b8b2481ae8928452032d2c9a90f099929",
+    "audit/evidence/phase3/manual-reviews.json": "f437abe9177a3dd78cde9c1154c8aa44c22572807e1afe7d8f61fd2877471f04",
+    "audit/evidence/phase3/reviewed-chains.json": "4a27b0d4eb7a0b5ff3d8b83d0930802468ece9ac3020a247dcc3e11d8871e3ab",
+    "audit/evidence/phase3/lookback-checklist.json": "0edccab2921e6a66388f0a9103a448fed0d5ad1e3bd6ba8c6063b688d8e810f6",
     "audit/evidence/phase3/partition-review.tsv": "6cf5c577326d5f1ed1451263a13ae46262a501fd8d455f4af44910ad444f72f6",
     "audit/evidence/phase3/finding-closure.json": "1071aee4f961a9193d6e5b57f362aa29d762ecbf2b555edc4a6bfdbb344bdd7c",
-    "audit/evidence/phase3/prior31-body-reconciliation.json": "46e9329a576cd1d1ad602c891d5709614ceb88dc4a951e7b0463c6db5a339e38",
-    "audit/evidence/phase3/return-family-review.json": "7234d19c59b467912c603009b1e379f7f466b9f2c15640693ebce415e1823fcf",
+    "audit/evidence/phase3/prior31-body-reconciliation.json": "2fdf057075eaaa1c4c692623d87beac3a5cdd10802bcc2044c46393d623973ca",
+    "audit/evidence/phase3/return-family-review.json": "3d2dc7c1da7d6f865b50b3cb4f55893b9f8283e480fa1c6e5dd01f55def1a32c",
     "audit/evidence/phase3/commands.json": "0119c032d5d2203903f10f71af84f59e66e7e97a6bf5084cf588867a19608934",
     "audit/evidence/phase3/backend-package-results.json": "6f107d74a6b69b448641838f100f79115c68e33133a84d96698d33ec08f12088",
     "audit/evidence/phase3/postgres-test-results.json": "1a1370b6596523fb5d172c874d63a142d0b5dc09686bfa10d8391e7d763f8322"

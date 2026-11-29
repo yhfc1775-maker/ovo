@@ -209,14 +209,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateConfigs: an empty config value is rejected; the fixed format interpolates only the request config key.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "updateConfigs",
+      "unknownJSONFieldName"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -240,14 +236,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateConfigs: two request keys normalize to the same key with different values; the fixed format interpolates only the request keys prev.rawKey, k and the normalized key.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "updateConfigs",
+      "unknownJSONFieldName"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -299,14 +291,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "updateSingleConfig: an empty config value is rejected; the fixed format interpolates only the request config name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "updateSingleConfig",
+      "unknownJSONFieldName"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -330,14 +318,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "backupImport: the uploaded backup contains an unknown field; the fixed format interpolates only that field name from the backup JSON.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "backupImport",
+      "unknownJSONFieldName"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -443,14 +427,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelInstall: the sing-box fork installs concrete versions only; the fixed format interpolates only the constant kernel.SingboxForkVersion.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "kernelInstall"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -530,14 +509,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelInstall: the requested version has no GitHub release; the fixed format interpolates only the request version and the static catalog name info.Name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "kernelInstall"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -642,14 +616,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "kernelLogs: the kernel is not installed on the node; the message concatenates only the stored kernel type k.KernelType.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "kernelLogs"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -1508,7 +1477,7 @@
     "current_identity": {
       "file": "go-backend/internal/http/handler/kernel.go",
       "function": "kernelVersions",
-      "line": 3486,
+      "line": 3490,
       "sink": "response.ErrDefault",
       "expr": "err.Error()"
     },
@@ -1697,14 +1666,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundImportPreview: import cap; the fixed format interpolates only the constant maxImportNodes.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "inboundImportPreview"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -1756,14 +1720,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundImport: import cap; the fixed format interpolates only the constant maxImportNodes.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "inboundImport"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -1979,14 +1938,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundExternalUpdate: a node with identical listen address, port and credentials already exists; the fixed format interpolates only externalKey(row.Listen, row.Port) derived from the stored row.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "inboundExternalUpdate"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2155,14 +2109,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "inboundRelayCreate: a relay to the same landing target via the same tunnel already exists; the fixed format interpolates only the existing relay name rel.Name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "inboundRelayCreate"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2222,7 +2171,7 @@
     "current_identity": {
       "file": "go-backend/internal/http/handler/kernel_relay.go",
       "function": "openSubscription",
-      "line": 1948,
+      "line": 1962,
       "sink": "http.Error",
       "expr": "err.Error()"
     },
@@ -2459,14 +2408,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (flow/num/expTime/flowResetTime/status/maxConn).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userCreate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2490,14 +2435,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userCreate: presentFloatFieldInvalid rejects a request float field; the fixed format interpolates only the literal field name (dailyQuotaGB/monthlyQuotaGB).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userCreate",
+      "presentFloatFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2573,14 +2514,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (flow/num/expTime/flowResetTime/status/maxConn).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userUpdate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2604,14 +2541,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userUpdate: presentFloatFieldInvalid rejects a request float field; the fixed format interpolates only the literal field name (dailyQuotaGB/monthlyQuotaGB).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userUpdate",
+      "presentFloatFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -2713,14 +2646,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (http/tls/socks/expiryTime/idleTimeoutSeconds/edgeIdleTimeoutSeconds/backstopIdleTimeoutSeconds/backstopTrickleBps).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeCreate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -3078,14 +3007,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeCreate: a node with the same name and address already exists; the fixed format interpolates only the request name and serverIP.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeCreate"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -3109,14 +3033,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (http/tls/socks/expiryTime/idleTimeoutSeconds/edgeIdleTimeoutSeconds/backstopIdleTimeoutSeconds/backstopTrickleBps).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpdate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -3249,14 +3169,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: the node is the entry of a tunnel that already has forwards; the fixed format interpolates only currentNode.Name, ref.Name and ref.ID; the entryNodeTunnelWithForwards query error returns via respondInternalError above and never enters this message.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpdate",
+      "entryNodeTunnelWithForwards"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -3367,14 +3283,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpdate: a node with the same name and address already exists; the fixed format interpolates only the request nodeName and serverIP.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpdate"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -3677,14 +3588,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "tunnelCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (type/flow/status).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "tunnelCreate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -4179,14 +4086,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "tunnelUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (type/flow/status).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "tunnelUpdate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -5640,14 +5543,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "forwardUpdate: the entry port is immutable after creation; the fixed format interpolates only the submitted explicitPort (request integer).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "forwardUpdate"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6337,14 +6235,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "speedLimitCreate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (speed/status).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "speedLimitCreate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6422,14 +6316,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "speedLimitUpdate: presentNumericFieldInvalid rejects a request numeric field; the fixed format interpolates only the literal field name (speed/status).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "speedLimitUpdate",
+      "presentNumericFieldInvalid"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6587,14 +6477,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "checkBatchIDsCap: batch-size cap; the fixed format interpolates only the constant maxBatchIDs.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "checkBatchIDsCap"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6871,14 +6756,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: target-set cap; the fixed format interpolates only the constant maxLatencyTargetSetIDs.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeLatencyTargetsSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6902,14 +6782,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: the requested node ID does not exist; the fixed format interpolates only the request ID.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeLatencyTargetsSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6933,14 +6808,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: the requested target name does not exist; the fixed format interpolates only the request name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeLatencyTargetsSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -6964,14 +6834,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyTargetsSet: pinned-card cap; the fixed format interpolates only the constant maxPinnedLatencyTargets.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeLatencyTargetsSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -7022,14 +6887,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeLatencyProbe: probe truncation note; the fixed format interpolates only the constant maxProbeAllNodes.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeLatencyProbe"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -7833,14 +7693,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "subscriptionTemplateDelete: the template is in use; the message interpolates only the count n of subscriptions using it (a number, no error text).",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "subscriptionTemplateDelete"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -7920,14 +7775,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: the mutex is already held, so the constant systemUpgradeConflictError (\"已有面板升级任务执行中\") is returned; nothing is interpolated and no error-object text appears.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -7951,14 +7801,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: assessUpgradeStatus reports Corrupt && Blocking; the constant systemUpgradeConflictError plus the fixed parenthetical about the corrupt status file and fresh helper heartbeat is returned; nothing is interpolated.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade",
+      "assessUpgradeStatus"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -7982,14 +7828,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: assessUpgradeStatus reports Blocking; the message interpolates only st.Version and st.StartedAt from the on-disk upgrade status record (assessUpgradeStatus().Raw); no error-object text.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade",
+      "assessUpgradeStatus"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8013,14 +7855,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8099,14 +7936,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: validateUpgradeVersion(version) — a pure version-format validator with no repository or filesystem access — produces the error; the message prefixes it with the fixed \"版本号不合法: \".",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade",
+      "validateUpgradeVersion"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8130,14 +7963,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: comparePanelUpgradeVersions(version, currentVer) — a pure version comparator — produces cmpErr; the message interpolates only the two version strings and cmpErr.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade",
+      "comparePanelUpgradeVersions"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8161,14 +7990,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "systemUpgrade: comparePanelUpgradeVersions returns cmp<0; the fixed downgrade-refusal format interpolates only version and currentVer.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "systemUpgrade",
+      "comparePanelUpgradeVersions"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8327,13 +8152,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: nodePendingUninstallBlockReason(req.ID) returns the pending-uninstall reason; a read failure yields a fixed retry string (error logged server-side only) and a pending record yields a fixed format interpolating only the uninstall state enum. The message is that reason string verbatim.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
+      "nodeUpgrade",
       "nodePendingUninstallBlockReason"
     ],
     "method": "manual-source-and-return-chain-review",
@@ -8358,14 +8179,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpgrade"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8418,14 +8234,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: checkAgentUpgradePanelCompatibility(version) — a pure panel-version gate with no repository access — produces the error; the message is err.Error() verbatim.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpgrade",
+      "checkAgentUpgradePanelCompatibility"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8449,14 +8261,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: compareWithReportedVersion(version, cur) — a pure version comparator over the reported node version string — produces cmpErr; the message interpolates only version, cur and cmpErr.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpgrade",
+      "compareWithReportedVersion"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8480,14 +8288,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: compareWithReportedVersion returns cmp<0; the fixed downgrade-refusal format interpolates only version and cur.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpgrade",
+      "compareWithReportedVersion"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8511,14 +8315,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeUpgrade: acquireNodeUpgradeOpChecked returns the in-flight operation name (existing, from the in-memory op registry); the fixed format interpolates only that name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeUpgrade",
+      "acquireNodeUpgradeOpChecked"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8570,14 +8370,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: batch-size cap; the fixed format interpolates only the constant maxBatchUpgradeNodes.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeBatchUpgrade"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8601,14 +8396,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: dev channel rejected with the constant sentinel errDevChannelNotSupported; nothing is interpolated.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeBatchUpgrade"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8661,14 +8451,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeBatchUpgrade: checkAgentUpgradePanelCompatibility(version) — a pure panel-version gate — produces the error; the message is err.Error() verbatim.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeBatchUpgrade",
+      "checkAgentUpgradePanelCompatibility"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8721,13 +8507,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeRollback: nodePendingUninstallBlockReason(req.ID) returns the pending-uninstall reason (fixed retry string on read failure, fixed format with only the uninstall state enum on a pending record); the message is that reason string verbatim.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
+      "nodeRollback",
       "nodePendingUninstallBlockReason"
     ],
     "method": "manual-source-and-return-chain-review",
@@ -8752,14 +8534,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "nodeRollback: acquireNodeUpgradeOpChecked returns the in-flight operation name (existing, from the in-memory op registry); the fixed format interpolates only that name.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "nodeRollback",
+      "acquireNodeUpgradeOpChecked"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8811,14 +8589,10 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "clearNodeUpgradeVerification: nodeOperationRetryUnsafe(rec) gates the clear; the constant legacyNodeOperationRetryMessage is returned; nothing is interpolated.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "clearNodeUpgradeVerification",
+      "nodeOperationRetryUnsafe"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8842,14 +8616,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription ID is invalid; the fixed format interpolates only the request ID.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userSubscriptionSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8873,14 +8642,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription does not exist; the fixed format interpolates only the request ID.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userSubscriptionSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",
@@ -8904,14 +8668,9 @@
     },
     "prior_verdict": "fixed-domain",
     "verdict": "fixed-domain",
-    "basis": "Reviewed the exact response expression and producing branch: message is constructed from fixed format/constant, request identifiers, visible resource names, counters or version strings. No error-object text is interpolated except the separately inspected pure version validator/comparator. Read failures preceding the branch have their own response paths; this classification does not certify the entire handler.",
+    "basis": "userSubscriptionSet: the subscription is being deleted; the fixed format interpolates only the request ID.",
     "inspected_functions": [
-      "unknownJSONFieldName",
-      "validateUpgradeVersion",
-      "comparePanelUpgradeVersions",
-      "compareWithReportedVersion",
-      "checkAgentUpgradePanelCompatibility",
-      "nodePendingUninstallBlockReason"
+      "userSubscriptionSet"
     ],
     "method": "manual-source-and-return-chain-review",
     "runtime_proof": "source-only unless separately linked to regression results",

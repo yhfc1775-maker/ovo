@@ -1,6 +1,6 @@
 {
   "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
-  "method": "Explicit source-reviewed direct caller sets checked against fresh Go AST. Name-based direct calls only, not receiver-resolved whole-program taint analysis.",
+  "method": "Explicit source-reviewed direct caller sets checked against fresh Go AST. Name-based direct calls only, not receiver-resolved whole-program taint analysis. Note: each callers[].line is the calling function's definition line (the line of its `func` declaration), not the line of the individual call site.",
   "roots": {
     "ensureTunnelEnabledForForward": {
       "reviewed_callers": [
@@ -497,7 +497,7 @@
     "go-backend/internal/http/handler/tunnel_delete_resolution.go": "29d4875115ad9697e6a21d2d1ec49f062ba6a00709a55c634fc93b9edaa80cf3",
     "go-backend/internal/http/handler/handler.go": "b5ab5bb842978ef367c58605dd3ca9ffabc89015160ea36a71ab7c42e9c8dd71",
     "go-backend/internal/store/repo/repository_mutations.go": "4d00aa99215eef5e414161ab21824d8625c137baffdc6027b0a7fcce85829905",
-    "go-backend/internal/http/handler/kernel_relay.go": "fecdd95506215958d20907a59934e39da6509fb065d77f6768559f1709b9d093",
+    "go-backend/internal/http/handler/kernel_relay.go": "69cea6db25a4afbbd9818edaebbf8ebb5c6225e04f38c18657f6a450bde864b7",
     "go-backend/internal/http/handler/remote_source.go": "95621f45f6ff1ea638c6d29aca453f558d7b3c97bb0aafc168cddb35f14339c1",
     "go-backend/internal/http/handler/kernel_external.go": "a9313c0742c81d6ecc4fafff710e30fed6d9637487ed6aef1095e08e6a98c9a3",
     "go-backend/internal/http/handler/forward_target_policy.go": "d18e906cf84bcefb7c30063b435c635022ef935ed53267ccc970207cacd5a55b",
@@ -505,7 +505,7 @@
     "go-backend/internal/http/handler/port_live_probe.go": "957850129ea371faf72189f92b3e204c6f468c45e3a492a7d759445d2d1efcdd",
     "go-backend/internal/http/handler/realm.go": "ba0ca731dede94bcebd5651e68abdd7288a83f553994218d2ce87d1e447e3757",
     "go-backend/internal/http/handler/upgrade.go": "d3b9af02c643f9f588e65786122834d1086bd6261b427f592c8b838cac210614",
-    "go-backend/internal/http/handler/kernel.go": "f64ec30fb30adf9169d568302aea825d798ea3a399e45972f0af91f7f37de25f",
+    "go-backend/internal/http/handler/kernel.go": "b5caf00e44ddd937192a7fded7305db6424cc0a592795095f3ee4b813d4c1ddf",
     "go-backend/internal/http/handler/kernel_protect.go": "722723959b81c8ca152f36ee8310f04c96958220256eb5ccab8645e6a8f13917",
     "go-backend/internal/http/handler/backup_import_repush.go": "bbb2dc2bc50aed7f03e1e792871efc4064df8753503f2f1380892a5e44c660e7"
   },

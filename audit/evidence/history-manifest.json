@@ -427,10 +427,10 @@
     },
     {
       "path": "audit/evidence/route-final-merged.txt",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "kind": "empty-capture-no-result",
-      "current_validation": false
+      "bytes": 672,
+      "sha256": "3d57c01a80decaac6b7b6a6bb7f66550c131ca1800da5f8151939565c73c0780",
+      "kind": "merged-route-census",
+      "current_validation": true
     },
     {
       "path": "audit/evidence/saturation-before-probe.txt",

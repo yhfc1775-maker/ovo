@@ -85,7 +85,13 @@ def main():
         for row in review['dispositions']:
             matched = [r for r in dispositions if identity(r) == identity(row['identity'])]
             require(len(matched) == 1 and matched[0].get('review_family') == row['family'], row['identity'])
-            require(matched[0]['review_level'] == 'current-return-chain-review', row['identity'])
+            # The inherited label is allowed only when the row's provenance cites the
+            # prior31 body reconciliation (unchanged entry body, recomputed hashes);
+            # it must never become a free dodge from re-review.
+            level = matched[0]['review_level']
+            require(level == 'current-return-chain-review' or (
+                level == 'inherited-justified-by-unchanged-body'
+                and 'prior31-body-reconciliation.json' in matched[0].get('provenance', '')), row['identity'])
             require(matched[0]['basis'] == row['conclusion'], row['identity'])
     print(f"PASS: {len(artifacts)} tracked, intact captures; tested file hashes match; 22 completed backend package results; 16 recorded PostgreSQL tests")
     print('Integrity and recorded execution evidence only; external and review-scope limits remain in validation.json.')
