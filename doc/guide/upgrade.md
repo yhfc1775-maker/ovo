@@ -42,7 +42,7 @@
 在面板部署目录（存放 `docker-compose.yml` 和 `.env` 的目录）重新运行安装脚本，选 `2. 更新面板`：
 
 ```bash
-curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh -o panel_install.sh && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh.sha256 -o panel_install.sh.sha256 && sha256sum -c panel_install.sh.sha256 && bash panel_install.sh
+curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh -o panel_install.sh && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh.sha256 -o panel_install.sh.sha256 && sha256sum -c panel_install.sh.sha256 && bash panel_install.sh
 ```
 
 > 校验口径提示：上面这条（及下文「指定版本」一节的）手抄命令里，脚本与校验文件经**同一条线路**取得，只过第一锚（同源校验、单锚）；脚本运行起来之后的更新下载则按上文口径执行第二锚（跨线路复核、双锚）。手抄的第一跳只有单锚，介意这一跳线路可信度时，可在可信网络完成首次安装。
@@ -65,7 +65,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 
 ```bash
 VERSION=<目标版本号>
-curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh -o panel_install.sh && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh.sha256 -o panel_install.sh.sha256 && sha256sum -c panel_install.sh.sha256 && bash panel_install.sh
+curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh -o panel_install.sh && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh.sha256 -o panel_install.sh.sha256 && sha256sum -c panel_install.sh.sha256 && bash panel_install.sh
 ```
 
 ## 降级到旧版本（手动）

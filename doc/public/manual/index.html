@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="OVO 使用手册：转发 + 节点搭建面板。搭建节点、新建入站、对接中转、链式代理与订阅设置的完整操作手册（2.1.34 版说明；历史截图适用范围见侧栏）。">
+<meta name="description" content="OVO 使用手册：转发 + 节点搭建面板。搭建节点、新建入站、对接中转、链式代理与订阅设置的完整操作手册（2.1.35 版说明；历史截图适用范围见侧栏）。">
 <link rel="icon" href="data:,">
 <title>OVO · 转发 + 节点搭建面板</title>
 <style>
@@ -278,7 +278,7 @@ body.locked{overflow:hidden}
   <div class="group">
     <a href="#/guide/faq" data-page-link="faq" style="font-weight:600;color:var(--ink-strong)">常见问题</a>
   </div>
-  <div class="side-foot">本手册文字按 OVO 2.1.34 更新；截图均取自历史测试面板：两张 ENC 入站示例图为 2.1.34-pr14 预发布截图，保留拍摄时的站点名 FLMX；其余为前端 2.1.23 / 后端 2.1.23 历史截图，仅作操作位置参考，2.1.34 行为须复核，页脚红标为拍摄时的更新提示；图中演示对象拍摄后已删除、节点 IP 已恢复，数据为演示数据。</div>
+  <div class="side-foot">本手册文字按 OVO 2.1.35 更新；截图均取自历史测试面板：两张 ENC 入站示例图为 2.1.34-pr14 预发布截图，保留拍摄时的站点名 FLMX；其余为前端 2.1.23 / 后端 2.1.23 历史截图，仅作操作位置参考，2.1.35 行为须复核，页脚红标为拍摄时的更新提示；图中演示对象拍摄后已删除、节点 IP 已恢复，数据为演示数据。</div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -310,10 +310,10 @@ body.locked{overflow:hidden}
       <p>面板侧边栏只有七项：概览 / 节点 / 落地 / 中转 / 订阅 / 用户 / 设置。登录后先看概览，节点在线、落地、中转、订阅的全局状态都在这一屏。</p>
       <figure>
         <img src="images/manual-01.webp" alt="真实面板截图：概览仪表盘，显示节点在线状态、落地运行、中转线路与有效订阅，下方是节点状态与流量概览">
-        <figcaption><b>概览仪表盘</b> —— 登录面板的第一屏（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核；图中为演示数据，拍摄后已清理）。</figcaption>
+        <figcaption><b>概览仪表盘</b> —— 登录面板的第一屏（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核；图中为演示数据，拍摄后已清理）。</figcaption>
       </figure>
     </section>
-    <footer class="home-foot"><span>基于 GPLv3 发布 · 仅供学习研究使用</span><span>OVO 使用手册 · 2.1.34 版说明；历史截图适用范围见侧栏</span></footer>
+    <footer class="home-foot"><span>基于 GPLv3 发布 · 仅供学习研究使用</span><span>OVO 使用手册 · 2.1.35 版说明；历史截图适用范围见侧栏</span></footer>
   </div>
 </div>
 
@@ -326,7 +326,7 @@ body.locked{overflow:hidden}
 <p>浏览器打开面板地址，用管理员账号登录；管理员配置 HTTPS 与通行证来源后也可启用通行证登录。登录页是<strong>英文界面</strong>：字段是 <code>Username</code> / <code>Password</code>，按钮是 <code>Sign In</code>。实测把浏览器语言改成中文后，登录页<strong>仍然是英文</strong>——登录页文案是写死的，<strong>没有中文版</strong>；登录进入面板后，内页是中文。这不是故障，不用改设置。本手册不放登录页截图，记住这一点即可。</p>
 <figure>
   <img src="images/manual-02.webp" alt="真实面板截图：概览仪表盘，节点在线、落地运行、中转线路、有效订阅四项状态与节点状态列表">
-  <figcaption><b>概览仪表盘</b> —— 登录后的第一屏。五步走完后回到这里确认：节点在线、落地运行、订阅有效都亮起来，整条链路就通了（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
+  <figcaption><b>概览仪表盘</b> —— 登录后的第一屏。五步走完后回到这里确认：节点在线、落地运行、订阅有效都亮起来，整条链路就通了（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示数据已清理）。</figcaption>
 </figure>
 <h2>五步走完一条链路</h2>
 <ol class="steps">
@@ -343,7 +343,7 @@ body.locked{overflow:hidden}
   <li>确认面板地址（IP / 域名 + 端口）能从外网打开</li>
   <li>在网站配置里核对“面板后端地址”，节点靠它回连面板</li>
   <li>节点地址填公网 IP 或域名，不要填 127.0.0.1（原因见上方实测提醒）</li>
-  <li>记下面板版本，后续升级与排障都要对版本（本手册文字对应 2.1.34）</li>
+  <li>记下面板版本，后续升级与排障都要对版本（本手册文字对应 2.1.35）</li>
 </ul>
 <div class="callout tip"><span class="t">复制按钮没反应？</span><p>浏览器只在 HTTPS（或 localhost）页面里完整开放剪贴板。面板走公网使用时，建议配好域名与 HTTPS 再分发订阅链接。</p></div>
 </article><aside class="outline"><div class="sticky"><div class="o-t">本页目录</div><nav class="o-list"></nav></div></aside></div>
@@ -354,7 +354,7 @@ body.locked{overflow:hidden}
 <div class="doc-wrap"><article class="doc">
 <h1>安装部署</h1>
 <p>OVO 分两端：<strong>面板端</strong>管用户、节点、隧道与订阅；<strong>节点端（agent）</strong>装在每台中转机 / 落地机上，负责实际转发和运行内核。</p>
-<div class="callout info"><span class="t">安装 OVO 2.1.34</span><p>下面使用公开的定版 Release 资产，并校验 SHA-256。节点地址与参数以实际部署为准。</p></div>
+<div class="callout info"><span class="t">安装 OVO 2.1.35</span><p>下面使用公开的定版 Release 资产，并校验 SHA-256。节点地址与参数以实际部署为准。</p></div>
 <h2>面板端</h2>
 <h3>环境要求</h3>
 <ul>
@@ -362,9 +362,9 @@ body.locked{overflow:hidden}
   <li>已安装 Docker 与 Docker Compose</li>
   <li>放行前端端口 <code>6366</code> 与后端端口 <code>6365</code>（或你自定义的端口）</li>
 </ul>
-<h3>安装 OVO 2.1.34</h3>
+<h3>安装 OVO 2.1.35</h3>
 <div class="codeblock"><pre><code># 公开定版资产；校验成功后执行
-curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh -o panel_install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_install.sh.sha256 -o panel_install.sh.sha256 &amp;&amp; sha256sum -c panel_install.sh.sha256 &amp;&amp; bash panel_install.sh</code></pre><button class="copy-btn">复制</button></div>
+curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh -o panel_install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_install.sh.sha256 -o panel_install.sh.sha256 &amp;&amp; sha256sum -c panel_install.sh.sha256 &amp;&amp; bash panel_install.sh</code></pre><button class="copy-btn">复制</button></div>
 <p>按脚本提示选择安装面板，过程中会让你确认：</p>
 <ul>
   <li><strong>前端端口</strong>：默认 <code>6366</code>，浏览器访问面板用它；</li>
@@ -376,7 +376,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <div class="callout warn"><span class="t">警告</span><p>首次登录后请<strong>立即修改初始密码</strong>。初始密码只在安装输出和一次性文件里出现一次，面板又直接管着所有节点，不要裸奔。已有数据库升级不会重播口令。</p></div>
 <h2>节点端</h2>
 <p>需要手动下载时，先取脚本与校验文件，验证成功才运行；再按提示输入自己的面板地址和节点密钥。</p>
-<div class="codeblock"><pre><code>curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh -o install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh.sha256 -o install.sh.sha256 &amp;&amp; sha256sum -c install.sh.sha256 &amp;&amp; bash install.sh</code></pre><button class="copy-btn">复制</button></div>
+<div class="codeblock"><pre><code>curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/install.sh -o install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/install.sh.sha256 -o install.sh.sha256 &amp;&amp; sha256sum -c install.sh.sha256 &amp;&amp; bash install.sh</code></pre><button class="copy-btn">复制</button></div>
 <p>优先使用<strong>面板生成的安装命令</strong>：在面板里新建节点后，命令里已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
 <div class="codeblock"><pre><code># 演示指令（示例）：实际命令请在面板「服务器 → 新建节点」里生成后复制
 ./install.sh -a "http://面板地址:6365" -s "节点密钥"</code></pre><button class="copy-btn">复制</button></div>
@@ -408,7 +408,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 </ol>
 <figure>
   <img src="images/manual-03.jpg" alt="真实面板截图：检查更新后提示已检查到最新版本 拍摄时的更新版本，确认面板升级弹窗列出升级前请确认三项，底部有取消与确认升级按钮">
-  <figcaption><b>点击立即升级后弹出的确认框</b> —— 在面板升级区点「立即升级」后弹出这张确认框（这张图拍的就是确认框本身，不是升级区页面）：顶部另有一条 toast 提示“已检查到最新版本 拍摄时的更新版本”；弹窗写明本次将升级到最新版、升级经 Docker Socket 执行并会短暂中断面板服务，列出三项升级前确认，底部是取消 / 确认升级（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
+  <figcaption><b>点击立即升级后弹出的确认框</b> —— 在面板升级区点「立即升级」后弹出这张确认框（这张图拍的就是确认框本身，不是升级区页面）：顶部另有一条 toast 提示“已检查到最新版本 拍摄时的更新版本”；弹窗写明本次将升级到最新版、升级经 Docker Socket 执行并会短暂中断面板服务，列出三项升级前确认，底部是取消 / 确认升级（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示数据已清理）。</figcaption>
 </figure>
 <div class="callout tip"><span class="t">升级未落地有通知</span><p>在网站配置的通知里开启“节点升级未落地”事件后，升级下发后 5 分钟未回连目标版本会提醒一次，不用守在面板前等。见 <a href="#/guide/config">网站配置 · 通知</a>。</p></div>
 <h2>脚本升级（演示）</h2>
@@ -432,7 +432,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>“节点”是装了 agent 的服务器。把机器加进面板、装上内核，它就能承载入站（落地）或担任中转入口 / 中间跳。本章走完<strong>新建节点 → 执行安装命令 → 装内核</strong>，入站的创建在下一章 <a href="#/guide/inbound">新建入站</a>。</p>
 <figure>
   <img src="images/manual-04.jpg" alt="真实面板截图：节点列表共有 3 个节点，截图完整可见演示-节点C 与演示-节点B（离线，地址后显示未知，用户 0 人、未分组、不限速，网速与本月流量为空），在线节点 r5-node-0241 在列表下方仅露出一半">
-  <figcaption><b>节点列表（有真实数据）</b> —— 列表里共 3 个节点。截图完整可见的是离线的<strong>演示-节点B（192.0.2.11）、演示-节点C（192.0.2.12）</strong>，地址后面显示「未知」，网速与本月流量（网卡）都是「—」；<strong>在线节点 r5-node-0241 在列表下方，本图仅露出一半</strong>。离线节点就是长这样，先认清，免得把在线节点误判为故障（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示节点拍摄后已删除）。</figcaption>
+  <figcaption><b>节点列表（有真实数据）</b> —— 列表里共 3 个节点。截图完整可见的是离线的<strong>演示-节点B（192.0.2.11）、演示-节点C（192.0.2.12）</strong>，地址后面显示「未知」，网速与本月流量（网卡）都是「—」；<strong>在线节点 r5-node-0241 在列表下方，本图仅露出一半</strong>。离线节点就是长这样，先认清，免得把在线节点误判为故障（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示节点拍摄后已删除）。</figcaption>
 </figure>
 <h2>新建节点：完整步骤</h2>
 <ol class="steps">
@@ -548,7 +548,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>节点不一定非要在面板里从零搭：别处已经搭好的节点，可以用<strong>分享链接或订阅</strong>导入面板。导入后它和自建节点一样能对接中转、被订阅收录，区别只是机器本身不受面板 agent 管理。</p>
 <figure>
   <img src="images/manual-12.jpg" alt="真实面板截图：导入节点弹窗，粘贴分享链接或订阅地址导入外部节点">
-  <figcaption><b>导入节点弹窗</b> —— 粘贴链接 / 订阅地址即可导入（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
+  <figcaption><b>导入节点弹窗</b> —— 粘贴链接 / 订阅地址即可导入（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示数据已清理）。</figcaption>
 </figure>
 <h2>导入步骤</h2>
 <ol class="steps">
@@ -581,7 +581,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>日常看节点状态不用点进详情：节点列表里每张<strong>节点卡片</strong>本身就是实时统计——CPU、内存、磁盘占用、上下行网速、本月流量与已运行时长都在卡片上滚动更新。管理员没有独立监控页，卡片统计加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页就是当前版本的监控入口。</p>
 <figure>
   <img src="images/manual-14.jpg" alt="真实面板截图：节点卡片实时统计，r5-node-0241 在线，版本 2.1.15-p2pacing，已运行 1 天 13 小时，CPU 5%、内存 37%、磁盘 63%，网速上行 28.0K 每秒、下行 30.5K 每秒，本月流量（网卡）9.7G、上行 3.3G、下行 6.3G">
-  <figcaption><b>节点卡片上的实时统计（测试面板）</b> —— r5-node-0241：<strong>CPU 5%、内存 37%、磁盘 63%</strong>，网速 ↑28.0K/s ↓30.5K/s，<strong>本月流量（网卡）9.7G（↑3.3G ↓6.3G）</strong>，已运行 <strong>1 天 13 小时</strong>。节点是否健康先看卡片这几项，不用等任何监控页（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核）。</figcaption>
+  <figcaption><b>节点卡片上的实时统计（测试面板）</b> —— r5-node-0241：<strong>CPU 5%、内存 37%、磁盘 63%</strong>，网速 ↑28.0K/s ↓30.5K/s，<strong>本月流量（网卡）9.7G（↑3.3G ↓6.3G）</strong>，已运行 <strong>1 天 13 小时</strong>。节点是否健康先看卡片这几项，不用等任何监控页（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核）。</figcaption>
 </figure>
 <h2>详情里的操作按钮</h2>
 <div class="table-wrap"><table>
@@ -614,7 +614,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>中转 = 让流量先到一台入口机，再送到落地机出去。中转页有四个标签：<strong>线路、隧道、规则、质量</strong>。本章先看线路与隧道全貌，再分步讲隧道怎么建——分清<strong>端口转发</strong>与<strong>隧道转发</strong>是关键，链式代理（多跳）只在隧道转发里有。</p>
 <figure>
   <img src="images/manual-15.jpg" alt="真实面板截图：中转页线路标签，1 个落地、1 条中转线路，演示-VLESS 共 1 条，链路为演示-端口转发到演示-VLESS、端口转发、演示-端口转发，入口 203.0.113.92:16123，延迟 1 毫秒">
-  <figcaption><b>中转 · 线路（有真实数据）</b> —— 页头写明“<strong>1 个落地 · 1 条中转线路</strong>，点落地可添加或删除中转”。演示-VLESS 名下有 1 条线路：<strong>演示-端口转发 → 演示-VLESS · 端口转发 · 演示-端口转发</strong>，入口 <code>203.0.113.92:16123</code>，延迟 <strong>1 ms</strong>。哪个落地挂了几条中转、每条从哪进、延迟多少，都在这一页（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示线路拍摄后已删除）。</figcaption>
+  <figcaption><b>中转 · 线路（有真实数据）</b> —— 页头写明“<strong>1 个落地 · 1 条中转线路</strong>，点落地可添加或删除中转”。演示-VLESS 名下有 1 条线路：<strong>演示-端口转发 → 演示-VLESS · 端口转发 · 演示-端口转发</strong>，入口 <code>203.0.113.92:16123</code>，延迟 <strong>1 ms</strong>。哪个落地挂了几条中转、每条从哪进、延迟多少，都在这一页（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示线路拍摄后已删除）。</figcaption>
 </figure>
 <figure>
   <img src="images/manual-16.jpg" alt="真实面板截图：中转页隧道标签，演示-端口转发卡片，类型端口转发、状态启用，1 入口 0 跳 1 出口，流量计算双向计算，流量倍率 1 倍，下方有编辑、诊断、删除按钮">
@@ -694,7 +694,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>中转页的<strong>质量</strong>标签，专门看每条隧道的延迟与丢包。链路通不通看隧道列表，跑得好不好看这里——注意这一页看的是<strong>带数据的隧道卡片</strong>，不是空标签页。</p>
 <figure>
   <img src="images/manual-19.jpg" alt="真实面板截图：中转页质量标签，隧道 1/1，每秒探测、更新于 08:48:43，演示-端口转发卡片状态启用，分段显示入口到出口与出口到测试目标（图面截断显示 www.bing.c…，完整目标 www.bing.com:443 为默认目标），延迟 2 毫秒，右上角有刷新按钮">
-  <figcaption><b>中转 · 质量（有真实数据）</b> —— 页头显示“<strong>隧道 1/1 · 每秒探测 · 更新于 08:48:43</strong>”。演示-端口转发卡片状态<strong>启用</strong>，分两段给数：<strong>入口→出口</strong>（图中为 —，同机 / 无独立样本时就是这样）、<strong>出口→测试目标（图面截断显示为 www.bing.c…）为 2 ms；完整目标 www.bing.com:443 是默认目标（文字补充），图面未显示端口</strong>。右上角可手动刷新（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示隧道拍摄后已删除）。</figcaption>
+  <figcaption><b>中转 · 质量（有真实数据）</b> —— 页头显示“<strong>隧道 1/1 · 每秒探测 · 更新于 08:48:43</strong>”。演示-端口转发卡片状态<strong>启用</strong>，分两段给数：<strong>入口→出口</strong>（图中为 —，同机 / 无独立样本时就是这样）、<strong>出口→测试目标（图面截断显示为 www.bing.c…）为 2 ms；完整目标 www.bing.com:443 是默认目标（文字补充），图面未显示端口</strong>。右上角可手动刷新（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示隧道拍摄后已删除）。</figcaption>
 </figure>
 <h2>探测是怎么跑的</h2>
 <ul>
@@ -720,7 +720,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>中转页的<strong>规则</strong>标签，管理转发规则：一条规则 = 在某条隧道上，把某个入口端口的流量送到一个落地地址。先说清一个容易搞混的点：<strong>地址栏的 <code>/forward</code> 打开的就是这一页</strong>（中转 - 规则），和 <code>/tunnel</code> 对应中转 - 隧道一样，都是同一页的两个地址，不是两个功能。</p>
 <figure>
   <img src="images/manual-20.jpg" alt="真实面板截图：中转页规则标签，演示-端口转发隧道（倍率 1 倍）下有 2 条规则，演示-规则与演示-端口转发到演示-VLESS，两条都显示正常、主备、入口与目标地址、总流量 0 B，以及编辑、诊断、清零、删除按钮">
-  <figcaption><b>中转 · 规则（有真实数据）</b> —— 演示-端口转发隧道下挂着 <strong>2 条规则</strong>：<strong>演示-规则</strong>与<strong>演示-端口转发 → 演示-VLESS</strong>。每条规则卡都显示：状态<strong>正常</strong>、策略<strong>主备</strong>、<strong>入口</strong>（203.0.113.92:…）、<strong>目标</strong>（203.0.113.92:…）、<strong>总流量 0 B</strong>，操作有<strong>编辑 / 诊断 / 清零 / 删除</strong>（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示规则拍摄后已删除）。</figcaption>
+  <figcaption><b>中转 · 规则（有真实数据）</b> —— 演示-端口转发隧道下挂着 <strong>2 条规则</strong>：<strong>演示-规则</strong>与<strong>演示-端口转发 → 演示-VLESS</strong>。每条规则卡都显示：状态<strong>正常</strong>、策略<strong>主备</strong>、<strong>入口</strong>（203.0.113.92:…）、<strong>目标</strong>（203.0.113.92:…）、<strong>总流量 0 B</strong>，操作有<strong>编辑 / 诊断 / 清零 / 删除</strong>（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示规则拍摄后已删除）。</figcaption>
 </figure>
 <h2>新建规则：表单逐项</h2>
 <ol class="steps">
@@ -757,7 +757,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>订阅是把节点打包成一个链接交给客户端的东西：节点建好后建订阅，在订阅详情里复制链接或一键导入客户端。本章走<strong>新建订阅 → 看懂列表与详情 → 流量计量口径 → 处理“0 个节点”</strong>。</p>
 <figure>
   <img src="images/manual-21.jpg" alt="真实面板截图：订阅页订阅管理标签有两行订阅，我的订阅（默认、个人链接，2 个节点、全部落地，0 B、不限流量）与演示订阅（2 个节点、全部落地，0 B 比 100.00 GB），右上角有模板与新建订阅按钮，旁边是订阅分配标签">
-  <figcaption><b>订阅列表（有真实数据）</b> —— 两行订阅：<strong>我的订阅</strong>（默认 · 个人链接，2 个节点 · 全部落地，不限流量）与<strong>演示订阅</strong>（2 个节点 · 全部落地，0 B / 100.00 GB）。页头一句话点题：“每个订阅一个链接：选落地与中转范围、分配给用户，客户端自动识别格式。”右上角是<strong>模板</strong>与<strong>新建订阅</strong>，顶部两个标签是<strong>订阅管理 / 订阅分配</strong>（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示订阅拍摄后已删除）。</figcaption>
+  <figcaption><b>订阅列表（有真实数据）</b> —— 两行订阅：<strong>我的订阅</strong>（默认 · 个人链接，2 个节点 · 全部落地，不限流量）与<strong>演示订阅</strong>（2 个节点 · 全部落地，0 B / 100.00 GB）。页头一句话点题：“每个订阅一个链接：选落地与中转范围、分配给用户，客户端自动识别格式。”右上角是<strong>模板</strong>与<strong>新建订阅</strong>，顶部两个标签是<strong>订阅管理 / 订阅分配</strong>（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示订阅拍摄后已删除）。</figcaption>
 </figure>
 <div class="callout info"><span class="t">先说清：卡片上的“节点数”是什么</span><p>订阅卡片与详情标题下的节点数，是<strong>这个订阅当前可用的节点数</strong>——入站建好、中转就绪、分享地址有效时才计数。它不是“你建过几个节点”，而是“这个订阅现在真正能用的有几个”。显示 0 的排查见本页下方专节。</p></div>
 <h2>新建订阅：分步与表单逐项</h2>
@@ -811,7 +811,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>订阅建好后还要<strong>分配给用户</strong>，对方才能在自己名下使用。入口就在订阅页顶部的<strong>订阅分配</strong>标签（与订阅管理并列）。分配关系也是备份数据里独立的一类（“订阅分配”，见 <a href="#/guide/config">网站配置 · 数据备份与恢复</a>）。</p>
 <figure>
   <img src="images/manual-24.webp" alt="真实面板截图：订阅分配界面，尚未选择用户时的初始状态">
-  <figcaption><b>订阅分配（未选择用户时的初始状态）</b> —— 这张图是<strong>还没有选用户</strong>时的样子：在订阅页的「订阅分配」标签里先选定用户，再把订阅指给他（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
+  <figcaption><b>订阅分配（未选择用户时的初始状态）</b> —— 这张图是<strong>还没有选用户</strong>时的样子：在订阅页的「订阅分配」标签里先选定用户，再把订阅指给他（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示数据已清理）。</figcaption>
 </figure>
 <h2>分配要点</h2>
 <ul>
@@ -830,7 +830,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>订阅详情的<strong>下半部</strong>是导入区：一个<strong>复制订阅链接（自动识别客户端）</strong>按钮、一个二维码入口，外加 <strong>8 个客户端各自的导入入口——Clash、sing-box、Shadowrocket、Loon、Quantumult X、Surge、Stash、通用</strong>——不同客户端吃的格式不一样，别拿通用链接硬塞。</p>
 <figure>
   <img src="images/manual-25.jpg" alt="真实面板截图：演示订阅详情下半部，2 个节点，计量口径说明文字，复制订阅链接（自动识别客户端）按钮与二维码图标，八个客户端入口 Clash、sing-box、Shadowrocket、Loon、Quantumult X、Surge、Stash、通用，下方提示点客户端名直接导入、右侧按钮复制链接，底部有删除、重置链接和凭据、编辑">
-  <figcaption><b>订阅详情（下半部）：导入区</b> —— 「复制订阅链接（自动识别客户端）」按钮与二维码在上方；下面两行就是 8 个客户端：<strong>Clash、sing-box、Shadowrocket、Loon、Quantumult X、Surge、Stash、通用</strong>。面板提示原文：“点客户端名直接导入，右侧按钮复制链接。”再往下是删除 / 重置链接和凭据 / 编辑。截图上半部的那段小字就是订阅的流量计量口径说明（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示订阅拍摄后已删除）。</figcaption>
+  <figcaption><b>订阅详情（下半部）：导入区</b> —— 「复制订阅链接（自动识别客户端）」按钮与二维码在上方；下面两行就是 8 个客户端：<strong>Clash、sing-box、Shadowrocket、Loon、Quantumult X、Surge、Stash、通用</strong>。面板提示原文：“点客户端名直接导入，右侧按钮复制链接。”再往下是删除 / 重置链接和凭据 / 编辑。截图上半部的那段小字就是订阅的流量计量口径说明（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示订阅拍摄后已删除）。</figcaption>
 </figure>
 <h2>导入步骤（通用流程）</h2>
 <ol class="steps">
@@ -889,7 +889,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <p>面板是多用户的：每个用户有自己的流量额度、连接数、规则数量与有效期，再把订阅分配给他们使用（见 <a href="#/guide/sub-assign">订阅分配</a>）。用户页顶部有<strong>用户 / 限速</strong>两个标签，本章讲“用户”标签。</p>
 <figure>
   <img src="images/manual-26.jpg" alt="真实面板截图：用户列表，管理员配额（本人）未设置配额，下方演示用户卡片，状态正常，流量限制 1000.00 GB，已使用 0 B，规则数量 10，重置日期每月 1 号，过期时间 2027 年 11 月 26 日，有编辑与重置按钮">
-  <figcaption><b>用户列表（有真实数据）</b> —— 演示用户卡片把关键配额全列出来了：状态<strong>正常</strong>、<strong>流量限制 1000.00 GB</strong>、已使用 0 B、<strong>规则数量 10</strong>、<strong>重置日期每月 1 号</strong>、过期时间 2027-11-26，卡片下有编辑 / 重置。上方“管理员配额（本人）”显示未设置配额（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示用户拍摄后已删除）。</figcaption>
+  <figcaption><b>用户列表（有真实数据）</b> —— 演示用户卡片把关键配额全列出来了：状态<strong>正常</strong>、<strong>流量限制 1000.00 GB</strong>、已使用 0 B、<strong>规则数量 10</strong>、<strong>重置日期每月 1 号</strong>、过期时间 2027-11-26，卡片下有编辑 / 重置。上方“管理员配额（本人）”显示未设置配额（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示用户拍摄后已删除）。</figcaption>
 </figure>
 <h2>新建用户：分步与字段逐项</h2>
 <ol class="steps">
@@ -925,7 +925,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <p><strong>设置</strong>页（网站配置）是面板的总控台：品牌、基本设置、通知、延迟测试点、数据备份与恢复、面板自升级都在这里。本章按区块逐个讲。</p>
 <figure>
   <img src="images/manual-28.webp" alt="真实面板截图：网站配置页品牌设置区，应用名称 OVO，网页角标 Logo 上传（仅支持图片文件，自动转换为 PNG 并持久化保存，建议正方形图片，系统会统一转换为 96x96 PNG）与实时预览">
-  <figcaption><b>网站配置 · 品牌设置</b> —— 设置页第一块：应用名称、网页角标 Logo（上传后自动转换为 PNG 并持久化保存，建议正方形，统一转 96×96），右侧有实时预览（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.34 行为须复核，演示数据已清理）。</figcaption>
+  <figcaption><b>网站配置 · 品牌设置</b> —— 设置页第一块：应用名称、网页角标 Logo（上传后自动转换为 PNG 并持久化保存，建议正方形，统一转 96×96），右侧有实时预览（实拍 · 094 测试面板，前端 2.1.23 / 后端 2.1.23 历史截图；仅作操作位置参考，2.1.35 行为须复核，演示数据已清理）。</figcaption>
 </figure>
 <h2>品牌设置与基本设置</h2>
 <ul>
@@ -1019,7 +1019,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 </div>
 
 </main>
-<footer class="doc-foot" id="docFoot" style="display:none">基于 GPLv3 发布 · 仅供学习研究使用 — OVO 使用手册（2.1.34 版说明；历史截图适用范围见侧栏）</footer>
+<footer class="doc-foot" id="docFoot" style="display:none">基于 GPLv3 发布 · 仅供学习研究使用 — OVO 使用手册（2.1.35 版说明；历史截图适用范围见侧栏）</footer>
 </div>
 
 <div class="search-mask" id="searchMask" role="dialog" aria-label="搜索文档">
