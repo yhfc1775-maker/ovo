@@ -44,6 +44,7 @@ var inListSiteRegistry = map[string]inListSiteClass{
 	"repository_kernel_nodes.go:ListKernelNodes": {"chunkInt64IDs", "OPT-KERNEL-VIEWS-2130：可见内核的整表节点元数据，按共享上限分块"},
 	// —— 分块（chunkInt64IDs）——
 	"repository_subscription.go:LastSubscriptionCounterUpdates":         {"chunkInt64IDs", "F4/D-06：订阅列表页当前页订阅 id 集，按 inListChunkSize 分块求 MAX(updated_time)"},
+	"repository.go:ListNodesByIDs":                                       {"chunkInt64IDs", "P2-2/P2-3 (PR #21 fix)：入站视图与订阅面按 distinct node ID 批量加载节点，按 inListChunkSize 分块"},
 	"repository.go:ListNodesPage":                                       {"chunkInt64IDs", "整表节点集，T2-NEW-01 已分块"},
 	"repository_upgrade_verify.go:ListVisibleNodeUpgradeVerifications":  {"chunkInt64IDs", "整表节点集（升级核验可见行），A4-V-06 已分块"},
 	"repository.go:ListForwards":                                        {"chunkInt64IDs", "整表转发集，已分块"},

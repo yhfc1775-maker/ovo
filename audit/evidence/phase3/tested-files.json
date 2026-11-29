@@ -2937,7 +2937,7 @@
   },
   {
     "path": "go-backend/internal/http/handler/read_error_swallow_gate_registry.tsv",
-    "sha256": "20517226885fe899b9ec67d1ae3448a3e318b18667ae774678519e101c82f8e8"
+    "sha256": "1ecfe19291c269056ec9e585d355be2b7bccb43c562111faad307f04d3dd29da"
   },
   {
     "path": "go-backend/internal/http/handler/read_error_swallow_gate_test.go",
@@ -5125,7 +5125,7 @@
   },
   {
     "path": "go-backend/internal/store/repo/in_list_sentinel_test.go",
-    "sha256": "d43e6d58e56765d5b7e271a7eccd963b6737a6d102f5e28c80c3642a9977a056"
+    "sha256": "150a0190ae9edfddb838b418b6c25cf3e7f818633e6d3360af67296ba5fbb3b2"
   },
   {
     "path": "go-backend/internal/store/repo/inbound_counter_chunk_d603_test.go",

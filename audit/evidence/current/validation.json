@@ -18,7 +18,7 @@
   },
   "source_files_manifest_sha256": "3b09279606fa9496b179d5f22ac3a3df0981d127d8a88c0851a837668bce31dc",
   "tested_files_manifest": "audit/evidence/phase3/tested-files.json",
-  "tested_files_manifest_sha256": "4629322c62023fc9f9a4d203f07c06329242f3f6b0e42becaef5827b91f2798b",
+  "tested_files_manifest_sha256": "6a46ae387adda9cf084f38ba63b95627d05af2b2a68c662aa5945cfd1f8c6cac",
   "raw_artifact_manifest": "audit/evidence/phase3/manifest.json",
   "raw_artifact_manifest_sha256": "0c66e0566897a97f030b198a1bd84a7d8a5b3d2fbd522a31a7232a7d9df7b02f",
   "results": {
