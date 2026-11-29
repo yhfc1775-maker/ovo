@@ -44,7 +44,7 @@
 | AUD-31 | P3 | D | doc/guide/install.md:411 配置表仍称“规则页面” |
 | AUD-32 | P3 | D | audit/evidence/check-doc-anchors-final.txt 与 check-doc-consistency-final.txt 为 0 字节空文件 |
 | AUD-33 | P3 | E | F07 真实发版重建从未执行（线上 2.1.34 body 是旧式手写文案） |
-| AUD-34 | P3 | E | Dependabot 积压 12 项（无安全标签，含 7 项 major bump） |
+| AUD-34 | P3 | E | Dependabot 积压 12 项（无安全标签，含 10 项 major bump） |
 
 ## Lane 摘要
 
@@ -102,6 +102,7 @@
 ### AUD-02（A-01）— `control_plane.go:710-712` 自占端口重绑的仓储错误裸返回，原始 GORM 文本进转发回执
 - **证据**：`rebindForwardServiceOnSelfOccupiedPort` 对 `FindOtherForwardOnNodePort` 的错误 `return err` 未包 `markRepoError`；经 `syncForwardServicesWithWarnings` 的 `%w` 包装后，在 `forwardCreate`/`forwardUpdate`/`userUpdate` 三处回执绕过守卫直进 `ErrDefault(err.Error())`。与已修 P2-1（`GetNodePortMux` 掉表）完全相同的故障注入形状，只是换了一张表（`forward_port`）。46 个裸返回候选逐一核对，仅此一处到达回执。
 - **修复**：该处包 `markRepoError`，`forward_port`/`forward` 掉表加入 `TestAudit2135KernelStorageErrorsStayOutOfReceipts` 的故障注入清单。
+- **补记（NEW-3，2.1.35 re-audit）**：`forward` 掉表未进 `TestAudit2135KernelStorageErrorsStayOutOfReceipts` 清单——该测试驱动 c10CallControl，从不查 forward/forward_port 表，硬加会空转。覆盖改在新测试 `TestAudit2135ForwardCreateStorageErrorStaysOutOfReceipt`（`go-backend/internal/http/handler/audit_2135_errors_test.go`），`forward` 与 `forward_port` 掉表均走真实 forwardCreate 回执断言；rebind 路径只查 forward_port，`forward` 掉表在其上无已确认泄漏。
 
 ### AUD-03（A-02）— `upgrade_verify.go:140-144` 的 `verificationRecordWarning` 用 `%v` 原样嵌原始仓储错误，进升级成功回执的 `verificationWarning` 字段
 - **证据**：fallback 分支 `fmt.Sprintf("升级已下发，但落地核验记录未建立（%v）…", err)` 直接拼接 `err` 原文，`err` 来自 `finishNodeUpgradeDispatch`/`recordNodeUpgradeVerificationDispatch` 的裸返回仓储错误；三处收口均已确认（单节点升级、未知下发、批量升级）。`verificationWarning` 在 349 条普查中出现 0 次——普查只覆盖 Msg 面，不覆盖 Data 字段警告，与 #21 的 N03/N06 同一盲区。
@@ -130,7 +131,7 @@
 
 ### AUD-10（D-03）— 锚点门禁 `scripts/check-doc-anchors.mjs:19-24` 的 slugify 与 VitePress 构建不一致，对 、/→ 类断链失明
 - **证据**：该 checker 的正则 `/[^\p{L}\p{N}_-]+/gu` 会把 `、` 和 `→` 都折成 `-`，恰好与写错的链接同错，于是 AUD-09 的断链在门禁里显示“命中”，`audit/evidence/check-doc-anchors.txt` 称“共 62 条，失效 0 条”是假阴性。
-- **修复**：checker 的 slugify 改为与 VitePress 一致（NFKC 归一 + 仅 ASCII 标点/空白折 `-`，保留 `、`/`→`），或以构建产物（`doc/.vitepress/dist/**/*.html` 的 `id=`）为真值对账。
+- **修复**：checker 的 slugify 改为与 VitePress 一致（NFKD 归一 + 仅 ASCII 标点/空白折 `-`，保留 `、`/`→`），或以构建产物（`doc/.vitepress/dist/**/*.html` 的 `id=`）为真值对账。
 
 ### AUD-11（D-04 / F17 残留）— 指南与内嵌手册仍用旧“节点页”指代现在的“服务器页”
 - **证据**：`getting-started.md:23` 与 `nodes.md:15` 写“节点页 → 内核标签”，但内核标签在服务器页（`/node`，`node-hub.tsx:82-83`）；内嵌手册同错 8 处以上（`:334`、`:381`、`:440`、`:448/:455`、`:466`、`:468`、`:301`、`:604`）。导航改名后“节点”已是 `/inbound` 的专属菜单名（标签 入站/订阅/订阅源，无内核标签、无新建节点按钮）；新建节点按钮、新建分组工具栏、节点/内核两个标签全在 `/node`（菜单名 服务器）。按手册字面操作的用户会去节点页找新建节点/内核标签，找不到。注：同文件 `:482`、`:494-495` 与 `getting-started.md:31`、`relay.md:3`、`import.md:47` 的“节点页”用法是对的（所指内容确在节点页）。
@@ -203,8 +204,8 @@
 ### AUD-33（E-03）— F07 真实发版重建从未执行：现存唯一 Release 2.1.34 的 body 是旧式手写文案
 - **证据**：线上 2.1.34 的 body 以 `Rename the complete d73af7b2 content snapshot to OVO 2.1.34…` 开头，与新模板 `Build ${VERSION} from commit…` 完全不符。代码侧 F07 已闭合（notes 生成一次落盘 `release-notes.md`，`gh release edit` 与 `gh release create` 共用 `--notes-file`，14 个资产全部 `--clobber`，CI 自测通过），但自 F07 修复以来从未真实创建/重建过 Release。首次带新流程的真实发版就是 2.1.35 本身——发版后须核对新 Release 的 body 是否为模板生成、资产是否 14 个。
 
-### AUD-34（E-04）— Dependabot 积压 12 项（#2–#13），无安全标签、不阻塞 2.1.35，但含 7 项 major bump
-- **证据**：12 项的 label 只有 `dependencies` + 生态，无一项带 `security` 标签。其中 7 项是 major 跨代：`actions/checkout 4.4.0→7.0.1`（#10）、`actions/setup-node 4.4.0→7.1.0`（#12）、`actions/upload-artifact 4.6.2→7.0.2`（#4）、`actions/cache 4.3.0→6.1.0`（#7）、`golang 1.25→1.27-bookworm` ×2（#2、#8）、`node 22→26-alpine`（#9）、`postgres 16→19-alpine`（#5）。CI 当前钉死 Go 1.25 与 postgres 16-alpine，运行时 major bump 会改变构建矩阵，须在 2.1.35 发版后分批评估、逐个过 CI，不可打包合入。
+### AUD-34（E-04）— Dependabot 积压 12 项（#2–#13），无安全标签、不阻塞 2.1.35，但含 10 项 major bump
+- **证据**：12 项的 label 只有 `dependencies` + 生态，无一项带 `security` 标签。其中 10 项是 major 跨代：`actions/checkout 4.4.0→7.0.1`（#10）、`actions/setup-node 4.4.0→7.1.0`（#12）、`actions/upload-artifact 4.6.2→7.0.2`（#4）、`actions/cache 4.3.0→6.1.0`（#7）、`golang 1.25→1.27-bookworm` ×2（#2、#8）、`node 22→26-alpine`（#9）、`postgres 16→19-alpine`（#5）、`docker 27-cli→28-cli`（#11）、`docker/login-action 3.7.0→4.8.0`（#13）。另 #3、#6 为 debian 摘要（digest）更新，不跨 major。CI 当前钉死 Go 1.25 与 postgres 16-alpine，运行时 major bump 会改变构建矩阵，须在 2.1.35 发版后分批评估、逐个过 CI，不可打包合入。
 
 ## 去重与交叉引用
 

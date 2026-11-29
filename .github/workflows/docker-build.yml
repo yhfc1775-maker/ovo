@@ -619,7 +619,7 @@ jobs:
           \`\`\`
           ## 🗄️ SQLite 维护窗口
 
-          自 2.1.35 起，面板启动时会自动把存量 `auto_vacuum=NONE` 的 SQLite 库迁为 `INCREMENTAL` 并回收其 freelist；此后空间由增量回收逐步释放。仍为 `NONE` 的库的全量 VACUUM 只在维护窗口内触发（可回收 ≥ 128 MiB、24 小时至多一次、30 秒预算）。如需开启，给面板后端容器配环境变量（UTC，每日窗口，例如 `01:00-03:00`）：
+          自 2.1.35 起，面板启动时会自动把存量 `auto_vacuum=NONE` 的 SQLite 库迁为 `INCREMENTAL` 并回收其 freelist；此后空间由增量回收逐步释放。点名：Lightsail 测试机升级前 freelist 已达 127.14 MiB，距 128 MiB 全量 VACUUM 阈值仅差 0.86 MiB，2.1.35 启动迁移会直接回收该 freelist。仍为 `NONE` 的库的全量 VACUUM 只在维护窗口内触发（可回收 ≥ 128 MiB、24 小时至多一次、30 秒预算）。如需开启，给面板后端容器配环境变量（UTC，每日窗口，例如 `01:00-03:00`）：
 
           \`\`\`bash
           OVO_SQLITE_MAINTENANCE_WINDOW=01:00-03:00
