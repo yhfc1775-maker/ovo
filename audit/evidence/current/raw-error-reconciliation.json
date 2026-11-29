@@ -6,25 +6,25 @@
   "reviewed_minus_candidate": [],
   "duplicates": 0,
   "class_counts": {
-    "fixed-domain": 87,
-    "repo-guarded": 57,
-    "request-validation": 96,
-    "typed-domain": 23,
+    "fixed-domain": 85,
+    "repo-guarded": 42,
+    "request-validation": 109,
+    "typed-domain": 21,
     "sanitized-receipt": 9,
-    "operator-diagnostic-reviewed": 27,
-    "repaired-mixed-chain": 28,
+    "operator-diagnostic-reviewed": 29,
+    "internal-encoding": 6,
+    "repaired-mixed-chain": 29,
     "template-render-validation": 5,
-    "internal-encoding": 3,
     "fixed-operation": 3,
     "fixed-validation-or-guidance": 1,
     "unreachable-currently": 2,
     "fixed-http-status": 8
   },
   "review_level_counts": {
-    "inherited-disposition": 318,
-    "current-return-chain-review": 17,
+    "current-return-chain-review": 335,
     "current-source-review": 14
   },
-  "limits": "AST census covers nonliteral response.Err/ErrDefault, response.R.Msg and http.Error calls. A matched/inherited disposition is not a new proof that all transitive runtime error sources are sanitized.",
-  "location_refresh": "2026-11-29 followup: twelve inherited dispositions manually re-reviewed; two TLS raw-error assumptions repaired, diagnosis guard order repaired; six validation expressions reclassified. Other inherited provenance retained."
+  "newly_reviewed_remaining_count": 318,
+  "inherited_dispositions_remaining": 0,
+  "scope": "Manual return-chain review; selected runtime injections, not a whole-program taint proof."
 }

@@ -1498,7 +1498,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "tunnelDelete",
-    "line": 4996,
+    "line": 4999,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"隧道删除失败：%s；隧道记录仍保留%s\", h.formatTunnelDeleteFailureSummary(id, deletedForwards), refreshNote)",
     "context": "\t\t// T-001：补偿刷新失败时回执须点名。\n\t\trefreshNote := \"\"\n\t\tif failed, pending := h.refreshInboundWhitelists(affectedInboundIDs); len(failed) \u003e 0 || len(pending) \u003e 0 {\n\t\t\trefreshNote = \"；\" + strings.Join(whitelistRefreshNotes(failed, pending), \"；\")\n\t\t}\n\t\t// 原错只进日志（仓储原文不回执），披露汇总＋记录保留说明＋T-001 note 组成回执。\n\t\tlog.Printf(\"tunnelDelete: delete tunnel row failed tunnel_id=%d err=%v\", id, err)\n\t\tresponse.WriteJSON(w, response.Err(-2, fmt.Sprintf(\"隧道删除失败：%s；隧道记录仍保留%s\", h.formatTunnelDeleteFailureSummary(id, deletedForwards), refreshNote)))\n\t\treturn\n\t}"
@@ -1506,7 +1506,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelBatchAssign",
-    "line": 5565,
+    "line": 5568,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", err)",
     "context": "\t\t\t\tlog.Printf(\"userTunnelBatchAssign: sync failed and rollback failed user_id=%d err=%v rollback=%v\", req.UserID, err, rollbackErrs)\n\t\t\t\tresponse.WriteJSON(w, response.Err(-2, \"下发失败且回滚失败，请检查面板日志\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif respondInternalIfRepoError(w, \"userTunnelBatchAssign sync\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.Err(-2, fmt.Sprintf(\"下发失败，已回滚: %v\", err)))\n\t\t\treturn\n\t\t}"
@@ -1514,7 +1514,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelRemove",
-    "line": 5607,
+    "line": 5614,
     "sink": "response.ErrDefault",
     "expr": "message",
     "context": "\tif err := h.repo.DeleteUserTunnel(id); err != nil {\n\t\tif err := h.repo.DeleteUserTunnel(id); err != nil {\n\t\t\tlog.Printf(\"userTunnelRemove: auth row delete failed twice id=%d err=%v\", id, err)\n\t\t\tmessage := \"转发已清理，授权行删除失败，请重试\"\n\t\t\tif len(cleanupWarnings) \u003e 0 {\n\t\t\t\tmessage += \"；节点侧清理未确认: \" + strings.Join(cleanupWarnings, \"；\")\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(message))\n\t\t\treturn\n\t\t}"
@@ -1522,7 +1522,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5640,
+    "line": 5647,
     "sink": "response.Err",
     "expr": "sre.msg",
     "context": "\tspeedID := asAnyToInt64Ptr(req[\"speedId\"])\n\tspeedID, err := h.normalizeSpeedLimitReference(speedID)\n\tif err != nil {\n\t\t// R2-F4-01：混合错误出口——仓储直通（normalize 内已标\n\t\t// 记）泛化；限速规则不存在/已停用的定型文案原样回。\n\t\tvar sre *speedLimitReferenceError\n\t\tif errors.As(err, \u0026sre) {\n\t\t\tresponse.WriteJSON(w, response.Err(-2, sre.msg))\n\t\t\treturn\n\t\t}"
@@ -1530,7 +1530,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5691,
+    "line": 5698,
     "sink": "response.ErrDefault",
     "expr": "flowErr.Error()",
     "context": "\t\tif presentNumericFieldInvalid(req, \"flow\") {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"flow 参数无效\"))\n\t\t\treturn\n\t\t}\n\t\tvar flowErr error\n\t\tflow, flowMiB, flowErr = parseTrafficLimit(req, 0)\n\t\tif flowErr != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(flowErr.Error()))\n\t\t\treturn\n\t\t}"
@@ -1538,7 +1538,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "userTunnelUpdate",
-    "line": 5775,
+    "line": 5782,
     "sink": "response.Err",
     "expr": "fmt.Sprintf(\"下发失败，已回滚: %v\", syncErr)",
     "context": "\t\t// R4X-011：同 upsertUserTunnel 单条路径——回滚成功后按回滚\n\t\t// 后 DB 对本条 UT 的转发集尽力重下发，纠正失败点之前已按\n\t\t// 新口径下发成功的转发；失败不覆写原错误回执。\n\t\t_ = h.syncUserTunnelForwards(userID, tunnelID)\n\t\tif respondInternalIfRepoError(w, \"userTunnelUpdate sync\", syncErr) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, fmt.Sprintf(\"下发失败，已回滚: %v\", syncErr)))\n\t\treturn\n\t}"
@@ -1546,7 +1546,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5924,
+    "line": 5931,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tif err := h.ensureTunnelPermission(userID, roleID, tunnelID); err != nil {\n\t\t// RR4-C1-01：forward 族为双受众面——助手业务文案（权限/\n\t\t// 配额/校验）原样回，仓储错误（repoError 标记）收口为通用\n\t\t// 文案；本函数同族各点同口径，下文不再逐点注。\n\t\tif respondInternalIfRepoError(w, \"forwardCreate: ensureTunnelPermission failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1554,7 +1554,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5954,
+    "line": 5961,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t}\n\t}\n\tdefer releaseQuota()\n\tif err := h.ensureUserTunnelForwardAllowed(userID, tunnelID, time.Now().UnixMilli()); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardCreate: ensureUserTunnelForwardAllowed failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1562,7 +1562,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5978,
+    "line": 5985,
     "sink": "response.ErrDefault",
     "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
     "context": "\tif len([]rune(name)) \u003e 100 {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发名称长度不能超过100个字符\"))\n\t\treturn\n\t}\n\t// 终审 L1-F-06：管理员面同样补语法层空标签判——只判语法、不做 DNS；\n\t// 不调 IsSafeRemoteAddr，避免改变管理员转发到内网地址的行为。\n\tif err := validateNoEmptyLabelAddr(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发目标地址主机名格式无效：\"+err.Error()))\n\t\treturn\n\t}"
@@ -1570,7 +1570,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5985,
+    "line": 5992,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发目标地址主机名格式无效：\"+err.Error()))\n\t\treturn\n\t}\n\t// R7-04（G-F3-01）：零有效目标（纯分隔符/纯空白，段集为空）属\n\t// 格式无效，与 netguard 豁免无关——不绑进下方 roleID/开关的段\n\t// 校验条件，管理员面与开关开启时同样在此拒绝。\n\tif err := validateRemoteAddrHasTargets(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1578,7 +1578,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5991,
+    "line": 5998,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tif err := validateRemoteAddrHasTargets(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// R10-09（I-F2-02）：段数帽同为格式层判定，管理员面同样在此\n\t// 拒绝（豁免的只是下方 netguard 段校验）。\n\tif err := validateRemoteAddrSegmentCount(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1586,7 +1586,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 5998,
+    "line": 6005,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// F2-F1-02：端口格式同为格式层判定，管理员面同样在此拒绝——\n\t// 端口段在场却非 1–65535 数字端口的目标不得落库（判定点\n\t// validateRemoteAddrPorts，与消费面 parseTargetAddress 同口径）。\n\tif err := validateRemoteAddrPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1594,7 +1594,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6005,
+    "line": 6012,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// LIVE-212-01：无端口目标同为格式层判定——消费面按 host:port\n\t// 拨号，缺端口段落到 agent 拼出 :0 死服务且回执假成功，创建\n\t// 面在此拒绝（判定点 validateRemoteAddrRequiresPorts）。\n\tif err := validateRemoteAddrRequiresPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1602,7 +1602,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6010,
+    "line": 6017,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t// 面在此拒绝（判定点 validateRemoteAddrRequiresPorts）。\n\tif err := validateRemoteAddrRequiresPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\tif roleID != 0 \u0026\u0026 !h.allowLocalRemoteAddr() {\n\t\tif err := IsSafeRemoteAddr(remoteAddr); err != nil {\n\t\t\tresponse.WriteJSON(w, response.Err(403, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1610,7 +1610,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6026,
+    "line": 6033,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t}\n\tspeedID := asAnyToInt64Ptr(req[\"speedId\"])\n\tspeedID, err = h.normalizeSpeedLimitReference(speedID)\n\tif err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardCreate: normalizeSpeedLimitReference failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1618,7 +1618,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6041,
+    "line": 6048,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t}\n\tipSpeedID := asAnyToInt64Ptr(req[\"ipSpeedId\"])\n\tipSpeedID, err = h.normalizeSpeedLimitReference(ipSpeedID)\n\tif err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardCreate: normalizeSpeedLimitReference failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1626,7 +1626,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6070,
+    "line": 6077,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\treturn\n\t}\n\t// R18-C3-03：intake 的族一致性校验要提交的 inIp；此处先读，\n\t// 下方剥离/校验复用同一值（不再重读）。\n\tinIp := strings.TrimSpace(asString(req[\"inIp\"]))\n\tif isNftTunnel {\n\t\tif err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes, inIp); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1634,7 +1634,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6084,
+    "line": 6091,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t// 只查 DB（collectNftablesSSHConfigsTx 无网络调用），SSH\n\t\t// 能力校验仍由落库后的同步阶段承担，口径与 tunnelCreate 的\n\t\t// validateNftablesTunnelState 前置校验一致。\n\t\tif _, err := h.collectNftablesSSHConfigsTx(nil, entryNodes); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardCreate: collectNftablesSSHConfigsTx failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1642,7 +1642,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6097,
+    "line": 6104,
     "sink": "response.ErrDefault",
     "expr": "\"监听IP格式无效：\" + err.Error()",
     "context": "\t// 同口径复用 stripShareHostPort，R25 口径）。节点显式字段含\n\t// :port 时前端下拉会原样提交该值；不剥离则原值落库，下发层\n\t// “端口胜出”致 inPort 被静默丢弃、服务监听在嵌入端口上。\n\t// PORT-CLOSURE F-04：剥离后追加格式校验——双端口值单次剥离\n\t// 穿透（too many colons），此处直接拒绝并提示；一次收口同时\n\t// 覆盖 gost/realm/nft 三面。存量双端口 inIp 不改写。\n\tif inIp, err = stripAndValidateNodeAddress(inIp); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"监听IP格式无效：\"+err.Error()))\n\t\treturn\n\t}"
@@ -1650,7 +1650,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6109,
+    "line": 6116,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\treturn\n\t}\n\tstrategy := strings.TrimSpace(defaultString(asString(req[\"strategy\"]), \"fifo\"))\n\t// R4-F4-02：策略合法集校验（合法集为 kernel 单点判，update/恢复\n\t// 面共用）；校验对修剪后的最终落库值做，存 \" fifo \" 一类带空白\n\t// 值在此归一，避免声明与 agent 解析口径错位。\n\tif err := validateForwardStrategy(strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1658,7 +1658,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6114,
+    "line": 6121,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t// 值在此归一，避免声明与 agent 解析口径错位。\n\tif err := validateForwardStrategy(strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// A4-004（BC-26）：realm 不支持的负载策略明确拒绝，不再静默改写。\n\tif err := validateRealmForwardStrategy(tunnel, remoteAddr, strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1666,7 +1666,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6145,
+    "line": 6152,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\n\t// PortAlloc Fix B/C：选口＋预检＋探针＋落库＋下发走换口重试循环\n\t// （createForwardWithPortRetry）。显式口不重试，沿用原口径。\n\t_, createWarnings, err := h.createForwardWithPortRetry(userID, userName, name, tunnelID, remoteAddr, strategy, now, inx, entryNodes, explicitPort, inIp, nullableInt(speedID), maxConn, ipMaxConn, nullableInt(ipSpeedID), proxyProtocol, proxyProtocolReceive, proxyProtocolSend, releaseQuota, newForwardTargetPolicy(roleID, h.allowLocalRemoteAddr()))\n\tif err != nil {\n\t\t// F2-05：事务内条数复检命中——与锁外预检同文案回执。\n\t\tif errors.Is(err, repo.ErrForwardNumExceeded) || errors.Is(err, repo.ErrUserTunnelForwardNumExceeded) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1674,7 +1674,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6151,
+    "line": 6158,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, repo.ErrForwardNumExceeded) || errors.Is(err, repo.ErrUserTunnelForwardNumExceeded) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\t// 端口占用冲突是仓储层已映射的友好错误（repo.ErrPortInUse），\n\t\t// 原样回；其余事务错误（含 DB 约束原文）收口。\n\t\tif errors.Is(err, repo.ErrPortInUse) {\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1682,7 +1682,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardCreate",
-    "line": 6157,
+    "line": 6164,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, repo.ErrPortInUse) {\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardCreate: createForwardWithPortRetry failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1690,7 +1690,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6190,
+    "line": 6197,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, errForwardNotFound) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardUpdate: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1698,7 +1698,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6208,
+    "line": 6215,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(\"隧道ID不能为空\"))\n\t\treturn\n\t}\n\tif err := h.ensureTunnelPermission(actorUserID, actorRole, tunnelID); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardUpdate: ensureTunnelPermission failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1706,7 +1706,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6243,
+    "line": 6250,
     "sink": "response.ErrDefault",
     "expr": "\"转发目标地址主机名格式无效：\" + err.Error()",
     "context": "\t// 即点名拒绝，不许静默忽略（仅判提交值，不判回填值）。\n\tif v, ok := req[\"remotePort\"]; ok \u0026\u0026 v != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"不支持 remotePort 字段：端口请并入 remoteAddr（host:port 形式）\"))\n\t\treturn\n\t}\n\t// 终审 L1-F-06：与创建面同口径，管理员面同样补语法层空标签判。\n\tif err := validateNoEmptyLabelAddr(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发目标地址主机名格式无效：\"+err.Error()))\n\t\treturn\n\t}"
@@ -1714,7 +1714,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6251,
+    "line": 6258,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\treturn\n\t}\n\t// R7-04（G-F3-01）：与创建面同口径，零有效目标（段集为空）属\n\t// 格式无效、与 netguard 豁免无关，管理员面同样拒绝。此处判的\n\t// 是回填后的合并值：提交纯分隔符直接命中；存量若已是零目标\n\t// （修复前落库的坏行），任何编辑也须先补正目标。\n\tif err := validateRemoteAddrHasTargets(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1722,7 +1722,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6258,
+    "line": 6265,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// R10-09（I-F2-02）：段数帽与创建面同口径、同为格式层判定，\n\t// 对回填后的合并值判定（存量超帽行任何编辑须先削减目标，\n\t// 与上方零目标口径一致）。\n\tif err := validateRemoteAddrSegmentCount(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1730,7 +1730,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6264,
+    "line": 6271,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tif err := validateRemoteAddrSegmentCount(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// F2-F1-02：端口格式与创建面同口径，对回填后的合并值判定\n\t// （存量坏端口行任何编辑须先补正端口，与上方段数帽口径一致）。\n\tif err := validateRemoteAddrPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1738,7 +1738,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6270,
+    "line": 6277,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tif err := validateRemoteAddrPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// LIVE-212-01：无端口目标与创建面同口径，对回填后的合并值\n\t// 判定（存量无端口行任何编辑须先补正为 host:port 形式）。\n\tif err := validateRemoteAddrRequiresPorts(remoteAddr); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1746,7 +1746,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6282,
+    "line": 6289,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\trespondInternalError(w, \"forwardUpdate: tunnelUsesNftables failed\", err)\n\t\treturn\n\t}\n\tif isNftTunnel {\n\t\t// R18-C3-03：intake 按生效监听IP 校验族一致：显式提交的\n\t\t// inIp 优先，否则用存量端口行的 inIp（只改目标时不得漏检）。\n\t\tif err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes, effectiveNftBindIP(req, oldPorts)); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1754,7 +1754,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6294,
+    "line": 6301,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t// 此前对回填后的合并值无条件复检，存量内网目标规则在开关关闭\n\t// 后被所有者冻结编辑（仅改名亦 403），与 forward.md「已保存的\n\t// 规则不受开关变化影响」冲突。变更判定走 remoteAddrTargetsChanged\n\t// 的段集口径：缺席回填、逐字相同或仅顺序/空段差的重提均视为\n\t// 未变更、不复检；提交新目标（改公网/改内网）照常全检。\n\tif actorRole != 0 \u0026\u0026 !h.allowLocalRemoteAddr() \u0026\u0026 remoteAddrTargetsChanged(remoteAddr, forward.RemoteAddr) {\n\t\tif err := IsSafeRemoteAddr(remoteAddr); err != nil {\n\t\t\tresponse.WriteJSON(w, response.Err(403, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1762,7 +1762,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6305,
+    "line": 6312,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tstrategy := strings.TrimSpace(asString(req[\"strategy\"]))\n\tif strategy == \"\" {\n\t\tstrategy = strings.TrimSpace(forward.Strategy)\n\t}\n\t// R4-F4-02：策略合法集校验，对回填后的合并值无条件判定（与零\n\t// 目标/段数帽同口径：存量坏策略行任何编辑须先补正）。\n\tif err := validateForwardStrategy(strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1770,7 +1770,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6310,
+    "line": 6317,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t// 目标/段数帽同口径：存量坏策略行任何编辑须先补正）。\n\tif err := validateForwardStrategy(strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\t// A4-004（BC-26）：编辑路径同建——合并后的策略/目标对 realm 隧道校验。\n\tif err := validateRealmForwardStrategy(tunnel, remoteAddr, strategy); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1778,7 +1778,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6325,
+    "line": 6332,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t}\n\tspeedID := requestedSpeedID\n\tspeedID, err = h.normalizeSpeedLimitReference(speedID)\n\tif err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardUpdate: normalizeSpeedLimitReference failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1786,7 +1786,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6349,
+    "line": 6356,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t} else {\n\t\tipSpeedID := requestedIPSpeedID\n\t\tipSpeedID, err = h.normalizeSpeedLimitReference(ipSpeedID)\n\t\tif err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardUpdate: normalizeSpeedLimitReference failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1794,7 +1794,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6371,
+    "line": 6378,
     "sink": "response.ErrDefault",
     "expr": "pickErr.Error()",
     "context": "\t\t}\n\t\tif port \u003c= 0 {\n\t\t\tpicked, pickErr := h.pickTunnelPort(tunnelID)\n\t\t\tif pickErr != nil {\n\t\t\t\tif respondInternalIfRepoError(w, \"forwardUpdate: pickTunnelPort failed\", pickErr) {\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(pickErr.Error()))\n\t\t\t\treturn\n\t\t\t}"
@@ -1802,7 +1802,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6409,
+    "line": 6416,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入口端口不可变更：转发创建后入口端口固定，提交的入口端口 %d 不是该转发任一入口节点现行端口，如需更换端口请删除该转发后重新创建\", explicitPort)",
     "context": "\t\t\tfor _, fp := range oldPorts {\n\t\t\t\tif fp.Port \u003e 0 \u0026\u0026 fp.Port == explicitPort {\n\t\t\t\t\tinRowSet = true\n\t\t\t\t\tbreak\n\t\t\t\t}\n\t\t\t}\n\t\t\tif !inRowSet {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入口端口不可变更：转发创建后入口端口固定，提交的入口端口 %d 不是该转发任一入口节点现行端口，如需更换端口请删除该转发后重新创建\", explicitPort)))\n\t\t\t\treturn\n\t\t\t}"
@@ -1810,7 +1810,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6429,
+    "line": 6436,
     "sink": "response.ErrDefault",
     "expr": "\"监听IP格式无效：\" + err.Error()",
     "context": "\t\t// R30-FIX-F01：与 forwardCreate 同口径，intake 剥离含 :port\n\t\t// 的 inIp（含取自 extraIPs 的下拉值）；hasInIP 时原值进\n\t\t// replaceForwardPorts，此处一次收敛。\n\t\t// PORT-CLOSURE F-04：剥离后追加格式校验，双端口值直接拒绝\n\t\t// （与 forwardCreate 同口径；存量双端口 inIp 不改写）。\n\t\tvar err error\n\t\tif inIp, err = stripAndValidateNodeAddress(inIp); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"监听IP格式无效：\"+err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1818,7 +1818,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6473,
+    "line": 6480,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\toldPortByNode := forwardPortByNode(oldPorts)\n\tif err := h.validateForwardEntryNodesWithPortFunc(fwdEntryNodes, func(nodeID int64) int {\n\t\treturn forwardEntryPort(oldPortByNode, nodeID, port)\n\t}, id); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardUpdate: validateForwardEntryNodes failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1826,7 +1826,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6536,
+    "line": 6543,
     "sink": "response.Err",
     "expr": "err.Error() + refreshNote + rollbackNote",
     "context": "\t\t// 与 CreateForwardTx 同口径：端口占用冲突回友好原文，\n\t\t// 其余仓储错误收口。\n\t\tif errors.Is(err, repo.ErrPortInUse) {\n\t\t\trefreshNote := \"\"\n\t\t\tif len(refreshFailed) \u003e 0 || len(refreshPending) \u003e 0 {\n\t\t\t\trefreshNote = \"；\" + strings.Join(whitelistRefreshNotes(refreshFailed, refreshPending), \"；\")\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()+refreshNote+rollbackNote))\n\t\t\treturn\n\t\t}"
@@ -1834,7 +1834,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdate",
-    "line": 6585,
+    "line": 6592,
     "sink": "response.ErrDefault",
     "expr": "err.Error() + refreshNote + rollbackNote",
     "context": "\t\tif len(refreshFailed) \u003e 0 || len(refreshPending) \u003e 0 {\n\t\t\trefreshNote = \"；\" + strings.Join(whitelistRefreshNotes(refreshFailed, refreshPending), \"；\")\n\t\t}\n\t\tif isRepoError(err) {\n\t\t\trespondInternalErrorWithNote(w, \"forwardUpdate: sync services\", err, refreshNote+rollbackNote)\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()+refreshNote+rollbackNote))\n\t\treturn\n\t}"
@@ -1842,7 +1842,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6637,
+    "line": 6644,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\t\t// X-P3-28（L-11-3，V-12）：不存在幂等成功。\n\t\t\tresponse.WriteJSON(w, response.OKEmpty())\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardDelete: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1850,7 +1850,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6659,
+    "line": 6666,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t}\n\t\t// R35-FIX-F01：遗留/竞态混合态下拒绝删除而不是报成功删库\n\t\t// （gost/realm 服务会残留监听）。\n\t\tif err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardDelete: rejectMixedNftForwardState failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1858,7 +1858,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDelete",
-    "line": 6667,
+    "line": 6674,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\treturn\n\t\t}\n\t\tnftNodeID = entryNodeIDs[0]\n\t} else if err := h.controlForwardServices(forward, \"DeleteService\", true); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardDelete: control services\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1866,7 +1866,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6867,
+    "line": 6874,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, errForwardNotFound) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardPause: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1874,7 +1874,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6887,
+    "line": 6894,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t}\n\t\t// R35-FIX-F01：遗留/竞态混合态下拒绝暂停而不是报成功（gost/\n\t\t// realm 服务会继续监听、继续计费）。\n\t\tif err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardPause: rejectMixedNftForwardState failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1882,7 +1882,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6894,
+    "line": 6901,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif err := h.syncNftablesNodeWithOverrides(entryNodeIDs[0], map[int64]bool{id: true}, nil); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardPause: sync nftables\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1890,7 +1890,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardPause",
-    "line": 6909,
+    "line": 6916,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\treturn\n\t\t}\n\t} else {\n\t\tif err := h.controlForwardServices(forward, \"PauseService\", false); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardPause: control services\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1898,7 +1898,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResetFlow",
-    "line": 6934,
+    "line": 6941,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, errForwardNotFound) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardResetFlow: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1906,7 +1906,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6976,
+    "line": 6986,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, errForwardNotFound) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardResume: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1914,15 +1914,15 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6980,
+    "line": 6993,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "context": "\t\tif respondInternalIfRepoError(w, \"forwardResume: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}\n\tif err := h.ensureTunnelEnabledForForward(forward.TunnelID); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
+    "context": "\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}\n\tif err := h.ensureTunnelEnabledForForward(forward.TunnelID); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardResume tunnel lookup\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
   },
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 6993,
+    "line": 7006,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t// ActivateForwardIfNotPending 的落库点）。\n\tunlockQuota := h.lockUserQuotaEnforcement(forward.UserID)\n\tdefer unlockQuota()\n\tif err := h.ensureUserTunnelForwardAllowed(forward.UserID, forward.TunnelID, now); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardResume: ensureUserTunnelForwardAllowed failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -1930,7 +1930,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7013,
+    "line": 7026,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t}\n\t\t// R35-FIX-F01：遗留/竞态混合态下拒绝恢复而不是报成功（nft\n\t\t// 规则与 gost/realm 服务会双份下发）。\n\t\tif err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardResume: rejectMixedNftForwardState failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1938,7 +1938,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7020,
+    "line": 7033,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif err := h.syncNftablesNodeWithOverrides(entryNodeIDs[0], nil, []*forwardRecord{forward}); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardResume: sync nftables\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1946,7 +1946,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7028,
+    "line": 7041,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\t\treturn\n\t\t}\n\t\tif err := h.ActivateForwardIfNotPending(id, now); err != nil {\n\t\t\tlog.Printf(\"nftables forward resume failed op=db_write_after_reconcile forward_id=%d err=%v\", id, err)\n\t\t\tif respondInternalIfRepoError(w, \"forwardResume: ActivateForwardIfNotPending failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1954,7 +1954,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7036,
+    "line": 7049,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\treturn\n\t\t}\n\t} else {\n\t\tif err := h.controlForwardServices(forward, \"ResumeService\", false); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"forwardResume: control services\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1962,7 +1962,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardResume",
-    "line": 7044,
+    "line": 7057,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\t\treturn\n\t\t}\n\t\tif err := h.ActivateForwardIfNotPending(id, now); err != nil {\n\t\t\tlog.Printf(\"forward resume failed op=db_write_after_dplane forward_id=%d err=%v\", id, err)\n\t\t\tif respondInternalIfRepoError(w, \"forwardResume: ActivateForwardIfNotPending failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1970,7 +1970,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7067,
+    "line": 7080,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif errors.Is(err, errForwardNotFound) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\treturn\n\t\t}\n\t\tif respondInternalIfRepoError(w, \"forwardDiagnose: resolveForwardAccess failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1978,7 +1978,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7078,
+    "line": 7091,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tdefer cancel()\n\tpayload, err := h.diagnoseForwardRuntime(ctx, forward)\n\tif err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardDiagnose: diagnoseForwardRuntime failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tif strings.Contains(err.Error(), \"不存在\") || strings.Contains(err.Error(), \"不能为空\") || strings.Contains(err.Error(), \"错误\") {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -1986,7 +1986,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardDiagnose",
-    "line": 7081,
+    "line": 7094,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\tif respondInternalIfRepoError(w, \"forwardDiagnose: diagnoseForwardRuntime failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tif strings.Contains(err.Error(), \"不存在\") || strings.Contains(err.Error(), \"不能为空\") || strings.Contains(err.Error(), \"错误\") {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -1994,7 +1994,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardUpdateOrder",
-    "line": 7127,
+    "line": 7140,
     "sink": "response.Err",
     "expr": "accessErr.Error()",
     "context": "\tfor _, f := range req.Forwards {\n\t\tif _, accessErr := h.ensureForwardAccessByActor(actorUserID, actorRole, f.ID); accessErr != nil {\n\t\t\tif errors.Is(accessErr, errForwardNotFound) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"转发不存在\"))\n\t\t\t} else if respondInternalIfRepoError(w, \"forwardUpdateOrder: ensureForwardAccessByActor failed\", accessErr) {\n\t\t\t\t// 已按通用文案回执。\n\t\t\t} else {\n\t\t\t\tresponse.WriteJSON(w, response.Err(-2, accessErr.Error()))\n\t\t\t}\n\t\t\treturn"
@@ -2002,7 +2002,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "forwardBatchChangeTunnel",
-    "line": 7543,
+    "line": 7556,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.Err(401, \"无效的token或token已过期\"))\n\t\treturn\n\t}\n\tif err := h.ensureTunnelPermission(actorUserID, actorRole, req.TargetTunnelID); err != nil {\n\t\tif respondInternalIfRepoError(w, \"forwardBatchChangeTunnel: ensureTunnelPermission failed\", err) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -2010,7 +2010,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7791,
+    "line": 7804,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "context": "\t\treturn\n\t}\n\n\t// B09-001：写侧合法集校验——在场不可解析先 fail-closed（FIX2-A\n\t// 同族），再验 speed≥1、status∈{0,1}，非法不落库。\n\tfor _, key := range []string{\"speed\", \"status\"} {\n\t\tif presentNumericFieldInvalid(req, key) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"%s 参数无效\", key)))\n\t\t\treturn\n\t\t}"
@@ -2018,7 +2018,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7798,
+    "line": 7811,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"%s 参数无效\", key)))\n\t\t\treturn\n\t\t}\n\t}\n\tspeed := asInt(req[\"speed\"], 100)\n\tstatus := asInt(req[\"status\"], 1)\n\tif err := validateSpeedLimitSpeed(speed); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -2026,7 +2026,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitCreate",
-    "line": 7802,
+    "line": 7815,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tspeed := asInt(req[\"speed\"], 100)\n\tstatus := asInt(req[\"status\"], 1)\n\tif err := validateSpeedLimitSpeed(speed); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\tif err := validateSpeedLimitStatus(status); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -2034,7 +2034,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7870,
+    "line": 7883,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"%s 参数无效\", key)",
     "context": "\tstatus := asInt(req[\"status\"], old.Status)\n\n\t// B09-001：与 create 同口径的合法集校验——仅验本次在场字段\n\t// （presence 口径：存量非法值做无关编辑不连坐，与 R11X-008/009\n\t// 一致）；在场不可解析先 fail-closed（FIX2-A 同族）。\n\tfor _, key := range []string{\"speed\", \"status\"} {\n\t\tif presentNumericFieldInvalid(req, key) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"%s 参数无效\", key)))\n\t\t\treturn\n\t\t}"
@@ -2042,7 +2042,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7876,
+    "line": 7889,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tif presentNumericFieldInvalid(req, key) {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"%s 参数无效\", key)))\n\t\t\treturn\n\t\t}\n\t}\n\tif _, ok := req[\"speed\"]; ok {\n\t\tif err := validateSpeedLimitSpeed(speed); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -2050,7 +2050,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "speedLimitUpdate",
-    "line": 7882,
+    "line": 7895,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tif err := validateSpeedLimitSpeed(speed); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t}\n\tif _, ok := req[\"status\"]; ok {\n\t\tif err := validateSpeedLimitStatus(status); err != nil {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -2058,7 +2058,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondTunnelPrepareError",
-    "line": 8311,
+    "line": 8324,
     "sink": "response.ErrDefault",
     "expr": "ve.msg",
     "context": "\n// respondTunnelPrepareError 是 tunnelCreate 消费 prepare 错误的\n// 分流：定型校验错以基线 ErrDefault 口径原文回；其余一律\n// respondInternalError 泛化（服务端记 op＋原文）。\nfunc respondTunnelPrepareError(w http.ResponseWriter, op string, err error) {\n\tvar ve *tunnelValidationError\n\tif errors.As(err, \u0026ve) {\n\t\tresponse.WriteJSON(w, response.ErrDefault(ve.msg))\n\t\treturn\n\t}"
@@ -2066,7 +2066,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondNodeOpInFlightError",
-    "line": 10541,
+    "line": 10554,
     "sink": "response.ErrDefault",
     "expr": "nie.msg",
     "context": "\n// respondNodeOpInFlightError 是在途占用守卫的调用点分流：定型\n// 占用文案原样回执、其余守卫失败走通用文案。门禁口径：msg 字段\n// 访问天然沉默，与 kernelVersionGateError 的 errors.As 分流同形。\nfunc respondNodeOpInFlightError(w http.ResponseWriter, op string, err error) {\n\tvar nie *nodeOpInFlightError\n\tif errors.As(err, \u0026nie) {\n\t\tresponse.WriteJSON(w, response.ErrDefault(nie.msg))\n\t\treturn\n\t}"
@@ -2074,7 +2074,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "respondPhantomIDError",
-    "line": 11307,
+    "line": 11323,
     "sink": "response.Err",
     "expr": "pe.Msg",
     "context": "// 字段访问天然沉默，与 kernelVersionGateError 的 errors.As 分流\n// 同形。回执码口径：幻影支恒 -2（W3 契约，TestR2W3ValidateIDsExist\n// MixedError 钉死；集成时 ErrDefault 曾把它规范为 -1、与该契约相\n// 撞，BOXFIX 恢复 -2——门禁只管文案污染、不管码值）。\nfunc respondPhantomIDError(w http.ResponseWriter, op string, err error) {\n\tvar pe *repo.PhantomIDError\n\tif errors.As(err, \u0026pe) {\n\t\tresponse.WriteJSON(w, response.Err(-2, pe.Msg))\n\t\treturn\n\t}"
@@ -2082,7 +2082,7 @@
   {
     "file": "go-backend/internal/http/handler/mutations.go",
     "function": "checkBatchIDsCap",
-    "line": 12021,
+    "line": 12071,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"单次批量操作最多 %d 条，请分批提交\", maxBatchIDs)",
     "context": "// checkBatchIDsCap 在批量入口完成其 ID 列表归一（去重/过滤）后\n// 校验条数；超限时写出点名拒绝回执并返回 false，调用方直接\n// return。n 传归一后的条数（idsFromBody 系为去重后 valid 数；\n// idsFromBodyWithInvalid 系为去重后 valid＋invalid 总数——invalid\n// 条目同样逐条生成失败明细，计入工作量）。\nfunc checkBatchIDsCap(w http.ResponseWriter, n int) bool {\n\tif n \u003e maxBatchIDs {\n\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"单次批量操作最多 %d 条，请分批提交\", maxBatchIDs)))\n\t\treturn false\n\t}"
@@ -2546,15 +2546,15 @@
   {
     "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
     "function": "tunnelBatchDeleteWithForwards",
-    "line": 278,
+    "line": 284,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
-    "context": "\t\t// 目标与删除列表的互斥由下方逐 id 检查；执行侧逐隧道再做含\n\t\t// 自身的完整校验）。\n\t\tif err := h.validateTunnelDeleteReplaceTargetFull(0, req.TargetTunnelID); err != nil {\n\t\t\tif err == errInvalidTunnelDeleteTarget {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"目标隧道不能为空\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
+    "context": "\t\t\tif respondInternalIfRepoError(w, \"tunnelBatchDeleteWithForwards target lookup\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif err == errInvalidTunnelDeleteTarget {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"目标隧道不能为空\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
   },
   {
     "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
     "function": "respondForwardDeleteDisclosureErrorWithNote",
-    "line": 1038,
+    "line": 1054,
     "sink": "response.Err",
     "expr": "msg",
     "context": "\tvar de *forwardDeleteDisclosureError\n\tif errors.As(err, \u0026de) {\n\t\tlog.Printf(\"%s: forward cleanup failed tunnel_id=%d cause=%v\", op, tunnelID, de.cause)\n\t\tmsg := de.msg\n\t\tif note != \"\" {\n\t\t\tmsg += \"；\" + note\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, msg))\n\t\treturn\n\t}"
@@ -2562,7 +2562,7 @@
   {
     "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
     "function": "respondForwardDeleteDisclosureErrorWithNote",
-    "line": 1052,
+    "line": 1068,
     "sink": "response.Err",
     "expr": "msg",
     "context": "\tvar mixed *mixedNftForwardStateRejection\n\tif errors.As(err, \u0026mixed) {\n\t\tlog.Printf(\"%s: mixed nft forward state rejected tunnel_id=%d: %s\", op, tunnelID, mixed.msg)\n\t\tmsg := mixed.msg\n\t\tif note != \"\" {\n\t\t\tmsg += \"；\" + note\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, msg))\n\t\treturn\n\t}"

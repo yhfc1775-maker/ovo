@@ -25,7 +25,9 @@ def require(condition, label):
 def main():
     tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
     validation = read('audit/evidence/current/validation.json')
-    require(validation['status'] != 'followup-in-progress', 'followup full test run is not complete; prior results are retained separately')
+    require(validation['status'].startswith('completed-'), 'full validation is not complete; prior results are retained separately')
+    for name, expected in validation.get('phase3_closure_files', {}).items():
+        require(digest((ROOT / name).read_bytes()) == expected, name)
     for name, expected in validation['audit_tool_sha256'].items():
         require(digest((ROOT / name).read_bytes()) == expected, name)
     require(digest((ROOT / 'audit/evidence/current/source-files.json').read_bytes()) == validation['source_files_manifest_sha256'], 'source snapshot manifest')
@@ -65,7 +67,7 @@ def main():
     pg = rows_by_capture['postgres-final.jsonl']
     require(not any(r['Action'] == 'fail' for r in pg), "not any(r['Action'] == 'fail' for r in pg)")
     pg_tests = [r['Test'] for r in pg if r['Action'] == 'pass' and r.get('Test', '').startswith('TestPostgres') and '/' not in r['Test']]
-    require(len(set(pg_tests)) == len(pg_tests) == 16 and pg_tests == read('audit/evidence/final/postgres-results.json')['postgres_top_level_passes'], "len(pg_tests) == 16 and pg_tests == read('audit/evidence/final/postgres-results.json')['postgres_top_level_passes']")
+    require(len(set(pg_tests)) == len(pg_tests) == 16 and pg_tests == read(validation.get('postgres_test_results', 'audit/evidence/final/postgres-results.json'))['postgres_top_level_passes'], "len(pg_tests) == 16 and pg_tests == read(validation.get('postgres_test_results', 'audit/evidence/final/postgres-results.json'))['postgres_top_level_passes']")
     for path in validation.get('completed_command_records', ('audit/evidence/final/remaining-checks-results.json', 'audit/evidence/final/handler-command-results.json')):
         result = read(path)
         require(result['complete'] and all(r['exit'] == 0 for r in result['records']), path)

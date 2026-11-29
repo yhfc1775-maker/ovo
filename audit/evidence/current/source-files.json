@@ -105,9 +105,9 @@
     "sha256": "8a8c3209821a1edfd925858349d5fd822c10d475e5a3b47e1a1815952cf90072"
   },
   {
-    "bytes": 120367,
+    "bytes": 120598,
     "path": "go-backend/internal/http/handler/control_plane.go",
-    "sha256": "0b718a1c5351177164cf2723b35de21094dfd4f25b42805357e46f7141b8c946"
+    "sha256": "7a7530a8a3f3f96cb83c6a5f5073f371ab0c9f27b34c109e49689af38de88e5f"
   },
   {
     "bytes": 9914,
@@ -145,9 +145,9 @@
     "sha256": "06f743331918d7848a6f4aa2cc36c556c52e13de775240cd596fd3b6dd17c59f"
   },
   {
-    "bytes": 7133,
+    "bytes": 7148,
     "path": "go-backend/internal/http/handler/forward_target_policy.go",
-    "sha256": "870734c0158c85780f4d682f2c2b5f1675126ad2ce7923f8d4be32e99994d633"
+    "sha256": "d18e906cf84bcefb7c30063b435c635022ef935ed53267ccc970207cacd5a55b"
   },
   {
     "bytes": 42968,
@@ -165,9 +165,9 @@
     "sha256": "4ef248d7deeb938b249de6b7b465e11460197ad3e3e826148e4dbbc0bd6000fa"
   },
   {
-    "bytes": 146510,
+    "bytes": 146639,
     "path": "go-backend/internal/http/handler/handler.go",
-    "sha256": "c58269c548e4c69d8708f1099997d61bec75acd9237cee93385cc73ec70d1eb6"
+    "sha256": "b5ab5bb842978ef367c58605dd3ca9ffabc89015160ea36a71ab7c42e9c8dd71"
   },
   {
     "bytes": 9833,
@@ -220,14 +220,14 @@
     "sha256": "d035d19b7d0120735e67be44c576959c2d3985aa7cf339fec994df873c035a79"
   },
   {
-    "bytes": 23933,
+    "bytes": 24014,
     "path": "go-backend/internal/http/handler/kernel_protect.go",
-    "sha256": "d2c8b57fb7b28299124b262ec312ae8cce562ce061d772cef0da06f86fc8aef5"
+    "sha256": "722723959b81c8ca152f36ee8310f04c96958220256eb5ccab8645e6a8f13917"
   },
   {
-    "bytes": 80848,
+    "bytes": 81163,
     "path": "go-backend/internal/http/handler/kernel_relay.go",
-    "sha256": "f9cc4c0172cce11368eaafb121b3672773aaeb31adcfebbea23166767df5e13e"
+    "sha256": "fecdd95506215958d20907a59934e39da6509fb065d77f6768559f1709b9d093"
   },
   {
     "bytes": 9074,
@@ -245,9 +245,9 @@
     "sha256": "b8bdbcbd30a7c41673dd0bac7fffbc819e4a8a02b93c874d91050e7143ef6a71"
   },
   {
-    "bytes": 506329,
+    "bytes": 507541,
     "path": "go-backend/internal/http/handler/mutations.go",
-    "sha256": "0f9c74710604f0d4926d02448c496a5974bac7fc91179312dd9f28bc51f058e2"
+    "sha256": "7c2b7dfc53c6c35dd3c5e3585bccaf14af131350cddf339d12bd04534e4150a5"
   },
   {
     "bytes": 3490,
@@ -385,9 +385,9 @@
     "sha256": "972638410ac59b8333906fc312bb2c84e9927cc6f716906ad6bbd8a13fa6e0df"
   },
   {
-    "bytes": 47464,
+    "bytes": 47560,
     "path": "go-backend/internal/http/handler/remote_source.go",
-    "sha256": "7605a1991ba72c2a67a92e5a226ad7abc234791a33e17e34ddbda7f008f835b9"
+    "sha256": "95621f45f6ff1ea638c6d29aca453f558d7b3c97bb0aafc168cddb35f14339c1"
   },
   {
     "bytes": 8324,
@@ -465,9 +465,9 @@
     "sha256": "993317f570e7fc3390e0a6d0452e63d0f61aa423b3a51e38a48d358134914c95"
   },
   {
-    "bytes": 49608,
+    "bytes": 50104,
     "path": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
-    "sha256": "27da48c19a4fa7d82dfb6672b60b8b0ebc5a2933911c81e7bd5a9d628ced1a39"
+    "sha256": "29d4875115ad9697e6a21d2d1ec49f062ba6a00709a55c634fc93b9edaa80cf3"
   },
   {
     "bytes": 2579,
@@ -505,9 +505,9 @@
     "sha256": "59d5644f73fe348f54461cb3b2663f041851aa431045ad91a15629ac49637135"
   },
   {
-    "bytes": 43039,
+    "bytes": 43686,
     "path": "go-backend/internal/http/handler/user_quota.go",
-    "sha256": "a369e83c05fd042945f45e2fd5f088effbb2ce6e71c4d84378a1a3cea8f53e82"
+    "sha256": "f2ae379ea406cd5db3bf73e7cd782defa4cebab2ac883dbcc28f669077bf04dd"
   },
   {
     "bytes": 9622,
@@ -915,6 +915,11 @@
     "sha256": "c1c7eac5d39708dd197e96258514c7f67b92fa01f751e55d0b34d5f8769c3c51"
   },
   {
+    "bytes": 4706,
+    "path": "go-backend/internal/store/repo/migration_r5b4_v4.go",
+    "sha256": "a96b7d48b8a1f3b0d6f1767252b9d1d507eec6d9cf7d16ca938cb359f329132c"
+  },
+  {
     "bytes": 2466,
     "path": "go-backend/internal/store/repo/migration_rmann_v1.go",
     "sha256": "08be344567e1c036d3de3c79ae45d6e73374a3797ecee53c52e534d75e1bef20"
@@ -930,9 +935,9 @@
     "sha256": "88ae2b7c2606f811adf9b0f87511a5a776a4b93ec105a7a22b9e7eb3f675e571"
   },
   {
-    "bytes": 7254,
+    "bytes": 7516,
     "path": "go-backend/internal/store/repo/migration_status.go",
-    "sha256": "0860f980920b6915282baca062d225c0f2bc201d8ce1e15b172c06a3ce76231f"
+    "sha256": "8ab1b84dad9c35ab58f5d19a17b92cc5f5689ad2c5081a045db53b7d07cdb8f2"
   },
   {
     "bytes": 2321,
@@ -965,9 +970,9 @@
     "sha256": "a492531f93989d90e8bbd297c42bb3f4a41c8cff59eb2e81aacdc8fbaa59608f"
   },
   {
-    "bytes": 324824,
+    "bytes": 324987,
     "path": "go-backend/internal/store/repo/repository.go",
-    "sha256": "906820e1363a9fe5aa6eabd05194a390f178bf15e86584ea42a1bc2f470a43f8"
+    "sha256": "b30c0f2541150d80c3058ba98f2ac9264e64a8f4b3aaf78ce3bb6d162b9c2b1e"
   },
   {
     "bytes": 3498,
@@ -1045,9 +1050,9 @@
     "sha256": "2cf171390c7912bd374ae248809dabf61343faa7b9341c2c6e6eb1597a462a85"
   },
   {
-    "bytes": 106806,
+    "bytes": 106856,
     "path": "go-backend/internal/store/repo/repository_mutations.go",
-    "sha256": "bfe5cacb1e5783e1f75ed8fa437e8f4d494c84fd394074367e6090dd417a1306"
+    "sha256": "4d00aa99215eef5e414161ab21824d8625c137baffdc6027b0a7fcce85829905"
   },
   {
     "bytes": 6722,

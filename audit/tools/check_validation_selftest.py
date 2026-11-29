@@ -9,7 +9,7 @@ with contextlib.redirect_stdout(io.StringIO()):main()
 print('PASS baseline evidence validation')
 validation=read('audit/evidence/current/validation.json')
 cases=[]
-cases.append(('incomplete full execution', 'audit/evidence/followup-20261129/commands.json',lambda r:r.update(complete=False)))
+cases.append(('incomplete full execution', validation['completed_command_records'][-1],lambda r:r.update(complete=False)))
 cases.append(('missing package result',validation['backend_package_results'],lambda r:r['packages'].pop()))
 cases.append(('changed reviewed source hash',validation['manual_return_chain_reviews'],lambda r:next(iter(r['chains'].values()))['source_files'].update({next(iter(next(iter(r['chains'].values()))['source_files'])):'0'*64})))
 cases.append(('changed review conclusion',validation['manual_return_chain_reviews'],lambda r:r['dispositions'][0].update(conclusion='unreviewed statement')))

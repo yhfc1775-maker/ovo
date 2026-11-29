@@ -1,6 +1,6 @@
 {
-  "functions": 7424,
-  "go_source_files": 821,
+  "functions": 7428,
+  "go_source_files": 822,
   "nonliteral_error_sinks": 349,
   "route_registration_sites": 212
 }

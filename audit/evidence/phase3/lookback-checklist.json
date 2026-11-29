@@ -1,0 +1,1515 @@
+{
+  "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
+  "method": "30-partition lookback of changed paths and current critical invariants, with full regression suites; not a new line-by-line proof of every function.",
+  "source_files": {
+    "install.sh": "3e241ed3ce25de41acfac34ccc17eee095b3480981aa27e63c9c0e56eab32be1",
+    "panel_install.sh": "dfc5c19662ab82dafe9761b7bb05b975ba32622a5e546a8d364b3d0f25638dd9",
+    ".github/workflows/docker-build.yml": "52a1283e4a7e50dc610e0cc1d6026ad0c67d4a72e703aa7d9c7061206b8624ad",
+    "doc/guide/getting-started.md": "ca5d69dd06f7c78e0cd9b526182b977d6a132c7c8dcef79fd02f0d7dbb9d21f5",
+    "go-backend/internal/auth/jwt.go": "51bc8295a473b50a9d47c92cc1c208066c69e00735c806505b35d5a67e67f627",
+    "go-backend/internal/http/handler/user_inbound.go": "59d5644f73fe348f54461cb3b2663f041851aa431045ad91a15629ac49637135",
+    "go-backend/internal/http/handler/mutations.go": "7c2b7dfc53c6c35dd3c5e3585bccaf14af131350cddf339d12bd04534e4150a5",
+    "go-backend/internal/http/handler/control_plane.go": "7a7530a8a3f3f96cb83c6a5f5073f371ab0c9f27b34c109e49689af38de88e5f",
+    "go-backend/internal/http/handler/subscription.go": "9357d41c441f6c2a72a1fd9ad86fa93d8ac2363f23cd00b5a0c52050cafc9083",
+    "go-backend/internal/http/handler/subscription_template.go": "c2907a5bd85ba19ed50e3eb665368a058c6d0fa59bffd75f5b65e7d51b263677",
+    "go-backend/internal/http/handler/federation_removal_test.go": "9c151b15d482dd61974dc2f25e515e240adc5ac25a7dac5b35b406a4650b3b98",
+    "go-backend/internal/http/handler/system_upgrade.go": "16ab728605630d0caa2072e86176310066bed58aa15fb06a4fce39ec266fd6a6",
+    "go-backend/internal/store/repo/repository_backup_test.go": "5b0729239627f59e690c26553cb340c353d0280acbe56fa0010e5bc2fab3ba51",
+    "go-backend/internal/http/handler/handler.go": "b5ab5bb842978ef367c58605dd3ca9ffabc89015160ea36a71ab7c42e9c8dd71",
+    "go-backend/internal/http/handler/notify.go": "b58c13761a89db0007bfaccab4c4ecbd9f3be19c0dbfdb64ce2ac2a3515654aa",
+    "go-backend/internal/store/repo/repository.go": "b30c0f2541150d80c3058ba98f2ac9264e64a8f4b3aaf78ce3bb6d162b9c2b1e",
+    "go-backend/internal/kernel/render_mieru.go": "2280ad4f349eadbc1b4943c7c09e412a5761ee44bd88cd20e8640238d06ef41d",
+    "go-backend/internal/runtime/nftables/renderer.go": "719a97fac534eaa5fcbec548421de1d26cd270b9452404124113c14832a18e8b",
+    "go-backend/internal/ws/server.go": "da491af41f3c709e80fd32723d979bf86adec9a1a9e91a4aa49f1b0b82894498",
+    "go-backend/internal/http/handler/connlog.go": "2907613c6f101ddabc679d6c71886e4cf1e12b6e918f4c7954708877af1fd0db",
+    "go-gost/x/socket/websocket_reporter.go": "4cd7280a9c7932031163bb58a0ef3bae08a9296b325b6cf22f679387757cfb93",
+    "go-gost/x/socket/restart_schedule.go": "3699d634fa4d39e861f3e234e19a009674cc6014029546e5c1ccaf026d3a5b04",
+    "go-gost/x/kernel/manager.go": "8a9af86662db8ef99b1d1f3a9677bb1c90c5859a226b88e327112be7106cffd0",
+    "go-gost/x/router/router.go": "4011d8c012949d1775f911f19fe79cd4674737edaa53e3541ba6b2384ffcc4a2",
+    "vite-frontend/src/utils/token-expired.ts": "a8458c9b5abf1ca1d64387309cfef5060e51cfedd8d6153282d4de9c8c74a62d",
+    "vite-frontend/src/pages/config.tsx": "cd81d2a733de6fa226400a2e367afc3a4fef7409c80d233d6061babcba6d7090",
+    "go-backend/internal/http/handler/tunnel_tls.go": "088ca0f0082d8bd8aa6808ec114d8c5618883c242b8f29bb62e02440cf290d3d",
+    "go-backend/internal/http/handler/monitoring.go": "b8bdbcbd30a7c41673dd0bac7fffbc819e4a8a02b93c874d91050e7143ef6a71",
+    "go-backend/internal/http/handler/jobs.go": "e8a08407ffad92b3f8de99824b2377826be750af2340b834cbba129f831225ae"
+  },
+  "partition_count": 30,
+  "dimension_count": 7,
+  "concerns": [
+    {
+      "partition": "A1",
+      "dimension": "功能正确性",
+      "source": "install.sh",
+      "review": "包管理与下载路线",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "安全",
+      "source": "install.sh",
+      "review": "镜像/目录归属与无令牌下载",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "并发一致性",
+      "source": "install.sh",
+      "review": "下载临时文件与原子替换",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "数据安全",
+      "source": "install.sh",
+      "review": "安装失败保留现装",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "兼容性",
+      "source": "install.sh",
+      "review": "三代目录与 Alpine",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "健壮性",
+      "source": "install.sh",
+      "review": "缺依赖/校验失败关闭",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A1",
+      "dimension": "测试真实性",
+      "source": "install.sh",
+      "review": "安装/Alpine/隔离 root 夹具沿用已完成且源码未变的证据；本轮检查来源 hash 和回归门",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "功能正确性",
+      "source": "panel_install.sh",
+      "review": "更新/卸载/迁移入口与确认",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "安全",
+      "source": "panel_install.sh",
+      "review": "目录锚定及外国镜像拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "并发一致性",
+      "source": "panel_install.sh",
+      "review": "身份改名的 Compose/env 同批变化",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "数据安全",
+      "source": "panel_install.sh",
+      "review": "SQLite/PG 备份、回滚及保留数",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "兼容性",
+      "source": "panel_install.sh",
+      "review": "旧库名/UUID/卷值保留",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "健壮性",
+      "source": "panel_install.sh",
+      "review": "非交互迁移确认失败关闭",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A2",
+      "dimension": "测试真实性",
+      "source": "panel_install.sh",
+      "review": "安装/Alpine/隔离 root 夹具沿用已完成且源码未变的证据；本轮检查来源 hash 和回归门",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "功能正确性",
+      "source": "install.sh",
+      "review": "安装与菜单更新均检查三代共存目标占用后再迁移",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "安全",
+      "source": "install.sh",
+      "review": "agent 归属守卫",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "并发一致性",
+      "source": "install.sh",
+      "review": "迁移前预检全部槽位，失败回滚已迁服务",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "数据安全",
+      "source": "install.sh",
+      "review": "快照失败关闭及旧服务回滚",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "兼容性",
+      "source": "install.sh",
+      "review": "flux/flmx 分别直迁 ovo",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "健壮性",
+      "source": "install.sh",
+      "review": "部分迁移失败不应遗留双 agent",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A3",
+      "dimension": "测试真实性",
+      "source": "install.sh",
+      "review": "84 种并存夹具的既存压缩证据及源码 hash 对账；不称本轮实装所有发行版",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "功能正确性",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "tag→构建→资产/版本印记",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "安全",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "GITHUB_TOKEN 权限与全 SHA pins",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "并发一致性",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "重跑幂等和 Pages 发布触发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "数据安全",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "下载摘要及重建正文一致性",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "兼容性",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "官方 runner 与双架构",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "健壮性",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "已有 Release/在线等待失败",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A4",
+      "dimension": "测试真实性",
+      "source": ".github/workflows/docker-build.yml",
+      "review": "本轮 workflow/action pins、release 工作流桩自测及文档门；未真实发布或操作 Pages 权限",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "功能正确性",
+      "source": "doc/guide/getting-started.md",
+      "review": "纯 ENC / SS2022 快速上手、导航和手册路线一致",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "安全",
+      "source": "doc/guide/getting-started.md",
+      "review": "校验优先于执行、无 PAT",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "并发一致性",
+      "source": "doc/guide/getting-started.md",
+      "review": "录制演示与合成答案的优先级",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "数据安全",
+      "source": "doc/guide/getting-started.md",
+      "review": "备份说明与一次性密码说明",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "兼容性",
+      "source": "doc/guide/getting-started.md",
+      "review": "旧 ENC 图片明确为 2.1.34-pr14；旧品牌不冒充当前截图",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "健壮性",
+      "source": "doc/guide/getting-started.md",
+      "review": "缺录制应显式告警",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "A5",
+      "dimension": "测试真实性",
+      "source": "doc/guide/getting-started.md",
+      "review": "本轮文档构建、锚点/工作流门；demo 原截图为既存证据，未访问 094",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "密码/Passkey/撤销与状态门",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "安全",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "算法白名单、raw Authorization",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "改密/撤销水位交错与缓存刷新",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "不持久化明文密码/原始会话",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "JWT base64url 与旧 token 拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "缺会话/过期/禁用用户",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B1",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/auth/jwt.go",
+      "review": "auth+WS race、Passkey/撤销包测试",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "撤权必须确认枚举与清理，不再以查询失败当无转发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "存储失败保留授权行；不把未确认清理报撤权成功",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "删除/授权变更后的读取与下发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "列举/删转发失败保留重试载体，补偿错误入服务日志",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "签名代际与旧个人链接",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "已登记 nft 待删给 warning，备份 tail 明示清理残留",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B2",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/user_inbound.go",
+      "review": "本轮 N02 两种故障注入、备份 warning 与既有撤权/白名单用例",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "CRUD/部分更新/重连/SSH",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "secret hash、SSH 归属、敏感字段",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "旧断开与新会话注册竞争",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "删除级联与配置快照",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "旧 agent 能力提示与三代身份",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "不在线/下发失败回执",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B3",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/mutations.go",
+      "review": "node_reconnect/字段回归；列表 query probe",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "替换/恢复明确区分查无资源与存储故障",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "主错/补偿次错标记保持，批回执也统一净化；N07 迁移 failure detail / 物化 warning 原文已在来源和聚合处双重收口",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "字段回滚失败后停止端口恢复和旧服务重推",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "字段事务失败显式返回，创建补偿的多原因错误链完整",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "保留出口 pacing/UDP 修复",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "同存储错误含“不存在”关键词也先守卫；保留缺失/禁用原文案",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B4",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/control_plane.go",
+      "review": "本轮 N01/N04/N05 helper、五种 HTTP、两种 WS 创建补偿及既有整包",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "远程同步和配额恢复的 Data 亦复核，不能只看 Msg",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "Data.errors / Failed.detail 中的仓储诊断在生产点净化",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "回执与有效配置 ACK 的一致性",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "临时读失败不摘掉 PausedForwardIDs，真正缺行才终态丢弃",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "ovo→flmx→历史签名校验",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "同步守卫失败保留旧节点；配额失败保留待恢复状态",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B5",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/subscription.go",
+      "review": "本轮 N03 三种 Data 故障、N06 forward/tunnel/user 读取与既有计量测试",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "模板 CRUD/刷新/过滤/导出",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "拉取 SSRF 及输入/错误分类",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "刷新失败保留可用模板",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "模板删除引用与备份",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "Surge VLESS/Mieru 输出差异",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "无效 YAML/JSON/空输出",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B6",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/subscription_template.go",
+      "review": "kernel 格式矩阵、golden、模板测试",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "退场路由与旧字段清理",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "不得恢复远端管理入口",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "迁移重跑不再插入旧引用",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "备份导入剔除退役字段",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "历史数据迁移可重入",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "带旧联邦段输入的拒绝/丢弃",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B7",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/federation_removal_test.go",
+      "review": "federation_removal/backup_removed 测试",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "版本方向/快照/helper/回执",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "镜像归属与下载校验",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "helper 接管与面板重启",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "升级失败的 DB/文件回滚",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "旧 owner+旧名字配对",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "公开下载失败、不可比版本",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B8",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/system_upgrade.go",
+      "review": "升级 shell 桩、release 7对 SHA256",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "分段导入/导出和自动备份",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "安全",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "敏感字段清理与 hash 预算",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "事务/写入上下文/引用先校验",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "负值、缺引用、重复行拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "SQLite/PG 及旧格式",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "事务导入成功后的节点清理不能原子回滚；失败进入 ImportWarnings，不能当节点清理已完成",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B9",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/store/repo/repository_backup_test.go",
+      "review": "本轮备份 tail 撤权故障注入、后端完整包及 16 项真实 PG；未恢复用户真实库",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "203 条现行路由和分类/覆盖门，212 个 AST 注册点为另一口径",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "349 个 Msg/HTTP 错误候选分类；Data 的补偿/同步/配额单独追查；N07 迁移 failure detail / 物化 warning 原文已在来源和聚合处双重收口",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "typed guard 先于关键词匹配，次要原因多 %w 不丢身份",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "原始 SQL/上游原文不得误透传",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "旧 API 保留与 retired 拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "候选/分类差集和重复为零，新增 318 条不再继承",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B10",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/handler.go",
+      "review": "本轮原始回执门与变异、路由清单/覆盖、源码快照五种反例及故障注入",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "配置校验、通知模板和机器人",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "公开配置去秘密/SSRF",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "派送队列/重试/去重/关闭",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "配置快照与通知持久化",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "公开品牌及 FLMX 回退",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "供应商失败/ctx取消/队列满",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "B11",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/notify.go",
+      "review": "notify/config/health 与 API 测试",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "SQLite / PG 都先协议 v4 迁移再五列 mux 迁移",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "安全",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "参数绑定、唯一约束、行锁",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "五列实际索引不会被四列迁移降级；端口分配仍经进程内节点锁",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "DDL/版本账失败回滚，脏数据不自动删；字段回滚错误不再吞掉",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "旧两列/三列/四列索引升级与重启，真实 PG16 ICU 契约",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "历史量/缺表/VACUUM 预算",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C1",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/store/repo/repository.go",
+      "review": "本轮 repo 整包、Leg 6/mux 定向与真实 16 项 PG；不等价于多面板并发保证",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "各内核输入/出站/分享格式",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "安全",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "参数校验、进程 Env 白名单",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "配置 hash 和替换时序",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "配置错误不替换运行配置",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "Surge/Mieru 与既有 SS mark",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "非法协议组合/枚举/MTU",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C2",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/kernel/render_mieru.go",
+      "review": "kernel 全包；官方 mita 渲染→Manager",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "规则、限额、计数与清理",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "安全",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "installID 表隔离与旧表归属",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "渲染/应用的一致性和锁",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "只删已证明属于本安装的表",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "ovo_<hash> 与旧 flmx 识别",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "IPv4/IPv6 混配拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C3",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/runtime/nftables/renderer.go",
+      "review": "nft -c + runtime/nftables 包",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "鉴权/注册/重连/命令收发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "安全",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "认证信封与秘密比较",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "旧断开不删除新连接、ACK映射",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "失败上线不污染在线状态",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "35现用+3退役命令",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "取消/超时/断开失败回执",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C4",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/ws/server.go",
+      "review": "本轮 WS/auth race 和完整包；旧断开/新会话、命令 census/路由契约",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "摄入、权限、剪枝与补发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "入口归属/转发ID/真实 peer",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "乱序、重复、dropped 与 repush",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "磁盘 spool 和截断边界",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "旧文件前缀保留",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "离线/大批/过期数据",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "C5",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/connlog.go",
+      "review": "handler/repo/agent connlog 全包",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "功能正确性",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "命令信封/升级/回报",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "安全",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "时间戳、重放、签名/节点身份",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "并发一致性",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "重连、命令超时和序号",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "数据安全",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "升级备份、校验后替换",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "兼容性",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "X-Ovo+X-Flmx 双发",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "健壮性",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "未知命令/旧版内核提示",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D1",
+      "dimension": "测试真实性",
+      "source": "go-gost/x/socket/websocket_reporter.go",
+      "review": "go-gost/x -short全包、命令普查",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "功能正确性",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "重启/Swap/调优/卸载",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "安全",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "归属与退役 Tune 明确拒绝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "并发一致性",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "执行互斥/取消与计划重排",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "数据安全",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "回滚服务与清理边界",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "兼容性",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "systemd/OpenRC/旧布局",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "健壮性",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "能力缺失不误报成功",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D2",
+      "dimension": "测试真实性",
+      "source": "go-gost/x/socket/restart_schedule.go",
+      "review": "安装/Alpine/隔离 root 夹具沿用已完成且源码未变的证据；本轮检查来源 hash 和回归门",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "功能正确性",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "安装、监管、nft、用户限制",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "安全",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "源IP/mark/enforcement/Env白名单",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "并发一致性",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "进程替换与状态持久化",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "数据安全",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "缓存摘要、重启恢复和失败保旧",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "兼容性",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "三代目录/历史 nft/spool",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "健壮性",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "进程/真实 peer/表丢失与配置错误路径；磁盘缓存是尽力落盘，不声称断电持久 ACK",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D3",
+      "dimension": "测试真实性",
+      "source": "go-gost/x/kernel/manager.go",
+      "review": "本轮 x 的 -short 包测试、kernel Manager 生命周期；未注入磁盘耗尽或验真实限速",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "功能正确性",
+      "source": "go-gost/x/router/router.go",
+      "review": "handler/dialer/listener/chain",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "安全",
+      "source": "go-gost/x/router/router.go",
+      "review": "TLS/认证/地址校验边界",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "并发一致性",
+      "source": "go-gost/x/router/router.go",
+      "review": "UDP会话/并发关闭/连接预算",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "数据安全",
+      "source": "go-gost/x/router/router.go",
+      "review": "缓冲/超时/资源释放",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "兼容性",
+      "source": "go-gost/x/router/router.go",
+      "review": "既有 UDP/出口 pacing 保留",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "健壮性",
+      "source": "go-gost/x/router/router.go",
+      "review": "短报文、断开、连接回收",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "D4",
+      "dimension": "测试真实性",
+      "source": "go-gost/x/router/router.go",
+      "review": "本轮 x 214 包 -short；111 包有测试、103 包只编译；三模块 build/vet",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "功能正确性",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "登录/改密/退出与角色路由",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "安全",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "无token不清会话、隐藏管理员页",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "并发一致性",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "401多点处理和 remount",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "数据安全",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "敏感会话清理及切换用户",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "兼容性",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "JWT 中文名 base64url",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "健壮性",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "过期、登录页后台401",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E1",
+      "dimension": "测试真实性",
+      "source": "vite-frontend/src/utils/token-expired.ts",
+      "review": "本轮 auth/WS race 与 API/Chromium 全套；首次根挂载超时和整套重跑分开保存",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "功能正确性",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "节点/入站每请求 200 条分页，保留 UI 本地搜索的完整列表语义",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "安全",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "危险确认、权限隐藏不代替后端鉴权",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "并发一致性",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "刷新、保存恢复与组件卸载",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "数据安全",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "后页失败、重复/超量页拒绝部分成功；危险动作保持确认",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "兼容性",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "默认主题不变；flyx需主动选",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "健壮性",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "新建入站默认纯 ENC 适配导航，空列表/回执警告仍可显示",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "E2",
+      "dimension": "测试真实性",
+      "source": "vite-frontend/src/pages/config.tsx",
+      "review": "本轮 Node22 tsc/build、18 checks、12 import-format、ESLint、41 项 API/Chromium；保留首次 React 根未挂载超时记录",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "CA/证书/ACK/就绪和出口选择",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "节点证书身份与下载摘要",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "签发/ACK/旧会话失败交错",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "未就绪不发布可用状态",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "不同内核能力/版本方向",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "存储 timeout 不得变成 TLS 延迟成功；读取故障先 typed guard",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F1",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/tunnel_tls.go",
+      "review": "本轮整包 + TLS 既有故障注入/race，包含 issued/final-batch；未验公网证书链",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "节点/订阅统计与图表",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "资源访问与查询参数预算",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "reset/采样/时区/DST",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "饱和计数与聚合不伪造零",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "长短区间与SQLite/PG",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "缺表/无指标/极大计数",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F2",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/monitoring.go",
+      "review": "本轮聚合/陈旧/溢出回归、真实 SQLite/PG 指标契约及完整包",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "功能正确性",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "刷新/重置/配额/续费/剪枝",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "安全",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "作业查询与用户边界",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "并发一致性",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "去重/重试/停机追赶/ctx退出",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "数据安全",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "配额恢复暂时查不到转发不再丢恢复 ID；成功/真实缺行才清单摘除",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "兼容性",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "月份/时区与恢复后基线",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "健壮性",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "溢出、失败与跳过日志",
+      "status": "reviewed-with-declared-boundaries"
+    },
+    {
+      "partition": "F3",
+      "dimension": "测试真实性",
+      "source": "go-backend/internal/http/handler/jobs.go",
+      "review": "本轮 jobs/renewal 全包、N06 与溢出用例；不外推真实压测",
+      "status": "reviewed-with-declared-boundaries"
+    }
+  ],
+  "external_boundaries": [
+    "F06 independent manual remains external",
+    "094/production/real public multi-node clients and deployments not executed",
+    "Backup commit and remote runtime are not atomic; incomplete cleanup is disclosed",
+    "Manager state-cache disk exhaustion/power-loss semantics not fault-injected"
+  ]
+}
