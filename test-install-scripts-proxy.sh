@@ -13738,7 +13738,7 @@ run_agent_coexistence_case() (
   : > "$root/calls"
 
   local expected=flux flux_version=2.10.0 flmx_version=2.9.0
-  local refuse="" current="" rollback="" stale_stop_failure=""
+  local refuse="" current="" rollback="" stale_stop_failure="" disable_failure=""
   case "$scenario" in
     flux-live) touch "$root/running/flux_agent"; flux_version=1.0 ;;
     flmx-live) touch "$root/running/flmx_agent"; expected=flmx; flmx_version=1.0 ;;
@@ -13754,6 +13754,7 @@ run_agent_coexistence_case() (
     current-flux-active) current=1; refuse=1; touch "$root/running/flux_agent" ;;
     current-flmx-active) current=1; refuse=1; touch "$root/running/flmx_agent" ;;
     current-inactive) current=1; expected=current ;;
+    current-inactive-disable-failure) current=1; expected=current; disable_failure=flux_agent ;;
     guard-flux|guard-flmx) refuse=1 ;;
     snapshot-flux|health-flux) rollback=1; touch "$root/running/flux_agent" ;;
     snapshot-flmx|health-flmx) rollback=1; expected=flmx; touch "$root/running/flmx_agent" ;;
@@ -13809,6 +13810,11 @@ run_agent_coexistence_case() (
       stop)
         [[ -z "$stale_stop_failure" || "$service" != flmx_agent ]] || return 1
         rm -f "$root/running/$service" ;;
+      disable)
+        # NEW-2 (2.1.35 re-audit): skip 分支的 disable 失败桩——调用
+        # 仍被记录，返回失败，验证回执不谎称成功。
+        [[ "$disable_failure" != "$service" ]] || return 1
+        ;;
       start) touch "$root/running/$service" ;;
     esac
     return 0
@@ -13881,6 +13887,12 @@ run_agent_coexistence_case() (
     if grep -Eq '^(stop|start|enable) ' "$root/calls"; then fail "F03 $label: no legacy migration allowed"; fi
     grep -Fxq "disable flux_agent" "$root/calls" || fail "F03 $label: skip must disable flux_agent"
     grep -Fxq "disable flmx_agent" "$root/calls" || fail "F03 $label: skip must disable flmx_agent"
+    if [[ -n "$disable_failure" ]]; then
+      # NEW-2 (2.1.35 re-audit): disable 失败不得谎称成功。
+      grep -q '已禁用自启' "$root/result.log" && fail "F03 $label: failed disable must not claim success"
+      grep -q '禁用失败' "$root/result.log" || fail "F03 $label: failed disable must be reported"
+      grep -Fq "$disable_failure" "$root/result.log" || fail "F03 $label: failed disable must name the service"
+    fi
   else
     diff -q "$root/binary.before" "$INSTALL_DIR/ovo_agent" >/dev/null || fail "F03 $label: selected generation must migrate"
     diff -q "$root/config.before" "$INSTALL_DIR/config.json" >/dev/null || fail "F03 $label: live config must survive verbatim"
@@ -13918,7 +13930,7 @@ test_agent_legacy_coexistence() (
     for manager in systemd openrc; do
       for scenario in flux-live flmx-live inactive-flux-newer inactive-flmx-newer \
         both-active-newer one-readable unreadable equal both-active-equal \
-        current-flux-active current-flmx-active current-inactive guard-flux guard-flmx \
+        current-flux-active current-flmx-active current-inactive current-inactive-disable-failure guard-flux guard-flmx \
         snapshot-flux snapshot-flmx health-flux health-flmx stale-stop-failure single-flux single-flmx; do
         run_agent_coexistence_case "$entry" "$manager" "$scenario"
         count=$((count + 1))

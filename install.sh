@@ -2244,10 +2244,12 @@ disable_legacy_flux_agent_service() {
 
   case "$SERVICE_MANAGER" in
     systemd)
-      systemctl disable flux_agent 2>/dev/null || true
+      # NEW-2 (2.1.35 re-audit): disable 结果必须回传——调用方（F03
+      # 跳过分支）据此判断是否谎称成功；其余调用点忽略返回值，行为不变。
+      systemctl disable flux_agent 2>/dev/null
       ;;
     openrc)
-      rc-update del flux_agent default 2>/dev/null || true
+      rc-update del flux_agent default 2>/dev/null
       ;;
   esac
 }
@@ -2839,10 +2841,11 @@ disable_legacy_flmx_agent_service() {
 
   case "$SERVICE_MANAGER" in
     systemd)
-      systemctl disable flmx_agent 2>/dev/null || true
+      # NEW-2 (2.1.35 re-audit): 同 disable_legacy_flux_agent_service。
+      systemctl disable flmx_agent 2>/dev/null
       ;;
     openrc)
-      rc-update del flmx_agent default 2>/dev/null || true
+      rc-update del flmx_agent default 2>/dev/null
       ;;
   esac
 }
@@ -3220,9 +3223,16 @@ migrate_coexisting_legacy_agents() {
     # AUD-24 (2.1.35 audit): 旧服务虽未运行，但其 unit 仍为 enabled——
     # 重启会让旧 agent 与新 ovo_agent 双拉起。跳过迁移仍要摘除自启：
     # 只 disable（不停、不删目录、不删 unit 文件），目录原样保留。
-    disable_legacy_flux_agent_service
-    disable_legacy_flmx_agent_service
-    echo "ℹ️ $INSTALL_DIR 已有现版安装，两个旧服务均未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 与 $LEGACY2_INSTALL_DIR 原样保留，旧 unit（flux_agent / flmx_agent）已禁用自启，继续现版流程。"
+    # NEW-2 (2.1.35 re-audit): disable 失败不得再谎称成功——旧 unit
+    # 仍 enabled 时重启会双拉起，回执必须点名失败的服务。
+    local failed_units=""
+    disable_legacy_flux_agent_service || failed_units="flux_agent"
+    disable_legacy_flmx_agent_service || failed_units="${failed_units:+$failed_units、}flmx_agent"
+    if [[ -z "$failed_units" ]]; then
+      echo "ℹ️ $INSTALL_DIR 已有现版安装，两个旧服务均未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 与 $LEGACY2_INSTALL_DIR 原样保留，旧 unit（flux_agent / flmx_agent）已禁用自启，继续现版流程。"
+    else
+      echo "⚠️ $INSTALL_DIR 已有现版安装，两个旧服务均未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 与 $LEGACY2_INSTALL_DIR 原样保留，但旧 unit 禁用失败（$failed_units），重启后可能与新 ovo_agent 双拉起；请人工禁用失败的服务后确认，继续现版流程。"
+    fi
     return 0
   fi
 
