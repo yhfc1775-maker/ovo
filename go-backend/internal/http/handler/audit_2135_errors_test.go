@@ -59,6 +59,37 @@ func TestAudit2135KernelStorageErrorsStayOutOfReceipts(t *testing.T) {
 	}
 }
 
+func TestAudit2135KernelMuxStorageErrorStaysOutOfReceipts(t *testing.T) {
+	// P2-1 (PR #21 fix): GetNodePortMux in buildKernelApplyPayloadWith
+	// returned a raw GORM error; dropping node_port_mux makes SQLite
+	// return "no such table: node_port_mux", which used to flow verbatim
+	// into the control receipt (via pushFailureMsg) and the persisted
+	// last_error (via batchFailureErr). Both must stay free of the raw
+	// table name after the markRepoError fix.
+	r, err := repo.Open(t.TempDir() + "/mux-errors.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test-secret")
+	nodeID := seedRelayTargetNode(t, r, "node", "192.0.2.1")
+	k := seedChainKernel(t, r, nodeID, kernel.TypeXray)
+	if err := r.UpdateNodeKernelFields(k.ID, map[string]interface{}{"version": "26.10.21"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DB().Migrator().DropTable(&model.NodePortMux{}); err != nil {
+		t.Fatal(err)
+	}
+	env := c10CallControl(t, h, k.ID, "start")
+	if env.Code == 0 || !strings.Contains(env.Msg, "已更新启停状态") || strings.Contains(env.Msg, "node_port_mux") || strings.Contains(env.Msg, "no such table") {
+		t.Fatalf("mux storage error escaped into receipt: %+v", env)
+	}
+	stored, err := r.GetNodeKernel(k.ID)
+	if err != nil || stored == nil || strings.Contains(stored.LastError, "node_port_mux") || strings.Contains(stored.LastError, "no such table") {
+		t.Fatalf("persisted lastError leaks mux table: row=%+v err=%v", stored, err)
+	}
+}
+
 func TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts(t *testing.T) {
 	h, r, _, _, k, _ := setupKernelNotifyRig(t)
 	const marker = "private-apply-receipt-write-diagnostic"

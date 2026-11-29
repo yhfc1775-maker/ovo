@@ -2938,7 +2938,11 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	// 时整单拒绝，绝不把复用入站渲染成公网直连。
 	mux, err := h.repo.GetNodePortMux(k.NodeID)
 	if err != nil {
-		return nil, "", err
+		// P2-1 (PR #21 fix): mark the raw storage error so the receipt
+		// and persisted last_error carry only the generic text —
+		// an unmarked GORM error here leaked "no such table:
+		// node_port_mux" verbatim via pushFailureMsg/batchFailureErr.
+		return nil, "", markRepoError(err)
 	}
 	// 入站连接日志（U7）：中转落地入站亦采集（R2-D-P2-1）——
 	// 公开入站可同时收直连与中转落地，把“是中转落地目标”当作
