@@ -609,6 +609,26 @@ function parseDemoGroupCollapsedValue(value: unknown): string[] {
   }
 }
 
+// Match the real list endpoints when callers request bounded pages.
+function recordedListPage(bare: string, body: unknown, res: Entry["res"]) {
+  if (bare !== "node/list" && bare !== "inbound/list") return res;
+  const query = parseBody(body);
+  const current = Number(query.current);
+  const size = Math.min(500, Number(query.size));
+
+  if (
+    !Number.isInteger(current) ||
+    !Number.isInteger(size) ||
+    current <= 0 ||
+    size <= 0 ||
+    !Array.isArray(res.data)
+  )
+    return res;
+  const start = (current - 1) * size;
+
+  return { ...res, data: res.data.slice(start, start + size) };
+}
+
 function demoGroupAnswer(
   bare: string,
   body: unknown,
@@ -1785,7 +1805,7 @@ async function answer(config: InternalAxiosRequestConfig) {
     // Only the cloned recordings carry recorded timestamps worth
     // shifting; the synthesized config/write answers are current.
     return bare === "node/list" || bare === "config/list"
-      ? shiftTimes(grp, fixtures.recordedAt, delta)
+      ? shiftTimes(recordedListPage(bare, config.data, grp), fixtures.recordedAt, delta)
       : grp;
   }
   const receipt = receiptAnswer(bare, config.data, book);
@@ -1818,7 +1838,11 @@ async function answer(config: InternalAxiosRequestConfig) {
   if (entries?.length && !write) {
     const hit = entries.find((e) => e.key === key) ?? entries[0];
 
-    return shiftTimes(structuredClone(hit.res), fixtures.recordedAt, delta);
+    return shiftTimes(
+      recordedListPage(bare, config.data, structuredClone(hit.res)),
+      fixtures.recordedAt,
+      delta,
+    );
   }
   if (write) {
     if (Date.now() - lastNotice > 4000) {
