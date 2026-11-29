@@ -290,3 +290,7 @@ doc/.vitepress/cache/
 /vite-frontend/node_modules
 /vite-frontend/dist-demo/
 /test-results/
+
+# Python
+__pycache__/
+*.py[cod]
