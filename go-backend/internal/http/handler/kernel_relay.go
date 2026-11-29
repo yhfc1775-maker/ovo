@@ -1563,7 +1563,29 @@ func (h *Handler) inboundEndpoints(rows []model.NodeInbound) ([]kernel.Endpoint,
 	for _, rel := range relays {
 		byInbound[rel.InboundID] = append(byInbound[rel.InboundID], rel)
 	}
-	nodes := make(map[int64]*model.Node)
+	// P2-3 (PR #21 fix): batch-load the distinct nodes once — this
+	// was one GetNodeByID per distinct node on the subscription hot
+	// path (callers subscription.go:760/:1159). A failed batch keeps
+	// the partial map; missing nodes stay nil exactly as the old
+	// per-node failures left them.
+	nodeIDs := make([]int64, 0, len(rows))
+	seenNodeIDs := make(map[int64]struct{})
+	for _, row := range rows {
+		if row.Enabled != 1 || row.CompanionOf > 0 {
+			continue
+		}
+		if _, ok := seenNodeIDs[row.NodeID]; !ok {
+			seenNodeIDs[row.NodeID] = struct{}{}
+			nodeIDs = append(nodeIDs, row.NodeID)
+		}
+	}
+	nodes, err := h.repo.ListNodesByIDs(nodeIDs)
+	if err != nil {
+		log.Printf("inboundEndpoints: batch node load failed: %v", err)
+	}
+	if nodes == nil {
+		nodes = make(map[int64]*model.Node)
+	}
 	// Per-kernel cache for the post-quantum Reality gate: many inbounds
 	// share one kernel, and the lookup hits the DB.
 	pqByKernel := make(map[int64]bool)
@@ -1599,15 +1621,7 @@ func (h *Handler) inboundEndpoints(rows []model.NodeInbound) ([]kernel.Endpoint,
 			log.Printf("inboundEndpoints: inboundFromModel failed for inbound ID %d (node %d), skipping: %v", row.ID, row.NodeID, err)
 			continue
 		}
-		node, ok := nodes[row.NodeID]
-		if !ok {
-			var err error
-			node, err = h.repo.GetNodeByID(row.NodeID)
-			if err != nil {
-				log.Printf("inboundEndpoints: GetNodeByID failed for node %d: %v", row.NodeID, err)
-			}
-			nodes[row.NodeID] = node
-		}
+		node := nodes[row.NodeID]
 		proxy := importedProxy(&row)
 		// The PQ Reality marker belongs to the landing inbound's hosting
 		// kernel; imported nodes (proxy != nil, no local kernel) never

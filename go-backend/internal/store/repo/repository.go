@@ -1297,6 +1297,28 @@ func (r *Repository) GetNodeByID(id int64) (*model.Node, error) {
 	return &n, nil
 }
 
+// ListNodesByIDs batch-loads nodes by ID (F09 pattern: chunked IN query,
+// at most one query per inListChunkSize IDs) so loops over inbounds do not
+// issue one GetNodeByID per distinct node (P2-2/P2-3, PR #21 fix).
+// IDs with no row are simply absent from the map; a chunk failure returns
+// the partial map plus the error, so callers keep whatever loaded.
+func (r *Repository) ListNodesByIDs(ids []int64) (map[int64]*model.Node, error) {
+	out := make(map[int64]*model.Node)
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []model.Node
+		if err := r.db.Where("id IN ?", chunk).Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+	}
+	return out, nil
+}
+
 // V-17（AUD-A4）：原 GetNodeAgentVersion 读口已删——其注释宣称供
 // 「FIX2-C #8 内置 bypass 版本门」按版本分版下发，但全仓无任何调用
 // 方、该版本门并不存在（bypass 为 agent 侧无条件内置，按名在解析期
