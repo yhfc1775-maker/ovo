@@ -9560,7 +9560,9 @@ func shouldDeferTunnelRuntimeApplyError(err error) bool {
 // 30s retry carrier instead of diverging forever. Any other error
 // (agent explicitly failed, bad config) is a hard failure.
 func deferTunnelRuntimeApplyReason(err error) (string, bool) {
-	if err == nil {
+	// Storage diagnostics can contain "timeout" too. Unknown certificate
+	// state must remain a hard failure instead of becoming a success receipt.
+	if err == nil || isRepoError(err) {
 		return "", false
 	}
 	msg := strings.ToLower(strings.TrimSpace(err.Error()))

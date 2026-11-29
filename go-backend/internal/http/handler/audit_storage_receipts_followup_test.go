@@ -28,7 +28,7 @@ func TestAuditTunnelTLSStorageErrorsStayOutOfReceipts(t *testing.T) {
 				if update {
 					seedK9Type2Tunnel(t, h, 88, "tls-error", 36008, 35009)
 				}
-				const marker = "private-node-tunnel-tls-storage-diagnostic"
+				const marker = "private-node-tunnel-tls-storage-timeout-diagnostic"
 				hits := 0
 				fake := &fakeTunnelTLSSender{}
 				if batch {
