@@ -41,14 +41,8 @@ type precheckResult struct {
 func runV1Precheck(db *gorm.DB) (*precheckResult, error) {
 	r := &precheckResult{}
 	inboundDuplicates := `SELECT COUNT(*) FROM (SELECT 1 FROM node_inbound WHERE kernel_id > 0 GROUP BY node_id, port HAVING COUNT(*) > 1)`
-	def, exists, err := nodeInboundIndexDefinition(db)
-	if err != nil {
-		return nil, err
-	}
-	if exists && nodeInboundIndexIsProtocolAware(def) {
-		// Leg 6: after an index repair, legal TCP/UDP pairs must not
-		// prevent re-recording v1 when one of its indexes was missing.
-		inboundDuplicates = nodeInboundProtocolDuplicateGroupsSQL
+	if db.Migrator().HasColumn("node_inbound", "mux_port") {
+		inboundDuplicates = muxInboundDuplicateGroupsSQL
 	}
 	queries := []struct {
 		dest *int64
@@ -165,6 +159,12 @@ func migrateV1PortUserUnique(db *gorm.DB) error {
 		// 注意：chain_tunnel.port 可为空，NULL 不参与唯一约束（SQL
 		// 标准）；port=0 同为「未定端口」，由部分索引 WHERE port > 0
 		// 一并排除（A3-S1），与预检口径一致。
+		if idx.table == "node_inbound" && db.Migrator().HasColumn("node_inbound", "mux_port") {
+			if err := db.Migrator().CreateIndex(&muxInboundIndex{}, idx.name); err != nil {
+				return fmt.Errorf("migration %s: create mux-aware inbound index: %w", migrationV1Version, err)
+			}
+			continue
+		}
 		sql := fmt.Sprintf("CREATE UNIQUE INDEX IF NOT EXISTS %s ON %s %s %s", idx.name, idx.table, idx.cols, idx.where)
 		if err := db.Exec(sql).Error; err != nil {
 			return fmt.Errorf(

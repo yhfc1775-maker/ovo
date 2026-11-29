@@ -1,0 +1,5 @@
+# Preserve captured historical output byte-for-byte, including reporter
+# trailing spaces and a linter's final blank line (hashes are in the manifest).
+evidence/demo-build.txt -whitespace
+evidence/frontend-build.txt -whitespace
+evidence/frontend-eslint.txt -whitespace

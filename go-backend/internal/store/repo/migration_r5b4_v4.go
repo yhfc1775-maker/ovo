@@ -25,6 +25,11 @@ const nodeInboundProtocolDuplicateGroupsSQL = `SELECT COUNT(*) FROM (SELECT 1 FR
 var nodeInboundProtocolIndexKey = regexp.MustCompile(`(?i)\(\s*"?node_id"?\s*,\s*"?port"?\s*,\s*"?protocol"?\s*,\s*"?transport"?\s*\)`)
 
 func nodeInboundIndexIsProtocolAware(def string) bool {
+	// The combined mux index is a later, strictly compatible successor.
+	// Never downgrade it on startup or reject legal distinct mux targets.
+	if nodeInboundIndexIsMuxAware(def) {
+		return true
+	}
 	return strings.HasPrefix(strings.ToUpper(strings.TrimSpace(def)), "CREATE UNIQUE INDEX ") &&
 		nodeInboundProtocolIndexKey.MatchString(def) && positiveIndexPredicate(def, "kernel_id")
 }

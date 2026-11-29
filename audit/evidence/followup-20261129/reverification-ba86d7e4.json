@@ -1,0 +1,129 @@
+{
+  "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
+  "followup_base_commit": "3a0711e",
+  "followup_code_commit": "b41cbe5",
+  "method": "Each of the 12 followup dispositions (audit/evidence/followup-20261129/reviewed-chains.json) was re-located by (file, function, sink, expr) in the ba86d7e4 tree and its response expression re-read. Guard context: respondInternalIfRepoError guards were already present at b41cbe5 at identical relative positions (forwardDiagnose 2, tunnelCreate 5, tunnelUpdate 4); the tunnelUpdate 'apply runtime' guard was added between 3a0711e (3 guards) and b41cbe5 (4 guards), i.e. before the followup review, not after it. The +13 net line shift above forwardDiagnose between b41cbe5 and ba86d7e4 comes from insertions in mutations.go (syncTunnelForwardsEntryPorts +3, userTunnelRemove +4, forwardResetFlow +3, forwardResume +3); the two forwardDiagnose exits moved 7078->7091 and 7081->7094 with identical expressions. No disposition content changed; the followup dispositions remain valid at ba86d7e4 with the two line migrations noted above.",
+  "entries": [
+    {
+      "family": "command",
+      "function": "kernelLogs",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "line_at_b41cbe5": 1023,
+      "line_at_ba86d7e4": 1023,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "address",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 1282,
+      "line_at_ba86d7e4": 1282,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "ports",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 1419,
+      "line_at_ba86d7e4": 1419,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "command",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 1482,
+      "line_at_ba86d7e4": 1482,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "tls",
+      "function": "tunnelCreate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 3564,
+      "line_at_ba86d7e4": 3564,
+      "sink": "response.ErrDefault",
+      "expr": "applyErr.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "flow",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 3799,
+      "line_at_ba86d7e4": 3799,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "ratio",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 3805,
+      "line_at_ba86d7e4": 3805,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "type",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 3814,
+      "line_at_ba86d7e4": 3814,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "status",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 3820,
+      "line_at_ba86d7e4": 3820,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "tls",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 4384,
+      "line_at_ba86d7e4": 4384,
+      "sink": "response.ErrDefault",
+      "expr": "applyErr.Error()",
+      "verdict": "verified-identical"
+    },
+    {
+      "family": "diagnosis",
+      "function": "forwardDiagnose",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 7078,
+      "line_at_ba86d7e4": 7091,
+      "sink": "response.ErrDefault",
+      "expr": "err.Error()",
+      "verdict": "verified-migrated"
+    },
+    {
+      "family": "diagnosis",
+      "function": "forwardDiagnose",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "line_at_b41cbe5": 7081,
+      "line_at_ba86d7e4": 7094,
+      "sink": "response.Err",
+      "expr": "err.Error()",
+      "verdict": "verified-migrated"
+    }
+  ],
+  "result": "all 12 followup dispositions re-verified at ba86d7e4 (10 at identical lines, 2 migrated +13)"
+}

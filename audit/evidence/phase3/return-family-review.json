@@ -1,0 +1,514 @@
+{
+  "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
+  "method": "Explicit source-reviewed direct caller sets checked against fresh Go AST. Name-based direct calls only, not receiver-resolved whole-program taint analysis. Note: each callers[].line is the calling function's definition line (the line of its `func` declaration), not the line of the individual call site.",
+  "roots": {
+    "ensureTunnelEnabledForForward": {
+      "reviewed_callers": [
+        "applyUserQuotaRelease",
+        "batchForwardPauseResume",
+        "forwardBatchRedeploy",
+        "forwardResume"
+      ],
+      "observed_callers": [
+        "applyUserQuotaRelease",
+        "batchForwardPauseResume",
+        "forwardBatchRedeploy",
+        "forwardResume"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "forwardResume",
+          "line": 6972
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "batchForwardPauseResume",
+          "line": 7313
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "forwardBatchRedeploy",
+          "line": 7455
+        },
+        {
+          "file": "go-backend/internal/http/handler/user_quota.go",
+          "function": "applyUserQuotaRelease",
+          "line": 274
+        }
+      ]
+    },
+    "validateTunnelDeleteReplaceTargetFull": {
+      "reviewed_callers": [
+        "processTunnelDeleteWithForwards",
+        "tunnelBatchDeleteWithForwards"
+      ],
+      "observed_callers": [
+        "processTunnelDeleteWithForwards",
+        "tunnelBatchDeleteWithForwards"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "tunnelBatchDeleteWithForwards",
+          "line": 235
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "processTunnelDeleteWithForwards",
+          "line": 451
+        }
+      ]
+    },
+    "processTunnelDeleteReplaceAction": {
+      "reviewed_callers": [
+        "processTunnelDeleteWithForwards"
+      ],
+      "observed_callers": [
+        "processTunnelDeleteWithForwards"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "processTunnelDeleteWithForwards",
+          "line": 451
+        }
+      ]
+    },
+    "cleanupForwardsForUserTunnelWithWarnings": {
+      "reviewed_callers": [
+        "cleanupForwardsForUserTunnel",
+        "runBackupImportTailHooks",
+        "userTunnelRemove"
+      ],
+      "observed_callers": [
+        "cleanupForwardsForUserTunnel",
+        "runBackupImportTailHooks",
+        "userTunnelRemove"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/handler.go",
+          "function": "runBackupImportTailHooks",
+          "line": 3383
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "userTunnelRemove",
+          "line": 5580
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "cleanupForwardsForUserTunnel",
+          "line": 11621
+        }
+      ]
+    },
+    "RollbackForwardFields": {
+      "reviewed_callers": [
+        "rollbackForwardMutation"
+      ],
+      "observed_callers": [
+        "rollbackForwardMutation"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "rollbackForwardMutation",
+          "line": 11191
+        }
+      ]
+    },
+    "rollbackForwardMutation": {
+      "reviewed_callers": [
+        "applyTunnelDeleteForwardMigration",
+        "forwardBatchChangeTunnel",
+        "forwardUpdate",
+        "rollbackTunnelForwardMigrationPlans"
+      ],
+      "observed_callers": [
+        "applyTunnelDeleteForwardMigration",
+        "forwardBatchChangeTunnel",
+        "forwardUpdate",
+        "rollbackTunnelForwardMigrationPlans"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "forwardUpdate",
+          "line": 6174
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "forwardBatchChangeTunnel",
+          "line": 7525
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "applyTunnelDeleteForwardMigration",
+          "line": 828
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "rollbackTunnelForwardMigrationPlans",
+          "line": 914
+        }
+      ]
+    },
+    "compensateFailedForwardCreate": {
+      "reviewed_callers": [
+        "createForwardWithPortRetry",
+        "createRelayForward"
+      ],
+      "observed_callers": [
+        "createForwardWithPortRetry",
+        "createRelayForward"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/kernel_relay.go",
+          "function": "createRelayForward",
+          "line": 1139
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "createForwardWithPortRetry",
+          "line": 5810
+        }
+      ]
+    },
+    "syncRemoteSource": {
+      "reviewed_callers": [
+        "refreshDueRemoteSources",
+        "respondRemoteSync"
+      ],
+      "observed_callers": [
+        "refreshDueRemoteSources",
+        "respondRemoteSync"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/remote_source.go",
+          "function": "refreshDueRemoteSources",
+          "line": 632
+        },
+        {
+          "file": "go-backend/internal/http/handler/remote_source.go",
+          "function": "respondRemoteSync",
+          "line": 949
+        }
+      ]
+    },
+    "buildTunnelDeletePreview": {
+      "reviewed_callers": [
+        "buildTunnelBatchDeletePreview",
+        "processTunnelDeleteWithForwards",
+        "tunnelDeletePreview"
+      ],
+      "observed_callers": [
+        "buildTunnelBatchDeletePreview",
+        "processTunnelDeleteWithForwards",
+        "tunnelDeletePreview"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "tunnelDeletePreview",
+          "line": 112
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "buildTunnelBatchDeletePreview",
+          "line": 378
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "processTunnelDeleteWithForwards",
+          "line": 451
+        }
+      ]
+    },
+    "applyTunnelDeleteForwardMigration": {
+      "reviewed_callers": [
+        "executeTunnelDeleteForwardMigrations"
+      ],
+      "observed_callers": [
+        "executeTunnelDeleteForwardMigrations"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "executeTunnelDeleteForwardMigrations",
+          "line": 809
+        }
+      ]
+    },
+    "executeTunnelDeleteForwardMigrations": {
+      "reviewed_callers": [
+        "processTunnelDeleteReplaceAction"
+      ],
+      "observed_callers": [
+        "processTunnelDeleteReplaceAction"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "processTunnelDeleteReplaceAction",
+          "line": 562
+        }
+      ]
+    },
+    "forwardTargetPolicyForRetarget": {
+      "reviewed_callers": [
+        "applyRelayRemoteAddr",
+        "applyTunnelDeleteForwardMigration",
+        "retargetRelays"
+      ],
+      "observed_callers": [
+        "applyRelayRemoteAddr",
+        "applyTunnelDeleteForwardMigration",
+        "retargetRelays"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/kernel_external.go",
+          "function": "retargetRelays",
+          "line": 666
+        },
+        {
+          "file": "go-backend/internal/http/handler/kernel_relay.go",
+          "function": "applyRelayRemoteAddr",
+          "line": 812
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "applyTunnelDeleteForwardMigration",
+          "line": 828
+        }
+      ]
+    },
+    "listForwardsByTunnel": {
+      "reviewed_callers": [
+        "buildTunnelDeletePreview",
+        "cleanupTunnelForwardRuntimesOnRemovedEntryNodes",
+        "deleteRedeployStaleRuleConnLimitersForTunnel",
+        "deleteStaleUserTunnelLimiter",
+        "planTunnelDeleteForwardMigrations",
+        "redeployTunnelAndForwards",
+        "resyncManagedRelayRemoteAddrsForTunnel",
+        "switchTunnelEngine",
+        "syncTunnelForwardsEntryPorts",
+        "syncUserTunnelForwards",
+        "tunnelOwnLivePorts",
+        "tunnelUpdate"
+      ],
+      "observed_callers": [
+        "buildTunnelDeletePreview",
+        "cleanupTunnelForwardRuntimesOnRemovedEntryNodes",
+        "deleteRedeployStaleRuleConnLimitersForTunnel",
+        "deleteStaleUserTunnelLimiter",
+        "planTunnelDeleteForwardMigrations",
+        "redeployTunnelAndForwards",
+        "resyncManagedRelayRemoteAddrsForTunnel",
+        "switchTunnelEngine",
+        "syncTunnelForwardsEntryPorts",
+        "syncUserTunnelForwards",
+        "tunnelOwnLivePorts",
+        "tunnelUpdate"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/control_plane.go",
+          "function": "deleteStaleUserTunnelLimiter",
+          "line": 2990
+        },
+        {
+          "file": "go-backend/internal/http/handler/kernel_relay.go",
+          "function": "resyncManagedRelayRemoteAddrsForTunnel",
+          "line": 832
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "tunnelUpdate",
+          "line": 3759
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "cleanupTunnelForwardRuntimesOnRemovedEntryNodes",
+          "line": 4627
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "syncTunnelForwardsEntryPorts",
+          "line": 4782
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "redeployTunnelAndForwards",
+          "line": 5260
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "syncUserTunnelForwards",
+          "line": 11547
+        },
+        {
+          "file": "go-backend/internal/http/handler/port_live_probe.go",
+          "function": "tunnelOwnLivePorts",
+          "line": 300
+        },
+        {
+          "file": "go-backend/internal/http/handler/realm.go",
+          "function": "switchTunnelEngine",
+          "line": 448
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "buildTunnelDeletePreview",
+          "line": 333
+        },
+        {
+          "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+          "function": "planTunnelDeleteForwardMigrations",
+          "line": 644
+        },
+        {
+          "file": "go-backend/internal/http/handler/upgrade.go",
+          "function": "deleteRedeployStaleRuleConnLimitersForTunnel",
+          "line": 2239
+        }
+      ]
+    },
+    "syncRelayProxyProtocol": {
+      "reviewed_callers": [
+        "inboundSave"
+      ],
+      "observed_callers": [
+        "inboundSave"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/kernel.go",
+          "function": "inboundSave",
+          "line": 1274
+        }
+      ]
+    },
+    "resyncManagedRelayRemoteAddrsForTunnel": {
+      "reviewed_callers": [
+        "repushForwardRuntimeAfterImport",
+        "tunnelUpdate"
+      ],
+      "observed_callers": [
+        "repushForwardRuntimeAfterImport",
+        "tunnelUpdate"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/backup_import_repush.go",
+          "function": "repushForwardRuntimeAfterImport",
+          "line": 59
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "tunnelUpdate",
+          "line": 3759
+        }
+      ]
+    },
+    "resyncManagedRelayRemoteAddrForForward": {
+      "reviewed_callers": [
+        "forwardUpdate"
+      ],
+      "observed_callers": [
+        "forwardUpdate"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "forwardUpdate",
+          "line": 6174
+        }
+      ]
+    },
+    "resyncManagedRelayRemoteAddrsForInbound": {
+      "reviewed_callers": [
+        "inboundSave",
+        "nodeUpdate",
+        "repushForwardRuntimeAfterImport"
+      ],
+      "observed_callers": [
+        "inboundSave",
+        "nodeUpdate",
+        "repushForwardRuntimeAfterImport"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/backup_import_repush.go",
+          "function": "repushForwardRuntimeAfterImport",
+          "line": 59
+        },
+        {
+          "file": "go-backend/internal/http/handler/kernel.go",
+          "function": "inboundSave",
+          "line": 1274
+        },
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "nodeUpdate",
+          "line": 1173
+        }
+      ]
+    },
+    "syncTunnelForwardsEntryPorts": {
+      "reviewed_callers": [
+        "tunnelUpdate"
+      ],
+      "observed_callers": [
+        "tunnelUpdate"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "tunnelUpdate",
+          "line": 3759
+        }
+      ]
+    },
+    "cleanupTunnelForwardRuntimesOnRemovedEntryNodes": {
+      "reviewed_callers": [
+        "tunnelUpdate"
+      ],
+      "observed_callers": [
+        "tunnelUpdate"
+      ],
+      "callers": [
+        {
+          "file": "go-backend/internal/http/handler/mutations.go",
+          "function": "tunnelUpdate",
+          "line": 3759
+        }
+      ]
+    }
+  },
+  "source_files": {
+    "go-backend/internal/http/handler/mutations.go": "7c2b7dfc53c6c35dd3c5e3585bccaf14af131350cddf339d12bd04534e4150a5",
+    "go-backend/internal/http/handler/user_quota.go": "f2ae379ea406cd5db3bf73e7cd782defa4cebab2ac883dbcc28f669077bf04dd",
+    "go-backend/internal/http/handler/tunnel_delete_resolution.go": "29d4875115ad9697e6a21d2d1ec49f062ba6a00709a55c634fc93b9edaa80cf3",
+    "go-backend/internal/http/handler/handler.go": "b5ab5bb842978ef367c58605dd3ca9ffabc89015160ea36a71ab7c42e9c8dd71",
+    "go-backend/internal/store/repo/repository_mutations.go": "4d00aa99215eef5e414161ab21824d8625c137baffdc6027b0a7fcce85829905",
+    "go-backend/internal/http/handler/kernel_relay.go": "69cea6db25a4afbbd9818edaebbf8ebb5c6225e04f38c18657f6a450bde864b7",
+    "go-backend/internal/http/handler/remote_source.go": "95621f45f6ff1ea638c6d29aca453f558d7b3c97bb0aafc168cddb35f14339c1",
+    "go-backend/internal/http/handler/kernel_external.go": "a9313c0742c81d6ecc4fafff710e30fed6d9637487ed6aef1095e08e6a98c9a3",
+    "go-backend/internal/http/handler/forward_target_policy.go": "d18e906cf84bcefb7c30063b435c635022ef935ed53267ccc970207cacd5a55b",
+    "go-backend/internal/http/handler/control_plane.go": "7a7530a8a3f3f96cb83c6a5f5073f371ab0c9f27b34c109e49689af38de88e5f",
+    "go-backend/internal/http/handler/port_live_probe.go": "957850129ea371faf72189f92b3e204c6f468c45e3a492a7d759445d2d1efcdd",
+    "go-backend/internal/http/handler/realm.go": "ba0ca731dede94bcebd5651e68abdd7288a83f553994218d2ce87d1e447e3757",
+    "go-backend/internal/http/handler/upgrade.go": "d3b9af02c643f9f588e65786122834d1086bd6261b427f592c8b838cac210614",
+    "go-backend/internal/http/handler/kernel.go": "b5caf00e44ddd937192a7fded7305db6424cc0a592795095f3ee4b813d4c1ddf",
+    "go-backend/internal/http/handler/kernel_protect.go": "722723959b81c8ca152f36ee8310f04c96958220256eb5ccab8645e6a8f13917",
+    "go-backend/internal/http/handler/backup_import_repush.go": "bbb2dc2bc50aed7f03e1e792871efc4064df8753503f2f1380892a5e44c660e7"
+  },
+  "family_difference": [],
+  "result": "zero unreviewed/stale direct callers for these 19 root/helper families"
+}

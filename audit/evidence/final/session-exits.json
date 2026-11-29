@@ -1,0 +1,90 @@
+{
+  "frontend": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "agent_x": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "agent_x_confirm": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "agent_vet": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "agent_x_vet": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "backend_vet": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "docs": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "demo": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "nft": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "race": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "installer": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "installer_root": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "installer_docker_config": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "postgres": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "contract": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "checks": {
+    "exit_code": 143,
+    "session_id": null
+  },
+  "backend": {
+    "exit_code": 143,
+    "session_id": null
+  },
+  "e2e": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "alpine": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "frontend_final": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "snapshot": {
+    "exit_code": 0,
+    "session_id": null
+  },
+  "installer_isolation": {
+    "exit_code": 0,
+    "session_id": null
+  }
+}

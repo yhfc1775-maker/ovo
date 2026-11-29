@@ -1,0 +1,214 @@
+?   	github.com/go-gost/x/admission	[no test files]
+?   	github.com/go-gost/x/admission/plugin	[no test files]
+ok  	github.com/go-gost/x/admission/wrapper	(cached)
+ok  	github.com/go-gost/x/api	0.483s
+ok  	github.com/go-gost/x/api/service	(cached)
+?   	github.com/go-gost/x/auth	[no test files]
+?   	github.com/go-gost/x/auth/plugin	[no test files]
+ok  	github.com/go-gost/x/bypass	(cached)
+?   	github.com/go-gost/x/bypass/plugin	[no test files]
+ok  	github.com/go-gost/x/chain	(cached)
+ok  	github.com/go-gost/x/config	(cached)
+?   	github.com/go-gost/x/config/cmd	[no test files]
+ok  	github.com/go-gost/x/config/loader	(cached)
+?   	github.com/go-gost/x/config/parsing	[no test files]
+ok  	github.com/go-gost/x/config/parsing/admission	(cached)
+ok  	github.com/go-gost/x/config/parsing/auth	(cached)
+ok  	github.com/go-gost/x/config/parsing/bypass	(cached)
+ok  	github.com/go-gost/x/config/parsing/chain	(cached)
+?   	github.com/go-gost/x/config/parsing/hop	[no test files]
+ok  	github.com/go-gost/x/config/parsing/hosts	(cached)
+ok  	github.com/go-gost/x/config/parsing/ingress	(cached)
+ok  	github.com/go-gost/x/config/parsing/limiter	(cached)
+ok  	github.com/go-gost/x/config/parsing/logger	(cached)
+ok  	github.com/go-gost/x/config/parsing/node	(cached)
+?   	github.com/go-gost/x/config/parsing/observer	[no test files]
+?   	github.com/go-gost/x/config/parsing/parser	[no test files]
+ok  	github.com/go-gost/x/config/parsing/recorder	(cached)
+ok  	github.com/go-gost/x/config/parsing/resolver	(cached)
+ok  	github.com/go-gost/x/config/parsing/router	(cached)
+?   	github.com/go-gost/x/config/parsing/sd	[no test files]
+?   	github.com/go-gost/x/config/parsing/selector	[no test files]
+ok  	github.com/go-gost/x/config/parsing/service	(cached)
+?   	github.com/go-gost/x/connector/direct	[no test files]
+?   	github.com/go-gost/x/connector/forward	[no test files]
+?   	github.com/go-gost/x/connector/http	[no test files]
+?   	github.com/go-gost/x/connector/http2	[no test files]
+ok  	github.com/go-gost/x/connector/relay	(cached)
+ok  	github.com/go-gost/x/connector/router	(cached)
+?   	github.com/go-gost/x/connector/serial	[no test files]
+?   	github.com/go-gost/x/connector/sni	[no test files]
+?   	github.com/go-gost/x/connector/socks/v4	[no test files]
+ok  	github.com/go-gost/x/connector/socks/v5	(cached)
+ok  	github.com/go-gost/x/connector/ss	(cached)
+ok  	github.com/go-gost/x/connector/ss/udp	(cached)
+?   	github.com/go-gost/x/connector/sshd	[no test files]
+?   	github.com/go-gost/x/connector/tcp	[no test files]
+ok  	github.com/go-gost/x/connector/tunnel	(cached)
+?   	github.com/go-gost/x/connector/unix	[no test files]
+?   	github.com/go-gost/x/ctx	[no test files]
+?   	github.com/go-gost/x/dialer/direct	[no test files]
+ok  	github.com/go-gost/x/dialer/dtls	(cached)
+?   	github.com/go-gost/x/dialer/ftcp	[no test files]
+ok  	github.com/go-gost/x/dialer/grpc	(cached)
+?   	github.com/go-gost/x/dialer/http2	[no test files]
+ok  	github.com/go-gost/x/dialer/http2/h2	(cached)
+ok  	github.com/go-gost/x/dialer/http3	(cached)
+ok  	github.com/go-gost/x/dialer/http3/wt	(cached)
+?   	github.com/go-gost/x/dialer/icmp	[no test files]
+ok  	github.com/go-gost/x/dialer/kcp	(cached)
+ok  	github.com/go-gost/x/dialer/mtcp	(cached)
+ok  	github.com/go-gost/x/dialer/mtls	(cached)
+ok  	github.com/go-gost/x/dialer/mws	(cached)
+?   	github.com/go-gost/x/dialer/obfs/http	[no test files]
+?   	github.com/go-gost/x/dialer/obfs/tls	[no test files]
+ok  	github.com/go-gost/x/dialer/pht	(cached)
+?   	github.com/go-gost/x/dialer/quic	[no test files]
+?   	github.com/go-gost/x/dialer/serial	[no test files]
+ok  	github.com/go-gost/x/dialer/ssh	(cached)
+ok  	github.com/go-gost/x/dialer/sshd	(cached)
+?   	github.com/go-gost/x/dialer/tcp	[no test files]
+?   	github.com/go-gost/x/dialer/tls	[no test files]
+ok  	github.com/go-gost/x/dialer/udp	(cached)
+?   	github.com/go-gost/x/dialer/unix	[no test files]
+?   	github.com/go-gost/x/dialer/wg	[no test files]
+?   	github.com/go-gost/x/dialer/ws	[no test files]
+ok  	github.com/go-gost/x/envcompat	(cached)
+ok  	github.com/go-gost/x/handler/api	(cached)
+?   	github.com/go-gost/x/handler/auto	[no test files]
+?   	github.com/go-gost/x/handler/dns	[no test files]
+?   	github.com/go-gost/x/handler/file	[no test files]
+ok  	github.com/go-gost/x/handler/forward/local	(cached)
+ok  	github.com/go-gost/x/handler/forward/remote	(cached)
+ok  	github.com/go-gost/x/handler/http	(cached)
+ok  	github.com/go-gost/x/handler/http2	(cached)
+?   	github.com/go-gost/x/handler/http3	[no test files]
+ok  	github.com/go-gost/x/handler/metrics	(cached)
+?   	github.com/go-gost/x/handler/redirect/tcp	[no test files]
+?   	github.com/go-gost/x/handler/redirect/udp	[no test files]
+ok  	github.com/go-gost/x/handler/relay	(cached)
+ok  	github.com/go-gost/x/handler/router	(cached)
+?   	github.com/go-gost/x/handler/serial	[no test files]
+?   	github.com/go-gost/x/handler/sni	[no test files]
+?   	github.com/go-gost/x/handler/socks/v4	[no test files]
+ok  	github.com/go-gost/x/handler/socks/v5	(cached)
+ok  	github.com/go-gost/x/handler/ss	(cached)
+ok  	github.com/go-gost/x/handler/ss/udp	3.050s
+?   	github.com/go-gost/x/handler/sshd	[no test files]
+ok  	github.com/go-gost/x/handler/tap	(cached)
+ok  	github.com/go-gost/x/handler/tun	(cached)
+ok  	github.com/go-gost/x/handler/tunnel	(cached)
+?   	github.com/go-gost/x/handler/unix	[no test files]
+ok  	github.com/go-gost/x/hop	(cached)
+?   	github.com/go-gost/x/hop/plugin	[no test files]
+ok  	github.com/go-gost/x/hosts	(cached)
+?   	github.com/go-gost/x/hosts/plugin	[no test files]
+ok  	github.com/go-gost/x/ingress	(cached)
+?   	github.com/go-gost/x/ingress/plugin	[no test files]
+ok  	github.com/go-gost/x/internal/connlog	(cached)
+?   	github.com/go-gost/x/internal/ctx	[no test files]
+ok  	github.com/go-gost/x/internal/idle	(cached)
+?   	github.com/go-gost/x/internal/io	[no test files]
+ok  	github.com/go-gost/x/internal/keepalive	(cached)
+?   	github.com/go-gost/x/internal/loader	[no test files]
+ok  	github.com/go-gost/x/internal/matcher	(cached)
+ok  	github.com/go-gost/x/internal/net	(cached)
+ok  	github.com/go-gost/x/internal/net/dialer	(cached)
+ok  	github.com/go-gost/x/internal/net/http	(cached)
+?   	github.com/go-gost/x/internal/net/ip	[no test files]
+ok  	github.com/go-gost/x/internal/net/proxyproto	(cached)
+ok  	github.com/go-gost/x/internal/net/udp	(cached)
+?   	github.com/go-gost/x/internal/plugin	[no test files]
+ok  	github.com/go-gost/x/internal/reap	(cached)
+ok  	github.com/go-gost/x/internal/sessionbudget	(cached)
+ok  	github.com/go-gost/x/internal/util/cache	(cached)
+?   	github.com/go-gost/x/internal/util/crypto	[no test files]
+ok  	github.com/go-gost/x/internal/util/download	(cached)
+?   	github.com/go-gost/x/internal/util/dtls	[no test files]
+ok  	github.com/go-gost/x/internal/util/eventlog	(cached)
+ok  	github.com/go-gost/x/internal/util/forwarder	(cached)
+?   	github.com/go-gost/x/internal/util/grpc/proto	[no test files]
+?   	github.com/go-gost/x/internal/util/icmp	[no test files]
+ok  	github.com/go-gost/x/internal/util/kcp	(cached)
+?   	github.com/go-gost/x/internal/util/mux	[no test files]
+ok  	github.com/go-gost/x/internal/util/pht	(cached)
+ok  	github.com/go-gost/x/internal/util/port	(cached)
+?   	github.com/go-gost/x/internal/util/quic	[no test files]
+?   	github.com/go-gost/x/internal/util/relay	[no test files]
+ok  	github.com/go-gost/x/internal/util/resolver	(cached)
+?   	github.com/go-gost/x/internal/util/serial	[no test files]
+ok  	github.com/go-gost/x/internal/util/sessionretire	(cached)
+ok  	github.com/go-gost/x/internal/util/sniffing	(cached)
+?   	github.com/go-gost/x/internal/util/socks	[no test files]
+ok  	github.com/go-gost/x/internal/util/ss	(cached)
+?   	github.com/go-gost/x/internal/util/ssh	[no test files]
+?   	github.com/go-gost/x/internal/util/sshd	[no test files]
+ok  	github.com/go-gost/x/internal/util/stats	(cached)
+?   	github.com/go-gost/x/internal/util/tap	[no test files]
+?   	github.com/go-gost/x/internal/util/tls	[no test files]
+?   	github.com/go-gost/x/internal/util/tun	[no test files]
+?   	github.com/go-gost/x/internal/util/ws	[no test files]
+?   	github.com/go-gost/x/internal/util/wt	[no test files]
+ok  	github.com/go-gost/x/kernel	(cached)
+ok  	github.com/go-gost/x/limiter/conn	(cached)
+ok  	github.com/go-gost/x/limiter/conn/wrapper	(cached)
+ok  	github.com/go-gost/x/limiter/rate	(cached)
+ok  	github.com/go-gost/x/limiter/traffic	(cached)
+?   	github.com/go-gost/x/limiter/traffic/cache	[no test files]
+?   	github.com/go-gost/x/limiter/traffic/plugin	[no test files]
+ok  	github.com/go-gost/x/limiter/traffic/wrapper	(cached)
+ok  	github.com/go-gost/x/listener/dns	(cached)
+?   	github.com/go-gost/x/listener/dtls	[no test files]
+ok  	github.com/go-gost/x/listener/ftcp	(cached)
+ok  	github.com/go-gost/x/listener/grpc	(cached)
+ok  	github.com/go-gost/x/listener/http2	(cached)
+ok  	github.com/go-gost/x/listener/http2/h2	(cached)
+ok  	github.com/go-gost/x/listener/http3	(cached)
+?   	github.com/go-gost/x/listener/http3/h3	[no test files]
+?   	github.com/go-gost/x/listener/http3/wt	[no test files]
+?   	github.com/go-gost/x/listener/icmp	[no test files]
+ok  	github.com/go-gost/x/listener/kcp	(cached)
+?   	github.com/go-gost/x/listener/mtcp	[no test files]
+?   	github.com/go-gost/x/listener/mtls	[no test files]
+?   	github.com/go-gost/x/listener/mws	[no test files]
+?   	github.com/go-gost/x/listener/obfs/http	[no test files]
+?   	github.com/go-gost/x/listener/obfs/tls	[no test files]
+?   	github.com/go-gost/x/listener/pht	[no test files]
+?   	github.com/go-gost/x/listener/quic	[no test files]
+?   	github.com/go-gost/x/listener/redirect/tcp	[no test files]
+?   	github.com/go-gost/x/listener/redirect/udp	[no test files]
+ok  	github.com/go-gost/x/listener/rtcp	(cached)
+ok  	github.com/go-gost/x/listener/rudp	(cached)
+ok  	github.com/go-gost/x/listener/serial	(cached)
+?   	github.com/go-gost/x/listener/ssh	[no test files]
+?   	github.com/go-gost/x/listener/sshd	[no test files]
+ok  	github.com/go-gost/x/listener/tap	(cached)
+ok  	github.com/go-gost/x/listener/tcp	(cached)
+?   	github.com/go-gost/x/listener/tls	[no test files]
+ok  	github.com/go-gost/x/listener/tun	(cached)
+ok  	github.com/go-gost/x/listener/udp	(cached)
+?   	github.com/go-gost/x/listener/unix	[no test files]
+?   	github.com/go-gost/x/listener/ws	[no test files]
+?   	github.com/go-gost/x/logger	[no test files]
+?   	github.com/go-gost/x/metadata	[no test files]
+?   	github.com/go-gost/x/metadata/util	[no test files]
+?   	github.com/go-gost/x/metrics	[no test files]
+?   	github.com/go-gost/x/metrics/service	[no test files]
+ok  	github.com/go-gost/x/metrics/wrapper	(cached)
+?   	github.com/go-gost/x/observer/plugin	[no test files]
+ok  	github.com/go-gost/x/observer/stats	(cached)
+ok  	github.com/go-gost/x/observer/stats/wrapper	(cached)
+?   	github.com/go-gost/x/recorder	[no test files]
+?   	github.com/go-gost/x/recorder/plugin	[no test files]
+ok  	github.com/go-gost/x/registry	(cached)
+?   	github.com/go-gost/x/resolver	[no test files]
+ok  	github.com/go-gost/x/resolver/exchanger	(cached)
+?   	github.com/go-gost/x/resolver/plugin	[no test files]
+ok  	github.com/go-gost/x/router	(cached)
+?   	github.com/go-gost/x/router/plugin	[no test files]
+ok  	github.com/go-gost/x/routing	(cached)
+ok  	github.com/go-gost/x/routing/rules	(cached)
+?   	github.com/go-gost/x/sd/plugin	[no test files]
+ok  	github.com/go-gost/x/selector	(cached)
+ok  	github.com/go-gost/x/service	(cached)
+ok  	github.com/go-gost/x/socket	(cached)

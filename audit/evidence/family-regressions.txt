@@ -1,0 +1,2 @@
+ok  	go-backend/internal/http/handler	1.358s
+ok  	go-backend/internal/store/repo	0.351s

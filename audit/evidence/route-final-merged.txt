@@ -1,0 +1,7 @@
+# Final merged route census — re-run 2026-11-29 (PR #21 fix tree)
+# Source: go test ./internal/http/middleware/ -run 'TestAdminRawErrorGate|TestRouteClassificationCensus|TestRouteTestCoverage|TestUnauthenticatedRawErrorGate' -v -count=1
+# Supersedes the previous 0-byte capture; the full -v log is audit/evidence/route-census-after.txt.
+route census: 203 registered, 203 classified (管理员 151 / 普通用户 34 / 公开面 18)
+admin raw-error gate: 151 admin routes derived, 1940 handler declarations indexed, 0 violations
+route test coverage: 203 registered routes checked
+unauthenticated raw-error gate: 17 public routes derived, 1940 handler declarations indexed

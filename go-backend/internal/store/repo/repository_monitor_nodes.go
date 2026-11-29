@@ -124,13 +124,7 @@ func (r *Repository) ListUsersForNotify() ([]model.User, error) {
 // SumStatisticsFlowSince adds up the hourly forward traffic increments
 // recorded since the given time (unix ms).
 func (r *Repository) SumStatisticsFlowSince(sinceMs int64) (int64, error) {
-	if r == nil || r.db == nil {
-		return 0, errors.New("repository not initialized")
-	}
-	var total int64
-	err := r.db.Model(&model.StatisticsFlow{}).Where("created_time >= ?", sinceMs).
-		Select("COALESCE(SUM(flow), 0)").Scan(&total).Error
-	return total, err
+	return r.SumStatisticsFlowsSince(sinceMs)
 }
 
 // SumInboundTraffic returns the cumulative traffic of all inbounds.
@@ -138,9 +132,20 @@ func (r *Repository) SumInboundTraffic() (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("repository not initialized")
 	}
+	rows, err := r.db.Model(&model.NodeInbound{}).Select("upload_bytes", "download_bytes").Rows()
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
 	var total int64
-	err := r.db.Model(&model.NodeInbound{}).Select("COALESCE(SUM(upload_bytes + download_bytes), 0)").Scan(&total).Error
-	return total, err
+	for rows.Next() {
+		var up, down int64
+		if err := rows.Scan(&up, &down); err != nil {
+			return 0, err
+		}
+		total = saturatingAddInt64(total, saturatingAddInt64(up, down))
+	}
+	return total, rows.Err()
 }
 
 // CountNodesOnline returns (online, total) node counts.

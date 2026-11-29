@@ -1,0 +1,284 @@
+{
+  "method": "The recorded body_sha256 values in this file could NOT be reproduced: 15+ normalizations were tried against the entry functions at 632af20 and ba86d7e4 (raw function text with/without trailing LF, body-only with/without trailing LF, per-line rstrip, blank-line removal, gofmt, go/printer with and without comments, body statements only, CRLF, whitespace-collapsed, join-no-separator, trimmed-lines join, span +/- one blank line, no-leading-tabs, strip-comments, signature+body-without-close) and none matched any recorded value; the original hash method is therefore undocumented and the recorded values are retained here only as the historical claim. The recomputed columns use variant A: SHA-256 over the exact function source bytes from the `func` line through the closing `}` line inclusive, LF endings, trailing LF, extracted by Go AST span (go/parser positions) from `git show <commit>:<file>`. Equality of the two recomputed columns is what entry_body_unchanged asserts; all 31 entries recompute equal across 632af20 and ba86d7e4.",
+  "entries": [
+    {
+      "baseline_id": "I019",
+      "function": "kernelInstall",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b",
+      "body_sha256_recomputed_632af20": "8e01854274c3cfb459cac0bba299e9b64002eb35354b354eea78f0db443457c7",
+      "body_sha256_recomputed_ba86d7e4": "8e01854274c3cfb459cac0bba299e9b64002eb35354b354eea78f0db443457c7"
+    },
+    {
+      "baseline_id": "I020",
+      "function": "kernelInstall",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "881cf04f39a4a54aa7e613ea2943dc6e479b66483e182103ee3c5381af24809b",
+      "body_sha256_recomputed_632af20": "8e01854274c3cfb459cac0bba299e9b64002eb35354b354eea78f0db443457c7",
+      "body_sha256_recomputed_ba86d7e4": "8e01854274c3cfb459cac0bba299e9b64002eb35354b354eea78f0db443457c7"
+    },
+    {
+      "baseline_id": "I021",
+      "function": "kernelControl",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7",
+      "body_sha256_recomputed_632af20": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d",
+      "body_sha256_recomputed_ba86d7e4": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d"
+    },
+    {
+      "baseline_id": "I022",
+      "function": "kernelControl",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7",
+      "body_sha256_recomputed_632af20": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d",
+      "body_sha256_recomputed_ba86d7e4": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d"
+    },
+    {
+      "baseline_id": "I025",
+      "function": "kernelControl",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "9679fee92cec9bcbaed177d9fb9f736c70eb632c4c230dc70b1446558a654fb7",
+      "body_sha256_recomputed_632af20": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d",
+      "body_sha256_recomputed_ba86d7e4": "569a830feb6cf33c0ba6ec742241db8130bbef967ea522162099fa96f1072e1d"
+    },
+    {
+      "baseline_id": "I027",
+      "function": "kernelLogs",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "c6d5d73f62bd66f6e064f0658f81f36947b8729f9019f546fcd3edc85bfb84d3",
+      "body_sha256_recomputed_632af20": "7efdd87925cbc04e96e4525f8d56a4ac2efe90001b011111411d4635f9f5d3a9",
+      "body_sha256_recomputed_ba86d7e4": "7efdd87925cbc04e96e4525f8d56a4ac2efe90001b011111411d4635f9f5d3a9"
+    },
+    {
+      "baseline_id": "I036",
+      "function": "inboundSave",
+      "file": "go-backend/internal/http/handler/kernel.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "5c927b6915922de7b3c52d207b8deedbfffcc265d831ed05307a9261dc913788",
+      "body_sha256_recomputed_632af20": "4d45e0ff86d43c053101f48654399e6a763ed85598cb5acd3c55a0e23247c161",
+      "body_sha256_recomputed_ba86d7e4": "4d45e0ff86d43c053101f48654399e6a763ed85598cb5acd3c55a0e23247c161"
+    },
+    {
+      "baseline_id": "I079",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I080",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I081",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I082",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I083",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I084",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I085",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I086",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I087",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I088",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I089",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I090",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I091",
+      "function": "nodePortMuxSave",
+      "file": "go-backend/internal/http/handler/kernel_mux.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "042b17885d9c09dc1d3ee3162eb664b6cf7deef1c4c28f908aac87ccf95a5a73",
+      "body_sha256_recomputed_632af20": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb",
+      "body_sha256_recomputed_ba86d7e4": "ede1c7220bed82ad4f99815d60dad81655c035be24c3e1df89e96f5674e596bb"
+    },
+    {
+      "baseline_id": "I134",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "e359d1febd245b6f49601fa99cd30a9d910c5bef59cbbd6279fb42845b5b821c",
+      "body_sha256_recomputed_632af20": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a",
+      "body_sha256_recomputed_ba86d7e4": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a"
+    },
+    {
+      "baseline_id": "I141",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "e359d1febd245b6f49601fa99cd30a9d910c5bef59cbbd6279fb42845b5b821c",
+      "body_sha256_recomputed_632af20": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a",
+      "body_sha256_recomputed_ba86d7e4": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a"
+    },
+    {
+      "baseline_id": "I144",
+      "function": "nodeUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "e359d1febd245b6f49601fa99cd30a9d910c5bef59cbbd6279fb42845b5b821c",
+      "body_sha256_recomputed_632af20": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a",
+      "body_sha256_recomputed_ba86d7e4": "bf01a89691884871c8ea510ad515187c0cebcb14b94f8f6b4de13c16467ebf5a"
+    },
+    {
+      "baseline_id": "I169",
+      "function": "tunnelCreate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "d94b87eb43bae92f8be71cac74a2d5c6aacd1c5f159d40a87bb94fc394d9e6d5",
+      "body_sha256_recomputed_632af20": "3985fe06328254f753f560774a0e044335cf0cbc8d7a9f9e60912b80a269d161",
+      "body_sha256_recomputed_ba86d7e4": "3985fe06328254f753f560774a0e044335cf0cbc8d7a9f9e60912b80a269d161"
+    },
+    {
+      "baseline_id": "I172",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "626cb539461c53607b46d2690599feca77d534c6b4831be86755f6c41649b54b",
+      "body_sha256_recomputed_632af20": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f",
+      "body_sha256_recomputed_ba86d7e4": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f"
+    },
+    {
+      "baseline_id": "I173",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "626cb539461c53607b46d2690599feca77d534c6b4831be86755f6c41649b54b",
+      "body_sha256_recomputed_632af20": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f",
+      "body_sha256_recomputed_ba86d7e4": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f"
+    },
+    {
+      "baseline_id": "I174",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "626cb539461c53607b46d2690599feca77d534c6b4831be86755f6c41649b54b",
+      "body_sha256_recomputed_632af20": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f",
+      "body_sha256_recomputed_ba86d7e4": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f"
+    },
+    {
+      "baseline_id": "I175",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "626cb539461c53607b46d2690599feca77d534c6b4831be86755f6c41649b54b",
+      "body_sha256_recomputed_632af20": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f",
+      "body_sha256_recomputed_ba86d7e4": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f"
+    },
+    {
+      "baseline_id": "I185",
+      "function": "tunnelUpdate",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "626cb539461c53607b46d2690599feca77d534c6b4831be86755f6c41649b54b",
+      "body_sha256_recomputed_632af20": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f",
+      "body_sha256_recomputed_ba86d7e4": "687391d4ea958dede93a36c57015deb9ccf65177efd832fca36a78fe18abec1f"
+    },
+    {
+      "baseline_id": "I247",
+      "function": "forwardDiagnose",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "96acaaaa964637ee2e0a852a13c99827ea8399f8174bfd22fe5a73abffdd1913",
+      "body_sha256_recomputed_632af20": "b025aa83c3c0b431d181bcd081d45942e0a98e5345a72b9ab55ce445e0dd24e2",
+      "body_sha256_recomputed_ba86d7e4": "b025aa83c3c0b431d181bcd081d45942e0a98e5345a72b9ab55ce445e0dd24e2"
+    },
+    {
+      "baseline_id": "I248",
+      "function": "forwardDiagnose",
+      "file": "go-backend/internal/http/handler/mutations.go",
+      "entry_body_unchanged": true,
+      "body_sha256": "96acaaaa964637ee2e0a852a13c99827ea8399f8174bfd22fe5a73abffdd1913",
+      "body_sha256_recomputed_632af20": "b025aa83c3c0b431d181bcd081d45942e0a98e5345a72b9ab55ce445e0dd24e2",
+      "body_sha256_recomputed_ba86d7e4": "b025aa83c3c0b431d181bcd081d45942e0a98e5345a72b9ab55ce445e0dd24e2"
+    }
+  ]
+}

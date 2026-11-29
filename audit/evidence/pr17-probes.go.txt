@@ -1,0 +1,47 @@
+package handler
+import (
+ "errors"
+ "fmt"
+ "net/http/httptest"
+ "strings"
+ "testing"
+ "go-backend/internal/kernel"
+ "go-backend/internal/store/model"
+ "go-backend/internal/store/repo"
+ "gorm.io/gorm"
+)
+func auditDiffFixture(t *testing.T)(*Handler,*repo.Repository,int64,*model.NodeInbound){
+ r,e:=repo.Open(t.TempDir()+"/probe.db");if e!=nil{t.Fatal(e)};t.Cleanup(func(){r.Close()})
+ n:=seedRelayTargetNode(t,r,"diff-probe","192.0.2.2")
+ k:=seedChainKernel(t,r,n,kernel.TypeXray); r.UpdateNodeKernelFields(k.ID,map[string]interface{}{"version":"26.10.21"})
+ row:=seedChainInbound(t,r,k,"proxy",kernel.Inbound{Protocol:kernel.ProtocolVLESS,Port:443,Security:kernel.Security{Type:kernel.SecurityReality,SNI:"proxy.example.com"}},0)
+ return New(r,"audit"),r,n,row
+}
+func TestAuditDiffPartialMuxSave(t *testing.T){
+ h,r,n,row:=auditDiffFixture(t)
+ r.DB().Callback().Create().Before("gorm:create").Register("fault",func(tx *gorm.DB){if tx.Statement.Table=="node_port_mux"{tx.AddError(errors.New("injected-write-failure"))}})
+ defer r.DB().Callback().Create().Remove("fault")
+ req:=httptest.NewRequest("POST","/api/v1/node/port-mux/save",strings.NewReader(fmt.Sprintf(`{"nodeId":%d,"enabled":true,"port":443}`,n))); rr:=httptest.NewRecorder();h.nodePortMuxSave(rr,req)
+ got,e:=r.GetNodeInbound(row.ID);if e!=nil{t.Fatal(e)}
+ mux,e:=r.GetNodePortMux(n);if e!=nil{t.Fatal(e)}
+ if got.MuxPort<=0 || got.AcceptProxyProtocol!=1 || mux!=nil{t.Fatalf("probe did not reproduce: row=%+v mux=%+v",got,mux)}
+ t.Logf("REPRODUCED partial commit: mux absent, inbound MuxPort=%d AcceptProxyProtocol=%d receipt=%s",got.MuxPort,got.AcceptProxyProtocol,rr.Body.String())
+}
+func TestAuditDiffMaskedInboundRead(t *testing.T){
+ h,r,n,_:=auditDiffFixture(t)
+ r.DB().Migrator().DropTable(&model.NodeInbound{})
+ view,e:=h.buildNodePortMuxView(n)
+ if e!=nil || len(view.Inbounds)!=0{t.Fatalf("probe did not reproduce: %v %+v",e,view)}
+ t.Log("REPRODUCED: failed inbound table lookup returns successful empty view")
+}
+func TestAuditDiffStoredRawError(t *testing.T){
+ h,r,n,_:=auditDiffFixture(t)
+ r.UpsertNodePortMux(&model.NodePortMux{NodeID:n,Enabled:1,Listen:"::",Port:443,Rules:"[]"})
+ const marker="private-query-diagnostic"
+ r.DB().Callback().Query().Before("gorm:query").Register("fault",func(tx *gorm.DB){if tx.Statement.Table=="node_kernel"{tx.AddError(errors.New(marker))}})
+ e:=h.applyNodePortMux(n)
+ r.DB().Callback().Query().Remove("fault")
+ view,ve:=h.buildNodePortMuxView(n)
+ if e==nil || ve!=nil || !strings.Contains(view.LastError,marker){t.Fatalf("probe did not reproduce: %v %v %+v",e,ve,view)}
+ t.Logf("REPRODUCED: raw repository cause persists to view.LastError=%q",view.LastError)
+}

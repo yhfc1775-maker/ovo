@@ -1,0 +1,248 @@
+{
+  "package_count": 22,
+  "tested_packages": 20,
+  "packages": [
+    {
+      "package": "go-backend/cmd/paneld",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.023,
+      "top_level_passes": 4,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/app",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.055,
+      "top_level_passes": 1,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/auth",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.009,
+      "top_level_passes": 7,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/clientip",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.03,
+      "top_level_passes": 9,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/config",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.043,
+      "top_level_passes": 17,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/envcompat",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.028,
+      "top_level_passes": 1,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/health",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 9.36,
+      "top_level_passes": 24,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/http",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 2.351,
+      "top_level_passes": 3,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/http/handler",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 906.539,
+      "top_level_passes": 2333,
+      "top_level_skips": 1,
+      "skipped_tests": [
+        "TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir"
+      ],
+      "evidence": "backend-handler-final.jsonl"
+    },
+    {
+      "package": "go-backend/internal/http/middleware",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 9.111,
+      "top_level_passes": 43,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/http/response",
+      "has_tests": false,
+      "action": "skip",
+      "elapsed": 0,
+      "top_level_passes": 0,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/kernel",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.721,
+      "top_level_passes": 449,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/logredact",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.011,
+      "top_level_passes": 9,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/metrics",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 10.205,
+      "top_level_passes": 26,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/monitoring",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.006,
+      "top_level_passes": 9,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/netguard",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.015,
+      "top_level_passes": 8,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 0.328,
+      "top_level_passes": 90,
+      "top_level_skips": 1,
+      "skipped_tests": [
+        "TestRenderTableMixedFamilyRejectedByNftCheck"
+      ],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/security",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 3.473,
+      "top_level_passes": 10,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/store/model",
+      "has_tests": false,
+      "action": "skip",
+      "elapsed": 0,
+      "top_level_passes": 0,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/store/repo",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 542.289,
+      "top_level_passes": 549,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/internal/ws",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 117.334,
+      "top_level_passes": 61,
+      "top_level_skips": 0,
+      "skipped_tests": [],
+      "evidence": "backend-initial.jsonl"
+    },
+    {
+      "package": "go-backend/tests/contract",
+      "has_tests": true,
+      "action": "pass",
+      "elapsed": 115.328,
+      "top_level_passes": 163,
+      "top_level_skips": 16,
+      "skipped_tests": [
+        "TestPostgresCompanionPartialUniqueIndex",
+        "TestPostgresApplySubscriptionCounterSamplesConcurrentDoubleApplyContract",
+        "TestPostgresApplyInboundCounterSamplesConcurrentDoubleApplyContract",
+        "TestPostgresLegacySeqContract",
+        "TestPostgresFederationRemovalMigrationEndState",
+        "TestPostgresLegacyConstraintRenameEndState",
+        "TestPostgresViteConfigValueMigrationEndState",
+        "TestPostgresTrafficBigIntMigrationEndState",
+        "TestPostgresLegacyTableIDDefaultEndState",
+        "TestPostgresStorageSummaryEndState",
+        "TestPostgresNodeCreateRepairsMissingIDDefaultContract",
+        "TestPostgresSeqConcurrentDoubleApplyContract",
+        "TestPostgresUsernameFoldChecksAndRename",
+        "TestPostgresUsernameFoldConcurrentVariants",
+        "TestPostgresUsernameFoldLockFoldFromSQL",
+        "TestPostgresUsernameFoldDirtyDataReopenDegrades"
+      ],
+      "evidence": "backend-contract-final.jsonl"
+    }
+  ],
+  "scope": "Completed package results at the frozen production source; interrupted initial invocation plus corrected contract and full handler reruns. Not a claim that the initial all-package invocation passed."
+}

@@ -290,7 +290,11 @@ func (h *Handler) getTunnelRecordRaw(tunnelID int64) (*tunnelRecord, error) {
 }
 
 func (h *Handler) listForwardsByTunnel(tunnelID int64) ([]forwardRecord, error) {
-	return h.repo.ListForwardsByTunnel(tunnelID)
+	rows, err := h.repo.ListForwardsByTunnel(tunnelID)
+	if err != nil {
+		return nil, markRepoError(err)
+	}
+	return rows, nil
 }
 
 func (h *Handler) listForwardPorts(forwardID int64) ([]forwardPortRecord, error) {
@@ -325,11 +329,19 @@ func (h *Handler) resolveUserTunnelAndLimiter(userID, tunnelID int64) (int64, *i
 }
 
 func (h *Handler) listUserTunnelIDs(userID, tunnelID int64) ([]int64, error) {
-	return h.repo.ListUserTunnelIDs(userID, tunnelID)
+	rows, err := h.repo.ListUserTunnelIDs(userID, tunnelID)
+	if err != nil {
+		return nil, markRepoError(err)
+	}
+	return rows, nil
 }
 
 func (h *Handler) listUserTunnelIDsByUser(userID int64) ([]int64, error) {
-	return h.repo.ListUserTunnelIDsByUser(userID)
+	rows, err := h.repo.ListUserTunnelIDsByUser(userID)
+	if err != nil {
+		return nil, markRepoError(err)
+	}
+	return rows, nil
 }
 
 // offlineSkipWarningMarker 是 syncForwardServicesWithWarnings 在某入口
@@ -484,7 +496,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 	user, err := h.repo.GetUserByID(forward.UserID)
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 
 	userMaxConn := 0

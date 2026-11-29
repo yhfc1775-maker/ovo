@@ -1,0 +1,27 @@
+== baseline: unmutated mirror must PASS ==
+OK: baseline PASS
+== variant: C080 re-misclassified as class must FAIL, naming C080 ==
+OK: variant caught, C080 named
+== variant: C113 re-misclassified as class must FAIL, naming C113 ==
+OK: variant caught, C113 named
+== variant R9-23: second Network call in one export must FAIL, naming probeNodeLatency ==
+OK: variant caught, probeNodeLatency named
+== variant R9-24: parameter-shadowed config identifier must FAIL, naming rollbackNode ==
+OK: variant caught, rollbackNode named with true value
+== variant R9-25: helper growth term replaced by a static value must FAIL, naming latencyProbeTimeout ==
+OK: variant caught, latencyProbeTimeout named
+== variant R2-C6-02: kernel_external literal anchor drift 20s->500s must FAIL, naming T061 ==
+OK: variant caught, T061 named with fail-closed empty-extraction verdict
+== variant RR4-C6-01a: raw-string shadow line + true drift 180->999 must FAIL, naming C059 ==
+OK: variant caught, C059 named with true value
+== variant RR4-C6-01b: nodeTuneTimeout drift 30->99 must FAIL, naming T019 ==
+OK: variant caught, T019 named
+== variant G-R4-06: unsatisfiable /tmp threshold must fail closed with exit 2, naming capacity ==
+OK: variant caught, /tmp precondition named with exit 2
+== variant R5-D-03a: unsatisfiable inode threshold must fail closed with exit 2, naming inodes ==
+OK: variant caught, inode precondition named with exit 2
+== variant R5-D-03b: btrfs-like df (itotal=0/iavail=0) must skip the inode check and PASS ==
+OK: variant caught, btrfs-like df skips inode check and PASSes
+== variant D-R7-02: duplicated cell ID must FAIL, naming the cell ==
+OK: variant caught, C100 named
+SELFTEST: PASS

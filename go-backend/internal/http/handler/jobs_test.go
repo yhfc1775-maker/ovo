@@ -50,6 +50,25 @@ func TestRunStatisticsFlowJobTracksIncrementAndPrunes(t *testing.T) {
 	}
 }
 
+func TestRunStatisticsFlowJobSaturatesCurrentTotal(t *testing.T) {
+	r, err := repo.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer r.Close()
+
+	h := New(r, "secret")
+	now := time.Date(2026, 2, 7, 12, 0, 0, 0, time.UTC)
+	if err := r.DB().Exec(`UPDATE user SET in_flow = ?, out_flow = ? WHERE id = 1`, int64(^uint64(0)>>1), int64(1)).Error; err != nil {
+		t.Fatalf("seed user flow: %v", err)
+	}
+	h.runStatisticsFlowJob(now)
+	flow, total, _ := mustQueryInt64Int64String(t, r, `SELECT flow, total_flow, time FROM statistics_flow WHERE user_id = 1 ORDER BY id DESC LIMIT 1`)
+	if flow != 0 || total != int64(^uint64(0)>>1) {
+		t.Fatalf("flow total wrapped: flow=%d total=%d", flow, total)
+	}
+}
+
 func TestRunResetAndExpiryJobResetsFlowAndDisablesExpiredRecords(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "jobs-reset.db")
 	r, err := repo.Open(dbPath)

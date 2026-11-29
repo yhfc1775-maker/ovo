@@ -115,7 +115,7 @@ func outboundTargets(row model.NodeInbound) []int64 {
 func (h *Handler) resolveTarget(row model.NodeInbound, targetID int64, what string) (*kernel.Endpoint, error) {
 	target, err := h.repo.GetNodeInbound(targetID)
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	if target == nil {
 		log.Printf("kernel: inbound %d sends traffic through missing inbound %d, dropping it", row.ID, targetID)
@@ -320,7 +320,7 @@ func chainRefIndexFromRows(rows []model.NodeInbound) *chainRefIndex {
 func (h *Handler) loadChainRefIndex() (*chainRefIndex, error) {
 	rows, err := h.repo.ListNodeInbounds()
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	return chainRefIndexFromRows(rows), nil
 }
@@ -558,7 +558,7 @@ func mergeReferrerNames(dst, src []string) []string {
 func (h *Handler) applyChainReferrers(targetID int64) []string {
 	refs, err := h.chainReferrers(targetID)
 	if err != nil {
-		return []string{err.Error()}
+		return []string{batchFailureErr(err).Error()}
 	}
 	return h.applyChainReferrersFromRefs(refs)
 }
@@ -584,7 +584,7 @@ func (h *Handler) applyChainReferrersFromRefs(refs []model.NodeInbound) []string
 				warnings = append(warnings, fmt.Sprintf("经它出站的「%s」下发已发出，正在确认生效状态", ref.Name))
 				continue
 			}
-			warnings = append(warnings, fmt.Sprintf("经它出站的「%s」下发失败: %v", ref.Name, err))
+			warnings = append(warnings, fmt.Sprintf("经它出站的「%s」%s", ref.Name, pushFailureMsg("下发失败", err)))
 		}
 	}
 	return warnings
@@ -597,12 +597,15 @@ func (h *Handler) applyWhitelistedTarget(targetID int64) []string {
 		return nil
 	}
 	target, err := h.repo.GetNodeInbound(targetID)
-	if err != nil || target == nil || isExternalInbound(target) {
+	if err != nil {
+		return []string{batchFailureErr(markRepoError(err)).Error()}
+	}
+	if target == nil || isExternalInbound(target) {
 		return nil
 	}
 	effective, _, werr := h.effectiveInboundWhitelist(*target)
 	if werr != nil {
-		return []string{fmt.Sprintf("出站节点「%s」的白名单下发失败: %v", target.Name, werr)}
+		return []string{fmt.Sprintf("出站节点「%s」的%s", target.Name, pushFailureMsg("白名单下发失败", werr))}
 	}
 	if !effective {
 		return nil
@@ -613,7 +616,7 @@ func (h *Handler) applyWhitelistedTarget(targetID int64) []string {
 		if errors.Is(err, errApplyConfirmPending) {
 			return []string{fmt.Sprintf("出站节点「%s」的白名单下发已发出，正在确认生效状态", target.Name)}
 		}
-		return []string{fmt.Sprintf("出站节点「%s」的白名单下发失败: %v", target.Name, err)}
+		return []string{fmt.Sprintf("出站节点「%s」的%s", target.Name, pushFailureMsg("白名单下发失败", err))}
 	}
 	return nil
 }
@@ -765,7 +768,7 @@ func (h *Handler) inboundSplitSave(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, errApplyConfirmPending) {
 			warnings = append(warnings, "下发已发出，正在确认生效状态")
 		} else {
-			warnings = append(warnings, "下发到节点失败: "+err.Error())
+			warnings = append(warnings, pushFailureMsg("下发到节点失败", err))
 		}
 	}
 	warnings = append(warnings, h.applyChangedTargets(prevTargets, *row)...)

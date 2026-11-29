@@ -26,4 +26,3 @@ remote_source.go	respondRemoteSync	GetRemoteSource	1	判空守卫的刷新读：
 subscription.go	subscriptionResetTraffic	GetSubscription	1	R10-03 点名收口：回读判空且有专门分支（同步中被删按「操作成功，订阅已删除」回执），非空集驱动
 tunnel_delete_resolution.go	tunnelBatchDeleteWithForwards	GetTunnelName	1	批量删除失败清单的展示名：同 mutations.tunnelBatchDelete 口径
 tunnel_quality_prober.go	probeTunnel	nodeRecord	1	后台质量探活的节点富集读：(nil, nil) 本就是该 helper 的设计内结果（节点不存在），失败并入同一处置，不驱动任何写面
-user_inbound.go	getMyInbounds	GetNodeByID	1	「我的入站」视图富集：本体行已查错加载，失败仅节点名/在线字段缺项

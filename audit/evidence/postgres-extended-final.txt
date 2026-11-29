@@ -1,0 +1,79 @@
+=== RUN   TestAudit2135MetricAggregationDialects
+=== RUN   TestAudit2135MetricAggregationDialects/sqlite
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (236.414µs)
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (204.537µs)
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique: created index idx_node_inbound_node_port on node_inbound (node_id, port) (181.75µs)
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (169.267µs)
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique applied
+2026/11/28 14:31:36 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/28 14:31:36 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/28 14:31:36 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (221.675µs)
+2026/11/28 14:31:36 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (242.586µs)
+2026/11/28 14:31:36 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (211.168µs)
+2026/11/28 14:31:36 migration c12_v4_forward_lookup_indexes applied
+2026/11/28 14:31:36 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (201.853µs)
+2026/11/28 14:31:36 migration k10_v5_username_casefold_unique applied
+2026/11/28 14:31:36 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/28 14:31:36 migration rmshare_v6_federation_removal applied
+2026/11/28 14:31:36 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/28 14:31:36 migration rmann_v1_announcement_removed applied
+2026/11/28 14:31:36 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/28 14:31:36 migration tunnel_flow_bidi_v1 applied
+2026/11/28 14:31:36 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/28 14:31:36 migration quota_decimal_v1 applied
+2026/11/28 14:31:36 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/28 14:31:36 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135MetricAggregationDialectssqlite3484807866/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/28 14:31:36 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/28 14:31:36 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/28 14:31:36 migration r5b4_v1_port_user_unique already applied and local indexes verified, skipping
+2026/11/28 14:31:36 migration r5b4_v2_node_inbound_partial_unique already applied and local index verified, skipping
+2026/11/28 14:31:36 migration r5b4_v3_chain_tunnel_partial_unique already applied and local index verified, skipping
+2026/11/28 14:31:36 migration c12_v4_forward_lookup_indexes already applied and local indexes verified, skipping
+2026/11/28 14:31:36 migration k10_v5_username_casefold_unique already applied and local index verified, skipping
+2026/11/28 14:31:36 migration rmsnell_v1_snell_inbound_removed already applied, skipping
+2026/11/28 14:31:36 migration rmshare_v6_federation_removal already applied, skipping
+2026/11/28 14:31:36 migration rmann_v1_announcement_removed already applied, skipping
+2026/11/28 14:31:36 migration tunnel_flow_bidi_v1 already applied, skipping
+2026/11/28 14:31:36 migration quota_decimal_v1 already applied, skipping
+=== RUN   TestAudit2135MetricAggregationDialects/postgres
+2026/11/28 14:31:38 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (9.403496ms)
+2026/11/28 14:31:38 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (7.006385ms)
+2026/11/28 14:31:38 migration r5b4_v1_port_user_unique: created index idx_node_inbound_node_port on node_inbound (node_id, port) (5.832679ms)
+2026/11/28 14:31:38 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (4.825136ms)
+2026/11/28 14:31:38 migration r5b4_v1_port_user_unique applied
+2026/11/28 14:31:38 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/28 14:31:38 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/28 14:31:38 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (4.327457ms)
+2026/11/28 14:31:38 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (5.446425ms)
+2026/11/28 14:31:38 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (5.731365ms)
+2026/11/28 14:31:38 migration c12_v4_forward_lookup_indexes applied
+2026/11/28 14:31:38 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (6.263381ms)
+2026/11/28 14:31:38 migration k10_v5_username_casefold_unique applied
+2026/11/28 14:31:38 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/28 14:31:38 migration rmshare_v6_federation_removal applied
+2026/11/28 14:31:38 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/28 14:31:38 migration rmann_v1_announcement_removed applied
+2026/11/28 14:31:38 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/28 14:31:38 migration tunnel_flow_bidi_v1 applied
+2026/11/28 14:31:38 migration quota_decimal_v1: user_quota daily/monthly_limit_gb now double precision
+2026/11/28 14:31:38 migration quota_decimal_v1 applied
+2026/11/28 14:31:38 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/28 14:31:38 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/go-build666867803/b001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/28 14:31:38 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/28 14:31:38 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/28 14:31:40 migration r5b4_v1_port_user_unique already applied and local indexes verified, skipping
+2026/11/28 14:31:40 migration r5b4_v2_node_inbound_partial_unique already applied and local index verified, skipping
+2026/11/28 14:31:40 migration r5b4_v3_chain_tunnel_partial_unique already applied and local index verified, skipping
+2026/11/28 14:31:40 migration c12_v4_forward_lookup_indexes already applied and local indexes verified, skipping
+2026/11/28 14:31:40 migration k10_v5_username_casefold_unique already applied and local index verified, skipping
+2026/11/28 14:31:40 migration rmsnell_v1_snell_inbound_removed already applied, skipping
+2026/11/28 14:31:40 migration rmshare_v6_federation_removal already applied, skipping
+2026/11/28 14:31:40 migration rmann_v1_announcement_removed already applied, skipping
+2026/11/28 14:31:40 migration tunnel_flow_bidi_v1 already applied, skipping
+2026/11/28 14:31:40 migration quota_decimal_v1 already applied, skipping
+2026/11/28 14:31:40 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+--- PASS: TestAudit2135MetricAggregationDialects (4.89s)
+    --- PASS: TestAudit2135MetricAggregationDialects/sqlite (0.32s)
+    --- PASS: TestAudit2135MetricAggregationDialects/postgres (4.58s)
+PASS
+ok  	go-backend/tests/contract	4.909s

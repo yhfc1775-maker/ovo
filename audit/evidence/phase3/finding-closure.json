@@ -1,0 +1,90 @@
+{
+  "complete": true,
+  "code_commit": "ba86d7e4c0eb97653c29e7e5249f30bc4c9c3207",
+  "unresolved_P0_P1": 0,
+  "family_difference": [],
+  "completed_regressions": [
+    "TestAuditPhase3TunnelMigrationDataHidesStorage",
+    "TestAuditPhase3MaterializedSyncStorageWarningsStayPrivate",
+    "TestAuditPhase3SharedStorageSourcesStayMarked",
+    "TestAuditPhase3ForwardUpdateGuardKeepsStorageIdentity",
+    "TestAuditPhase3TunnelLookupErrorsKeepStorageIdentity",
+    "TestAuditPhase3UserTunnelRemoveRetainsRetryOnStorageFailure",
+    "TestAuditPhase3RemoteSyncDataErrorsAreSanitized",
+    "TestAuditPhase3RollbackFieldFailureIsReportedBeforePortsAndSync",
+    "TestAuditPhase3CreateCompensationStorageErrorStaysOutOfReceipt",
+    "TestAuditPhase3QuotaReleaseReadFailureRetainsPending",
+    "TestAuditPhase3QuotaReleaseDetailsHideStorage",
+    "TestAuditPhase3TunnelHTTPGuardPrecedesKeywordMatching",
+    "TestAuditPhase3TunnelMissingAndDisabledRemainDomainErrors",
+    "TestAuditPhase3BatchFailureSanitizesMarkedSecondaryCause",
+    "TestAuditPhase3BackupRevocationCleanupFailureIsDisclosed"
+  ],
+  "evidence": "backend-final.jsonl",
+  "findings": [
+    {
+      "id": "N01",
+      "severity": "P2",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3TunnelLookupErrorsKeepStorageIdentity",
+        "TestAuditPhase3TunnelHTTPGuardPrecedesKeywordMatching",
+        "TestAuditPhase3TunnelMissingAndDisabledRemainDomainErrors"
+      ]
+    },
+    {
+      "id": "N02",
+      "severity": "P1",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3UserTunnelRemoveRetainsRetryOnStorageFailure",
+        "TestAuditPhase3BackupRevocationCleanupFailureIsDisclosed"
+      ]
+    },
+    {
+      "id": "N03",
+      "severity": "P2",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3RemoteSyncDataErrorsAreSanitized"
+      ]
+    },
+    {
+      "id": "N04",
+      "severity": "P1",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3RollbackFieldFailureIsReportedBeforePortsAndSync"
+      ]
+    },
+    {
+      "id": "N05",
+      "severity": "P2",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3CreateCompensationStorageErrorStaysOutOfReceipt",
+        "TestAuditPhase3BatchFailureSanitizesMarkedSecondaryCause"
+      ]
+    },
+    {
+      "id": "N06",
+      "severity": "P2",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3QuotaReleaseReadFailureRetainsPending",
+        "TestAuditPhase3QuotaReleaseDetailsHideStorage"
+      ]
+    },
+    {
+      "id": "N07",
+      "severity": "P2",
+      "status": "fixed",
+      "regressions": [
+        "TestAuditPhase3TunnelMigrationDataHidesStorage",
+        "TestAuditPhase3MaterializedSyncStorageWarningsStayPrivate",
+        "TestAuditPhase3SharedStorageSourcesStayMarked",
+        "TestAuditPhase3ForwardUpdateGuardKeepsStorageIdentity"
+      ]
+    }
+  ]
+}

@@ -550,22 +550,15 @@ jobs:
             PRERELEASE_FLAG=(--prerelease)
           fi
 
-          # 获取 commit 信息
+          # 获取 commit 信息；notes 独立落盘，创建与重建沿用同一正文。
           COMMIT_MSG=$(git log -1 --pretty=format:"%s")
           COMMIT_AUTHOR=$(git log -1 --pretty=format:"%an")
           COMMIT_DATE=$(git log -1 --pretty=format:"%ai")
 
-          # 创建 release（J S-3 防范：重跑时 Release 已存在则跳过 create，
-          # 后续 --clobber 上传步照常执行、覆盖同名资产，保持重跑幂等）
-          if gh release view "${VERSION}" --repo ${{ github.repository }} >/dev/null 2>&1; then
-            echo "ℹ️ Release ${VERSION} 已存在，跳过 create，直接上传资产"
-          else
-          gh release create "${VERSION}" "${PRERELEASE_FLAG[@]}" \
-            --target "${{ github.sha }}" \
-            --title "Release ${VERSION}" \
-            --notes "## What's Changed
+          cat > release-notes.md <<EOF
+          ## What's Changed
 
-          Rename the complete d73af7b2 content snapshot to OVO 2.1.34. Preserve three-generation deployment recognition, existing credentials, resource identities and rollback. Fix demo API gaps and expired-session remounts; publish anonymous, checksummed installation assets.
+          Build ${VERSION} from commit ${GITHUB_SHA}. The commit message below describes this build; the linked commit contains its complete source changes.
 
           ## Release assets (14)
 
@@ -623,9 +616,22 @@ jobs:
           curl -L https://github.com/${{ github.repository }}/releases/latest/download/panel_install.sh -o panel_install.sh && curl -L https://github.com/${{ github.repository }}/releases/latest/download/panel_install.sh.sha256 -o panel_install.sh.sha256 && sha256sum -c panel_install.sh.sha256 && chmod +x panel_install.sh && ./panel_install.sh
           # 节点端
           curl -L https://github.com/${{ github.repository }}/releases/latest/download/install.sh -o install.sh && curl -L https://github.com/${{ github.repository }}/releases/latest/download/install.sh.sha256 -o install.sh.sha256 && sha256sum -c install.sh.sha256 && chmod +x install.sh && ./install.sh
-          \`\`\`" \
-            --repo ${{ github.repository }}
+          \`\`\`
+          EOF
+
+          # 创建或重建 release（J S-3）：重跑时同时刷新正文和资产，
+          # 防止旧正文继续描述另一棵树。
+          if gh release view "${VERSION}" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "ℹ️ Release ${VERSION} 已存在，刷新正文并上传资产"
+            gh release edit "${VERSION}" --repo ${{ github.repository }} \
+              --title "Release ${VERSION}" --notes-file release-notes.md
+          else
+          gh release create "${VERSION}" "${PRERELEASE_FLAG[@]}" \
+            --target "${{ github.sha }}" \
+            --title "Release ${VERSION}" \
+            --notes-file release-notes.md --repo ${{ github.repository }}
           fi
+          rm -f release-notes.md
 
           # 上传所有文件到 release
           echo "📤 上传 GOST 二进制文件..."

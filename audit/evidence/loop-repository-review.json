@@ -1,0 +1,1658 @@
+[
+  {
+    "file": "go-backend/internal/http/handler/backup_import_repush.go",
+    "name": "repushForwardRuntimeAfterImport",
+    "line": 59,
+    "queries": [
+      "ListActiveTunnelIDsByNode",
+      "ListForwardNodeIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/connlog.go",
+    "name": "flowConnlogV2",
+    "line": 74,
+    "queries": [
+      "GetNodeBySecret"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/connlog.go",
+    "name": "connlogRowLocalPort",
+    "line": 485,
+    "queries": [
+      "GetNodeInbound",
+      "ListForwardPorts"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/connlog_mark.go",
+    "name": "attachConnlogMarkStates",
+    "line": 115,
+    "queries": [
+      "ListForwardPortsByNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/connlog_marks.go",
+    "name": "connlogEntryForwardIDs",
+    "line": 96,
+    "queries": [
+      "ListForwardIDs",
+      "ListNodeInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/connlog_marks.go",
+    "name": "connlogChainTargetInboundIDs",
+    "line": 131,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/control_plane.go",
+    "name": "syncForwardServicesWithWarnings",
+    "line": 347,
+    "queries": [
+      "GetSpeedLimitSpeed",
+      "GetUserByID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/control_plane.go",
+    "name": "planNftablesForwardDiagnosis",
+    "line": 1183,
+    "queries": [
+      "ListNftRuleBindingsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/control_plane.go",
+    "name": "prepareForwardDiagnosis",
+    "line": 1325,
+    "queries": [
+      "GetTunnelIPPreference"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/control_plane.go",
+    "name": "prepareTunnelDiagnosis",
+    "line": 1478,
+    "queries": [
+      "GetTunnelIPPreference",
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/control_plane.go",
+    "name": "proxyProtocolReceiveAllowlistForForward",
+    "line": 2584,
+    "queries": [
+      "ListForwards"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/flow_ownership.go",
+    "name": "buildNodeFlowUploadBatch",
+    "line": 19,
+    "queries": [
+      "ListForwardIDsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/flow_upload_v2.go",
+    "name": "flowUploadV2",
+    "line": 53,
+    "queries": [
+      "GetFlowUploadForwardMetas",
+      "GetNodeBySecret"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/forward_target_policy.go",
+    "name": "forwardTargetPublicOnly",
+    "line": 114,
+    "queries": [
+      "GetForwardRecord",
+      "GetUserByID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "getConfigs",
+    "line": 997,
+    "queries": [
+      "ListConfigs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "userList",
+    "line": 1035,
+    "queries": [
+      "ListUsers"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "nodeList",
+    "line": 1096,
+    "queries": [
+      "ListNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "attachOrphanTunnelFlags",
+    "line": 1148,
+    "queries": [
+      "GetConfigByName",
+      "ListOrphanedType2TunnelIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "clearOrphanTunnelFlag",
+    "line": 1182,
+    "queries": [
+      "GetConfigByName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "forwardList",
+    "line": 1217,
+    "queries": [
+      "ListForwards"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "userTunnelList",
+    "line": 1518,
+    "queries": [
+      "GetUserPackageTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "userPackage",
+    "line": 2358,
+    "queries": [
+      "GetStatisticsFlows",
+      "GetUserByID",
+      "GetUserPackageForwards",
+      "GetUserPackageTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/handler.go",
+    "name": "runBackupImportTailHooks",
+    "line": 3346,
+    "queries": [
+      "ListKernelNodeIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/jobs.go",
+    "name": "runNftablesStartupReconcile",
+    "line": 177,
+    "queries": [
+      "ListNftablesNodesForCollection"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/jobs.go",
+    "name": "retryNftPendingDeletes",
+    "line": 220,
+    "queries": [
+      "GetForwardRecord",
+      "GetForwardStatusMap",
+      "GetNftPendingDelete",
+      "GetTunnelRecordRaw",
+      "ListDueNftPendingDeletes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/jobs.go",
+    "name": "runStatisticsFlowJob",
+    "line": 395,
+    "queries": [
+      "GetLastStatisticsFlowTotal",
+      "ListAllUserFlowSnapshots"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/jobs.go",
+    "name": "disableExpiredUsers",
+    "line": 472,
+    "queries": [
+      "ListExpiredActiveUserIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/jobs.go",
+    "name": "disableExpiredUserTunnels",
+    "line": 490,
+    "queries": [
+      "ListExpiredActiveUserTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "kernelViews",
+    "line": 364,
+    "queries": [
+      "GetNodeByID",
+      "ListKernelNodes",
+      "ListNodeInbounds",
+      "ListNodeKernels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "kernelInstall",
+    "line": 562,
+    "queries": [
+      "GetNodeKernelByType"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "kernelControl",
+    "line": 815,
+    "queries": [
+      "GetNodeKernel",
+      "ListNodeInboundsByKernel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "kernelLogs",
+    "line": 1034,
+    "queries": [
+      "GetNodeKernel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundList",
+    "line": 1075,
+    "queries": [
+      "GetNodeByID",
+      "ListInboundRelays",
+      "ListNodeInbounds",
+      "ListNodeKernels",
+      "ListRemoteSources"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundSave",
+    "line": 1265,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeInbound",
+      "GetNodeKernel",
+      "GetNodeKernelByType"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundPortConflict",
+    "line": 1981,
+    "queries": [
+      "GetNodePortRange",
+      "ListNodeInboundsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundDelete",
+    "line": 2052,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundBatchDelete",
+    "line": 2183,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "inboundBatchToggle",
+    "line": 2438,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "buildKernelApplyPayloadWith",
+    "line": 2780,
+    "queries": [
+      "GetNodeByID",
+      "ListNodeInboundsByKernel",
+      "ListNodeInboundsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "checkKernelVersionGates",
+    "line": 3621,
+    "queries": [
+      "GetNodeInbound",
+      "ListNodeInboundsByKernel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "applyKernelWithMode",
+    "line": 3803,
+    "queries": [
+      "GetNodeKernel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "reconcileNodeKernels",
+    "line": 3987,
+    "queries": [
+      "ListNodeKernels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "reconcileNodeKernelsCollect",
+    "line": 4028,
+    "queries": [
+      "ListNodeKernels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "pollNodeKernels",
+    "line": 4103,
+    "queries": [
+      "ListNodeKernels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "refreshKernelStatuses",
+    "line": 4443,
+    "queries": [
+      "GetNodeByID",
+      "ListKernelNodeIDs",
+      "ListKernelOrphanRecheckNodeIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel.go",
+    "name": "removeNodeKernelsFromAgent",
+    "line": 4500,
+    "queries": [
+      "ListNodeKernels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "name": "validateChainVersion",
+    "line": 190,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_chain.go",
+    "name": "chainReaches",
+    "line": 246,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "name": "inboundImportPreview",
+    "line": 101,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "name": "inboundImport",
+    "line": 202,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "name": "inboundExternalUpdate",
+    "line": 403,
+    "queries": [
+      "GetNodeInbound",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_external.go",
+    "name": "retargetRelays",
+    "line": 666,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_probe.go",
+    "name": "probeExternalInbounds",
+    "line": 251,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_probe.go",
+    "name": "inboundProbe",
+    "line": 377,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "inboundAllowListIx",
+    "line": 60,
+    "queries": [
+      "GetNodeByID",
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "syncRelayProxyProtocol",
+    "line": 229,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "inboundIDsForForward",
+    "line": 280,
+    "queries": [
+      "ListNodeInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "inboundIDsAffectedByNodeDeleteIx",
+    "line": 349,
+    "queries": [
+      "ListNodeInboundsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "inboundIDsForTunnel",
+    "line": 390,
+    "queries": [
+      "ListForwardsByTunnel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_protect.go",
+    "name": "inboundIDsDialedByNodeIx",
+    "line": 427,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "relayViews",
+    "line": 68,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "relayTargetWithExits",
+    "line": 244,
+    "queries": [
+      "GetNodeByID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "shadowTLSUDPWarningsForForward",
+    "line": 358,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeInbound",
+      "ListNodeInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "shadowTLSShadowsocksInbounds",
+    "line": 437,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "shadowTLSRelayWarningsForInbound",
+    "line": 493,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeInbound",
+      "ListForwardIDs",
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "proxyProtocolSendWarningsForForward",
+    "line": 612,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeInbound",
+      "ListNodeInboundRelays",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "validateTunnelRelayExits",
+    "line": 714,
+    "queries": [
+      "GetNodeInbound",
+      "ListForwardsByTunnel",
+      "ListNodeInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "recomputedRelayRemoteAddrWithExits",
+    "line": 765,
+    "queries": [
+      "GetNodeInbound",
+      "ListNodeInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "validateTunnelRelayRemoteAddrComputable",
+    "line": 793,
+    "queries": [
+      "ListForwardsByTunnel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "resyncManagedRelayRemoteAddrsForInbound",
+    "line": 892,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "inboundRelayCreate",
+    "line": 925,
+    "queries": [
+      "GetNodeInbound",
+      "GetTunnelName",
+      "ListForwardPorts",
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "createRelayForward",
+    "line": 1139,
+    "queries": [
+      "GetUsernameByID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "removeInboundRelays",
+    "line": 1494,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "inboundEndpoints",
+    "line": 1556,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeKernel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "inboundShare",
+    "line": 1707,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/kernel_relay.go",
+    "name": "openSubscription",
+    "line": 1748,
+    "queries": [
+      "GetUserByID",
+      "ListNodeInbounds",
+      "ListUserInboundAssignments",
+      "ListUserSubscriptionIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "name": "monitorNodeListHandler",
+    "line": 121,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "name": "monitorTunnelListHandler",
+    "line": 169,
+    "queries": [
+      "ListMonitorTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "name": "monitorTunnelQualityHandler",
+    "line": 258,
+    "queries": [
+      "GetLatestTunnelQualities",
+      "ListEnabledTunnelIDs",
+      "ListTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "name": "monitorServiceLatestResultsHandler",
+    "line": 895,
+    "queries": [
+      "GetLatestServiceMonitorResults",
+      "ListEnabledServiceMonitors"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/monitoring.go",
+    "name": "accessibleTunnelIDSet",
+    "line": 1088,
+    "queries": [
+      "ListUserAccessibleTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "userUpdate",
+    "line": 182,
+    "queries": [
+      "GetUserByID",
+      "GetUserRoleID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "userDelete",
+    "line": 439,
+    "queries": [
+      "GetUserRoleID",
+      "ListForwardsByUser"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "nodeUpdate",
+    "line": 1173,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeForwardMode",
+      "GetNodeStatusFields",
+      "ListNodeInboundsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "tunnelGet",
+    "line": 3689,
+    "queries": [
+      "ListTunnels"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "tunnelUpdate",
+    "line": 3756,
+    "queries": [
+      "GetTunnelIPPreference",
+      "GetTunnelName",
+      "ListForwardsByTunnelTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "validateTunnelEntryPortConflictsForNewEntriesTx",
+    "line": 4720,
+    "queries": [
+      "GetNodeRecordTx",
+      "ListForwardPortsTx",
+      "ListForwardsByTunnelTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "pickRandomPortForNode",
+    "line": 4897,
+    "queries": [
+      "GetNodePortRange"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "tunnelUpdateOrder",
+    "line": 5048,
+    "queries": [
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "tunnelBatchDelete",
+    "line": 5094,
+    "queries": [
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "reconstructTunnelState",
+    "line": 5163,
+    "queries": [
+      "GetTunnelIPPreference"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "tunnelBatchRedeploy",
+    "line": 5410,
+    "queries": [
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "forwardUpdate",
+    "line": 6161,
+    "queries": [
+      "GetMinForwardPort"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "forwardBatchChangeTunnel",
+    "line": 7506,
+    "queries": [
+      "GetMinForwardPort"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "speedLimitUpdate",
+    "line": 7810,
+    "queries": [
+      "GetSpeedLimit"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "existingTunnelChainPorts",
+    "line": 8171,
+    "queries": [
+      "ListChainNodesForTunnelTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "prepareDetachedSegmentPorts",
+    "line": 8378,
+    "queries": [
+      "GetNodeRecordTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "validateTunnelEntryInPortTx",
+    "line": 8458,
+    "queries": [
+      "ListForwardsByTunnelTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "prepareTunnelCreateState",
+    "line": 8503,
+    "queries": [
+      "GetNodeRecordTx",
+      "ListTunnelChainNodeIDsTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "collectNodeDeleteGuard",
+    "line": 10561,
+    "queries": [
+      "GetNodeRecord",
+      "ListNodeInboundsByNode",
+      "ListSoleSegmentTunnelsForNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "pickTunnelPortExcluding",
+    "line": 10939,
+    "queries": [
+      "GetNodePortRange"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "syncUserMaxConnForwards",
+    "line": 11553,
+    "queries": [
+      "ListForwardsByUser"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/mutations.go",
+    "name": "cleanupForwardsForUserTunnelWithWarnings",
+    "line": 11604,
+    "queries": [
+      "GetNftPendingDelete",
+      "ListForwardsByUserAndTunnel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nft_blocked_sweep.go",
+    "name": "sweepOrphanedBlockedPorts",
+    "line": 49,
+    "queries": [
+      "ListNftablesNodesForCollection"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nft_blocked_sweep.go",
+    "name": "sweepNodeOrphanedBlockedPorts",
+    "line": 66,
+    "queries": [
+      "ListForwardPortsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "entryNodeTunnelWithForwards",
+    "line": 219,
+    "queries": [
+      "GetTunnelName",
+      "ListForwardsByTunnel"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "collectNftablesSSHConfigsTx",
+    "line": 285,
+    "queries": [
+      "GetNodeSSHConfig",
+      "GetNodeSSHConfigTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "buildNftablesNodePlanWithOverrides",
+    "line": 366,
+    "queries": [
+      "GetNodeSSHConfig",
+      "ListActiveForwardsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "syncNftablesNodeWithOverridesCtx",
+    "line": 495,
+    "queries": [
+      "ListNftRuleBindingsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "nftBlockedPorts",
+    "line": 603,
+    "queries": [
+      "ListPausedForwardsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "clearNftablesNode",
+    "line": 694,
+    "queries": [
+      "GetNodeSSHConfig",
+      "ListNftRuleBindingsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_runtime.go",
+    "name": "nftPendingDeleteList",
+    "line": 859,
+    "queries": [
+      "GetForwardRecord",
+      "ListAllNftPendingDeletes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_traffic.go",
+    "name": "runNftablesTrafficCollectJob",
+    "line": 34,
+    "queries": [
+      "ListNftablesNodesForCollection"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_traffic.go",
+    "name": "accountNftablesNodeTrafficCtx",
+    "line": 264,
+    "queries": [
+      "ListNftRuleBindingsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_traffic.go",
+    "name": "accountForwardCounterSamples",
+    "line": 360,
+    "queries": [
+      "GetFlowUploadForwardMetas",
+      "GetNftCounterStatesByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/nftables_traffic.go",
+    "name": "filterOutPendingDeleteDeltas",
+    "line": 520,
+    "queries": [
+      "GetForwardStatusMap"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_collect_health.go",
+    "name": "attachNodeMetricStaleness",
+    "line": 24,
+    "queries": [
+      "LatestNodeMetricTimes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_delete_uninstall.go",
+    "name": "sweepNodePendingUninstalls",
+    "line": 252,
+    "queries": [
+      "ListNodePendingUninstalls"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_delete_uninstall.go",
+    "name": "attachNodeUninstallStates",
+    "line": 321,
+    "queries": [
+      "ListNodePendingUninstalls"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "name": "nodeGroupRename",
+    "line": 210,
+    "queries": [
+      "CountNodesByDisplayGroup"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_display_group.go",
+    "name": "nodeGroupDelete",
+    "line": 288,
+    "queries": [
+      "CountNodesByDisplayGroup"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "name": "probeNodeLatency",
+    "line": 367,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "name": "syncNodeTargetChoices",
+    "line": 580,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "name": "attachNodeLatency",
+    "line": 677,
+    "queries": [
+      "ListNodeLatencyTargets"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "name": "nodeLatencyTargetsSet",
+    "line": 715,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_latency.go",
+    "name": "nodeLatencyProbe",
+    "line": 817,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_reconnect_probe.go",
+    "name": "reconnectProbeTargets",
+    "line": 181,
+    "queries": [
+      "ListInboundRelays",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_route.go",
+    "name": "traceNodeRoutes",
+    "line": 381,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_status_reconcile.go",
+    "name": "resetLocalNodeStatusesAtStartup",
+    "line": 31,
+    "queries": [
+      "ListOnlineLocalNodeIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_status_reconcile.go",
+    "name": "reconcileNodeOnlineStatuses",
+    "line": 77,
+    "queries": [
+      "ListOnlineLocalNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/node_traffic.go",
+    "name": "nodeTrafficDropped",
+    "line": 75,
+    "queries": [
+      "ListTrafficNodeDropped"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify.go",
+    "name": "notifyConfig",
+    "line": 253,
+    "queries": [
+      "GetConfigByName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify.go",
+    "name": "pruneStaleNodeAlerts",
+    "line": 1067,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify.go",
+    "name": "checkStartupOfflineNodes",
+    "line": 1112,
+    "queries": [
+      "ListMonitorNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify.go",
+    "name": "checkNodeExpiry",
+    "line": 1377,
+    "queries": [
+      "ListNodesWithExpiry"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify_bot.go",
+    "name": "telegramBotNodesText",
+    "line": 464,
+    "queries": [
+      "ListNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify_bot.go",
+    "name": "telegramBotTrafficText",
+    "line": 520,
+    "queries": [
+      "ListAllUserFlowSnapshots",
+      "SumStatisticsFlowsSince"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify_bot.go",
+    "name": "telegramBotStatusText",
+    "line": 551,
+    "queries": [
+      "ListNodes"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify_reports.go",
+    "name": "checkUserReminders",
+    "line": 86,
+    "queries": [
+      "ListSubscriptions",
+      "ListUserQuotaViewsByUserIDs",
+      "ListUsersForNotify"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/notify_reports.go",
+    "name": "dailyReportText",
+    "line": 366,
+    "queries": [
+      "CountNodesOnline",
+      "GetConfigByName",
+      "ListNodeKernels",
+      "ListSubscriptions",
+      "ListUserQuotaViewsByUserIDs",
+      "ListUsersForNotify",
+      "SumInboundTraffic",
+      "SumStatisticsFlowSince"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/passkey.go",
+    "name": "loadPasskeyUser",
+    "line": 131,
+    "queries": [
+      "GetUserByID",
+      "ListPasskeys"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/passkey.go",
+    "name": "passkeyList",
+    "line": 431,
+    "queries": [
+      "ListPasskeys"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/realm.go",
+    "name": "validateRealmTunnelTx",
+    "line": 51,
+    "queries": [
+      "GetNodeRecordTx"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/realm.go",
+    "name": "realmNodeEndpoints",
+    "line": 182,
+    "queries": [
+      "GetTunnelRecord",
+      "ListRealmForwardsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/realm.go",
+    "name": "forwardHasIneffectiveLimits",
+    "line": 412,
+    "queries": [
+      "GetSpeedLimitSpeed"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/relay_latency.go",
+    "name": "planRelayPath",
+    "line": 124,
+    "queries": [
+      "GetTunnelIPPreference"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/relay_latency.go",
+    "name": "probeRelayLatency",
+    "line": 330,
+    "queries": [
+      "ListInboundRelays",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/relay_latency.go",
+    "name": "inboundRelayProbe",
+    "line": 438,
+    "queries": [
+      "ListInboundRelays"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "syncRemoteSource",
+    "line": 232,
+    "queries": [
+      "ListInboundRelays",
+      "ListNodeInbounds",
+      "ListRemoteSourceShields"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "refreshDueRemoteSources",
+    "line": 632,
+    "queries": [
+      "ListRemoteSources"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "remoteSourceList",
+    "line": 663,
+    "queries": [
+      "ListRemoteSources"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "applyRemoteSourceRelayOnly",
+    "line": 917,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "remoteSourceDelete",
+    "line": 1013,
+    "queries": [
+      "GetRemoteSource",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/remote_source.go",
+    "name": "stripRemoteSourceFromSubscriptions",
+    "line": 1110,
+    "queries": [
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "scopedSubscriptionSamples",
+    "line": 272,
+    "queries": [
+      "ListNodeInbounds",
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "rawActiveUsersByInbound",
+    "line": 414,
+    "queries": [
+      "ListNodeInbounds",
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "applyKernelsForInbounds",
+    "line": 457,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "rotateQuotaOriginPasswords",
+    "line": 548,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "syncSubscriptions",
+    "line": 626,
+    "queries": [
+      "ListNodeInbounds",
+      "ListPendingDeleteSubscriptions",
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "subscriptionList",
+    "line": 1330,
+    "queries": [
+      "ListNodeInbounds",
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "checkSubscriptionSourceRefs",
+    "line": 1506,
+    "queries": [
+      "ListRemoteSources"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "subscriptionDelete",
+    "line": 1793,
+    "queries": [
+      "GetSubscription"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "subscriptionPreview",
+    "line": 2040,
+    "queries": [
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "canReadDefaultSubscription",
+    "line": 2216,
+    "queries": [
+      "ListUserSubscriptionIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription.go",
+    "name": "canReadLegacyDefaultSubscription",
+    "line": 2230,
+    "queries": [
+      "ListNodeInbounds",
+      "ListUserInboundIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_metering.go",
+    "name": "cleanupStaleCompanions",
+    "line": 177,
+    "queries": [
+      "GetNodeInbound",
+      "ListCompanionInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "templateUsage",
+    "line": 81,
+    "queries": [
+      "ListSubscriptions"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "subOptions",
+    "line": 99,
+    "queries": [
+      "GetSubscriptionTemplate"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "checkPipelineTemplates",
+    "line": 127,
+    "queries": [
+      "GetSubscriptionTemplate"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "refreshDueTemplates",
+    "line": 189,
+    "queries": [
+      "ListSubscriptionTemplates"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "subscriptionTemplateList",
+    "line": 205,
+    "queries": [
+      "ListSubscriptionTemplates"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_template.go",
+    "name": "subscriptionTemplateCheck",
+    "line": 274,
+    "queries": [
+      "GetSubscription",
+      "ListNodeInbounds"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/subscription_traffic.go",
+    "name": "userSubscriptionTraffic",
+    "line": 281,
+    "queries": [
+      "GetSubscription",
+      "ListUserSubscriptionIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "name": "tunnelBatchDeleteWithForwards",
+    "line": 232,
+    "queries": [
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "name": "buildTunnelDeletePreview",
+    "line": 327,
+    "queries": [
+      "GetTunnelName"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_delete_resolution.go",
+    "name": "planSingleTunnelDeleteForwardMigration",
+    "line": 662,
+    "queries": [
+      "GetMinForwardPort"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_quality_prober.go",
+    "name": "probeAll",
+    "line": 353,
+    "queries": [
+      "ListEnabledTunnelIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/tunnel_quality_prober.go",
+    "name": "probeTunnel",
+    "line": 530,
+    "queries": [
+      "GetTunnelIPPreference"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "name": "nodeBatchUpgrade",
+    "line": 910,
+    "queries": [
+      "GetNodeByID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "name": "restoreNodeUpgradeOpHolds",
+    "line": 1667,
+    "queries": [
+      "ListPendingNodeUpgradeVerifications"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade.go",
+    "name": "redeployLocalNodeRuntime",
+    "line": 2128,
+    "queries": [
+      "ListActiveTunnelIDsByNode",
+      "ListForwardIDsByNode"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade_verify.go",
+    "name": "failDueUpgradeVerifications",
+    "line": 289,
+    "queries": [
+      "GetNodeByID",
+      "GetNodeUpgradeVerification",
+      "ListDueNodeUpgradeVerifications"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/upgrade_verify.go",
+    "name": "sweepNodeUpgradeVerifications",
+    "line": 397,
+    "queries": [
+      "ListFailedNodeUpgradeVerifications"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_inbound.go",
+    "name": "getUserInbounds",
+    "line": 116,
+    "queries": [
+      "ListUserInboundAssignments"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_inbound.go",
+    "name": "setUserInbounds",
+    "line": 152,
+    "queries": [
+      "GetNodeInbound"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_inbound.go",
+    "name": "getMyInbounds",
+    "line": 242,
+    "queries": [
+      "GetNodeByID",
+      "ListNodeInboundRelays",
+      "ListNodeInbounds",
+      "ListUserInboundAssignments"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_quota.go",
+    "name": "enforceUserQuotaIfNeeded",
+    "line": 82,
+    "queries": [
+      "GetUserQuotaView"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_quota.go",
+    "name": "reconcilePendingQuotaReleases",
+    "line": 480,
+    "queries": [
+      "ListPendingQuotaReleases"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_quota.go",
+    "name": "reconcileUserQuotaEnforcement",
+    "line": 520,
+    "queries": [
+      "GetUserQuotaView",
+      "ListUserQuotaUserIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_quota.go",
+    "name": "retryPendingQuotaRecoveryNotices",
+    "line": 795,
+    "queries": [
+      "GetUserByID",
+      "GetUserQuotaView"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_quota.go",
+    "name": "userQuotaReset",
+    "line": 867,
+    "queries": [
+      "GetUserByID",
+      "GetUserQuotaView"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_subscription.go",
+    "name": "userSubscriptionSet",
+    "line": 48,
+    "queries": [
+      "GetSubscription",
+      "ListUserSubscriptionIDs"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/user_subscription.go",
+    "name": "userSubscriptionMine",
+    "line": 169,
+    "queries": [
+      "ListNodeInbounds",
+      "ListUserSubscriptions"
+    ]
+  }
+]

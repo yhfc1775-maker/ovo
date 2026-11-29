@@ -45,7 +45,7 @@ func (h *Handler) inboundAllowList(row model.NodeInbound) ([]string, error) {
 func (h *Handler) effectiveInboundWhitelist(row model.NodeInbound) (bool, string, error) {
 	node, err := h.repo.GetNodeByID(row.NodeID)
 	if err != nil {
-		return false, "", fmt.Errorf("查询节点 %d 白名单失败: %w", row.NodeID, err)
+		return false, "", fmt.Errorf("查询节点 %d 白名单失败: %w", row.NodeID, markRepoError(err))
 	}
 	if node != nil && node.WhitelistEnabled == 1 {
 		return true, node.WhitelistExtra, nil
@@ -234,7 +234,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 	}
 	relays, err := h.repo.ListInboundRelays(row.ID)
 	if err != nil {
-		return []string{err.Error()}
+		return []string{batchFailureErr(markRepoError(err)).Error()}
 	}
 	var problems []string
 	hasManaged := false
@@ -261,7 +261,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 		}
 		if err := h.repo.UpdateForward(fwd.ID, fwd.Name, fwd.TunnelID, fwd.RemoteAddr, fwd.Strategy, time.Now().UnixMilli(),
 			fwd.SpeedID, fwd.MaxConn, fwd.IPMaxConn, fwd.IPSpeedID, 0, fwd.ProxyProtocolReceive, want); err != nil {
-			problems = append(problems, rel.Name+": "+err.Error())
+			problems = append(problems, rel.Name+": "+batchFailureErr(markRepoError(err)).Error())
 			continue
 		}
 		updated, err := h.getForwardRecord(fwd.ID)
@@ -269,7 +269,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 			continue
 		}
 		if err := h.syncForwardServices(updated, "UpdateService", true); err != nil {
-			problems = append(problems, rel.Name+": "+err.Error())
+			problems = append(problems, rel.Name+": "+batchFailureErr(err).Error())
 		}
 	}
 	return problems

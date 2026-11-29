@@ -1,0 +1,22 @@
+ok  	go-backend/cmd/paneld	0.017s
+ok  	go-backend/internal/app	0.042s
+ok  	go-backend/internal/auth	0.014s
+ok  	go-backend/internal/clientip	0.022s
+ok  	go-backend/internal/config	0.037s
+ok  	go-backend/internal/envcompat	0.009s
+ok  	go-backend/internal/health	7.732s
+ok  	go-backend/internal/http	1.231s
+ok  	go-backend/internal/http/handler	922.944s
+ok  	go-backend/internal/http/middleware	6.384s
+?   	go-backend/internal/http/response	[no test files]
+ok  	go-backend/internal/kernel	0.461s
+ok  	go-backend/internal/logredact	0.004s
+ok  	go-backend/internal/metrics	3.875s
+ok  	go-backend/internal/monitoring	0.003s
+ok  	go-backend/internal/netguard	0.009s
+ok  	go-backend/internal/runtime/nftables	0.181s
+ok  	go-backend/internal/security	1.724s
+?   	go-backend/internal/store/model	[no test files]
+ok  	go-backend/internal/store/repo	292.230s
+ok  	go-backend/internal/ws	106.579s
+ok  	go-backend/tests/contract	49.476s

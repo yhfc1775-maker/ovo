@@ -1,0 +1,38 @@
+=== RUN   TestAdminRawErrorGate
+    admin_raw_error_gate_test.go:730: admin raw-error gate: 151 admin routes derived, 1940 handler declarations indexed, 0 violations
+--- PASS: TestAdminRawErrorGate (0.21s)
+=== RUN   TestAdminRawErrorGateSynthetic
+--- PASS: TestAdminRawErrorGateSynthetic (0.00s)
+=== RUN   TestRouteClassificationCensus
+    route_classification_test.go:750: route census: 203 registered, 203 classified (管理员 151 / 普通用户 34 / 公开面 18)
+--- PASS: TestRouteClassificationCensus (0.19s)
+=== RUN   TestRouteTestCoverage
+    route_test_coverage_test.go:330: route test coverage: 203 registered routes checked
+--- PASS: TestRouteTestCoverage (0.88s)
+=== RUN   TestRouteTestCoverageGateMutations
+=== RUN   TestRouteTestCoverageGateMutations/MC1_baseline_names_every_uncovered_route
+=== RUN   TestRouteTestCoverageGateMutations/MC2_adding_references_clears_exactly_those_routes
+=== RUN   TestRouteTestCoverageGateMutations/MC3_comment_ghost_does_not_count
+=== RUN   TestRouteTestCoverageGateMutations/MC4_handler_name_inside_a_string_literal_does_not_count
+=== RUN   TestRouteTestCoverageGateMutations/MC5_prefix_route_covered_by_a_longer_path_literal
+=== RUN   TestRouteTestCoverageGateMutations/MC6_funnel_naming_a_missing_test_goes_red
+=== RUN   TestRouteTestCoverageGateMutations/MC7_funnel_naming_a_real_handler-package_test_clears
+=== RUN   TestRouteTestCoverageGateMutations/MC8_self-proof_files_do_not_count
+=== RUN   TestRouteTestCoverageGateMutations/MC9_stale_funnel_for_an_already-covered_route_goes_red
+--- PASS: TestRouteTestCoverageGateMutations (0.01s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC1_baseline_names_every_uncovered_route (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC2_adding_references_clears_exactly_those_routes (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC3_comment_ghost_does_not_count (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC4_handler_name_inside_a_string_literal_does_not_count (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC5_prefix_route_covered_by_a_longer_path_literal (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC6_funnel_naming_a_missing_test_goes_red (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC7_funnel_naming_a_real_handler-package_test_clears (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC8_self-proof_files_do_not_count (0.00s)
+    --- PASS: TestRouteTestCoverageGateMutations/MC9_stale_funnel_for_an_already-covered_route_goes_red (0.00s)
+=== RUN   TestUnauthenticatedRawErrorGate
+    unauth_raw_error_gate_test.go:341: unauthenticated raw-error gate: 17 public routes derived, 1940 handler declarations indexed
+--- PASS: TestUnauthenticatedRawErrorGate (0.20s)
+=== RUN   TestUnauthenticatedRawErrorGateSynthetic
+--- PASS: TestUnauthenticatedRawErrorGateSynthetic (0.00s)
+PASS
+ok  	go-backend/internal/http/middleware	1.504s

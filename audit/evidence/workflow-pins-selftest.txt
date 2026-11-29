@@ -1,0 +1,19 @@
+== baseline: unmutated mirror must PASS ==
+OK: baseline PASS
+== variant 1: plain-form unpinned ref (evil/action@v1) must FAIL and name it ==
+OK: variant 1 caught and named
+== variant 2: SHA pin without the # vX comment must FAIL ==
+OK: variant 2 caught and named
+== variant 3: flow-form unpinned ref - {uses: evil/action@v1} must FAIL (A4-01) ==
+OK: variant 3 caught and named
+== variant 4: block-scalar unpinned ref (uses: >-) must FAIL (A4-01) ==
+OK: variant 4 caught and named
+== variant 5: docker:// without digest must FAIL ==
+OK: variant 5 caught and named
+== variant 7: Dockerfile FROM without digest must FAIL and name it (A4-03) ==
+OK: variant 7 caught and named
+== variant 8: floating workflow services image must FAIL and name it (R2-01-03) ==
+OK: variant 8 caught and named
+== variant 6: empty workflows dir must exit 2 (no vacuous PASS, A4-02) ==
+OK: variant 6 caught (exit 2, premise named)
+SELFTEST PASS

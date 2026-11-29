@@ -1,0 +1,78 @@
+{
+  "postgres_top_level_passes": [
+    "TestPostgresCompanionPartialUniqueIndex",
+    "TestPostgresApplySubscriptionCounterSamplesConcurrentDoubleApplyContract",
+    "TestPostgresApplyInboundCounterSamplesConcurrentDoubleApplyContract",
+    "TestPostgresLegacySeqContract",
+    "TestPostgresFederationRemovalMigrationEndState",
+    "TestPostgresLegacyConstraintRenameEndState",
+    "TestPostgresViteConfigValueMigrationEndState",
+    "TestPostgresTrafficBigIntMigrationEndState",
+    "TestPostgresLegacyTableIDDefaultEndState",
+    "TestPostgresStorageSummaryEndState",
+    "TestPostgresNodeCreateRepairsMissingIDDefaultContract",
+    "TestPostgresSeqConcurrentDoubleApplyContract",
+    "TestPostgresUsernameFoldChecksAndRename",
+    "TestPostgresUsernameFoldConcurrentVariants",
+    "TestPostgresUsernameFoldLockFoldFromSQL",
+    "TestPostgresUsernameFoldDirtyDataReopenDegrades"
+  ],
+  "locale": "ICU und",
+  "postgres_image": "postgres:16-alpine",
+  "recorded_commands": [
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "-d",
+        "--name",
+        "ovo-phase3-final-pg",
+        "-e",
+        "POSTGRES_HOST_AUTH_METHOD=trust",
+        "-p",
+        "127.0.0.1::5432",
+        "postgres:16-alpine"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.423,
+      "evidence": "postgres-container.log"
+    },
+    {
+      "command": [
+        "docker",
+        "exec",
+        "ovo-phase3-final-pg",
+        "psql",
+        "-U",
+        "postgres",
+        "-c",
+        "CREATE DATABASE ovo_audit LOCALE_PROVIDER icu ICU_LOCALE 'und' TEMPLATE template0;"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "seconds": 0.189,
+      "evidence": "postgres-database.log"
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-p",
+        "2",
+        "-json",
+        "-count=1",
+        "-timeout",
+        "10m",
+        "./tests/contract",
+        "-run",
+        "TestPostgres|TestPortMuxStorageDialects|TestAudit2135"
+      ],
+      "cwd": "go-backend",
+      "exit": 0,
+      "seconds": 115.466,
+      "evidence": "postgres-final.log"
+    }
+  ]
+}

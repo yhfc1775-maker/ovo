@@ -1,0 +1,1 @@
+ok  	github.com/go-gost/x/handler/ss/udp	1.517s

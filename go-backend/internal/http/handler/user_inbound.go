@@ -292,18 +292,36 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 					allowedRelays[a.RelayID] = a.InboundID
 				}
 			}
-			// Get node names
+			// Get node names: one batch load for all distinct nodes
+			// (P2-2, PR #21 fix: was one GetNodeByID per distinct
+			// node). A failed batch keeps the partial map — names stay
+			// empty for unloaded nodes, as the old per-node failures did.
+			nodeIDs := make([]int64, 0, len(rows))
+			seenNodeIDs := make(map[int64]struct{})
+			for _, row := range rows {
+				if row.Enabled != 1 || !allowedDirect[row.ID] {
+					continue
+				}
+				if _, ok := seenNodeIDs[row.NodeID]; !ok {
+					seenNodeIDs[row.NodeID] = struct{}{}
+					nodeIDs = append(nodeIDs, row.NodeID)
+				}
+			}
 			nodes := make(map[int64]string)
+			loaded, err := h.repo.ListNodesByIDs(nodeIDs)
+			if err != nil {
+				log.Printf("getMyInbounds: batch node load failed: %v", err)
+			}
+			for id, node := range loaded {
+				if node != nil {
+					nodes[id] = node.Name
+				}
+			}
 			for _, row := range rows {
 				if row.Enabled != 1 {
 					continue
 				}
 				if allowedDirect[row.ID] {
-					if _, ok := nodes[row.NodeID]; !ok {
-						if node, _ := h.repo.GetNodeByID(row.NodeID); node != nil {
-							nodes[row.NodeID] = node.Name
-						}
-					}
 					inbounds = append(inbounds, inboundInfo{
 						ID:       row.ID,
 						Name:     row.Name,

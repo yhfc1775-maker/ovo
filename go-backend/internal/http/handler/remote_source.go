@@ -571,7 +571,7 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 			// R2-018（B-sub-07）：此分支里中转存在性恰是未知（查询
 			// 失败），单独计 KeptUnknown，摘要不得与「有中转，已保留」
 			// 混同。
-			res.Errors = append(res.Errors, fmt.Sprintf("%s：%v", row.Name, relErr))
+			res.Errors = append(res.Errors, fmt.Sprintf("%s：%v", row.Name, batchFailureErr(markRepoError(relErr))))
 			res.KeptUnknown++
 			continue
 		}
@@ -594,7 +594,7 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 			continue
 		}
 		if err := h.repo.DeleteNodeInbound(row.ID); err != nil {
-			res.Errors = append(res.Errors, fmt.Sprintf("%s：%v", row.Name, err))
+			res.Errors = append(res.Errors, fmt.Sprintf("%s：%v", row.Name, batchFailureErr(markRepoError(err))))
 			continue
 		}
 		deletedIDs[row.ID] = true
@@ -607,7 +607,7 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 	rowsTail, tailErr := h.repo.ListNodeInbounds()
 	if tailErr != nil {
 		log.Printf("remote source %d sync: tail count failed, status write skipped: %v", src.ID, tailErr)
-		res.Errors = append(res.Errors, fmt.Sprintf("同步完成但节点计数失败：%v", tailErr))
+		res.Errors = append(res.Errors, fmt.Sprintf("同步完成但节点计数失败：%v", batchFailureErr(markRepoError(tailErr))))
 		return res, nil
 	}
 	count := 0

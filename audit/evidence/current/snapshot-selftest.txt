@@ -1,0 +1,7 @@
+census: 821 source files, 7418 functions, 349 response candidates, 212 registration sites
+selftest: rejected missing review
+selftest: rejected duplicate review
+selftest: rejected changed helper/source
+selftest: rejected stale expression
+selftest: rejected empty census
+PASS: 821 source files; 349 candidates; no missing/stale/duplicate dispositions

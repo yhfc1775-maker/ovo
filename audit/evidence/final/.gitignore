@@ -1,0 +1,2 @@
+# Preserve compressed raw captures referenced by manifest.json.
+!/*.gz

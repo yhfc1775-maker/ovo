@@ -1,0 +1,136 @@
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (226.857µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (153.077µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (181.328µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique applied
+2026/11/29 00:16:04 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/29 00:16:04 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (227.467µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (194.243µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (161.63µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes applied
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (257.143µs)
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique applied
+2026/11/29 00:16:04 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/29 00:16:04 migration rmshare_v6_federation_removal applied
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed applied
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1 applied
+2026/11/29 00:16:04 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/29 00:16:04 migration quota_decimal_v1 applied
+2026/11/29 00:16:04 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/29 00:16:04 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135KernelStorageErrorsStayOutOfReceiptsnode746861983/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/29 00:16:04 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/29 00:16:04 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (151.333µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (213.127µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (159.097µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique applied
+2026/11/29 00:16:04 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/29 00:16:04 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (286.592µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (146.015µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (136.607µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes applied
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (187.718µs)
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique applied
+2026/11/29 00:16:04 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/29 00:16:04 migration rmshare_v6_federation_removal applied
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed applied
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1 applied
+2026/11/29 00:16:04 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/29 00:16:04 migration quota_decimal_v1 applied
+2026/11/29 00:16:04 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/29 00:16:04 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135KernelStorageErrorsStayOutOfReceiptsnode_inbound1672287672/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/29 00:16:04 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/29 00:16:04 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/29 00:16:04 batch failure (storage): private-repository-diagnostic-2135
+2026/11/29 00:16:04 push failure (storage): private-repository-diagnostic-2135
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (177.534µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (159.625µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (146.66µs)
+2026/11/29 00:16:04 migration r5b4_v1_port_user_unique applied
+2026/11/29 00:16:04 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/29 00:16:04 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (170.582µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (135.611µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (188.257µs)
+2026/11/29 00:16:04 migration c12_v4_forward_lookup_indexes applied
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (139.433µs)
+2026/11/29 00:16:04 migration k10_v5_username_casefold_unique applied
+2026/11/29 00:16:04 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/29 00:16:04 migration rmshare_v6_federation_removal applied
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/29 00:16:04 migration rmann_v1_announcement_removed applied
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/29 00:16:04 migration tunnel_flow_bidi_v1 applied
+2026/11/29 00:16:04 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/29 00:16:04 migration quota_decimal_v1 applied
+2026/11/29 00:16:04 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/29 00:16:04 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135KernelStorageErrorsStayOutOfReceiptsvite_config1103550236/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/29 00:16:04 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/29 00:16:04 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/29 00:16:04 batch failure (storage): 查询连接日志节点开关失败: private-repository-diagnostic-2135
+2026/11/29 00:16:04 notify config read failed: private-repository-diagnostic-2135
+2026/11/29 00:16:04 push failure (storage): 查询连接日志节点开关失败: private-repository-diagnostic-2135
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (132.193µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (182.207µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (165.061µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique applied
+2026/11/29 00:16:05 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/29 00:16:05 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (177.469µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (138.015µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (123.376µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes applied
+2026/11/29 00:16:05 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (133.807µs)
+2026/11/29 00:16:05 migration k10_v5_username_casefold_unique applied
+2026/11/29 00:16:05 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/29 00:16:05 migration rmshare_v6_federation_removal applied
+2026/11/29 00:16:05 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/29 00:16:05 migration rmann_v1_announcement_removed applied
+2026/11/29 00:16:05 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/29 00:16:05 migration tunnel_flow_bidi_v1 applied
+2026/11/29 00:16:05 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/29 00:16:05 migration quota_decimal_v1 applied
+2026/11/29 00:16:05 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/29 00:16:05 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135KernelStorageErrorsStayOutOfReceiptssubscription1367229697/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/29 00:16:05 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/29 00:16:05 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/29 00:16:05 batch failure (storage): 读取订阅凭据失败: private-repository-diagnostic-2135
+2026/11/29 00:16:05 push failure (storage): 读取订阅凭据失败: private-repository-diagnostic-2135
+--- FAIL: TestAudit2135KernelStorageErrorsStayOutOfReceipts (0.63s)
+    --- FAIL: TestAudit2135KernelStorageErrorsStayOutOfReceipts/node (0.16s)
+        audit_2135_errors_test.go:46: storage error escaped or progress lost: {Code:-1 Msg:已更新启停状态，但下发失败: private-repository-diagnostic-2135 Data:[]}
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_forward_port_node_port on forward_port (node_id, port) (171.009µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_chain_tunnel_node_port on chain_tunnel (node_id, port) (170.252µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique: created index idx_user_username_unique on "user" ("user") (156.018µs)
+2026/11/29 00:16:05 migration r5b4_v1_port_user_unique applied
+2026/11/29 00:16:05 migration r5b4_v2_node_inbound_partial_unique applied
+2026/11/29 00:16:05 migration r5b4_v3_chain_tunnel_partial_unique applied
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_port_forward_id on forward_port (forward_id) (212.887µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_user_id on "forward" (user_id) (151.902µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes: created index idx_forward_status_inx on "forward" (status, inx) (131.784µs)
+2026/11/29 00:16:05 migration c12_v4_forward_lookup_indexes applied
+2026/11/29 00:16:05 migration k10_v5_username_casefold_unique: created index idx_user_username_fold_unique on "user" (LOWER("user")) (134.14µs)
+2026/11/29 00:16:05 migration k10_v5_username_casefold_unique applied
+2026/11/29 00:16:05 migration rmsnell_v1_snell_inbound_removed applied (disabled 0 inbound(s))
+2026/11/29 00:16:05 migration rmshare_v6_federation_removal applied
+2026/11/29 00:16:05 migration rmann_v1_announcement_removed: no announcement table, nothing to drop
+2026/11/29 00:16:05 migration rmann_v1_announcement_removed applied
+2026/11/29 00:16:05 migration tunnel_flow_bidi_v1: flipped 0 tunnel row(s) from flow=1 to flow=2
+2026/11/29 00:16:05 migration tunnel_flow_bidi_v1 applied
+2026/11/29 00:16:05 migration quota_decimal_v1: sqlite needs no column change, recording version
+2026/11/29 00:16:05 migration quota_decimal_v1 applied
+2026/11/29 00:16:05 INFO: seeded default admin user "admin@user" (id=1): trigger predicate was user count for id=1 == 0 in the opened database; if this deployment was already initialized, the opened database is probably not the original one (check the mounted data volume)
+2026/11/29 00:16:05 INFO: initial admin password for user "admin@user" was generated and written to the one-time file /tmp/TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts2846671041/001/initial-admin-password.txt (mode 0600, deleted automatically after the first successful password change); read it there for the first login
+2026/11/29 00:16:05 INFO: seeded initial config app_name (id=1): trigger predicate was vite_config count for id=1 == 0 in the opened database
+2026/11/29 00:16:05 INFO: seeded initial config hide_footer_brand: trigger predicate was vite_config count for name=hide_footer_brand == 0 in the opened database
+2026/11/29 00:16:05 node online redeploy succeeded node_id=1
+--- FAIL: TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts (0.53s)
+    audit_2135_errors_test.go:72: apply receipt write exposed storage error or lost progress: {Code:-1 Msg:已更新启停状态，但下发失败: private-apply-receipt-write-diagnostic Data:[]}
+FAIL
+FAIL	go-backend/internal/http/handler	1.171s
+FAIL

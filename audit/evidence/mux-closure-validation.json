@@ -1,0 +1,199 @@
+{
+  "status": "pass",
+  "completed_utc": "2026-11-28T23:57:45.994136+00:00",
+  "base_commit": "897de925e88ef7b3f00c9a8a279a478c9c37e63c",
+  "backend_command": "OVO_POSTGRES_TEST_DSN=<temporary local test database> go test -json -timeout 30m ./...",
+  "package_results": [
+    {
+      "package": "go-backend/cmd/paneld",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.016
+    },
+    {
+      "package": "go-backend/internal/app",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.022
+    },
+    {
+      "package": "go-backend/internal/auth",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.009
+    },
+    {
+      "package": "go-backend/internal/clientip",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.018
+    },
+    {
+      "package": "go-backend/internal/config",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.052
+    },
+    {
+      "package": "go-backend/internal/envcompat",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.004
+    },
+    {
+      "package": "go-backend/internal/health",
+      "result": "pass",
+      "uncached_elapsed_seconds": 6.719
+    },
+    {
+      "package": "go-backend/internal/http",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.775
+    },
+    {
+      "package": "go-backend/internal/http/handler",
+      "result": "pass",
+      "uncached_elapsed_seconds": 891.817
+    },
+    {
+      "package": "go-backend/internal/http/middleware",
+      "result": "pass",
+      "uncached_elapsed_seconds": 6.941
+    },
+    {
+      "package": "go-backend/internal/http/response",
+      "result": "skip",
+      "uncached_elapsed_seconds": null
+    },
+    {
+      "package": "go-backend/internal/kernel",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.553
+    },
+    {
+      "package": "go-backend/internal/logredact",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.006
+    },
+    {
+      "package": "go-backend/internal/metrics",
+      "result": "pass",
+      "uncached_elapsed_seconds": 5.943
+    },
+    {
+      "package": "go-backend/internal/monitoring",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.007
+    },
+    {
+      "package": "go-backend/internal/netguard",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.004
+    },
+    {
+      "package": "go-backend/internal/runtime/nftables",
+      "result": "pass",
+      "uncached_elapsed_seconds": 0.353
+    },
+    {
+      "package": "go-backend/internal/security",
+      "result": "pass",
+      "uncached_elapsed_seconds": 1.903
+    },
+    {
+      "package": "go-backend/internal/store/model",
+      "result": "skip",
+      "uncached_elapsed_seconds": null
+    },
+    {
+      "package": "go-backend/internal/store/repo",
+      "result": "pass",
+      "uncached_elapsed_seconds": 216.85
+    },
+    {
+      "package": "go-backend/internal/ws",
+      "result": "pass",
+      "uncached_elapsed_seconds": 106.537
+    },
+    {
+      "package": "go-backend/tests/contract",
+      "result": "pass",
+      "uncached_elapsed_seconds": 139.834
+    }
+  ],
+  "final_test_event_counts": {
+    "pass": 5462,
+    "skip": 6
+  },
+  "handler_top_level_tests_completed": 2326,
+  "initial_failure_and_resolution": {
+    "test": "TestInListSiteRegistry",
+    "cause": "new database subquery was not registered",
+    "fix": "registered ListNodePortMuxBindings with Select(node_id) source evidence",
+    "repository_full_rerun": "pass",
+    "final_all_packages_run": "pass; successful package caches reused"
+  },
+  "postgres": {
+    "server_version": "16.16",
+    "container_image": "postgres:16-alpine",
+    "temporary_loopback_instance": true,
+    "named_contracts_passed": [
+      "TestPostgresApplyInboundCounterSamplesConcurrentDoubleApplyContract",
+      "TestPostgresApplySubscriptionCounterSamplesConcurrentDoubleApplyContract",
+      "TestPostgresCompanionPartialUniqueIndex",
+      "TestPostgresFederationRemovalMigrationEndState",
+      "TestPostgresLegacyConstraintRenameEndState",
+      "TestPostgresLegacySeqContract",
+      "TestPostgresLegacyTableIDDefaultEndState",
+      "TestPostgresNodeCreateRepairsMissingIDDefaultContract",
+      "TestPostgresSeqConcurrentDoubleApplyContract",
+      "TestPostgresStorageSummaryEndState",
+      "TestPostgresTrafficBigIntMigrationEndState",
+      "TestPostgresUsernameFoldChecksAndRename",
+      "TestPostgresUsernameFoldConcurrentVariants",
+      "TestPostgresUsernameFoldDirtyDataReopenDegrades",
+      "TestPostgresUsernameFoldLockFoldFromSQL",
+      "TestPostgresViteConfigValueMigrationEndState"
+    ],
+    "unicode_casefold_supplement": "TestPostgresUsernameFoldLockFoldFromSQL passed in a separate ICU database after locale-based skip in the initial database",
+    "mux_storage_dialects": [
+      "sqlite: pass",
+      "postgres: pass"
+    ]
+  },
+  "other_checks": {
+    "race_mux_lock": "pass",
+    "go_vet_all": "pass",
+    "backend_build": "pass",
+    "doc_consistency": "pass",
+    "doc_anchors": "62 checked, 0 invalid",
+    "contract_fields": "pass",
+    "read_only_sql_probe": {
+      "legal_shared_port_duplicate_groups": 0,
+      "duplicate_direct_listener_groups": 1
+    }
+  },
+  "source_sha256": {
+    "doc/guide/upgrade.md": "f6455215127d4e85db361d2dae36fb2b3a4a895c88340868c9e453373bde706c",
+    "go-backend/internal/http/handler/audit_2135_mux_test.go": "7ec35dd1b9d073a428eceeee6021ab2c3ac0a43dcb17302d7de09f6cb655b3fe",
+    "go-backend/internal/http/handler/kernel.go": "3df0614eabe81147abb8512627b859b9d371b420ac2909eb1fb50f9facba92da",
+    "go-backend/internal/http/handler/kernel_mux.go": "69c27fb9347bb4d207f4770a9e1185a469592551230dd6c1aa29ec8987a1a829",
+    "go-backend/internal/store/repo/in_list_sentinel_test.go": "d43e6d58e56765d5b7e271a7eccd963b6737a6d102f5e28c80c3642a9977a056",
+    "go-backend/internal/store/repo/migration_port_mux.go": "7aa83cc35349f0b98739f3a926e3c21ed5238815918f3ed889936c46480f0c84",
+    "go-backend/internal/store/repo/migration_r5b4_v1.go": "af880867479941d5d7fbdf0bf229587f3e45dcfe63176ac251963394ed5be26d",
+    "go-backend/internal/store/repo/migration_status.go": "298339408eb1c4026ed5b614a6943f411d51b2dfec38587c14872a6d5c238bc1",
+    "go-backend/internal/store/repo/mux_transaction_audit_test.go": "876c22efdb073792e2dee4d4b2d1ec92586dc12bdc489a89693f8fc2fc9969f2",
+    "go-backend/internal/store/repo/repository.go": "906820e1363a9fe5aa6eabd05194a390f178bf15e86584ea42a1bc2f470a43f8",
+    "go-backend/internal/store/repo/repository_kernel.go": "a9f29d9655152b5e1913432b5f188410b09231660a44489bcd1c8a2066699084",
+    "go-backend/tests/contract/port_mux_contract_test.go": "da69a4b55bc0f938140e684118abdc4156a2305db856cddc2df175b251b118d3",
+    "scripts/phase_a_dryrun.sql": "5964d08611ccfb435d9221861030ecff2db3dad0c11ee0e5ca4f0c3e9a0533d6"
+  },
+  "local_log_sha256": {
+    "/tmp/ovo-backend-mux-final.jsonl": "d9cf7c1ecccb3e8498858dbe37d30eb56e1efda05a1e21fec78f61af8644636a",
+    "/tmp/ovo-repo-mux-final.jsonl": "c8ad070a5c2f924f119576c6738a3b2497d613d26aa82a2a23cf0c4b266189ab",
+    "/tmp/ovo-backend-mux-green.jsonl": "cc9fd0a8a72ab3382292e5dadc32d583eff75b6b4020a2fcc79fb181ab61b047",
+    "/tmp/ovo-mux-pg-icu.log": "e5e58729969eb35f6ef5de7ac05212fc0c3d638ac4759684143f1f19f1bf4e6c",
+    "/tmp/ovo-mux-race.log": "f79549ddebaf233e4b23a04945847a3ab676a0c453a55e714346bfd24a80eea7",
+    "/tmp/ovo-mux-doc-consistency.log": "1fb021627be8f26da118556b9fda0fa54c0f5e29f0c7d1de58d9d01e7c0fe950",
+    "/tmp/ovo-mux-doc-anchors.log": "aeb4a12c770e289833b982b20b05b62225409b2100674165b9ad93316be70597",
+    "/tmp/ovo-mux-contract-fields.log": "43335162647a753f9b7441f4efa4c82cff1c598acc2b344ba08ff68aaeac4abb"
+  },
+  "boundaries": [
+    "No production deployment or public multi-node traffic test was performed.",
+    "Existing historical audit artifacts were not re-certified by this mux repair."
+  ]
+}

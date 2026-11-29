@@ -1,0 +1,59 @@
+[server-26385] Starting: go run ./cmd/paneld
+[server-26385] Working directory: /home/adminuser/ovo-audit/go-backend
+[server-26385] Expecting port: 26385
+[server-26385] Log: /home/adminuser/ovo-audit/tests/e2e/.server-26385.log
+[server-26385] Ready on port 26385
+[server-26386] Starting: pnpm exec vite --host 127.0.0.1 --port 26386 --strictPort
+[server-26386] Working directory: /home/adminuser/ovo-audit/vite-frontend
+[server-26386] Expecting port: 26386
+[server-26386] Log: /home/adminuser/ovo-audit/tests/e2e/.server-26386.log
+[server-26386] Ready on port 26386
+Running: python -m pytest -m api
+/tmp/ovo-audit-2135/e2e-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:300: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /tmp/ovo-audit-2135/e2e-venv/bin/python
+cachedir: .pytest_cache
+metadata: {'Python': '3.12.3', 'Platform': 'Linux-6.8.0-151-generic-x86_64-with-glibc2.39', 'Packages': {'pytest': '9.2.0', 'pluggy': '1.7.0'}, 'Plugins': {'metadata': '3.1.1', 'html': '4.2.0', 'playwright': '0.10.0', 'asyncio': '1.4.1.post1', 'timeout': '2.4.0'}}
+rootdir: /home/adminuser/ovo-audit/tests/e2e
+configfile: pyproject.toml
+testpaths: .
+plugins: metadata-3.1.1, html-4.2.0, playwright-0.10.0, asyncio-1.4.1.post1, timeout-2.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+timeout: 60.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 41 items / 21 deselected / 20 selected
+
+test_api.py::TestAPIHealth::test_api_endpoint_reachable PASSED           [  5%]
+test_api.py::TestAPIHealth::test_captcha_check_endpoint PASSED           [ 10%]
+test_api.py::TestAPIAuthentication::test_login_success PASSED            [ 15%]
+test_api.py::TestAPIAuthentication::test_login_invalid_user PASSED       [ 20%]
+test_api.py::TestAPIAuthentication::test_login_invalid_password PASSED   [ 25%]
+test_api.py::TestAPIAuthentication::test_login_empty_username PASSED     [ 30%]
+test_api.py::TestAPIAuthentication::test_login_empty_password PASSED     [ 35%]
+test_api.py::TestAPIAuthentication::test_protected_endpoint_without_token PASSED [ 40%]
+test_api.py::TestAPIAuthentication::test_protected_endpoint_with_token PASSED [ 45%]
+test_api.py::TestAPIUserManagement::test_list_users PASSED               [ 50%]
+test_api.py::TestAPIUserManagement::test_create_and_delete_user PASSED   [ 55%]
+test_api.py::TestAPIUserManagement::test_create_duplicate_user PASSED    [ 60%]
+test_api.py::TestAPIUserManagement::test_user_package_endpoint PASSED    [ 65%]
+test_api.py::TestAPIConfig::test_get_configs PASSED                      [ 70%]
+test_api.py::TestAPIConfig::test_get_single_config PASSED                [ 75%]
+test_api.py::TestAPINodeManagement::test_list_nodes PASSED               [ 80%]
+test_api.py::TestAPITunnelManagement::test_list_tunnels PASSED           [ 85%]
+test_api.py::TestAPIForwardManagement::test_list_forwards PASSED         [ 90%]
+test_api.py::TestAPIBackup::test_backup_export PASSED                    [ 95%]
+test_api.py::TestSeedPasswordChangeFlag::test_seed_login_requires_password_change_then_clears PASSED [100%]
+
+=============================== warnings summary ===============================
+utils/api_client.py:253
+  /home/adminuser/ovo-audit/tests/e2e/utils/api_client.py:253: PytestCollectionWarning: cannot collect test class 'TestUser' because it has a __init__ constructor (from: test_api.py)
+    class TestUser:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 20 passed, 21 deselected, 1 warning in 4.92s =================
+[server-26386] Stopped
+[server-26385] Stopped
