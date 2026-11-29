@@ -227,7 +227,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 605,
+    "line": 577,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)",
     "verdict": "fixed-domain",
@@ -242,7 +242,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 612,
+    "line": 584,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -257,7 +257,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 631,
+    "line": 603,
     "sink": "response.ErrDefault",
     "expr": "ge.msg",
     "verdict": "typed-domain",
@@ -272,7 +272,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 650,
+    "line": 622,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"版本 %s 不存在：%s 在 GitHub 上没有该版本的发布\", version, info.Name)",
     "verdict": "fixed-domain",
@@ -287,7 +287,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 745,
+    "line": 717,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核安装失败（版本已回滚）\", err)",
     "verdict": "sanitized-receipt",
@@ -307,7 +307,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 748,
+    "line": 720,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核已登记，但下发失败\", err)",
     "verdict": "sanitized-receipt",
@@ -327,7 +327,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 861,
+    "line": 833,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"已更新启停状态，但下发失败\", err)",
     "verdict": "sanitized-receipt",
@@ -347,7 +347,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 886,
+    "line": 858,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)",
     "verdict": "fixed-domain",
@@ -366,7 +366,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 898,
+    "line": 870,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -381,7 +381,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 915,
+    "line": 887,
     "sink": "response.R.Msg",
     "expr": "guardMsg",
     "verdict": "fixed-domain",
@@ -396,7 +396,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 930,
+    "line": 902,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"节点卸载失败\", dispatchErr) + \"（可强制删除面板记录）\"",
     "verdict": "sanitized-receipt",
@@ -416,7 +416,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 956,
+    "line": 928,
     "sink": "response.R.Msg",
     "expr": "recheckMsg",
     "verdict": "fixed-domain",
@@ -431,7 +431,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelLogs",
-    "line": 1051,
+    "line": 1023,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",
@@ -446,7 +446,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelLogs",
-    "line": 1064,
+    "line": 1036,
     "sink": "response.ErrDefault",
     "expr": "\"节点上未安装 \" + k.KernelType + \" 内核，无法查询日志\"",
     "verdict": "fixed-domain",
@@ -461,7 +461,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1558,
+    "line": 1530,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -476,7 +476,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1573,
+    "line": 1541,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -491,7 +491,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1621,
+    "line": 1589,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -506,7 +506,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1626,
+    "line": 1594,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -521,7 +521,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1649,
+    "line": 1617,
     "sink": "response.ErrDefault",
     "expr": "blocked.msg",
     "verdict": "typed-domain",
@@ -536,7 +536,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1661,
+    "line": 1629,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -551,7 +551,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1671,
+    "line": 1639,
     "sink": "response.ErrDefault",
     "expr": "lastInboundPortErr.Error()",
     "verdict": "fixed-domain",
@@ -566,7 +566,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1699,
+    "line": 1667,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)",
     "verdict": "fixed-domain",
@@ -581,7 +581,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1707,
+    "line": 1675,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -596,7 +596,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1748,
+    "line": 1716,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -611,7 +611,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1832,
+    "line": 1800,
     "sink": "response.ErrDefault",
     "expr": "block",
     "verdict": "typed-domain",
@@ -626,7 +626,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1836,
+    "line": 1804,
     "sink": "response.ErrDefault",
     "expr": "\"该入站已开启原地订阅计量：\" + block + \"，请先关闭原地订阅计量\"",
     "verdict": "fixed-domain",
@@ -641,7 +641,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1847,
+    "line": 1815,
     "sink": "response.ErrDefault",
     "expr": "why",
     "verdict": "typed-domain",
@@ -656,7 +656,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1867,
+    "line": 1835,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -671,7 +671,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1888,
+    "line": 1856,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "repo-guarded",
@@ -686,7 +686,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1956,
+    "line": 1924,
     "sink": "response.R.Msg",
     "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
     "verdict": "repaired-mixed-chain",
@@ -701,7 +701,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2251,
+    "line": 2223,
     "sink": "response.Err",
     "expr": "guardErr.Error()",
     "verdict": "repo-guarded",
@@ -716,7 +716,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2255,
+    "line": 2227,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "verdict": "fixed-domain",
@@ -731,7 +731,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2282,
+    "line": 2254,
     "sink": "response.Err",
     "expr": "raw",
     "verdict": "repo-guarded",
@@ -746,7 +746,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2291,
+    "line": 2263,
     "sink": "response.ErrDefault",
     "expr": "recheckMsg + refreshNote",
     "verdict": "fixed-domain",
@@ -761,7 +761,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2326,
+    "line": 2298,
     "sink": "response.R.Msg",
     "expr": "\"已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: \" + batchFailureErr(markRepoError(shieldErr)).Error()",
     "verdict": "sanitized-receipt",
@@ -776,7 +776,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2343,
+    "line": 2315,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已删除，但下发到节点失败\", err)",
     "verdict": "sanitized-receipt",
@@ -791,7 +791,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundBatchDelete",
-    "line": 2598,
+    "line": 2570,
     "sink": "response.R.Msg",
     "expr": "msg",
     "verdict": "repaired-mixed-chain",
@@ -806,7 +806,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundBatchToggle",
-    "line": 2691,
+    "line": 2663,
     "sink": "response.R.Msg",
     "expr": "msg",
     "verdict": "repaired-mixed-chain",
@@ -821,7 +821,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundToggle",
-    "line": 2742,
+    "line": 2714,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已保存，但下发到节点失败\", err)",
     "verdict": "sanitized-receipt",
@@ -836,7 +836,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2810,
+    "line": 2782,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -851,7 +851,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2814,
+    "line": 2786,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -866,7 +866,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2818,
+    "line": 2790,
     "sink": "response.Err",
     "expr": "err.Error()",
     "verdict": "request-validation",
@@ -881,7 +881,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2833,
+    "line": 2805,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已重新生成，但下发到节点失败\", err)",
     "verdict": "sanitized-receipt",
@@ -896,7 +896,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2837,
+    "line": 2809,
     "sink": "response.R.Msg",
     "expr": "\"已重新生成，但\" + strings.Join(warnings, \"；\")",
     "verdict": "repaired-mixed-chain",
@@ -911,7 +911,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelVersions",
-    "line": 3514,
+    "line": 3486,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "verdict": "operator-diagnostic-reviewed",

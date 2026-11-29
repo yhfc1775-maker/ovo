@@ -1,77 +1,173 @@
 {
-  "status": "pass-with-declared-scope",
-  "base_commit": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
-  "completed_utc": "2026-11-29T00:24:09.013500+00:00",
-  "production_changes": [
-    "go-backend/internal/http/handler/kernel.go"
-  ],
-  "tests": [
-    {
-      "command": "go test ./internal/http/handler -run 'TestAudit2135|Test.*Nft.*Isolat|Test.*PushFailureMsg|TestNodePortMux|TestApplyNodePortMux' -count=1 -timeout 3m -v",
+  "status": "completed-local-scope-with-declared-boundaries",
+  "code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c",
+  "completed_utc": "2026-11-29T01:12:10.459573+00:00",
+  "task_ledger": "audit/TASKS-20261129.md",
+  "audit_tool_sha256": {
+    "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
+    "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291",
+    "audit/tools/check_validation.py": "8259201928725cab152dd2680e637301568e3ca554f50bc539c9f6db3dd6016a"
+  },
+  "source_snapshot": {
+    "functions": 7424,
+    "go_source_files": 821,
+    "nonliteral_error_sinks": 349,
+    "route_registration_sites": 212
+  },
+  "source_files_manifest_sha256": "6a828499c27f46c26ac51331235291675071ba44ffaabd83188f14193d8834be",
+  "tested_files_manifest": "audit/evidence/final/tested-files.json",
+  "tested_files_manifest_sha256": "eaedecd714171e3ebf7d18963156eba5f2179b1ff3c0e4cc1afa5a9749df5f9c",
+  "raw_artifact_manifest": "audit/evidence/final/manifest.json",
+  "raw_artifact_manifest_sha256": "712fe822ac85899981a3820b4012ddc4f081283e5282fc539fcb6c066c842d8d",
+  "results": {
+    "backend": {
+      "result": "pass-by-completed-package-results",
+      "packages": 22,
+      "test_packages": 20,
+      "skipped_handler_fixture": "TestSystemUpgradeExecutorFallbackIgnoresLegacyDeployDir; passed separately as root inside network-isolated container",
+      "evidence": "audit/evidence/final/backend-package-results.json"
+    },
+    "postgres": {
       "result": "pass",
-      "evidence": "kernel-errors-after.txt",
-      "top_level_passes": 13
+      "TestPostgres_count": 16,
+      "evidence": "audit/evidence/final/postgres-results.json"
     },
-    {
-      "command": "go test ./internal/http/middleware -run 'Test.*RawErrorGate|TestRouteClassificationCensus|TestRouteTestCoverage' -count=1 -v",
+    "agent": {
       "result": "pass",
-      "evidence": "route-gates.txt",
-      "actual_routes": 203,
-      "admin_routes": 151,
-      "user_routes": 34,
-      "public_routes": 18
+      "test_packages": 2,
+      "evidence": "agent-tests.log"
     },
-    {
-      "command": "go vet ./internal/http/handler",
-      "result": "pass"
-    },
-    {
-      "command": "go build -o /tmp/ovo-paneld-errors ./cmd/paneld",
-      "result": "pass"
-    },
-    {
-      "command": "python3 audit/tools/check_snapshot.py --selftest",
+    "agent_x": {
       "result": "pass",
-      "evidence": "snapshot-check.txt"
+      "flags": "-short -p 2 -timeout 30m",
+      "test_packages": 111,
+      "packages_without_tests": 103,
+      "evidence": "agent-x-tests.log"
+    },
+    "build_and_vet": {
+      "result": "pass",
+      "modules": [
+        "go-backend",
+        "go-gost",
+        "go-gost/x"
+      ]
+    },
+    "race": {
+      "result": "pass",
+      "selection": "./internal/auth ./internal/ws ./internal/http/handler -run 'TestLeg6|TestNodeMuxApplyLock|TestInboundMux|TestPortAllocation|Test.*Token|Test.*Authorization|Test.*WebSocket' -count=1 -timeout 6m",
+      "evidence": "race.log"
+    },
+    "frontend": {
+      "result": "pass-with-warnings",
+      "node": "22.23.5",
+      "pnpm": "10.28.1",
+      "checks": 18,
+      "import_format_tests": 12,
+      "eslint_errors": 0,
+      "eslint_warnings": 2371,
+      "evidence": [
+        "frontend-final-checks.log",
+        "frontend-final-build.log",
+        "frontend-paging-probe.log"
+      ]
+    },
+    "e2e": {
+      "result": "pass",
+      "tests": 41,
+      "python": "3.12.3",
+      "browser": "Chromium",
+      "evidence": [
+        "e2e.log",
+        "e2e.xml"
+      ]
+    },
+    "demo": {
+      "result": "pass",
+      "admin_pages": 12,
+      "user_pages": 5,
+      "evidence": "demo.log"
+    },
+    "docs": {
+      "result": "pass-with-chunk-warning",
+      "evidence": "docs.log"
+    },
+    "installer": {
+      "result": "pass-with-supplemental-isolated-fixtures",
+      "coexistence_cases": 84,
+      "supplements": [
+        "occupied-port fixture",
+        "root main entry",
+        "three Docker configuration cases in isolated container",
+        "Alpine lifecycle"
+      ],
+      "evidence": [
+        "installer-final.log",
+        "installer-isolation.log",
+        "installer-root.log",
+        "installer-docker-config.log",
+        "installer-alpine.log"
+      ]
+    },
+    "nft_check": {
+      "result": "pass",
+      "mode": "nft -c only, no host forwarding table changes",
+      "evidence": "nft-check.log"
+    },
+    "shell_syntax": {
+      "result": "pass",
+      "files": 27,
+      "evidence": "shell-syntax.json"
+    },
+    "script_gates": {
+      "result": "pass-after-recorded-interruption",
+      "evidence": "audit/evidence/final/remaining-checks-results.json"
+    },
+    "snapshot": {
+      "result": "pass",
+      "negative_selftests": 5,
+      "evidence": "snapshot-final.log"
+    }
+  },
+  "failed_and_interrupted_attempts": [
+    {
+      "evidence": "frontend-node20-initial.log",
+      "status": "failed",
+      "reason": "Node 20 lacks experimental-strip-types; rerun under required Node 22 passed"
     },
     {
-      "command": "python3 audit/tools/check_snapshot.py (before updating a changed helper/source snapshot)",
-      "result": "expected rejection; exit 1",
-      "evidence": "snapshot-source-change-rejected.txt"
+      "evidence": "backend-initial.jsonl",
+      "exit": 143,
+      "status": "interrupted-with-obsolete-contract-assertion",
+      "reason": "Old test rejected TCP inside a UDP hop range; corrected contract package rerun passed. Handler had no package completion before SIGTERM; separately rerun in full."
+    },
+    {
+      "evidence": "postgres-initial.jsonl",
+      "status": "failed",
+      "reason": "Same obsolete contract assertion; all 16 PostgreSQL tests passed in that attempt, then corrected selected suite also passed"
+    },
+    {
+      "evidence": "installer-initial-failed.log",
+      "status": "failed",
+      "reason": "Data-gate fixture leaked into host port ownership check while E2E backend listened; fixture isolated and whole suite rerun passed"
+    },
+    {
+      "evidence": "timeout-selftest-interrupted.log",
+      "exit": 143,
+      "status": "interrupted",
+      "reason": "No full result recorded; independent background rerun completed successfully"
+    },
+    {
+      "evidence": "snapshot-initial-rejected.log",
+      "status": "expected-rejection",
+      "reason": "Old snapshot rejected changed production source before refreshing locations and hashes"
     }
   ],
-  "before_fix_witnesses": [
-    "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
-    "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts"
-  ],
-  "source_files_sha256": "71bfcec3090e9ce3b377f79ea33c6298f77c1a13c6726b753bec5b684851b056",
-  "full_suite_scope": "No full suite rerun in this turn. Parent full-suite evidence is separately summarized and content-verified against its source commit.",
   "limits": [
-    "330 response dispositions are inherited records, not fresh full dataflow reviews.",
-    "Historical evidence is archived without recertifying all old conclusions.",
-    "No production deployment, public traffic test, frontend/agent suite or host lifecycle execution in this turn."
-  ],
-  "source_files_manifest_sha256": "71bfcec3090e9ce3b377f79ea33c6298f77c1a13c6726b753bec5b684851b056",
-  "snapshot_tool_sha256": {
-    "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
-    "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291"
-  },
-  "evidence_sha256": {
-    "kernel-errors-after.txt": "257ada5494dea29f4689ca4146cd7955554f74af7f080463105c4055c00d0787",
-    "kernel-errors-before.txt": "1c6397a69f9aea2d87cd99cdfe2892be6e0413da30b64849e652e4f3a8778c47",
-    "route-and-error-gates.txt": "14c6d4f88fd0c2d7b509a6c5305fb2c2c65e4821d4d33d8579122c0385c85ea2",
-    "route-gates.txt": "51ae3100a9b28cd0c451b79f9225f2196e3cdda43df1bae93f74cfb6d6feb205",
-    "snapshot-check.txt": "b62e603348e65e23c5a2a08ec450aa1ee3163f0cfc8311a6fa9eb0af2f2c8352",
-    "snapshot-selftest.txt": "b62e603348e65e23c5a2a08ec450aa1ee3163f0cfc8311a6fa9eb0af2f2c8352",
-    "snapshot-source-change-before.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379",
-    "snapshot-source-change-probe.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379",
-    "snapshot-source-change-rejected.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379"
-  },
-  "previous_full_suite": {
-    "result": "pass",
-    "source_commit": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
-    "current_patch_reexecuted_full_suite": false,
-    "summary": "previous-full-suite-summary.json"
-  },
-  "code_commit": "d9928a3ffb37e730ad33a513fce4980159583e38"
+    "F06 independent manual repository remains external and unmodified.",
+    "F10 current UI requests bounded pages; legacy unpaged API remains compatible and browser still collects full lists. No global constant-memory or legacy hard-cap claim.",
+    "330 response dispositions are inherited; census matching does not re-prove all transitive runtime error chains.",
+    "No production or 094 access, public multi-node protocol/client matrix, real passkey/provider operations, real database restore, production-scale performance or multi-panel writer verification.",
+    "No GitHub push, Release, GHCR publication or Pages deployment/settings writes.",
+    "Agent x suite used CI short mode; packages without tests were compiled, not runtime protocol validated."
+  ]
 }

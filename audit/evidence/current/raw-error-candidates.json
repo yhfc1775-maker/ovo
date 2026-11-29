@@ -122,7 +122,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 605,
+    "line": 577,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)",
     "context": "\t\treturn\n\t}\n\trequestedLatest := version == \"latest\"\n\t// F5：sing-box（主核与伴生同族）拒绝字面 latest——fork 仓后续再发\n\t// tag 时 latest 会漂离已核实的 1.14.4-flmx1；fork 安装只接受具体\n\t// 版本，由调用方点名。Xray 等其余内核仍走下方的 latest 解析。\n\tif requestedLatest \u0026\u0026 kernel.EffectiveType(info.Type) == kernel.TypeSingbox {\n\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)))\n\t\treturn\n\t}"
@@ -130,7 +130,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 612,
+    "line": 584,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"sing-box 只支持安装具体版本（当前 fork 版 %s），不支持 latest，请选择具体版本\", kernel.SingboxForkVersion)))\n\t\treturn\n\t}\n\t// Kernels with a closed version list store the concrete version\n\t// so the binary directory and protocol checks agree with what is pinned.\n\tresolved, err := kernel.ResolveVersion(info, version)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -138,7 +138,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 631,
+    "line": 603,
     "sink": "response.ErrDefault",
     "expr": "ge.msg",
     "context": "\t}\n\tif k != nil {\n\t\t// F-021: 换版同样要过入站版本门（AnyTLS/ACME/ENC），不能把存量\n\t\t// 入站降到其最低版本之下再靠下发失败暴露。\n\t\tif err := h.checkKernelVersionGates(k.ID, info.Type, version); err != nil {\n\t\t\tvar ge *kernelVersionGateError\n\t\t\tif errors.As(err, \u0026ge) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(ge.msg))\n\t\t\t\treturn\n\t\t\t}"
@@ -146,7 +146,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 650,
+    "line": 622,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"版本 %s 不存在：%s 在 GitHub 上没有该版本的发布\", version, info.Name)",
     "context": "\t// inconclusive check (offline panel, rate limit) lets the install\n\t// proceed and the rollback below covers a later download failure.\n\t// Closed-list kernels already reject unknown versions in\n\t// ResolveVersion above; \"latest\" resolves through the release\n\t// list in the block below.\n\tif len(info.Versions) == 0 \u0026\u0026 info.ReleaseRepo != \"\" \u0026\u0026 version != \"latest\" {\n\t\tif exists, determined := kernelReleaseTagExists(info, version); determined \u0026\u0026 !exists {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"版本 %s 不存在：%s 在 GitHub 上没有该版本的发布\", version, info.Name)))\n\t\t\treturn\n\t\t}"
@@ -154,7 +154,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 745,
+    "line": 717,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核安装失败（版本已回滚）\", err)",
     "context": "\t\t// H131-KVER: when the agent was reached and the attempt failed,\n\t\t// roll the version write back instead of leaving a version the\n\t\t// node does not run. When dispatch never reached the agent the\n\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}"
@@ -162,7 +162,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelInstall",
-    "line": 748,
+    "line": 720,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"内核已登记，但下发失败\", err)",
     "context": "\t\t// version write stands as the pending install intent, and the\n\t\t// receipt keeps the established \"registered, dispatch failed\"\n\t\t// wording (R2-F2-A2/A3).\n\t\tif rolledBack := h.rollbackKernelInstallAfterFailure(k.ID, existed, prevVersion, prevUpdated, now, version); rolledBack {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核安装失败（版本已回滚）\", err)))\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"内核已登记，但下发失败\", err)))\n\t\treturn\n\t}"
@@ -170,7 +170,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 861,
+    "line": 833,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"已更新启停状态，但下发失败\", err)",
     "context": "\t\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"已更新启停状态，下发已发出，正在确认生效状态\"))\n\t\t\t\treturn\n\t\t\t}\n\t\t\t// B11-002：enabled 已先行落库（节点重连时按新状态对账生效），\n\t\t\t// 与 kernelInstall 的部分成功口径对齐——回执必须明示状态已\n\t\t\t// 更新、仅下发失败，不得只回原始错误让用户误判启停未生效。\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"已更新启停状态，但下发失败\", err)))\n\t\t\treturn\n\t\t}"
@@ -178,7 +178,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 886,
+    "line": 858,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)",
     "context": "\t\t// 详情记服务端日志，回执只给通用文案（须含“版本过旧”，\n\t\t// 与 nft_isolation_gate_test.go 的 restart 断言一致）。\n\t\tif err := h.requireNftIsolatedAgent(k.NodeID); err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"kernelControl restart: nft version lookup\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tlog.Printf(\"kernelControl restart: node_id=%d blocked by nft version gate: %v\", k.NodeID, err)\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"agent 版本过旧，需 %s 或更高；请先升级 agent，升级后重连时将自动重推\", nftIsolatedAgentMinVersion)))\n\t\t\treturn\n\t\t}"
@@ -186,7 +186,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 898,
+    "line": 870,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\t\"type\": k.KernelType, \"action\": \"restart\",\n\t\t}, kernelCommandTimeout, false, false)\n\t\tunlock()\n\t\tif err != nil {\n\t\t\tif respondInternalIfRepoError(w, \"kernelControl restart\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -194,7 +194,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 915,
+    "line": 887,
     "sink": "response.R.Msg",
     "expr": "guardMsg",
     "context": "\t\tif guardErr != nil {\n\t\t\trespondInternalError(w, \"kernelControl\", guardErr)\n\t\t\treturn\n\t\t}\n\t\tif guardMsg != \"\" \u0026\u0026 !req.Force {\n\t\t\tresponse.WriteJSON(w, response.R{\n\t\t\t\tCode: -1,\n\t\t\t\tMsg:  guardMsg,\n\t\t\t\tTS:   time.Now().UnixMilli(),\n\t\t\t\tData: map[string]interface{}{"
@@ -202,7 +202,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 930,
+    "line": 902,
     "sink": "response.ErrDefault",
     "expr": "pushFailureMsg(\"节点卸载失败\", dispatchErr) + \"（可强制删除面板记录）\"",
     "context": "\t\t}\n\t\tunlock := lockKernelApply(k.ID)\n\t\t_, dispatchErr := h.sendNodeCommandWithTimeout(k.NodeID, \"KernelControl\", map[string]interface{}{\n\t\t\t\"type\": k.KernelType, \"action\": \"remove\",\n\t\t}, kernelCommandTimeout, false, true)\n\t\tif dispatchErr != nil \u0026\u0026 !req.Force {\n\t\t\tunlock()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(pushFailureMsg(\"节点卸载失败\", dispatchErr)+\"（可强制删除面板记录）\"))\n\t\t\treturn\n\t\t}"
@@ -210,7 +210,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelControl",
-    "line": 956,
+    "line": 928,
     "sink": "response.R.Msg",
     "expr": "recheckMsg",
     "context": "\t\t\tif !req.Force {\n\t\t\t\tunlock()\n\t\t\t\tif aerr := h.applyKernel(k.ID, false); aerr != nil {\n\t\t\t\t\tlog.Printf(\"kernel remove: repush after recheck rejection kernel_id=%d err=%v\", k.ID, aerr)\n\t\t\t\t}\n\t\t\t\tresponse.WriteJSON(w, response.R{\n\t\t\t\t\tCode: -1,\n\t\t\t\t\tMsg:  recheckMsg,\n\t\t\t\t\tTS:   time.Now().UnixMilli(),\n\t\t\t\t\tData: map[string]interface{}{"
@@ -218,7 +218,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelLogs",
-    "line": 1051,
+    "line": 1023,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tresponse.WriteJSON(w, response.ErrDefault(\"内核不存在\"))\n\t\treturn\n\t}\n\tres, err := h.sendNodeCommandWithTimeout(k.NodeID, \"KernelStatus\", map[string]interface{}{\n\t\t\"logs\": k.KernelType,\n\t}, kernelCommandTimeout, false, false)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -226,7 +226,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelLogs",
-    "line": 1064,
+    "line": 1036,
     "sink": "response.ErrDefault",
     "expr": "\"节点上未安装 \" + k.KernelType + \" 内核，无法查询日志\"",
     "context": "\t\treturn\n\t}\n\t// F2-23: the agent says this kernel type has no instance on\n\t// the node. Say so explicitly instead of synthesizing an\n\t// empty code-0 state, which is indistinguishable from\n\t// \"kernel present but no logs yet\".\n\tif kernelLogsMissingReply(status, k.KernelType) {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"节点上未安装 \"+k.KernelType+\" 内核，无法查询日志\"))\n\t\treturn\n\t}"
@@ -234,7 +234,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1558,
+    "line": 1530,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t}\n\t\tif in.Transport.Type == kernel.TransportGRPC \u0026\u0026 in.Transport.ServiceName == \"\" {\n\t\t\tin.Transport.ServiceName = oldIn.Transport.ServiceName\n\t\t}\n\t}\n\tallowExtra, err := kernel.ParseAllowList(req.WhitelistExtra)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -242,15 +242,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1573,
+    "line": 1541,
     "sink": "response.ErrDefault",
     "expr": "msg",
-    "context": "\t// （只记日志），DB 结论不变。\n\tif in.Port != 0 {\n\t\tspans := inboundSpans(in)\n\t\tif oldIn != nil {\n\t\t\tspans = subtractPortSpans(spans, inboundSpans(*oldIn))\n\t\t}\n\t\tif msg := h.checkLivePortsOccupied([]livePortProbeTarget{{NodeID: row.NodeID, Spans: spans}}); msg != \"\" {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\t\treturn\n\t\t}"
+    "context": "\t// 调用）。in.Port 锁前已定型（Normalize 不改端口；更新省略\n\t// port 时已回填存量值）；Port==0 是自动选口，端口在下方\n\t// pick→probe→锁内复检循环里定（见 P0-2）。更新时减去旧入站\n\t// 自身的段，避免把自己的监听器误判为占用。探针失败 fail-open\n\t// （只记日志），DB 结论不变。\n\tif in.Port != 0 {\n\t\tif msg := h.checkLivePortsOccupied(inboundLivePortTargets(row.NodeID, in, oldIn)); msg != \"\" {\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\t\treturn\n\t\t}"
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1621,
+    "line": 1589,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\t\t}\n\t\t\tin.Port = port\n\t\t}\n\t\tportAllocMu := repo.AcquirePortAllocLock(row.NodeID)\n\t\treleasePortAlloc = func() { repo.ReleasePortAllocLock(portAllocMu) }\n\t\tif err := kernel.Normalize(k.KernelType, \u0026in); err != nil {\n\t\t\treleasePortAlloc()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -258,7 +258,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1626,
+    "line": 1594,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "context": "\t\tif err := kernel.Normalize(k.KernelType, \u0026in); err != nil {\n\t\t\treleasePortAlloc()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}\n\t\tif msg := kernelVersionGate(k.KernelType, k.Version, \u0026in); msg != \"\" {\n\t\t\treleasePortAlloc()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\t\treturn\n\t\t}"
@@ -266,7 +266,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1649,
+    "line": 1617,
     "sink": "response.ErrDefault",
     "expr": "blocked.msg",
     "context": "\t\t}\n\t\tif msg, err := h.inboundPortConflict(row.NodeID, k.KernelType, in, row.ID); err != nil {\n\t\t\treleasePortAlloc()\n\t\t\t// R-068：损坏行无法恢复时的 fail-closed 拒绝须点名该行，\n\t\t\t// 不走吞文案的通用 Internal error。\n\t\t\tvar blocked *inboundConflictBlockedError\n\t\t\tif errors.As(err, \u0026blocked) {\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(blocked.msg))\n\t\t\t\treturn\n\t\t\t}"
@@ -274,7 +274,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1661,
+    "line": 1629,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "context": "\t\t} else if msg != \"\" {\n\t\t\treleasePortAlloc()\n\t\t\tif autoPick {\n\t\t\t\tlastInboundPortErr = errors.New(msg)\n\t\t\t\ttriedInboundPorts[in.Port] = true\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\t\treturn\n\t\t}"
@@ -282,7 +282,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1671,
+    "line": 1639,
     "sink": "response.ErrDefault",
     "expr": "lastInboundPortErr.Error()",
     "context": "\t\tpickedClean = true\n\t\tbreak\n\t}\n\tif !pickedClean {\n\t\tif lastInboundPortErr == nil {\n\t\t\tlastInboundPortErr = errNoFreeInboundPort\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(lastInboundPortErr.Error()))\n\t\treturn\n\t}"
@@ -290,7 +290,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1699,
+    "line": 1667,
     "sink": "response.ErrDefault",
     "expr": "fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)",
     "context": "\t\t\treleasePortAlloc()\n\t\t\trespondInternalError(w, \"inboundSave: ListInboundRelays failed\", rerr)\n\t\t\treturn\n\t\t}\n\t\tfor _, rel := range relays {\n\t\t\tif rel.Managed == 1 \u0026\u0026 rel.ForwardExists {\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(fmt.Sprintf(\"入站「%s」已有托管转发，暂不支持端口复用（中继连接无 SNI 可分流）\", row.Name)))\n\t\t\t\treturn\n\t\t\t}"
@@ -298,7 +298,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1707,
+    "line": 1675,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\t\t\treturn\n\t\t\t}\n\t\t}\n\t}\n\n\tif err := applyInboundToModel(in, \u0026row); err != nil {\n\t\treleasePortAlloc()\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -306,7 +306,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1748,
+    "line": 1716,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tif err != nil || shareNode == nil {\n\t\treleasePortAlloc()\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"节点不存在\"))\n\t\treturn\n\t}\n\tif err := validateShareAddress(shareMode, req.ShareHost, shareNode); err != nil {\n\t\treleasePortAlloc()\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -314,7 +314,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1832,
+    "line": 1800,
     "sink": "response.ErrDefault",
     "expr": "block",
     "context": "\t\trow.SSSubscriptionUsers = 0\n\t}\n\tif row.SSSubscriptionUsers == 1 {\n\t\tif block := ssMeteringShapeBlock(\u0026row); block != \"\" {\n\t\t\tswitch {\n\t\t\tcase explicitInplace:\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(block))\n\t\t\t\treturn\n\t\t\tcase update \u0026\u0026 prevInplace == 1 \u0026\u0026 prevInplaceBlock == \"\":"
@@ -322,7 +322,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1836,
+    "line": 1804,
     "sink": "response.ErrDefault",
     "expr": "\"该入站已开启原地订阅计量：\" + block + \"，请先关闭原地订阅计量\"",
     "context": "\t\t\tswitch {\n\t\t\tcase explicitInplace:\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(block))\n\t\t\t\treturn\n\t\t\tcase update \u0026\u0026 prevInplace == 1 \u0026\u0026 prevInplaceBlock == \"\":\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(\"该入站已开启原地订阅计量：\"+block+\"，请先关闭原地订阅计量\"))\n\t\t\t\treturn\n\t\t\tdefault:"
@@ -330,7 +330,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1847,
+    "line": 1815,
     "sink": "response.ErrDefault",
     "expr": "why",
     "context": "\t\t\t}\n\t\t} else if explicitInplace \u0026\u0026 !(update \u0026\u0026 prevInplace == 1) {\n\t\t\t// 无 nft 保存门：只在真正“打开”开关时查——已开启入站的\n\t\t\t// 无关保存（哪怕显式重发 true）不被节点 nft 状态卡住。\n\t\t\t// shareNode 是本函数已加载的节点行（存量 nft 状态）。\n\t\t\tif ok, why := nodeNftReadyForInplaceSS(shareNode); !ok {\n\t\t\t\treleasePortAlloc()\n\t\t\t\tresponse.WriteJSON(w, response.ErrDefault(why))\n\t\t\t\treturn\n\t\t\t}"
@@ -338,7 +338,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1867,
+    "line": 1835,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "context": "\t// 上时，任何保存（哪怕只改名）都拒，直到关开关或升内核；\n\t// 其余版本门（ACME/AnyTLS/ENC）历来同口径。\n\tif row.SSSubscriptionUsers == 1 {\n\t\tgated := in\n\t\tgated.InplaceUsers = true\n\t\tif msg := kernelVersionGate(k.KernelType, k.Version, \u0026gated); msg != \"\" {\n\t\t\treleasePortAlloc()\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\t\treturn\n\t\t}"
@@ -346,7 +346,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1888,
+    "line": 1856,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t\tif err := h.validateReferrerChainPolicies(\u0026row); err != nil {\n\t\t\treleasePortAlloc()\n\t\t\t// R2-F4-01：链式引用查询的仓储错已标记，先守卫泛化；\n\t\t\t// 定型策略冲突文案保留原文案。\n\t\t\tif respondInternalIfRepoError(w, \"inboundSave: validateReferrerChainPolicies failed\", err) {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\t\treturn\n\t\t}"
@@ -354,7 +354,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundSave",
-    "line": 1956,
+    "line": 1924,
     "sink": "response.R.Msg",
     "expr": "\"已保存，但\" + strings.Join(warnings, \"；\")",
     "context": "\twarnings = append(warnings, h.shadowTLSRelayWarningsForInbound(row.ID)...)\n\t// OPEN-3：PROXY 开关开着但白名单没开时，直连客户端可伪造\n\t// PROXY 头、污染连接日志里的客户端 IP——保存回执点名。\n\tif w := acceptProxyProtocolSpoofWarning(row); w != \"\" {\n\t\twarnings = append(warnings, w)\n\t}\n\tif len(warnings) \u003e 0 {\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已保存，但\" + strings.Join(warnings, \"；\"), TS: now, Data: map[string]interface{}{\"id\": row.ID}})\n\t\treturn\n\t}"
@@ -362,7 +362,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2251,
+    "line": 2223,
     "sink": "response.Err",
     "expr": "guardErr.Error()",
     "context": "\tmsg, guardErr := h.chainInUseMessage(row)\n\tif guardErr != nil {\n\t\t// R2-F4-01：守卫查询的仓储错已标记，泛化；无引用文案\n\t\t// 本身只在 guardErr == nil 时使用。\n\t\tif respondInternalIfRepoError(w, \"inboundDelete: chainInUseMessage failed\", guardErr) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, guardErr.Error()))\n\t\treturn\n\t}"
@@ -370,7 +370,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2255,
+    "line": 2227,
     "sink": "response.ErrDefault",
     "expr": "msg",
     "context": "\t\tif respondInternalIfRepoError(w, \"inboundDelete: chainInUseMessage failed\", guardErr) {\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, guardErr.Error()))\n\t\treturn\n\t}\n\tif msg != \"\" {\n\t\tresponse.WriteJSON(w, response.ErrDefault(msg))\n\t\treturn\n\t}"
@@ -378,7 +378,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2282,
+    "line": 2254,
     "sink": "response.Err",
     "expr": "raw",
     "context": "\t\t\trespondInternalErrorWithNote(w, \"inboundDelete: chainInUseMessage recheck failed\", recheckErr, refreshNote)\n\t\t\treturn\n\t\t}\n\t\traw := recheckErr.Error()\n\t\tif refreshNote != \"\" {\n\t\t\traw += \"；\" + refreshNote\n\t\t}\n\t\tresponse.WriteJSON(w, response.Err(-2, raw))\n\t\treturn\n\t}"
@@ -386,7 +386,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2291,
+    "line": 2263,
     "sink": "response.ErrDefault",
     "expr": "recheckMsg + refreshNote",
     "context": "\t}\n\tif recheckMsg != \"\" {\n\t\t// T-001：同上，补偿刷新失败进回执。\n\t\trefreshNote := \"\"\n\t\tif rerr := h.refreshInboundWhitelist(id); rerr != nil {\n\t\t\trefreshNote = \"；\" + whitelistRefreshNoteForErr(id, rerr)\n\t\t}\n\t\tresponse.WriteJSON(w, response.ErrDefault(recheckMsg+refreshNote))\n\t\treturn\n\t}"
@@ -394,7 +394,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2326,
+    "line": 2298,
     "sink": "response.R.Msg",
     "expr": "\"已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: \" + batchFailureErr(markRepoError(shieldErr)).Error()",
     "context": "\t\tshieldErr = h.shieldDeletedImportedRow(row)\n\t}\n\tfor _, target := range outboundTargets(*row) {\n\t\th.applyWhitelistedTarget(target)\n\t}\n\tif isExternalInbound(row) {\n\t\tif shieldErr != nil {\n\t\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已删除，但删除屏蔽登记失败，订阅源后续同步可能恢复该节点: \" + batchFailureErr(markRepoError(shieldErr)).Error(), TS: time.Now().UnixMilli()})\n\t\t\treturn\n\t\t}"
@@ -402,7 +402,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundDelete",
-    "line": 2343,
+    "line": 2315,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已删除，但下发到节点失败\", err)",
     "context": "\tif err := h.applyKernel(row.KernelID, false); err != nil {\n\t\t// F2-APPLY-01 同族：确认待定不是失败——删除已落库、下发\n\t\t// 已发出，回执只说「正在确认」，不前缀「下发失败」。\n\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已删除，下发已发出，正在确认生效状态\", TS: time.Now().UnixMilli()})\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg(\"已删除，但下发到节点失败\", err), TS: time.Now().UnixMilli()})\n\t\treturn\n\t}"
@@ -410,7 +410,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundBatchDelete",
-    "line": 2598,
+    "line": 2570,
     "sink": "response.R.Msg",
     "expr": "msg",
     "context": "\t\tmsg = \"已删除，下发已发出，正在确认生效状态\"\n\t}\n\tfor _, targetID := range targetIDs {\n\t\th.applyWhitelistedTarget(targetID)\n\t}\n\tresponse.WriteJSON(w, response.R{\n\t\tCode: 0,\n\t\tMsg:  msg,\n\t\tData: batchOperationResult{SuccessCount: s, FailCount: len(failures), Failures: failures},\n\t\tTS:   time.Now().UnixMilli(),"
@@ -418,7 +418,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundBatchToggle",
-    "line": 2691,
+    "line": 2663,
     "sink": "response.R.Msg",
     "expr": "msg",
     "context": "\t\t}\n\t}\n\tif msg == \"操作成功\" \u0026\u0026 pending {\n\t\tmsg = \"已保存，下发已发出，正在确认生效状态\"\n\t}\n\tresponse.WriteJSON(w, response.R{\n\t\tCode: 0,\n\t\tMsg:  msg,\n\t\tData: batchOperationResult{SuccessCount: s, FailCount: f, Failures: failures},\n\t\tTS:   time.Now().UnixMilli(),"
@@ -426,7 +426,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundToggle",
-    "line": 2742,
+    "line": 2714,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已保存，但下发到节点失败\", err)",
     "context": "\tif err := h.applyKernel(row.KernelID, false); err != nil {\n\t\t// F2-APPLY-01 同族：确认待定不是失败——启停已落库、下发\n\t\t// 已发出，回执只说「正在确认」，不前缀「下发失败」。\n\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已保存，下发已发出，正在确认生效状态\", TS: row.UpdatedTime})\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg(\"已保存，但下发到节点失败\", err), TS: row.UpdatedTime})\n\t\treturn\n\t}"
@@ -434,7 +434,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2810,
+    "line": 2782,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tk, err := h.repo.GetNodeKernel(row.KernelID)\n\tif err != nil || k == nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"内核不存在\"))\n\t\treturn\n\t}\n\tin, err := inboundFromModel(*row)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -442,7 +442,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2814,
+    "line": 2786,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\t}\n\tin, err := inboundFromModel(*row)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\tif err := kernel.Regenerate(k.KernelType, \u0026in); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"
@@ -450,7 +450,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2818,
+    "line": 2790,
     "sink": "response.Err",
     "expr": "err.Error()",
     "context": "\t\treturn\n\t}\n\tif err := kernel.Regenerate(k.KernelType, \u0026in); err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}\n\tif err := applyInboundToModel(in, row); err != nil {\n\t\tresponse.WriteJSON(w, response.Err(-2, err.Error()))\n\t\treturn\n\t}"
@@ -458,7 +458,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2833,
+    "line": 2805,
     "sink": "response.R.Msg",
     "expr": "pushFailureMsg(\"已重新生成，但下发到节点失败\", err)",
     "context": "\tif err := h.applyKernel(k.ID, false); err != nil {\n\t\t// F2-APPLY-01 同族：确认待定不是失败——凭据已轮换落库、\n\t\t// 下发已发出，回执只说「正在确认」，不前缀「下发失败」。\n\t\tif errors.Is(err, errApplyConfirmPending) {\n\t\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已重新生成，下发已发出，正在确认生效状态\", TS: row.UpdatedTime})\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg(\"已重新生成，但下发到节点失败\", err), TS: row.UpdatedTime})\n\t\treturn\n\t}"
@@ -466,7 +466,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "inboundRegenerate",
-    "line": 2837,
+    "line": 2809,
     "sink": "response.R.Msg",
     "expr": "\"已重新生成，但\" + strings.Join(warnings, \"；\")",
     "context": "\t\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已重新生成，下发已发出，正在确认生效状态\", TS: row.UpdatedTime})\n\t\t\treturn\n\t\t}\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg(\"已重新生成，但下发到节点失败\", err), TS: row.UpdatedTime})\n\t\treturn\n\t}\n\tif warnings := h.applyChainReferrers(row.ID); len(warnings) \u003e 0 {\n\t\tresponse.WriteJSON(w, response.R{Code: 0, Msg: \"已重新生成，但\" + strings.Join(warnings, \"；\"), TS: row.UpdatedTime})\n\t\treturn\n\t}"
@@ -474,7 +474,7 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "function": "kernelVersions",
-    "line": 3514,
+    "line": 3486,
     "sink": "response.ErrDefault",
     "expr": "err.Error()",
     "context": "\tinfo, ok := kernel.Lookup(req.KernelType)\n\tif !ok || !info.Implemented {\n\t\tresponse.WriteJSON(w, response.ErrDefault(\"未知内核\"))\n\t\treturn\n\t}\n\titems, err := kernelReleaseVersions(info)\n\tif err != nil {\n\t\tresponse.WriteJSON(w, response.ErrDefault(err.Error()))\n\t\treturn\n\t}"

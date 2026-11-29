@@ -1,0 +1,77 @@
+{
+  "status": "pass-with-declared-scope",
+  "base_commit": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
+  "completed_utc": "2026-11-29T00:24:09.013500+00:00",
+  "production_changes": [
+    "go-backend/internal/http/handler/kernel.go"
+  ],
+  "tests": [
+    {
+      "command": "go test ./internal/http/handler -run 'TestAudit2135|Test.*Nft.*Isolat|Test.*PushFailureMsg|TestNodePortMux|TestApplyNodePortMux' -count=1 -timeout 3m -v",
+      "result": "pass",
+      "evidence": "kernel-errors-after.txt",
+      "top_level_passes": 13
+    },
+    {
+      "command": "go test ./internal/http/middleware -run 'Test.*RawErrorGate|TestRouteClassificationCensus|TestRouteTestCoverage' -count=1 -v",
+      "result": "pass",
+      "evidence": "route-gates.txt",
+      "actual_routes": 203,
+      "admin_routes": 151,
+      "user_routes": 34,
+      "public_routes": 18
+    },
+    {
+      "command": "go vet ./internal/http/handler",
+      "result": "pass"
+    },
+    {
+      "command": "go build -o /tmp/ovo-paneld-errors ./cmd/paneld",
+      "result": "pass"
+    },
+    {
+      "command": "python3 audit/tools/check_snapshot.py --selftest",
+      "result": "pass",
+      "evidence": "snapshot-check.txt"
+    },
+    {
+      "command": "python3 audit/tools/check_snapshot.py (before updating a changed helper/source snapshot)",
+      "result": "expected rejection; exit 1",
+      "evidence": "snapshot-source-change-rejected.txt"
+    }
+  ],
+  "before_fix_witnesses": [
+    "TestAudit2135KernelStorageErrorsStayOutOfReceipts/node",
+    "TestAudit2135KernelApplyReceiptWriteErrorStaysOutOfReceipts"
+  ],
+  "source_files_sha256": "71bfcec3090e9ce3b377f79ea33c6298f77c1a13c6726b753bec5b684851b056",
+  "full_suite_scope": "No full suite rerun in this turn. Parent full-suite evidence is separately summarized and content-verified against its source commit.",
+  "limits": [
+    "330 response dispositions are inherited records, not fresh full dataflow reviews.",
+    "Historical evidence is archived without recertifying all old conclusions.",
+    "No production deployment, public traffic test, frontend/agent suite or host lifecycle execution in this turn."
+  ],
+  "source_files_manifest_sha256": "71bfcec3090e9ce3b377f79ea33c6298f77c1a13c6726b753bec5b684851b056",
+  "snapshot_tool_sha256": {
+    "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
+    "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291"
+  },
+  "evidence_sha256": {
+    "kernel-errors-after.txt": "257ada5494dea29f4689ca4146cd7955554f74af7f080463105c4055c00d0787",
+    "kernel-errors-before.txt": "1c6397a69f9aea2d87cd99cdfe2892be6e0413da30b64849e652e4f3a8778c47",
+    "route-and-error-gates.txt": "14c6d4f88fd0c2d7b509a6c5305fb2c2c65e4821d4d33d8579122c0385c85ea2",
+    "route-gates.txt": "51ae3100a9b28cd0c451b79f9225f2196e3cdda43df1bae93f74cfb6d6feb205",
+    "snapshot-check.txt": "b62e603348e65e23c5a2a08ec450aa1ee3163f0cfc8311a6fa9eb0af2f2c8352",
+    "snapshot-selftest.txt": "b62e603348e65e23c5a2a08ec450aa1ee3163f0cfc8311a6fa9eb0af2f2c8352",
+    "snapshot-source-change-before.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379",
+    "snapshot-source-change-probe.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379",
+    "snapshot-source-change-rejected.txt": "ab2df6a5e714dfd3438b65b09ffecfcff5e7fc11969bc190ea28caa6d6565379"
+  },
+  "previous_full_suite": {
+    "result": "pass",
+    "source_commit": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
+    "current_patch_reexecuted_full_suite": false,
+    "summary": "previous-full-suite-summary.json"
+  },
+  "code_commit": "d9928a3ffb37e730ad33a513fce4980159583e38"
+}

@@ -190,9 +190,9 @@
     "sha256": "c153753f8d294727b6955497d81f7a469ffa2ef0e49c1dba67712a999f9619b9"
   },
   {
-    "bytes": 202441,
+    "bytes": 201295,
     "path": "go-backend/internal/http/handler/kernel.go",
-    "sha256": "d749c07deb7d2d79fe59a4898ed375d5316dcb355a1c769552bc68043347df6a"
+    "sha256": "f64ec30fb30adf9169d568302aea825d798ea3a399e45972f0af91f7f37de25f"
   },
   {
     "bytes": 29969,
@@ -370,9 +370,9 @@
     "sha256": "9816218ed3131090032bf1bb44a5d90d1423cc4430390cb0b073bc455e8d6a27"
   },
   {
-    "bytes": 12089,
+    "bytes": 13377,
     "path": "go-backend/internal/http/handler/port_live_probe.go",
-    "sha256": "7ebcadf221a023aab8c100f6b62851acff31330fc8313032bd1dcbfdb0d89e5e"
+    "sha256": "957850129ea371faf72189f92b3e204c6f468c45e3a492a7d759445d2d1efcdd"
   },
   {
     "bytes": 32270,
@@ -890,9 +890,9 @@
     "sha256": "8a4f0ef06c3be63ccb5509021bb2259cf40ce47ea4ac4ca7dc0dc32d4bfa5edb"
   },
   {
-    "bytes": 2779,
+    "bytes": 3212,
     "path": "go-backend/internal/store/repo/migration_port_mux.go",
-    "sha256": "7aa83cc35349f0b98739f3a926e3c21ed5238815918f3ed889936c46480f0c84"
+    "sha256": "1f2299cbd01ffe0b49a31f953754b3163a1eb754fcdf7a1dcabac90cdde0f766"
   },
   {
     "bytes": 2291,
@@ -930,9 +930,9 @@
     "sha256": "88ae2b7c2606f811adf9b0f87511a5a776a4b93ec105a7a22b9e7eb3f675e571"
   },
   {
-    "bytes": 7227,
+    "bytes": 7254,
     "path": "go-backend/internal/store/repo/migration_status.go",
-    "sha256": "298339408eb1c4026ed5b614a6943f411d51b2dfec38587c14872a6d5c238bc1"
+    "sha256": "0860f980920b6915282baca062d225c0f2bc201d8ce1e15b172c06a3ce76231f"
   },
   {
     "bytes": 2321,
@@ -1010,9 +1010,9 @@
     "sha256": "e95e670f8d7da1ff32c510d5015596f8c15bf1f37ff00d4eb17040f972cd9f3b"
   },
   {
-    "bytes": 43404,
+    "bytes": 43497,
     "path": "go-backend/internal/store/repo/repository_kernel.go",
-    "sha256": "a9f29d9655152b5e1913432b5f188410b09231660a44489bcd1c8a2066699084"
+    "sha256": "ea1d6ebc6cef8f0cb2b00b8de732e3648092b2a6050dbd56d91d27bb6404ba45"
   },
   {
     "bytes": 728,
@@ -1080,9 +1080,9 @@
     "sha256": "b932d69e6a6696927ad35566e3e5c69e5c4e6d188f1efb9fadc017661791d4fc"
   },
   {
-    "bytes": 13563,
+    "bytes": 16645,
     "path": "go-backend/internal/store/repo/repository_port_occupancy.go",
-    "sha256": "f8190be63cd38ec115c6e9e642757ae1f9da149f6de315646b077fd7ca610ef9"
+    "sha256": "46f4c966368ac0e218ac6d2799043b4bd0561c17e06cf6d65fb9fc58c892ea3f"
   },
   {
     "bytes": 3432,

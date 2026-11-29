@@ -1,0 +1,20 @@
+{
+  "checked_utc": "2026-11-29T00:57:16.345007+00:00",
+  "mode": "public read-only; no repo mutation",
+  "repository": "https://github.com/iiiiiiiii7125-art/flmx-manual",
+  "revision": "f646a3aee03b4de7eb1888c17e1ff160e2f87c14",
+  "source_url": "https://github.com/iiiiiiiii7125-art/flmx-manual/blob/f646a3aee03b4de7eb1888c17e1ff160e2f87c14/index.html",
+  "source_sha256": "3a12807ed9efac5cc3ddc4385324f743eb74984a861ef630ad3dc39f8c275091",
+  "version_occurrences": {
+    "2.1.30": 14,
+    "2.1.23": 32,
+    "2.1.34": 0
+  },
+  "contains_placeholder_install_domain": true,
+  "contains_sha256sum_check": false,
+  "pending_F21_PR": {
+    "url": "https://github.com/iiiiiiiii7125-art/flmx-manual/pull/2",
+    "observed_state": "open",
+    "scope": "ENC tutorial and screenshots; does not establish that default branch has fixed F06"
+  }
+}

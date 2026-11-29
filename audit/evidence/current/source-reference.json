@@ -1,11 +1,10 @@
 {
-  "head": "30a7e2515fce5b55e1a2efa14b76045d60f16681",
+  "head": "cb25447c3eaa95b59f4f7035d5d0bcaee6713f2c",
   "scope": "tracked and untracked non-test non-generated Go files; audit tools excluded",
   "source_file_count": 821,
   "tracked_dirty_paths": [
-    "go-backend/internal/http/handler/audit_2135_errors_test.go",
-    "go-backend/internal/http/handler/kernel.go"
+    "test-install-scripts-proxy.sh"
   ],
-  "code_commit": "d9928a3ffb37e730ad33a513fce4980159583e38",
-  "capture_note": "Captured with the two error-marker fixes before d9928a3 was committed; source-files.json contains exact production source hashes."
+  "code_commit": "d262fc269ffc92950c0d132be7114504fac8ee9c",
+  "capture_note": "Captured after protocol-aware occupancy and combined mux index integration; current expression identities unchanged from prior review. Final code commit also contains bounded frontend reads and labelled screenshot provenance; Go production hashes are unchanged."
 }

@@ -25,5 +25,6 @@
     "current-return-chain-review": 5,
     "current-source-review": 14
   },
-  "limits": "AST census covers nonliteral response.Err/ErrDefault, response.R.Msg and http.Error calls. A matched/inherited disposition is not a new proof that all transitive runtime error sources are sanitized."
+  "limits": "AST census covers nonliteral response.Err/ErrDefault, response.R.Msg and http.Error calls. A matched/inherited disposition is not a new proof that all transitive runtime error sources are sanitized.",
+  "location_refresh": "2026-11-29: Leg 6 changes shift locations; all 349 expression identities remain equal. Existing review levels and provenance are preserved, not promoted."
 }

@@ -4419,26 +4419,16 @@
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundFromModel",
     "line": 267,
-    "end": 290,
+    "end": 269,
     "params": [
       "row"
     ]
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
-    "name": "unmarshalOptional",
-    "line": 292,
-    "end": 297,
-    "params": [
-      "raw",
-      "out"
-    ]
-  },
-  {
-    "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyInboundToModel",
-    "line": 299,
-    "end": 322,
+    "line": 271,
+    "end": 294,
     "params": [
       "in",
       "row"
@@ -4447,8 +4437,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelCapabilities",
-    "line": 326,
-    "end": 344,
+    "line": 298,
+    "end": 316,
     "params": [
       "w",
       "r"
@@ -4457,8 +4447,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelList",
-    "line": 346,
-    "end": 362,
+    "line": 318,
+    "end": 334,
     "params": [
       "w",
       "r"
@@ -4467,8 +4457,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelViews",
-    "line": 364,
-    "end": 427,
+    "line": 336,
+    "end": 399,
     "params": [
       "nodeID"
     ]
@@ -4476,8 +4466,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelNodeEligible",
-    "line": 436,
-    "end": 448,
+    "line": 408,
+    "end": 420,
     "params": [
       "nodeID"
     ]
@@ -4485,8 +4475,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelReleaseTagExists",
-    "line": 462,
-    "end": 492,
+    "line": 434,
+    "end": 464,
     "params": [
       "info",
       "version"
@@ -4495,8 +4485,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "rollbackKernelInstallRecord",
-    "line": 509,
-    "end": 537,
+    "line": 481,
+    "end": 509,
     "params": [
       "r",
       "kernelID",
@@ -4510,8 +4500,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "rollbackKernelInstallAfterFailure",
-    "line": 551,
-    "end": 560,
+    "line": 523,
+    "end": 532,
     "params": [
       "kernelID",
       "existed",
@@ -4524,8 +4514,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelInstall",
-    "line": 562,
-    "end": 790,
+    "line": 534,
+    "end": 762,
     "params": [
       "w",
       "r"
@@ -4534,8 +4524,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "normalizeKernelVersion",
-    "line": 804,
-    "end": 813,
+    "line": 776,
+    "end": 785,
     "params": [
       "v"
     ]
@@ -4543,8 +4533,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelControl",
-    "line": 815,
-    "end": 1027,
+    "line": 787,
+    "end": 999,
     "params": [
       "w",
       "r"
@@ -4553,8 +4543,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelLogsMissingReply",
-    "line": 1033,
-    "end": 1035,
+    "line": 1005,
+    "end": 1007,
     "params": [
       "status",
       "kernelType"
@@ -4563,8 +4553,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelLogs",
-    "line": 1037,
-    "end": 1074,
+    "line": 1009,
+    "end": 1046,
     "params": [
       "w",
       "r"
@@ -4573,8 +4563,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundList",
-    "line": 1078,
-    "end": 1264,
+    "line": 1050,
+    "end": 1236,
     "params": [
       "w",
       "r"
@@ -4583,8 +4573,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "decodeInboundRequest",
-    "line": 1272,
-    "end": 1292,
+    "line": 1244,
+    "end": 1264,
     "params": [
       "body",
       "req"
@@ -4593,8 +4583,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundCreate",
-    "line": 1294,
-    "end": 1296,
+    "line": 1266,
+    "end": 1268,
     "params": [
       "w",
       "r"
@@ -4603,8 +4593,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundUpdate",
-    "line": 1298,
-    "end": 1300,
+    "line": 1270,
+    "end": 1272,
     "params": [
       "w",
       "r"
@@ -4613,8 +4603,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundSave",
-    "line": 1302,
-    "end": 1960,
+    "line": 1274,
+    "end": 1928,
     "params": [
       "w",
       "r",
@@ -4624,8 +4614,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "boolToInt",
-    "line": 1962,
-    "end": 1967,
+    "line": 1930,
+    "end": 1935,
     "params": [
       "b"
     ]
@@ -4633,8 +4623,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "pickFreeInboundPort",
-    "line": 1969,
-    "end": 1971,
+    "line": 1937,
+    "end": 1939,
     "params": [
       "nodeID",
       "excludeInboundID"
@@ -4643,8 +4633,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "pickFreeInboundPortExcluding",
-    "line": 1976,
-    "end": 1984,
+    "line": 1944,
+    "end": 1952,
     "params": [
       "nodeID",
       "excludeInboundID",
@@ -4654,8 +4644,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "pickFreePortWithFallback",
-    "line": 1996,
-    "end": 2023,
+    "line": 1964,
+    "end": 1991,
     "params": [
       "lo",
       "hi",
@@ -4665,15 +4655,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "String",
-    "line": 2031,
-    "end": 2036,
+    "line": 1999,
+    "end": 2004,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "overlaps",
-    "line": 2038,
-    "end": 2038,
+    "line": 2006,
+    "end": 2006,
     "params": [
       "o"
     ]
@@ -4681,8 +4671,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundSpans",
-    "line": 2042,
-    "end": 2048,
+    "line": 2010,
+    "end": 2016,
     "params": [
       "in"
     ]
@@ -4690,15 +4680,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "Error",
-    "line": 2056,
-    "end": 2056,
+    "line": 2024,
+    "end": 2024,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "damagedInboundHopConflict",
-    "line": 2062,
-    "end": 2075,
+    "line": 2030,
+    "end": 2043,
     "params": [
       "row",
       "spans"
@@ -4707,8 +4697,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundPortConflict",
-    "line": 2082,
-    "end": 2218,
+    "line": 2050,
+    "end": 2190,
     "params": [
       "nodeID",
       "kernelType",
@@ -4719,8 +4709,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundDelete",
-    "line": 2220,
-    "end": 2347,
+    "line": 2192,
+    "end": 2319,
     "params": [
       "w",
       "r"
@@ -4729,8 +4719,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundBatchDelete",
-    "line": 2351,
-    "end": 2602,
+    "line": 2323,
+    "end": 2574,
     "params": [
       "w",
       "r"
@@ -4739,8 +4729,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundBatchToggle",
-    "line": 2606,
-    "end": 2695,
+    "line": 2578,
+    "end": 2667,
     "params": [
       "w",
       "r"
@@ -4749,8 +4739,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundToggle",
-    "line": 2697,
-    "end": 2746,
+    "line": 2669,
+    "end": 2718,
     "params": [
       "w",
       "r"
@@ -4759,8 +4749,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundResetTraffic",
-    "line": 2748,
-    "end": 2770,
+    "line": 2720,
+    "end": 2742,
     "params": [
       "w",
       "r"
@@ -4769,8 +4759,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundRegenerate",
-    "line": 2772,
-    "end": 2841,
+    "line": 2744,
+    "end": 2813,
     "params": [
       "w",
       "r"
@@ -4779,8 +4769,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "remarshal",
-    "line": 2910,
-    "end": 2916,
+    "line": 2882,
+    "end": 2888,
     "params": [
       "in",
       "out"
@@ -4789,8 +4779,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "userMarkBaseForNode",
-    "line": 2931,
-    "end": 2941,
+    "line": 2903,
+    "end": 2913,
     "params": [
       "nodeID",
       "secret",
@@ -4800,8 +4790,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "buildKernelApplyPayload",
-    "line": 2945,
-    "end": 2947,
+    "line": 2917,
+    "end": 2919,
     "params": [
       "k"
     ]
@@ -4809,8 +4799,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "buildKernelApplyPayloadWith",
-    "line": 2951,
-    "end": 3235,
+    "line": 2923,
+    "end": 3207,
     "params": [
       "k",
       "realmOverride"
@@ -4819,8 +4809,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelReleaseVersions",
-    "line": 3271,
-    "end": 3314,
+    "line": 3243,
+    "end": 3286,
     "params": [
       "info"
     ]
@@ -4828,8 +4818,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "sameVersionInstallWarning",
-    "line": 3330,
-    "end": 3338,
+    "line": 3302,
+    "end": 3310,
     "params": [
       "requestedLatest",
       "prevInstalled",
@@ -4839,8 +4829,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "sameInstalledVersion",
-    "line": 3345,
-    "end": 3360,
+    "line": 3317,
+    "end": 3332,
     "params": [
       "prevInstalled",
       "version"
@@ -4849,8 +4839,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "forkVersionSuffix",
-    "line": 3364,
-    "end": 3371,
+    "line": 3336,
+    "end": 3343,
     "params": [
       "v"
     ]
@@ -4858,8 +4848,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "installedVersionToken",
-    "line": 3385,
-    "end": 3392,
+    "line": 3357,
+    "end": 3364,
     "params": [
       "raw"
     ]
@@ -4867,8 +4857,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "latestFallbackWarning",
-    "line": 3399,
-    "end": 3404,
+    "line": 3371,
+    "end": 3376,
     "params": [
       "fellBack"
     ]
@@ -4876,8 +4866,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "resolveLatestConcreteVersion",
-    "line": 3410,
-    "end": 3424,
+    "line": 3382,
+    "end": 3396,
     "params": [
       "info"
     ]
@@ -4885,8 +4875,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsWithFallback",
-    "line": 3429,
-    "end": 3446,
+    "line": 3401,
+    "end": 3418,
     "params": [
       "info"
     ]
@@ -4894,8 +4884,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsPage",
-    "line": 3448,
-    "end": 3450,
+    "line": 3420,
+    "end": 3422,
     "params": [
       "url"
     ]
@@ -4903,8 +4893,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "fetchKernelReleaseVersionsPageCtx",
-    "line": 3452,
-    "end": 3493,
+    "line": 3424,
+    "end": 3465,
     "params": [
       "ctx",
       "url",
@@ -4914,8 +4904,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelVersions",
-    "line": 3495,
-    "end": 3531,
+    "line": 3467,
+    "end": 3503,
     "params": [
       "w",
       "r"
@@ -4924,8 +4914,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow",
-    "line": 3535,
-    "end": 3546,
+    "line": 3507,
+    "end": 3518,
     "params": [
       "version",
       "major",
@@ -4935,8 +4925,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow3",
-    "line": 3552,
-    "end": 3570,
+    "line": 3524,
+    "end": 3542,
     "params": [
       "version",
       "major",
@@ -4947,8 +4937,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionFloorExempt",
-    "line": 3576,
-    "end": 3579,
+    "line": 3548,
+    "end": 3551,
     "params": [
       "version"
     ]
@@ -4956,8 +4946,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "stripForkVersionSuffixForCompare",
-    "line": 3608,
-    "end": 3617,
+    "line": 3580,
+    "end": 3589,
     "params": [
       "v"
     ]
@@ -4965,8 +4955,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelowStrict",
-    "line": 3619,
-    "end": 3643,
+    "line": 3591,
+    "end": 3615,
     "params": [
       "version",
       "major",
@@ -4976,8 +4966,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "versionBelow3Strict",
-    "line": 3647,
-    "end": 3669,
+    "line": 3619,
+    "end": 3641,
     "params": [
       "version",
       "major",
@@ -4988,8 +4978,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelVersionGate",
-    "line": 3685,
-    "end": 3710,
+    "line": 3657,
+    "end": 3682,
     "params": [
       "kernelType",
       "version",
@@ -4999,8 +4989,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "singboxUpstreamInstallWarning",
-    "line": 3730,
-    "end": 3738,
+    "line": 3702,
+    "end": 3710,
     "params": [
       "kernelType",
       "version"
@@ -5009,8 +4999,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "xrayPrivateBlockWarning",
-    "line": 3740,
-    "end": 3745,
+    "line": 3712,
+    "end": 3717,
     "params": [
       "kernelType",
       "version"
@@ -5019,8 +5009,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "encDialGate",
-    "line": 3753,
-    "end": 3758,
+    "line": 3725,
+    "end": 3730,
     "params": [
       "kernelType",
       "version",
@@ -5030,8 +5020,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "naiveDialGate",
-    "line": 3766,
-    "end": 3771,
+    "line": 3738,
+    "end": 3743,
     "params": [
       "kernelType",
       "version",
@@ -5041,8 +5031,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundRowIsNaive",
-    "line": 3775,
-    "end": 3787,
+    "line": 3747,
+    "end": 3759,
     "params": [
       "target"
     ]
@@ -5050,8 +5040,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "inboundRowHasENC",
-    "line": 3792,
-    "end": 3801,
+    "line": 3764,
+    "end": 3773,
     "params": [
       "target"
     ]
@@ -5059,15 +5049,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "Error",
-    "line": 3809,
-    "end": 3809,
+    "line": 3781,
+    "end": 3781,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "checkKernelVersionGates",
-    "line": 3811,
-    "end": 3846,
+    "line": 3783,
+    "end": 3818,
     "params": [
       "kernelID",
       "kernelType",
@@ -5077,8 +5067,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "removeStaleCompanionKernel",
-    "line": 3874,
-    "end": 3893,
+    "line": 3846,
+    "end": 3865,
     "params": [
       "nodeID"
     ]
@@ -5086,8 +5076,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "agentSupportsPortProbe",
-    "line": 3899,
-    "end": 3909,
+    "line": 3871,
+    "end": 3881,
     "params": [
       "raw"
     ]
@@ -5095,8 +5085,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "agentSupportsNftIsolation",
-    "line": 3916,
-    "end": 3926,
+    "line": 3888,
+    "end": 3898,
     "params": [
       "raw"
     ]
@@ -5104,8 +5094,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "requireNftIsolatedAgent",
-    "line": 3935,
-    "end": 3951,
+    "line": 3907,
+    "end": 3923,
     "params": [
       "nodeID"
     ]
@@ -5113,8 +5103,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelApplyVersionMismatch",
-    "line": 3963,
-    "end": 3977,
+    "line": 3935,
+    "end": 3949,
     "params": [
       "kernelType",
       "requested",
@@ -5124,8 +5114,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernel",
-    "line": 3979,
-    "end": 3981,
+    "line": 3951,
+    "end": 3953,
     "params": [
       "kernelID",
       "install"
@@ -5134,8 +5124,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernelWith",
-    "line": 3983,
-    "end": 3985,
+    "line": 3955,
+    "end": 3957,
     "params": [
       "kernelID",
       "install",
@@ -5145,8 +5135,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "applyKernelWithMode",
-    "line": 3993,
-    "end": 4162,
+    "line": 3965,
+    "end": 4134,
     "params": [
       "kernelID",
       "install",
@@ -5157,8 +5147,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "kernelStateStatus",
-    "line": 4164,
-    "end": 4175,
+    "line": 4136,
+    "end": 4147,
     "params": [
       "state",
       "enabled"
@@ -5167,8 +5157,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "truncate",
-    "line": 4177,
-    "end": 4182,
+    "line": 4149,
+    "end": 4154,
     "params": [
       "s",
       "n"
@@ -5177,8 +5167,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "reconcileNodeKernels",
-    "line": 4186,
-    "end": 4213,
+    "line": 4158,
+    "end": 4185,
     "params": [
       "nodeID"
     ]
@@ -5186,8 +5176,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "reconcileNodeKernelsCollect",
-    "line": 4227,
-    "end": 4244,
+    "line": 4199,
+    "end": 4216,
     "params": [
       "nodeID"
     ]
@@ -5195,8 +5185,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "refreshNodeKernelStatus",
-    "line": 4247,
-    "end": 4249,
+    "line": 4219,
+    "end": 4221,
     "params": [
       "nodeID"
     ]
@@ -5204,8 +5194,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "observeKernelStatusTransition",
-    "line": 4272,
-    "end": 4300,
+    "line": 4244,
+    "end": 4272,
     "params": [
       "k",
       "newStatus",
@@ -5215,8 +5205,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "pollNodeKernels",
-    "line": 4302,
-    "end": 4432,
+    "line": 4274,
+    "end": 4404,
     "params": [
       "nodeID",
       "evenIfNone"
@@ -5225,8 +5215,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestNodeNftablesStatus",
-    "line": 4444,
-    "end": 4476,
+    "line": 4416,
+    "end": 4448,
     "params": [
       "nodeID",
       "status"
@@ -5235,8 +5225,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestKernelCounters",
-    "line": 4481,
-    "end": 4483,
+    "line": 4453,
+    "end": 4455,
     "params": [
       "nodeID",
       "status",
@@ -5246,8 +5236,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "ingestKernelCountersMode",
-    "line": 4517,
-    "end": 4588,
+    "line": 4489,
+    "end": 4560,
     "params": [
       "nodeID",
       "status",
@@ -5258,8 +5248,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "settleKernelCountersAfterApply",
-    "line": 4601,
-    "end": 4619,
+    "line": 4573,
+    "end": 4591,
     "params": [
       "nodeID"
     ]
@@ -5267,8 +5257,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "runKernelStatusLoop",
-    "line": 4628,
-    "end": 4640,
+    "line": 4600,
+    "end": 4612,
     "params": [
       "ctx"
     ]
@@ -5276,15 +5266,15 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "refreshKernelStatuses",
-    "line": 4647,
-    "end": 4680,
+    "line": 4619,
+    "end": 4652,
     "params": null
   },
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "convergeKernelOrphanRecheck",
-    "line": 4686,
-    "end": 4694,
+    "line": 4658,
+    "end": 4666,
     "params": [
       "nodeID"
     ]
@@ -5292,8 +5282,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "removeNodeKernelsFromAgent",
-    "line": 4704,
-    "end": 4729,
+    "line": 4676,
+    "end": 4701,
     "params": [
       "nodeID"
     ]
@@ -5301,8 +5291,8 @@
   {
     "file": "go-backend/internal/http/handler/kernel.go",
     "name": "runParallelNodeTasks",
-    "line": 4732,
-    "end": 4748,
+    "line": 4704,
+    "end": 4720,
     "params": [
       "ids",
       "limit",
@@ -13507,8 +13497,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "checkLivePortsOccupied",
-    "line": 40,
-    "end": 80,
+    "line": 44,
+    "end": 97,
     "params": [
       "targets"
     ]
@@ -13516,8 +13506,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "probeForwardPortsOnNode",
-    "line": 87,
-    "end": 113,
+    "line": 104,
+    "end": 130,
     "params": [
       "nodeID",
       "ports"
@@ -13526,8 +13516,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "verifyForwardPortsDeadOnNode",
-    "line": 121,
-    "end": 133,
+    "line": 138,
+    "end": 150,
     "params": [
       "nodeID",
       "ports"
@@ -13536,8 +13526,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "verifyPausedPortsDead",
-    "line": 140,
-    "end": 156,
+    "line": 157,
+    "end": 173,
     "params": [
       "nodeID",
       "ports"
@@ -13546,8 +13536,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "probeForwardEntryPortLive",
-    "line": 164,
-    "end": 173,
+    "line": 181,
+    "end": 190,
     "params": [
       "entryNodes",
       "port"
@@ -13556,8 +13546,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "subtractPortSpans",
-    "line": 177,
-    "end": 196,
+    "line": 194,
+    "end": 213,
     "params": [
       "spans",
       "exclude"
@@ -13566,8 +13556,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "livePortTargetsFromMap",
-    "line": 198,
-    "end": 209,
+    "line": 215,
+    "end": 226,
     "params": [
       "byNode"
     ]
@@ -13575,8 +13565,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "tunnelLivePortTargetsFromRequest",
-    "line": 216,
-    "end": 241,
+    "line": 233,
+    "end": 258,
     "params": [
       "req",
       "entryNodeIDs",
@@ -13586,8 +13576,8 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "tunnelLivePortTargetsFromState",
-    "line": 248,
-    "end": 277,
+    "line": 265,
+    "end": 294,
     "params": [
       "state",
       "inPort",
@@ -13597,11 +13587,22 @@
   {
     "file": "go-backend/internal/http/handler/port_live_probe.go",
     "name": "tunnelOwnLivePorts",
-    "line": 283,
-    "end": 315,
+    "line": 300,
+    "end": 332,
     "params": [
       "tunnelID",
       "oldChainRows"
+    ]
+  },
+  {
+    "file": "go-backend/internal/http/handler/port_live_probe.go",
+    "name": "inboundLivePortTargets",
+    "line": 336,
+    "end": 351,
+    "params": [
+      "nodeID",
+      "in",
+      "old"
     ]
   },
   {
@@ -25693,15 +25694,15 @@
   {
     "file": "go-backend/internal/store/repo/migration_port_mux.go",
     "name": "TableName",
-    "line": 25,
-    "end": 25,
+    "line": 29,
+    "end": 29,
     "params": null
   },
   {
     "file": "go-backend/internal/store/repo/migration_port_mux.go",
     "name": "nodeInboundIndexIsMuxAware",
-    "line": 29,
-    "end": 35,
+    "line": 33,
+    "end": 39,
     "params": [
       "def"
     ]
@@ -25709,8 +25710,8 @@
   {
     "file": "go-backend/internal/store/repo/migration_port_mux.go",
     "name": "migratePortMuxInboundUnique",
-    "line": 39,
-    "end": 70,
+    "line": 43,
+    "end": 74,
     "params": [
       "db"
     ]
@@ -29814,7 +29815,8 @@
     "params": [
       "nodeID",
       "port",
-      "excludeInboundID"
+      "excludeInboundID",
+      "network"
     ]
   },
   {
@@ -29835,7 +29837,8 @@
       "nodeID",
       "lo",
       "hi",
-      "excludeInboundID"
+      "excludeInboundID",
+      "network"
     ]
   },
   {
@@ -29847,7 +29850,8 @@
       "nodeID",
       "lo",
       "hi",
-      "excludeInboundIDs"
+      "excludeInboundIDs",
+      "network"
     ]
   },
   {
@@ -32187,8 +32191,8 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "existsOccupantNotExcludedTx",
-    "line": 61,
-    "end": 94,
+    "line": 64,
+    "end": 97,
     "params": [
       "base",
       "idColumn",
@@ -32198,8 +32202,8 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "pluckPortsNotExcludedTx",
-    "line": 103,
-    "end": 135,
+    "line": 106,
+    "end": 138,
     "params": [
       "base",
       "idColumn",
@@ -32209,20 +32213,21 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "NodePortOccupantTx",
-    "line": 141,
-    "end": 189,
+    "line": 144,
+    "end": 163,
     "params": [
       "tx",
       "nodeID",
       "port",
-      "excl"
+      "excl",
+      "network"
     ]
   },
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "companionClashAPIPortTx",
-    "line": 196,
-    "end": 205,
+    "line": 170,
+    "end": 179,
     "params": [
       "tx",
       "nodeID"
@@ -32231,20 +32236,21 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "NodePortOccupiedTx",
-    "line": 208,
-    "end": 214,
+    "line": 182,
+    "end": 188,
     "params": [
       "tx",
       "nodeID",
       "port",
-      "excl"
+      "excl",
+      "network"
     ]
   },
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "ListUsedPortsOnNode",
-    "line": 222,
-    "end": 235,
+    "line": 196,
+    "end": 209,
     "params": [
       "nodeID"
     ]
@@ -32252,8 +32258,8 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "UsedPortsOnNodeTx",
-    "line": 237,
-    "end": 279,
+    "line": 211,
+    "end": 253,
     "params": [
       "tx",
       "nodeID",
@@ -32263,8 +32269,8 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "listNodeInboundPortsExclTx",
-    "line": 285,
-    "end": 289,
+    "line": 259,
+    "end": 263,
     "params": [
       "tx",
       "nodeID",
@@ -32274,26 +32280,87 @@
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "NodePortRangeOccupancyTx",
-    "line": 301,
-    "end": 351,
+    "line": 275,
+    "end": 341,
     "params": [
       "tx",
       "nodeID",
       "lo",
       "hi",
-      "excl"
+      "excl",
+      "network"
     ]
   },
   {
     "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
     "name": "TunnelChainPortReusableTx",
-    "line": 357,
-    "end": 391,
+    "line": 347,
+    "end": 381,
     "params": [
       "tx",
       "nodeID",
       "port",
       "tunnelID"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "InboundFromModel",
+    "line": 385,
+    "end": 408,
+    "params": [
+      "row"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "unmarshalInboundField",
+    "line": 410,
+    "end": 415,
+    "params": [
+      "raw",
+      "out"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "InboundPortNetwork",
+    "line": 419,
+    "end": 424,
+    "params": [
+      "in"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "PortNetworksOverlap",
+    "line": 427,
+    "end": 439,
+    "params": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "ChainTunnelPortNetwork",
+    "line": 443,
+    "end": 452,
+    "params": [
+      "protocol"
+    ]
+  },
+  {
+    "file": "go-backend/internal/store/repo/repository_port_occupancy.go",
+    "name": "existsNetworkOccupantNotExcludedTx",
+    "line": 456,
+    "end": 479,
+    "params": [
+      "base",
+      "idColumn",
+      "excludedIDs",
+      "network",
+      "identity"
     ]
   },
   {
