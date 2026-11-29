@@ -14,7 +14,7 @@ import (
 // 扩到 1024（1.14.4-flmx1）。面板侧全部 sing-box 默认面（下载 URL、
 // GitHub 锚定、版本列表）都以该常量为准，不再分叉写仓名；上游仓仅
 // 在 gh_mirror allowlist 里保留作回退，不作默认。
-const SingboxForkRepo = "iiiiiiiii7125-art/sing-box"
+const SingboxForkRepo = "yhfc1775-maker/sing-box"
 
 // singboxForkSuffixPattern 是 fork 构建的版本后缀（1.14.4-flmx1）：
 // 与 handler 的 forkVersionSuffixPattern 同口径（白名单后缀），

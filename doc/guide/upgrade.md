@@ -242,7 +242,8 @@ OVO_SQLITE_MAINTENANCE_WINDOW=01:00-03:00
 |------|------|
 | `yhfc1775-maker/ovo` | 面板/节点安装脚本、Release 资产 |
 | `xtls/xray-core` | Xray 内核 |
-| `sagernet/sing-box` | sing-box 内核 |
+| `sagernet/sing-box` | sing-box 内核（上游回退） |
+| `yhfc1775-maker/sing-box` | sing-box 内核（OVO fork，默认源） |
 | `ihciah/shadow-tls` | ShadowTLS |
 | `v2fly/geoip`、`v2fly/domain-list-community` | 路由规则数据 |
 | `sagernet/sing-geosite`、`sagernet/sing-geoip` | sing-box 规则数据 |
