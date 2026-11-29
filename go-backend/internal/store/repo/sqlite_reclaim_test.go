@@ -2,9 +2,12 @@ package repo
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -166,5 +169,93 @@ func TestSQLiteReclaimLegacyNoneMigratedOnOpen(t *testing.T) {
 	}
 	if after.FreelistCount != 0 {
 		t.Fatalf("freelist = %d after reopen, want 0 (migration VACUUM reclaims it)", after.FreelistCount)
+	}
+}
+
+func TestSQLiteStartupVacuumSpaceGate(t *testing.T) {
+	// NEW-1 (2.1.35 re-audit): the startup migration must reuse the
+	// VACUUM space gate — a database too big for a temporary copy must
+	// fail closed instead of starting an unbudgeted rewrite.
+	if err := checkSQLiteVacuumSpaceForPath(""); err != nil {
+		t.Fatalf("empty path must skip the check: %v", err)
+	}
+	if err := checkSQLiteVacuumSpaceForPath(":memory:"); err != nil {
+		t.Fatalf(":memory: must skip the check: %v", err)
+	}
+	dir := t.TempDir()
+	small := filepath.Join(dir, "small.db")
+	if err := os.WriteFile(small, make([]byte, 1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSQLiteVacuumSpaceForPath(small); err != nil {
+		t.Fatalf("small file must pass the space check: %v", err)
+	}
+	// A sparse file reports a huge logical size without consuming disk,
+	// so the 2x-copy requirement cannot be met on any real filesystem.
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		t.Fatal(err)
+	}
+	avail := int64(st.Bavail) * int64(st.Bsize)
+	huge := filepath.Join(dir, "huge.db")
+	f, err := os.Create(huge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(avail*3 + 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSQLiteVacuumSpaceForPath(huge); err == nil {
+		t.Fatal("oversized database must fail the space check")
+	}
+}
+
+func TestSQLiteStartupVacuumBudgetGatesMigration(t *testing.T) {
+	// NEW-1: the startup migration VACUUM must run under the 30 s
+	// context budget — a (near-)expired timeout must prevent the
+	// migration entirely, proving the rewrite no longer uses the old
+	// bare db.Exec. The default path must still migrate (AUD-06).
+	path := filepath.Join(t.TempDir(), "k-legacy-budget.db")
+	gdb, err := gorm.Open(gsqlite.Open("file:"+path+"?_pragma=journal_mode(WAL)"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := &Repository{db: gdb, dbPath: path}
+	stats, err := legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.AutoVacuum != 0 {
+		t.Fatalf("legacy database auto_vacuum = %d, want 0 (NONE)", stats.AutoVacuum)
+	}
+	growAndFreeScratch(t, legacy, 800)
+	stats, err = legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.FreelistCount == 0 {
+		t.Fatal("freelist = 0 after delete-all on legacy database")
+	}
+	ensureSQLiteIncrementalVacuumWithTimeout(gdb, path, time.Nanosecond)
+	after, err := legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.AutoVacuum != 0 || after.FreelistCount != stats.FreelistCount {
+		t.Fatalf("expired budget still migrated: mode=%d freelist=%d (was %d)", after.AutoVacuum, after.FreelistCount, stats.FreelistCount)
+	}
+	ensureSQLiteIncrementalVacuum(gdb, path)
+	after, err = legacy.SQLiteSpaceStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.AutoVacuum != 2 {
+		t.Fatalf("auto_vacuum = %d after migration, want 2", after.AutoVacuum)
+	}
+	if after.FreelistCount != 0 {
+		t.Fatalf("freelist = %d after migration, want 0", after.FreelistCount)
 	}
 }

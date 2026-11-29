@@ -377,7 +377,7 @@ func Open(path string) (*Repository, error) {
 	// full VACUUM is itself the only migration path and it requires a
 	// configured maintenance window). Best effort: failure is logged and
 	// startup continues; the windowed full VACUUM remains the fallback.
-	ensureSQLiteIncrementalVacuum(db)
+	ensureSQLiteIncrementalVacuum(db, path)
 
 	if err := prepareSQLiteLegacyColumns(db); err != nil {
 		_ = sqlDB.Close()

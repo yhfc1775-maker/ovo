@@ -195,17 +195,27 @@ func (r *Repository) VacuumSQLite(ctx context.Context) error {
 // unknown size/space result, and leave the original database in place.
 // https://www.sqlite.org/lang_vacuum.html#how_vacuum_works
 func (r *Repository) checkSQLiteVacuumSpace() error {
-	if r.dbPath == "" || r.dbPath == ":memory:" {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	return checkSQLiteVacuumSpaceForPath(r.dbPath)
+}
+
+// checkSQLiteVacuumSpaceForPath is the standalone form of
+// Repository.checkSQLiteVacuumSpace, so the startup migration (which runs
+// before a Repository exists) can apply the same fail-closed space gate.
+func checkSQLiteVacuumSpaceForPath(dbPath string) error {
+	if dbPath == "" || dbPath == ":memory:" {
 		return nil
 	}
-	size, err := sqliteDatabaseFileSize(r.dbPath)
+	size, err := sqliteDatabaseFileSize(dbPath)
 	if err != nil {
 		return err
 	}
 	if size > math.MaxInt64/2 {
 		return errors.New("SQLite VACUUM size exceeds space budget")
 	}
-	for _, dir := range []string{filepath.Dir(r.dbPath), os.TempDir()} {
+	for _, dir := range []string{filepath.Dir(dbPath), os.TempDir()} {
 		var st syscall.Statfs_t
 		if err := syscall.Statfs(dir, &st); err != nil {
 			return fmt.Errorf("SQLite VACUUM space check: %w", err)
@@ -217,6 +227,13 @@ func (r *Repository) checkSQLiteVacuumSpace() error {
 	return nil
 }
 
+// sqliteStartupVacuumTimeout bounds the one-time startup migration VACUUM:
+// same 30 s cap as the maintenance-window full VACUUM
+// (sqliteFullVacuumTimeout in internal/metrics). The window gate
+// deliberately does NOT apply here — AUD-06 requires the migration to
+// run at startup so a legacy NONE database always gains a reclaim path.
+const sqliteStartupVacuumTimeout = 30 * time.Second
+
 // ensureSQLiteIncrementalVacuum puts a database file into INCREMENTAL
 // auto_vacuum mode, so prune-freed pages can be returned incrementally
 // instead of accumulating on the freelist. The pragma only takes effect
@@ -227,7 +244,21 @@ func (r *Repository) checkSQLiteVacuumSpace() error {
 // accumulated freelist (AUD-06). Best effort: failure is logged, and
 // the ingestion reclaim's gated full VACUUM remains as the fallback
 // that also migrates the mode.
-func ensureSQLiteIncrementalVacuum(db *gorm.DB) {
+//
+// NEW-1 (2.1.35 re-audit): the migration VACUUM used to run with no
+// budget and no space pre-check — the F12 "unbudgeted VACUUM" through
+// another path. It now reuses VacuumSQLite's discipline: the space
+// gate runs first (fail closed, migration skipped) and the rewrite
+// runs under the 30 s context budget.
+func ensureSQLiteIncrementalVacuum(db *gorm.DB, dbPath string) {
+	ensureSQLiteIncrementalVacuumWithTimeout(db, dbPath, sqliteStartupVacuumTimeout)
+}
+
+// ensureSQLiteIncrementalVacuumWithTimeout is the testable form of the
+// startup migration: a (near-)expired timeout must prevent the
+// migration, proving the VACUUM actually runs under the context
+// instead of the old bare db.Exec.
+func ensureSQLiteIncrementalVacuumWithTimeout(db *gorm.DB, dbPath string, timeout time.Duration) {
 	var mode int64
 	if err := db.Raw("PRAGMA auto_vacuum").Scan(&mode).Error; err != nil {
 		log.Printf("sqlite auto_vacuum check failed err=%v", err)
@@ -236,11 +267,17 @@ func ensureSQLiteIncrementalVacuum(db *gorm.DB) {
 	if mode == 2 {
 		return
 	}
-	if err := db.Exec("PRAGMA auto_vacuum=INCREMENTAL").Error; err != nil {
+	if err := checkSQLiteVacuumSpaceForPath(dbPath); err != nil {
+		log.Printf("sqlite auto_vacuum vacuum skipped: space check failed err=%v", err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := db.WithContext(ctx).Exec("PRAGMA auto_vacuum=INCREMENTAL").Error; err != nil {
 		log.Printf("sqlite auto_vacuum set failed err=%v", err)
 		return
 	}
-	if err := db.Exec("VACUUM").Error; err != nil {
+	if err := db.WithContext(ctx).Exec("VACUUM").Error; err != nil {
 		log.Printf("sqlite auto_vacuum vacuum failed err=%v", err)
 	}
 }
