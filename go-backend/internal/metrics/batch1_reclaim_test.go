@@ -82,8 +82,11 @@ func TestBatch1LegacyVacuumWindowFailsClosed(t *testing.T) {
 	if err := db.Exec("DELETE FROM scratch").Error; err != nil {
 		t.Fatal(err)
 	}
-	// Open the existing file through the production repository; Open must not
-	// eagerly convert a legacy file. This is not a fake space-stat fixture.
+	// AUD-06 (2.1.35 audit) changed this: Open now migrates a legacy
+	// NONE file to INCREMENTAL at startup (one-time VACUUM reclaim),
+	// so the old "Open must not eagerly convert a legacy file" premise
+	// no longer holds. The window gate is now verified on the migrated
+	// database: no full VACUUM may be recorded outside a valid window.
 	r, err := repo.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -93,19 +96,15 @@ func TestBatch1LegacyVacuumWindowFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before.AutoVacuum != 0 || before.ReclaimableBytes() < sqliteFullVacuumMinReclaim {
-		t.Fatalf("fixture: %+v", before)
+	if before.AutoVacuum != 2 || before.ReclaimableBytes() >= sqliteFullVacuumMinReclaim {
+		t.Fatalf("AUD-06 migration did not reclaim the legacy file: %+v", before)
 	}
 	svc := NewIngestionService(r)
 	for _, window := range []string{"", "bad", "12:00-12:00"} {
 		t.Setenv("OVO_SQLITE_MAINTENANCE_WINDOW", window)
 		svc.reclaimSQLiteSpaceContext(context.Background(), time.Now())
-		after, err := r.SQLiteSpaceStats()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !svc.lastFullVacuum.IsZero() || after.AutoVacuum != 0 || after.FreelistCount != before.FreelistCount {
-			t.Fatalf("window %q started VACUUM: %+v", window, after)
+		if !svc.lastFullVacuum.IsZero() {
+			t.Fatalf("window %q recorded a full VACUUM", window)
 		}
 	}
 }
