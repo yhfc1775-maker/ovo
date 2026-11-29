@@ -198,6 +198,60 @@ func TestAudit2135ForwardRebindStorageErrorStaysOutOfReceipts(t *testing.T) {
 	}
 }
 
+func TestAudit2135ForwardCreateStorageErrorStaysOutOfReceipt(t *testing.T) {
+	// NEW-3 (2.1.35 re-audit): the ledger required the forward /
+	// forward_port table drops in the fault-injection list, but the
+	// kernel-control test (TestAudit2135KernelStorageErrorsStayOutOf-
+	// Receipts) drives c10CallControl, which never queries either
+	// forward table — a subtest there would pass vacuously. The
+	// coverage belongs here, through the real forwardCreate receipt:
+	// dropping forward fails CreateForwardTx, dropping forward_port
+	// fails the entry-node pre-check; both must come back as the
+	// generic (-2, "Internal error") with no raw table name.
+	// NOTE: the rebind path itself only queries forward_port, so a
+	// forward-table drop has no confirmed leak there — this test pins
+	// the create receipt, not the rebind path.
+	models := map[string]any{
+		"forward":      &model.Forward{},
+		"forward_port": &model.ForwardPort{},
+	}
+	for _, table := range []string{"forward", "forward_port"} {
+		t.Run(table, func(t *testing.T) {
+			h := openR1B3Handler(t, "forward-create-drop-"+table+".db")
+			tunnelID, _ := seedGostTunnelWithForward(t, h)
+			if err := h.repo.DB().Migrator().DropTable(models[table]); err != nil {
+				t.Fatal(err)
+			}
+			const cb = "audit2135_forward_create_drop"
+			hits := 0
+			count := func(tx *gorm.DB) {
+				if tx.Statement.Table == table {
+					hits++
+				}
+			}
+			if err := h.repo.DB().Callback().Query().Before("gorm:query").Register(cb, count); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.repo.DB().Callback().Create().Before("gorm:create").Register(cb, count); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				_ = h.repo.DB().Callback().Query().Remove(cb)
+				_ = h.repo.DB().Callback().Create().Remove(cb)
+			})
+			rec := httptest.NewRecorder()
+			h.forwardCreate(rec, newAuthenticatedJSONRequest(t, map[string]interface{}{"tunnelId": tunnelID, "name": "drop-storage", "remoteAddr": "203.0.113.5:443", "inPort": 30005}))
+			if hits == 0 {
+				t.Fatalf("fault not reached for dropped table %s: body=%s", table, rec.Body.String())
+			}
+			assertGenericInternalError(t, rec)
+			if strings.Contains(rec.Body.String(), table) {
+				t.Fatalf("receipt leaks dropped table name %s: %s", table, rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestAudit2135VerificationRecordWarningHidesStorageError(t *testing.T) {
 	// AUD-03 (2.1.35 audit): verificationRecordWarning used to embed the
 	// raw storage error with %v into the verificationWarning field of a
