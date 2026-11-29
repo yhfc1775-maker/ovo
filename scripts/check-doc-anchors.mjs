@@ -14,16 +14,34 @@ import { join, dirname, basename } from "node:path";
 
 const docDir = process.argv[2] || new URL("../doc", import.meta.url).pathname;
 
+const rControl = /[\u0000-\u001f]/g;
+const rCombining = /[\u0300-\u036f]/g;
+// AUD-10 (2.1.35 audit): byte-for-byte VitePress 1.6.4's slugify
+// (vitepress/dist/node/chunk-*.js). NFKD folds full-width punctuation
+// (：，。 （） …) to ASCII; rSpecial then folds it (plus ASCII
+// punctuation, whitespace, and the CJK quotes “”‘’) to "-". U+3001 (、)
+// and U+2192 (→) have no NFKD decomposition and are not in rSpecial,
+// so they survive — exactly as the built site renders them. The old
+// regex folded every non-letter/digit into "-", so it agreed with a
+// wrongly written link and let the AUD-09 break slip through.
+// Note: "_" is NOT stripped as emphasis here (unlike the old code):
+// VitePress slugs the rendered heading text, where "_" inside a word
+// (e.g. user_inbound) is literal and rSpecial folds it to "-".
+const rSpecial = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/g;
 function slugify(raw) {
   let s = raw
-    .replace(/[`*_~]/g, "")
+    .replace(/[`*~]/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, "")
     .trim()
+    .normalize("NFKD")
+    .replace(rCombining, "")
+    .replace(rControl, "")
+    .replace(rSpecial, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/^(\d)/, "_$1")
     .toLowerCase();
-  s = s.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/-{2,}/g, "-");
-  s = s.replace(/^-+|-+$/g, "");
-  if (/^\d/.test(s)) s = "_" + s;
   return s;
 }
 
@@ -37,7 +55,19 @@ function headingsOf(file) {
     if (i === 0 && line.trim() === "---") inFront = true;
     else if (inFront && line.trim() === "---") inFront = false;
     else if (inFront) return;
-    if (/^\s*```/.test(line)) inFence = !inFence;
+    // AUD-10 follow-up: a fence opens on any ``` line (info string
+    // allowed, e.g. ```bash) but closes only on a bare ``` line — a
+    // ```bash line inside a fence is content, not a closer (CommonMark).
+    // The old blind toggle let an inner ```bash (ai-skill.md embeds a
+    // whole markdown file in a ```markdown fence) flip the state and
+    // made the checker count code-block headings as real ones.
+    if (/^\s*```/.test(line)) {
+      if (inFence) {
+        if (/^\s*```\s*$/.test(line)) inFence = false;
+      } else {
+        inFence = true;
+      }
+    }
     if (inFence) return;
     const m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
     if (m) {
@@ -124,7 +154,11 @@ for (const f of files) {
   let inFence = false;
   lines.forEach((line, i) => {
     if (/^\s*```/.test(line)) {
-      inFence = !inFence;
+      if (inFence) {
+        if (/^\s*```\s*$/.test(line)) inFence = false;
+      } else {
+        inFence = true;
+      }
       return;
     }
     if (inFence) return;

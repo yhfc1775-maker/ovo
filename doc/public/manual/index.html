@@ -298,7 +298,7 @@ body.locked{overflow:hidden}
       </div>
     </section>
     <section class="features">
-      <div class="feature"><h3>节点搭建</h3><p>节点页装 Xray / sing-box 内核，用模板新建入站——VLESS 加密（ENC）一类组合保存即下发生效。</p></div>
+      <div class="feature"><h3>节点搭建</h3><p>服务器页装 Xray / sing-box 内核，用模板新建入站——VLESS 加密（ENC）一类组合保存即下发生效。</p></div>
       <div class="feature"><h3>中转转发</h3><p>端口转发开箱即用；隧道转发支持转发链，一跳一跳把流量送到出口节点，负载策略有主备 / 轮询 / 随机三档。</p></div>
       <div class="feature"><h3>链式代理</h3><p>链在服务器侧拼：隧道转发链逐跳接力，入站出站按出站配置再拨下一跳，按场景选一种。</p></div>
       <div class="feature"><h3>导入节点</h3><p>别处搭好的节点用分享链接或订阅导入面板，照样能对接中转、进自己的订阅。</p></div>
@@ -331,7 +331,7 @@ body.locked{overflow:hidden}
 <h2>五步走完一条链路</h2>
 <ol class="steps">
   <li><b class="st">安装面板</b>在一台服务器上装好面板，浏览器打开面板地址，用默认管理员账号登录后<strong>立即修改密码</strong>。安装命令是演示写法，见 <a href="#/guide/install">安装部署</a>。</li>
-  <li><b class="st">添加节点</b>先在 <a href="#/guide/config">网站配置</a> 里确认面板后端地址，再到<strong>节点</strong>页新建节点，把生成的安装命令拿到目标服务器上执行，等节点状态变为<strong>在线</strong>。见 <a href="#/guide/nodes">搭建节点</a>。</li>
+  <li><b class="st">添加节点</b>先在 <a href="#/guide/config">网站配置</a> 里确认面板后端地址，再到<strong>服务器</strong>页新建节点，把生成的安装命令拿到目标服务器上执行，等节点状态变为<strong>在线</strong>。见 <a href="#/guide/nodes">搭建节点</a>。</li>
   <li><b class="st">新建入站</b>在节点上安装 Xray 或 sing-box 内核，再<strong>新建入站</strong>（例如 VLESS 加密（ENC）），点「创建并下发」后入站即出现在落地列表里。见 <a href="#/guide/inbound">新建入站</a>。</li>
   <li><b class="st">对接中转（可选）</b>流量不想从落地机直出时，到<strong>中转</strong>页建隧道：只换入口用端口转发，要多跳链路用隧道转发。见 <a href="#/guide/relay">对接中转</a>。</li>
   <li><b class="st">建订阅并导入客户端</b>到<strong>订阅</strong>页新建订阅，在订阅详情里复制链接或选客户端一键导入。见 <a href="#/guide/subscription">订阅设置</a> 与 <a href="#/guide/sub-clients">导入到客户端</a>。</li>
@@ -378,7 +378,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <p>需要手动下载时，先取脚本与校验文件，验证成功才运行；再按提示输入自己的面板地址和节点密钥。</p>
 <div class="codeblock"><pre><code>curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh -o install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/install.sh.sha256 -o install.sh.sha256 &amp;&amp; sha256sum -c install.sh.sha256 &amp;&amp; bash install.sh</code></pre><button class="copy-btn">复制</button></div>
 <p>优先使用<strong>面板生成的安装命令</strong>：在面板里新建节点后，命令里已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
-<div class="codeblock"><pre><code># 演示指令（示例）：实际命令请在面板「节点 → 新建节点」里生成后复制
+<div class="codeblock"><pre><code># 演示指令（示例）：实际命令请在面板「服务器 → 新建节点」里生成后复制
 ./install.sh -a "http://面板地址:6365" -s "节点密钥"</code></pre><button class="copy-btn">复制</button></div>
 <ul>
   <li><code>-a</code>：面板后端地址，节点用它回连面板，所以<a href="#/guide/config">网站配置</a>里的面板后端地址要先填对；</li>
@@ -437,7 +437,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <h2>新建节点：完整步骤</h2>
 <ol class="steps">
   <li><b class="st">先确认面板后端地址</b>去 <a href="#/guide/config">网站配置</a> 确认后端地址是节点机器能访问到的地址——生成的安装命令会把这个地址带进去，填错了节点永远连不上。</li>
-  <li><b class="st">打开新建节点</b>节点页右上角点<strong>新建节点</strong>，弹出下面的表单。表单字段不少，逐项说明见下一节。</li>
+  <li><b class="st">打开新建节点</b>服务器页右上角点<strong>新建节点</strong>，弹出下面的表单。表单字段不少，逐项说明见下一节。</li>
   <li><b class="st">填名称与地址</b>节点名称可自定义、之后可改名；地址填这台机器的<strong>公网 IPv4 或域名</strong>。面板在表单里原话提醒：<strong>“节点ip地址是你要添加的入口/出口的ip地址，不是面板的ip地址”</strong>。</li>
   <li><b class="st">复制安装命令</b>保存后复制面板生成的安装命令，形如 <code>./install.sh -a "http://面板地址:6365" -s "节点密钥"</code>（演示写法）。命令丢了不用慌，节点详情里的<strong>安装命令</strong>按钮随时能再看。</li>
   <li><b class="st">到目标服务器执行</b>SSH 登录那台机器，粘贴执行安装命令，等 agent 装好并回连面板。</li>
@@ -445,14 +445,14 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 </ol>
 <figure>
   <img src="images/manual-05.jpg" alt="真实面板截图：新增节点表单上半部，节点名称、备注（示例：搬瓦工年付，2026-12 续费，日本中转）、分组（未分组）与续费周期下拉">
-  <figcaption><b>新增节点表单</b> —— 名称、备注、分组、续费周期在表单上半部；备注框给了示例“搬瓦工年付，2026-12 续费，日本中转”，分组说明写明“纯展示：节点页按分组做排列，一个节点至多一个分组”。域名、IP、可用端口、转发模式在表单下半部，继续向下滚动填写（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
+  <figcaption><b>新增节点表单</b> —— 名称、备注、分组、续费周期在表单上半部；备注框给了示例“搬瓦工年付，2026-12 续费，日本中转”，分组说明写明“纯展示：服务器页按分组做排列，一个节点至多一个分组”。域名、IP、可用端口、转发模式在表单下半部，继续向下滚动填写（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
 </figure>
 <h2>新建节点表单逐项说明</h2>
 <div class="table-wrap"><table>
   <tr><th>字段</th><th>怎么填</th></tr>
   <tr><td>节点名称</td><td>必填。自定义命名，之后可改名；建议带上地区 / 用途，节点多了好认。</td></tr>
   <tr><td>备注</td><td>记录供应商、用途、续费说明等补充信息（如“日本中转”）。</td></tr>
-  <tr><td>分组</td><td>纯展示：节点页按分组排列，一个节点至多一个分组；新分组在节点页工具栏的「新建分组」里建。</td></tr>
+  <tr><td>分组</td><td>纯展示：服务器页按分组排列，一个节点至多一个分组；新分组在服务器页工具栏的「新建分组」里建。</td></tr>
   <tr><td>续费周期</td><td>下拉三档：<code>month</code>（月付）/ <code>quarter</code>（季付）/ <code>year</code>（年付），配合下面的基准时间算到期。</td></tr>
   <tr><td>续费基准时间</td><td>这台机器的购买 / 上次续费时间，面板据此推算下次到期；到期前 3 天会触发“节点即将到期”通知。</td></tr>
   <tr><td>域名 / 主机名</td><td>节点的域名或主机名（有就填，订阅与分享地址会用到）。</td></tr>
@@ -463,9 +463,9 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 </table></div>
 <div class="callout warn"><span class="t">面板原话，别填错 IP</span><p>“节点ip地址是你要添加的入口/出口的ip地址，不是面板的ip地址。”面板和节点同机时最容易犯这个错：同机也要填这台机器对外的公网 IP / 域名。</p></div>
 <h2>安装内核</h2>
-<p>节点在线后还要装内核，入站才能跑起来。节点页有<strong>节点 / 内核</strong>两个标签：内核标签里显示 <strong>Xray 与 sing-box 的运行状态</strong>，在对应节点上选择安装哪个内核（一个节点可以两个都装，按入站需要选）。</p>
+<p>节点在线后还要装内核，入站才能跑起来。服务器页有<strong>服务器 / 内核</strong>两个标签：内核标签里显示 <strong>Xray 与 sing-box 的运行状态</strong>，在对应节点上选择安装哪个内核（一个节点可以两个都装，按入站需要选）。</p>
 <figure>
-  <img src="images/manual-06.webp" alt="真实面板截图：节点页内核标签，Xray 与 sing-box 两个内核的运行状态都在运行中">
+  <img src="images/manual-06.webp" alt="真实面板截图：服务器页内核标签，Xray 与 sing-box 两个内核的运行状态都在运行中">
   <figcaption><b>内核标签</b> —— Xray 与 sing-box 的运行状态一目了然，装没装、跑没跑先看这里（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
 </figure>
 <div class="callout tip"><span class="t">下一步</span><p>内核装好后去 <a href="#/guide/inbound">新建入站</a> 建第一个入站；节点后续的调优、监控、定时重启、Swap、升级回退都在 <a href="#/guide/node-detail">节点详情与监控</a> 里。</p></div>
@@ -573,7 +573,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <div class="page" data-page="node-detail">
 <div class="doc-wrap"><article class="doc">
 <h1>节点详情与监控</h1>
-<p>点开任意节点就是它的详情：在线状态、IP、版本、已运行时长、本月流量（网卡），以及全部运维操作都在这一屏。<strong>管理员没有独立监控页</strong>：访问 <code>/monitor</code> 会跳回节点页；看监控用<strong>节点卡片实时统计</strong>（见下图）加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页。</p>
+<p>点开任意节点就是它的详情：在线状态、IP、版本、已运行时长、本月流量（网卡），以及全部运维操作都在这一屏。<strong>管理员没有独立监控页</strong>：访问 <code>/monitor</code> 会跳回服务器页；看监控用<strong>节点卡片实时统计</strong>（见下图）加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页。</p>
 <figure>
   <img src="images/manual-13.jpg" alt="真实面板截图：节点详情弹窗，r5-node-0241 在线，IP 127.0.0.1，版本 2.1.15-p2pacing（debian/amd64），已运行 1 天 11 小时，本月流量下行 6.22 GB 上行 3.28 GB，连接日志与入站白名单未开启，nftables installed，下方是安装命令、调优、编辑、监控、测试点、定时重启、设置 Swap、连接日志、升级、回退、删除按钮">
   <figcaption><b>节点详情</b> —— r5-node-0241：在线、版本 2.1.15-p2pacing、已运行 1 天 11 小时、本月流量（网卡）↓6.22 GB ↑3.28 GB、nftables: installed，下方是全部操作按钮。注意图中这个测试节点的 IP 是 127.0.0.1——正是会让订阅显示 0 个节点的那种填法，见 <a href="#/guide/subscription">订阅设置</a>（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
@@ -589,7 +589,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
   <tr><td>安装命令</td><td>随时查看这个节点的安装命令（带面板地址与节点密钥），重装 / 补装 agent 时复制用</td></tr>
   <tr><td>调优</td><td>对节点做系统层调优</td></tr>
   <tr><td>编辑</td><td>改节点名称、地址等基本信息（改名后记得同步核对订阅显示）</td></tr>
-  <tr><td>监控</td><td>点它在节点页内展开该节点的监控详情（实时连接、CPU / 内存 / 磁盘、上下行速率与节点指标图表），点「返回节点」回列表；独立的 /monitor 路由管理员访问会跳回节点列表。实时状态也可看节点卡片统计，延迟 / 丢包看 <a href="#/guide/tunnel-quality">隧道质量</a></td></tr>
+  <tr><td>监控</td><td>点它在服务器页内展开该节点的监控详情（实时连接、CPU / 内存 / 磁盘、上下行速率与节点指标图表），点「返回节点」回列表；独立的 /monitor 路由管理员访问会跳回节点列表。实时状态也可看节点卡片统计，延迟 / 丢包看 <a href="#/guide/tunnel-quality">隧道质量</a></td></tr>
   <tr><td>测试点</td><td>管理 / 查看该节点的延迟测试点（测试点本身在网站配置里维护）</td></tr>
   <tr><td>定时重启</td><td>给 agent 设置定时重启计划</td></tr>
   <tr><td>设置 Swap</td><td>给小内存机器设置 / 调整 Swap</td></tr>
@@ -601,7 +601,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 <ul>
   <li><strong>连接日志</strong>开关、<strong>入站白名单</strong>开关直接在详情里切换（图中均为“未开启”）；</li>
   <li>详情会显示 <strong>nftables 状态</strong>（图中为 <code>nftables: installed</code>），开入站白名单前先确认它；</li>
-  <li>节点页的<strong>内核标签</strong>显示 Xray 与 sing-box 的运行状态（见 <a href="#/guide/nodes">搭建节点 · 安装内核</a>），入站跑不起来先回这里看内核在不在运行。</li>
+  <li>服务器页的<strong>内核标签</strong>显示 Xray 与 sing-box 的运行状态（见 <a href="#/guide/nodes">搭建节点 · 安装内核</a>），入站跑不起来先回这里看内核在不在运行。</li>
 </ul>
 <div class="callout tip"><span class="t">排障顺序</span><p>节点异常时按这个顺序看：详情里的在线状态与版本 → 本月流量还在不在涨 → 连接日志 → 内核运行状态。四处都正常再去查中转与订阅。</p></div>
 </article><aside class="outline"><div class="sticky"><div class="o-t">本页目录</div><nav class="o-list"></nav></div></aside></div>
@@ -653,7 +653,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
   <img src="images/manual-18.jpg" alt="真实面板截图：新增隧道弹窗的隧道转发模式，上部是入口配置（请选择入口节点，可多选），中部是转发链配置与添加一跳按钮，第 1 跳含节点（选择节点，可多选）、协议 TLS、负载策略轮询、连接 IP 四个字段">
   <figcaption><b>转发链配置</b> —— 这张图拍到的是<strong>第 1 跳 +「添加一跳」</strong>：第 1 跳的四个字段是<strong>节点、协议（TLS）、负载策略（轮询）、连接 IP</strong>。<strong>出口配置在同一弹窗下方、滚动可见；因抓图工具无法操作该弹窗的下拉框，未拍到出口配置区</strong>，出口的填法见上方步骤与下方硬性要求（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
 </figure>
-<div class="callout danger"><span class="t">链式隧道的硬性要求（实测后端原话）</span><p>① <strong>入口、每一跳、出口节点必须全部在线</strong>，链路里有离线节点，创建会被拒绝并报<strong>“部分节点不在线”</strong>；② <strong>同一节点不能在链路中重复出现</strong>，重复会报<strong>“节点重复”</strong>；③ <strong>出口节点必选</strong>，出口为空会报<strong>“出口不能为空”</strong>。另外，负载策略后端只认 <code>fifo</code> / <code>round</code> / <code>rand</code> 三个值。建链前先去节点页确认全链在线、出口已选。</p></div>
+<div class="callout danger"><span class="t">链式隧道的硬性要求（实测后端原话）</span><p>① <strong>入口、每一跳、出口节点必须全部在线</strong>，链路里有离线节点，创建会被拒绝并报<strong>“部分节点不在线”</strong>；② <strong>同一节点不能在链路中重复出现</strong>，重复会报<strong>“节点重复”</strong>；③ <strong>出口节点必选</strong>，出口为空会报<strong>“出口不能为空”</strong>。另外，负载策略后端只认 <code>fifo</code> / <code>round</code> / <code>rand</code> 三个值。建链前先去服务器页确认全链在线、出口已选。</p></div>
 <h2>负载策略：三档与概率</h2>
 <p>每一跳和出口配置里都有<strong>负载策略</strong>：当一跳（或出口）选了多个节点时，新连接按哪种方式分。策略<strong>只有三档</strong>，区别全在概率上：</p>
 <div class="table-wrap"><table>
@@ -957,7 +957,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <h3>资源告警（3 项独立开关）</h3>
 <p>事件之外还有一组资源告警，各自独立开关，都是<strong>用量达 80%</strong> 触发：<strong>节点 conntrack 表用量、节点或面板磁盘用量、节点 agent 进程内存用量</strong>。面板原文提醒得很直白：conntrack 表满即全包丢弃、磁盘满即服务崩溃——这组告警建议常开，赶在业务出问题之前预警。</p>
 <h2>延迟测试点</h2>
-<p>网站配置里维护<strong>延迟测试点</strong>：配置节点测量延迟的参考点，节点页显示各节点到这些点的延迟。节点详情里的<strong>测试点</strong>就基于这组配置；测试点不准或太少时，先来这里增删。</p>
+<p>网站配置里维护<strong>延迟测试点</strong>：配置节点测量延迟的参考点，服务器页显示各节点到这些点的延迟。节点详情里的<strong>测试点</strong>就基于这组配置；测试点不准或太少时，先来这里增删。</p>
 <h2>面板自升级</h2>
 <p>自升级区会列出<strong>当前版本、最新版本、是否可升级、部署目录（<code>/opt/ovo-panel</code>）、后端容器（<code>ovo-panel-backend</code>）</strong>，操作是<strong>检查更新 / 立即升级</strong>两步。测试面板上的实测值是当前 2.1.23 → 最新 拍摄时的更新版本。完整流程与确认弹窗见 <a href="#/guide/upgrade">升级 · 面板自升级</a>。</p>
 <h2>数据备份与恢复</h2>
@@ -993,10 +993,10 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <details><summary>入站建好但订阅里没有？</summary><div class="inner"><p>先看订阅列表的节点数，再打开订阅详情看提示。若提示“该订阅当前没有可用节点”，最常见是<strong>节点地址填了 127.0.0.1</strong>——改成公网 IP / 域名立刻恢复（实测）。其余按入站是否启用、中转是否就绪、分享地址是否有效逐项查，见 <a href="#/guide/subscription">订阅设置</a>。</p></div></details>
 <details><summary>Clash / Mihomo 连不上新建的 VLESS 入站？</summary><div class="inner"><p>先查入站高级设置里的<strong>最低客户端版本</strong>：被改成 Xray 新版默认的 <code>26.3.27</code> 时 Clash / Mihomo 会连不上，改回 <code>1.0.0</code>。见 <a href="#/guide/inbound">新建入站 · 高级设置</a>。</p></div></details>
 <details><summary>“仅允许中转机访问”开了没效果？</summary><div class="inner"><p>这一项靠 nftables 落地：先到节点详情确认 nftables 状态（如 <code>nftables: installed</code>）。agent 模式节点也可开启入站白名单，agent 会尝试安装 nftables；缺失或同步失败时受保护内核不会启动。面板的 nftables 直通转发模式则只支持直连隧道，链式隧道要用 agent 模式节点。</p></div></details>
-<details><summary>监控页在哪？打开 /monitor 跳回了节点页</summary><div class="inner"><p>这是当前版本的正常行为：<strong>管理员没有独立监控页</strong>，<code>/monitor</code> 会跳回节点页。看监控用<strong>节点卡片实时统计</strong>（见 <a href="#/guide/node-detail">节点详情与监控</a>）加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页。</p></div></details>
+<details><summary>监控页在哪？打开 /monitor 跳回了服务器页</summary><div class="inner"><p>这是当前版本的正常行为：<strong>管理员没有独立监控页</strong>，<code>/monitor</code> 会跳回服务器页。看监控用<strong>节点卡片实时统计</strong>（见 <a href="#/guide/node-detail">节点详情与监控</a>）加 <a href="#/guide/tunnel-quality">中转 · 隧道质量</a>页。</p></div></details>
 <h2>中转与订阅</h2>
 <details><summary>建隧道时找不到转发链配置？</summary><div class="inner"><p>转发链<strong>只有选“隧道转发”才出现</strong>；选了端口转发就只有入口 / 出口，没有“添加一跳”。要多跳链路，删掉重建为隧道转发，见 <a href="#/guide/relay">对接中转</a>。</p></div></details>
-<details><summary>建链被拒绝，报“部分节点不在线”、“节点重复”或“出口不能为空”？</summary><div class="inner"><p>这是链式隧道的硬性要求：<strong>入口、每一跳、出口节点必须全部在线</strong>，有一个离线就报“部分节点不在线”；<strong>同一节点在链路里出现两次</strong>就报“节点重复”；<strong>出口没选</strong>就报“出口不能为空”。先去节点页把全链节点确认在线、去重、出口选好，再重建。</p></div></details>
+<details><summary>建链被拒绝，报“部分节点不在线”、“节点重复”或“出口不能为空”？</summary><div class="inner"><p>这是链式隧道的硬性要求：<strong>入口、每一跳、出口节点必须全部在线</strong>，有一个离线就报“部分节点不在线”；<strong>同一节点在链路里出现两次</strong>就报“节点重复”；<strong>出口没选</strong>就报“出口不能为空”。先去服务器页把全链节点确认在线、去重、出口选好，再重建。</p></div></details>
 <details><summary>负载策略选主备、轮询还是随机？</summary><div class="inner"><p>三档的区别是概率：<strong>主备（fifo）</strong>流量全走主出口，备用平时被选中的概率是 0，只在主故障时接管；<strong>轮询（round）</strong>N 个出口按顺序轮流，每个约分到 1/N；<strong>随机（rand）</strong>每个新连接随机挑，每个约 1/N，但短期分布不均匀。要确定性选主备，要均摊选轮询。详见 <a href="#/guide/relay">对接中转 · 负载策略</a>。</p></div></details>
 <details><summary>质量页里“入口→出口”显示 — 是坏了吗？</summary><div class="inner"><p>不一定。入口与出口同机、或该段暂无独立探测样本时就会显示 —；重点看<strong>出口→测试目标</strong>那段有没有数值（如 www.bing.com:443 的 2 ms）。整条隧道都没数，先回隧道高级设置确认填了质量检测目标。见 <a href="#/guide/tunnel-quality">隧道质量</a>。</p></div></details>
 <details><summary>/forward 和 /tunnel 是什么？和中转页什么关系？</summary><div class="inner"><p>同一页的两个地址：<code>/forward</code> = 中转 - 规则，<code>/tunnel</code> = 中转 - 隧道。不是独立功能，别重复配置。</p></div></details>

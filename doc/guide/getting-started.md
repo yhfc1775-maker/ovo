@@ -20,7 +20,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.34/panel_
 
 ## 3. 搭建节点
 
-1. **节点** 页 → **内核** 标签 → **安装内核**，在落地机上安装 Xray
+1. **服务器** 页 → **内核** 标签 → **安装内核**，在落地机上安装 Xray
 2. **入站** 标签 → **新建入站** → 选落地机和 Xray → 点红色「**IEPL专用**」标签套用纯 ENC 预设（VLESS / TCP / 安全无、ENC 开、ML-KEM-768 认证、xorpub 外观、无 SNI）→ 保存；备选是 Shadowsocks 2022。不要选 VLESS + Reality + Vision——Reality 是 TLS，走 IX 中转会断
 
 详见 [搭建节点](./nodes.md)。

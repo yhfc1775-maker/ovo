@@ -216,6 +216,14 @@ docker start <backend容器>
 
 `POST /api/v1/user/update` 将停用用户改名后，新用户可注册原用户名（`user_id` 不变）。
 
+### 8. SQLite 维护窗口（2.1.35 起）
+
+面板启动时会自动把存量 `auto_vacuum=NONE` 的 SQLite 库迁为 `INCREMENTAL` 并回收其 freelist；此后空间由增量回收（每轮至多 256 页）逐步释放。仍为 `NONE` 的库的全量 VACUUM 只在维护窗口内触发（可回收 ≥ 128 MiB、24 小时至多一次、30 秒预算）。如需开启，在面板部署目录的 `.env` 里加一行（UTC，每日窗口），然后重建后端容器：
+
+```bash
+OVO_SQLITE_MAINTENANCE_WINDOW=01:00-03:00
+```
+
 ## GitHub 镜像代理（面板源分发）
 
 面板内置一个 GitHub 文件代理端点，地址是 `/api/v1/open_api/gh/`（面板域名后拼接，例如 `https://你的面板域名/api/v1/open_api/gh/...`）。**面板源分发**起，它是节点下载的主力通道之一，专治国内节点机连不上/连不快 GitHub 时的安装、升级与内核下载：
