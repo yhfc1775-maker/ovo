@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +23,7 @@ def require(condition, label):
 
 
 def main():
+    tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
     validation = read('audit/evidence/current/validation.json')
     for name, expected in validation['audit_tool_sha256'].items():
         require(digest((ROOT / name).read_bytes()) == expected, name)
@@ -34,6 +36,7 @@ def main():
     artifacts = read(manifest_path)['artifacts']
     decoded = {}
     for name, row in artifacts.items():
+        require(row['path'] in tracked, f"capture missing from Git index: {row['path']}")
         data = (ROOT / row['path']).read_bytes()
         require(len(data) == row['bytes'] and digest(data) == row['sha256'], name)
         raw = gzip.decompress(data)
@@ -63,7 +66,7 @@ def main():
     for path in ('audit/evidence/final/remaining-checks-results.json', 'audit/evidence/final/handler-command-results.json'):
         result = read(path)
         require(result['complete'] and all(r['exit'] == 0 for r in result['records']), path)
-    print(f"PASS: {len(artifacts)} intact captures; tested file hashes match; 22 completed backend package results; 16 PostgreSQL tests")
+    print(f"PASS: {len(artifacts)} tracked, intact captures; tested file hashes match; 22 completed backend package results; 16 PostgreSQL tests")
     print('Integrity and recorded execution evidence only; external and review-scope limits remain in validation.json.')
 
 

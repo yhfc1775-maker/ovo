@@ -6,7 +6,7 @@
   "audit_tool_sha256": {
     "audit/tools/census.go": "4c943a78dccd018353c8511bc59545cef825f21e466a7918742ee9ff80c549a2",
     "audit/tools/check_snapshot.py": "8b0d9815554c9daff161df9ce8095d013fc77c80407f03a9022e65672c321291",
-    "audit/tools/check_validation.py": "8259201928725cab152dd2680e637301568e3ca554f50bc539c9f6db3dd6016a"
+    "audit/tools/check_validation.py": "974c258de6ad2c96cac59109e517f05f68dd8f4f327ac7f9f7efd1b3bc5b1bcc"
   },
   "source_snapshot": {
     "functions": 7424,
