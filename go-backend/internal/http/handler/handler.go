@@ -3445,10 +3445,12 @@ func (h *Handler) runBackupImportTailHooks(result *model.ImportResult, backup *m
 	// 运行时全部撤销路径的 cleanupForwardsForUserTunnel 同口径），
 	// 不留「授权已撤、转发仍跑」的静默残留。
 	for _, pair := range result.RevokedUserTunnels {
-		// T-001：备份恢复面无回执可点名，刷新失败只记日志（内核
-		// 仍按旧名单放行，下次面板清扫/节点重连时收敛）。
-		if failed, pending := h.cleanupForwardsForUserTunnel(pair.UserID, pair.TunnelID); len(failed) > 0 || len(pending) > 0 {
-			log.Printf("backup restore: revoked user-tunnel forward cleanup whitelist refresh failed user_id=%d tunnel_id=%d %s %s", pair.UserID, pair.TunnelID, whitelistRefreshFailureNote(failed), whitelistRefreshPendingNote(pending))
+		failed, pending, warnings, cleanupErr := h.cleanupForwardsForUserTunnelWithWarnings(pair.UserID, pair.TunnelID)
+		result.ImportWarnings = append(result.ImportWarnings, warnings...)
+		result.ImportWarnings = append(result.ImportWarnings, whitelistRefreshNotes(failed, pending)...)
+		if cleanupErr != nil {
+			log.Printf("backup restore: revoked user-tunnel cleanup failed user_id=%d tunnel_id=%d: %v", pair.UserID, pair.TunnelID, cleanupErr)
+			result.ImportWarnings = append(result.ImportWarnings, fmt.Sprintf("用户 %d 隧道 %d 已撤权但转发清理未完成，请检查并重试删除残留转发", pair.UserID, pair.TunnelID))
 		}
 	}
 

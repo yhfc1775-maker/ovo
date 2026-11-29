@@ -1528,15 +1528,15 @@
       "expr": "rce.msg"
     },
     "prior_verdict": "typed-domain",
-    "verdict": "needs-remediation-N05",
-    "basis": "relayCreateErr 拒绝包裹已标仓储错；CreateForwardTx 哨兵单独定型。复核发现补偿次要 compErr 的 %v 丢标记（N05），须修复后才完成此链。",
+    "verdict": "typed-domain",
+    "basis": "relayCreateErr 仍只定型非仓储错误；源头 DeleteForwardCascade 经 deleteForwardByID 标记，两个 relay 补偿聚合均用多 %w 保留次要仓储原因。普通/relay 两条真实 WS agent 拒绝+SQL 补偿失败回归均返回 Internal error。",
     "inspected_functions": [
       "createRelayForward",
       "relayCreateErr",
       "compensateFailedForwardCreate"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I095": {
     "id": "I095",
@@ -3263,14 +3263,14 @@
       "expr": "message"
     },
     "prior_verdict": "fixed-domain",
-    "verdict": "needs-remediation-N02",
-    "basis": "message 自身仅固定授权删行重试提示+安全清理摘要，但 cleanupForwardsForUserTunnelWithWarnings 静默吞 ListForwards 查询失败，授权会被删除而 active forward 留下（N02）；Phase 2 修复后核验，不将固定文案等同正确撤权。",
+    "verdict": "repaired-mixed-chain",
+    "basis": "清理枚举/模式/删除/登记等存储失败向上传播；userTunnelRemove 保留授权供重试，已持久 nft pending 明确 warning，backup tail 将不可原子回滚的残留清理写入 ImportWarnings。枚举/删除和备份故障注入通过。",
     "inspected_functions": [
       "userTunnelRemove",
       "cleanupForwardsForUserTunnelWithWarnings"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I190": {
     "id": "I190",
@@ -3718,14 +3718,14 @@
       "expr": "err.Error()"
     },
     "prior_verdict": "repo-guarded",
-    "verdict": "needs-remediation-N05",
-    "basis": "createForwardWithPortRetry 的 SQL 返回标记；复核补偿链发现次要 compErr 以 %v 拼接会丢标记（N05），Phase 2 改为多 %w 并故障注入后复查，不以仅有 guard 判通过。",
+    "verdict": "repo-guarded",
+    "basis": "createForwardWithPortRetry 的 SQL 生产点标记，次要 compErr 改为多 %w；补偿删除经共同 deleteForwardByID 标记。真实 WS 拒绝后注入 DeleteForwardCascade 失败，最终回执 Internal error 且不带标记。",
     "inspected_functions": [
       "createForwardWithPortRetry",
       "compensateFailedForwardCreate"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I211": {
     "id": "I211",
@@ -4357,14 +4357,14 @@
       "expr": "err.Error()"
     },
     "prior_verdict": "repaired-mixed-chain",
-    "verdict": "needs-remediation-N01",
-    "basis": "ensureTunnelEnabledForForward 将 getTunnelRecord 的所有错误都改成不存在，掩盖仓储失败（N01 同族）；须保留标记并由 resume 先守卫。",
+    "verdict": "repo-guarded",
+    "basis": "ensureTunnelEnabledForForward 区分仓储与缺失；单条恢复优先 typed guard，批量恢复/重部署经 appendBatchFailure 中枢净化，quota 的 Detail 同步净化；五种 HTTP 与配额 Data 回归覆盖。",
     "inspected_functions": [
       "ensureTunnelEnabledForForward",
       "getTunnelRecord"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I240": {
     "id": "I240",
@@ -5275,14 +5275,14 @@
       "expr": "msg"
     },
     "prior_verdict": "operator-diagnostic-reviewed",
-    "verdict": "needs-remediation-N03",
-    "basis": "主 err 的仓储标记会把 Msg 换成 Internal error，但逐项清理/尾部计数的 SQL 原错仍进 result.Errors（N03）；Phase 2 必须连 Data 一起修复、注入后复查。",
+    "verdict": "repaired-mixed-chain",
+    "basis": "主 err 的仓储身份保持；同步中转守卫、删除和尾部计数写入 result.Errors 前经 batchFailureErr(markRepoError)，故 Msg 与 Data 均不含 SQL；三种注入覆盖完整 JSON 回执。",
     "inspected_functions": [
       "syncRemoteSource",
       "respondRemoteSync"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I287": {
     "id": "I287",
@@ -5294,15 +5294,15 @@
       "expr": "res.summary()"
     },
     "prior_verdict": "operator-diagnostic-reviewed",
-    "verdict": "needs-remediation-N03",
-    "basis": "summary 本身仅计数及三个保留原因固定模板；同时检查 Data 时发现 res.Errors 的未脱敏仓储来源（N03），不可只凭固定 Msg 判全回执安全。",
+    "verdict": "fixed-domain",
+    "basis": "summary 是计数固定模板；连带 Data 的三种仓储来源已在生产点净化，已用完整 JSON 回执注入确认。",
     "inspected_functions": [
       "summary",
       "syncRemoteSource",
       "respondRemoteSync"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I288": {
     "id": "I288",
@@ -5936,14 +5936,14 @@
       "expr": "err.Error()"
     },
     "prior_verdict": "fixed-domain",
-    "verdict": "needs-remediation-N01",
-    "basis": "替换目标完整预检把仓储错误混同目标不存在（N01）；单条执行二次目标读取也同型，须修复并保留查无此行/禁用的原业务拒绝。",
+    "verdict": "repo-guarded",
+    "basis": "替换目标预检/执行均保留仓储标记，批预检与单条 handler 先 typed guard；单条 keyword 匹配不能先于仓储判型。缺失/禁用的业务文案保持。",
     "inspected_functions": [
       "validateTunnelDeleteReplaceTargetFull",
       "processTunnelDeleteReplaceAction"
     ],
     "method": "manual-source-and-return-chain-review",
-    "runtime_proof": "source-only unless separately linked to regression results"
+    "runtime_proof": "TestAuditPhase3*; exact cases and command captured in final validation"
   },
   "I319": {
     "id": "I319",

@@ -1254,7 +1254,7 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 				// R18-B4-02：同 createForwardWithPortRetry——补偿先清
 				// 数据面再删库，残留写进返回错误。
 				if compErr := h.compensateFailedForwardCreate(created); compErr != nil {
-					err = fmt.Errorf("%w；创建失败补偿清理未完成：%v", err, compErr)
+					err = fmt.Errorf("%w；创建失败补偿清理未完成：%w", err, compErr)
 				}
 				return 0, relayCreateErr(err)
 			}
@@ -1263,7 +1263,7 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 		if err := h.syncForwardServices(created, "UpdateService", true); err != nil {
 			// R18-B4-02：同上。
 			if compErr := h.compensateFailedForwardCreate(created); compErr != nil {
-				err = fmt.Errorf("%w；创建失败补偿清理未完成：%v", err, compErr)
+				err = fmt.Errorf("%w；创建失败补偿清理未完成：%w", err, compErr)
 			}
 			if auto && isBindAddressInUseError(err) {
 				lastErr = err
@@ -1333,7 +1333,7 @@ func (h *Handler) compensateFailedForwardCreate(fwd *forwardRecord) error {
 		} else {
 			for _, nodeID := range forwardPortNodeIDs(ports) {
 				if serr := h.deleteForwardServicesOnNodeBatch(fwd, nodeID); serr != nil {
-					sweepErrs = append(sweepErrs, fmt.Sprintf("节点 %s: %v", h.nodeLabel(nodeID), serr))
+					sweepErrs = append(sweepErrs, fmt.Sprintf("节点 %s: %v", h.nodeLabel(nodeID), batchFailureErr(serr)))
 				}
 			}
 		}
@@ -1341,7 +1341,7 @@ func (h *Handler) compensateFailedForwardCreate(fwd *forwardRecord) error {
 			return fmt.Errorf("data-plane cleanup failed: %v; per-node sweep: %v; DB delete also failed: %w", firstErr, strings.Join(sweepErrs, "; "), derr)
 		}
 		if len(sweepErrs) > 0 {
-			return fmt.Errorf("data-plane cleanup failed: %v; per-node sweep left residue: %s", firstErr, strings.Join(sweepErrs, "; "))
+			return fmt.Errorf("data-plane cleanup failed: %w; per-node sweep left residue: %s", firstErr, strings.Join(sweepErrs, "; "))
 		}
 		return fmt.Errorf("data-plane cleanup failed: %w", firstErr)
 	}

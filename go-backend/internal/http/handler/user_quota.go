@@ -282,6 +282,11 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 	for _, forwardID := range release.ForwardIDs {
 		forward, err := h.getForwardRecord(forwardID)
 		if err != nil || forward == nil {
+			if isRepoError(err) {
+				log.Printf("quota release failed op=forward_read forward_id=%d err=%v", forwardID, err)
+				result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "forward_read", Detail: batchFailureErr(err).Error()})
+				continue
+			}
 			// C-05 F2 (V1)：旧实现无日志静默跳过。行已不存在，永无恢复
 			// 意义——记日志并从待恢复清单摘除，不作失败。
 			log.Printf("quota release failed op=forward_not_found forward_id=%d err=%v", forwardID, err)
@@ -300,7 +305,7 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 		// 不得被配额窗口滚动连带激活（与恢复/批量恢复/重部署同口径）。
 		if err := h.ensureTunnelEnabledForForward(forward.TunnelID); err != nil {
 			log.Printf("quota release skipped op=tunnel_not_enabled forward_id=%d err=%v", forwardID, err)
-			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "tunnel_not_enabled", Detail: err.Error()})
+			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "tunnel_not_enabled", Detail: batchFailureErr(err).Error()})
 			continue
 		}
 		if err := h.ensureUserTunnelForwardAllowed(forward.UserID, forward.TunnelID, now); err != nil {
@@ -308,17 +313,22 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 			// agent 侧 ResumeService 命令数为 0，用户只看到“已恢复”。
 			// 否决须记日志、进失败集、留待重试。
 			log.Printf("quota release failed op=tunnel_traffic_gate forward_id=%d err=%v", forwardID, err)
-			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "tunnel_traffic_gate", Detail: err.Error()})
+			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "tunnel_traffic_gate", Detail: batchFailureErr(err).Error()})
 			continue
 		}
 		nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID)
-		if modeErr == nil && nftMode && len(entryNodeIDs) > 0 {
+		if modeErr != nil {
+			log.Printf("quota release failed op=tunnel_mode forward_id=%d err=%v", forwardID, modeErr)
+			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "tunnel_mode", Detail: batchFailureErr(modeErr).Error()})
+			continue
+		}
+		if nftMode && len(entryNodeIDs) > 0 {
 			// R35-FIX-F01：遗留/竞态混合态下跳过、不恢复（nft 规则与
 			// gost/realm 服务会双份下发）；行保持 paused 待管理员先
 			// 编辑隧道去掉 nft/多余入口，记日志不静默。
 			if err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {
 				log.Printf("quota release skipped op=mixed_nft_state forward_id=%d err=%v", forwardID, err)
-				result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "mixed_nft_state", Detail: err.Error()})
+				result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "mixed_nft_state", Detail: batchFailureErr(err).Error()})
 				continue
 			}
 			nftGroups[entryNodeIDs[0]] = append(nftGroups[entryNodeIDs[0]], forward)
@@ -334,7 +344,7 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 				reason = "node_offline"
 			}
 			log.Printf("quota release failed op=resume_failed forward_id=%d reason=%s err=%v", forwardID, reason, err)
-			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: reason, Detail: err.Error()})
+			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: reason, Detail: batchFailureErr(err).Error()})
 			continue
 		}
 		// R5-B5 D15: 经 ActivateForwardIfNotPending（pending 已在循环顶过滤，
@@ -343,7 +353,7 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 			log.Printf("quota release failed op=db_write forward_id=%d err=%v", forwardID, err)
 			// 服务已恢复、仅状态写失败：留待 backstop 重试（ResumeService
 			// 与 Activate 均为幂等），不计入已恢复。
-			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "db_write", Detail: err.Error()})
+			result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forwardID, Reason: "db_write", Detail: batchFailureErr(err).Error()})
 			continue
 		}
 		result.Resumed = append(result.Resumed, forwardID)
@@ -361,7 +371,7 @@ func (h *Handler) applyUserQuotaRelease(release *repo.UserQuotaRelease, now int6
 			// 此处为纵深防御）。
 			if err := h.ActivateForwardIfNotPending(forward.ID, now); err != nil {
 				log.Printf("quota release failed op=db_write_after_reconcile forward_id=%d err=%v", forward.ID, err)
-				result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forward.ID, Reason: "db_write_after_reconcile", Detail: err.Error()})
+				result.Failed = append(result.Failed, quotaReleaseFailure{ForwardID: forward.ID, Reason: "db_write_after_reconcile", Detail: batchFailureErr(err).Error()})
 				continue
 			}
 			result.Resumed = append(result.Resumed, forward.ID)

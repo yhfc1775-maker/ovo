@@ -191,6 +191,9 @@ func (h *Handler) tunnelDeleteWithForwards(w http.ResponseWriter, r *http.Reques
 
 	result, failures, err := h.processTunnelDeleteWithForwards(req.ID, action, req.TargetTunnelID)
 	if err != nil {
+		if respondInternalIfRepoError(w, "tunnelDeleteWithForwards", err) {
+			return
+		}
 		if err == errInvalidTunnelDeleteTarget {
 			response.WriteJSON(w, response.ErrDefault("目标隧道不能为空"))
 			return
@@ -271,6 +274,9 @@ func (h *Handler) tunnelBatchDeleteWithForwards(w http.ResponseWriter, r *http.R
 		// 目标与删除列表的互斥由下方逐 id 检查；执行侧逐隧道再做含
 		// 自身的完整校验）。
 		if err := h.validateTunnelDeleteReplaceTargetFull(0, req.TargetTunnelID); err != nil {
+			if respondInternalIfRepoError(w, "tunnelBatchDeleteWithForwards target lookup", err) {
+				return
+			}
 			if err == errInvalidTunnelDeleteTarget {
 				response.WriteJSON(w, response.ErrDefault("目标隧道不能为空"))
 				return
@@ -542,6 +548,9 @@ func (h *Handler) validateTunnelDeleteReplaceTargetFull(tunnelID, targetTunnelID
 	}
 	targetTunnel, err := h.getTunnelRecord(targetTunnelID)
 	if err != nil {
+		if isRepoError(err) {
+			return err
+		}
 		return errors.New("目标隧道不存在")
 	}
 	if targetTunnel.Status != 1 {
@@ -556,6 +565,9 @@ func (h *Handler) processTunnelDeleteReplaceAction(tunnelID, targetTunnelID int6
 	affectedInboundIDs := h.inboundIDsForTunnel(tunnelID)
 	targetTunnel, err := h.getTunnelRecord(targetTunnelID)
 	if err != nil {
+		if isRepoError(err) {
+			return tunnelDeleteWithForwardsResult{}, nil, err
+		}
 		return tunnelDeleteWithForwardsResult{}, nil, errors.New("目标隧道不存在")
 	}
 	if targetTunnel.Status != 1 {

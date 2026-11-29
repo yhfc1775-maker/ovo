@@ -5372,7 +5372,7 @@ type batchOperationResult struct {
 }
 
 func appendBatchFailure(failures []batchFailureDetail, id int64, name string, err error) []batchFailureDetail {
-	reason := normalizeBatchFailureReason(errString(err))
+	reason := normalizeBatchFailureReason(errString(batchFailureErr(err)))
 	if reason == "" {
 		reason = "未知错误"
 	}
@@ -5593,7 +5593,11 @@ func (h *Handler) userTunnelRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	// T-001：转发清理后白名单刷新失败进回执 warning——授权已撤，
 	// 但内核仍按旧名单放行。
-	refreshFailed, refreshPending, cleanupWarnings := h.cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID)
+	refreshFailed, refreshPending, cleanupWarnings, cleanupErr := h.cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID)
+	if cleanupErr != nil {
+		respondInternalErrorWithNote(w, "userTunnelRemove cleanup", cleanupErr, "转发清理未完成，授权行保留，请重试")
+		return
+	}
 	// R18-B2-02：转发已清、行删失败不得只报泛化 "Internal error"——
 	// 删行幂等，先重试一次（瞬时锁/繁忙可自愈）；仍失败则点名部分
 	// 完成（转发已清理、授权行还在），请用户重试。
@@ -5871,7 +5875,7 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 			// 否则先推成功的节点残留 live 服务；清理失败时把残留写进
 			// 返回错误（调用方已按失败回执），不 `_ =` 丢弃。
 			if compErr := h.compensateFailedForwardCreate(createdForward); compErr != nil {
-				err = fmt.Errorf("%w；创建失败补偿清理未完成：%v", err, compErr)
+				err = fmt.Errorf("%w；创建失败补偿清理未完成：%w", err, compErr)
 			}
 			if auto && isBindAddressInUseError(err) {
 				lastErr = err
@@ -6951,6 +6955,9 @@ func (h *Handler) forwardResetFlow(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ensureTunnelEnabledForForward(tunnelID int64) error {
 	tunnel, err := h.getTunnelRecord(tunnelID)
 	if err != nil {
+		if isRepoError(err) {
+			return err
+		}
 		return errors.New("隧道不存在")
 	}
 	if tunnel.Status != 1 {
@@ -6977,6 +6984,9 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.ensureTunnelEnabledForForward(forward.TunnelID); err != nil {
+		if respondInternalIfRepoError(w, "forwardResume tunnel lookup", err) {
+			return
+		}
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
@@ -10907,7 +10917,7 @@ func (h *Handler) deleteTunnelByIDWithOutcome(id int64) (*repo.TunnelCascadeOutc
 }
 
 func (h *Handler) deleteForwardByID(id int64) error {
-	return h.repo.DeleteForwardCascade(id)
+	return markRepoError(h.repo.DeleteForwardCascade(id))
 }
 
 func (h *Handler) batchForwardDelete(ids []int64) (int, int) {
@@ -11180,12 +11190,15 @@ func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []
 		return nil
 	}
 
-	h.repo.RollbackForwardFields(
+	if err := h.repo.RollbackForwardFields(
 		oldForward.ID, oldForward.UserID, oldForward.UserName, oldForward.Name,
 		oldForward.TunnelID, oldForward.RemoteAddr, oldForward.Strategy, oldForward.Status,
 		oldForward.SpeedID, oldForward.MaxConn, oldForward.IPMaxConn, oldForward.IPSpeedID, oldForward.ProxyProtocol, oldForward.ProxyProtocolReceive, oldForward.ProxyProtocolSend,
 		time.Now().UnixMilli(), oldForward.TargetPolicy,
-	)
+	); err != nil {
+		log.Printf("rollback forward fields failed forward_id=%d: %v", oldForward.ID, err)
+		return errors.New("恢复转发数据失败，请检查面板日志")
+	}
 
 	if err := h.replaceForwardPortsWithRecords(oldForward.ID, oldPorts); err != nil {
 		log.Printf("rollback forward ports failed forward_id=%d: %v", oldForward.ID, err)
@@ -11600,29 +11613,33 @@ func (h *Handler) syncUserMaxConnForwards(userID int64) ([]string, error) {
 // 由后台 job 按节点聚合清理，不产生孤儿）；nft 模式的 active 行标记 pending 后
 // 按节点聚合尝试一次清理，失败留给 job 退避重试。
 // T-001：返回白名单刷新失败的入站 ID（空＝全部成功或无转发
-// 可删）；调用方须点名回执（userTunnelRemove）或记日志（备份
-// 恢复面无回执可点名）。
+// 可删）；运行时调用方保留授权供失败重试；已提交的备份导入以
+// ImportWarnings 披露残留，测试/内部 wrapper 仍记录日志。
 func (h *Handler) cleanupForwardsForUserTunnel(userID, tunnelID int64) (failed, pending []int64) {
-	failed, pending, warnings := h.cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID)
+	failed, pending, warnings, cleanupErr := h.cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID)
+	if cleanupErr != nil {
+		log.Printf("user-tunnel forward cleanup failed user_id=%d tunnel_id=%d: %v", userID, tunnelID, cleanupErr)
+	}
 	for _, warning := range warnings {
 		log.Printf("user-tunnel forward cleanup: %s", warning)
 	}
 	return failed, pending
 }
-func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int64) (failed, pending []int64, warnings []string) {
+
+// Storage failures retain the authorization and surviving forward rows for retry.
+// Runtime failures may still complete with an explicit warning or durable nft
+// pending-delete record; they must never turn an unknown DB state into success.
+func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int64) (failed, pending []int64, warnings []string, cleanupErr error) {
 	if userID <= 0 || tunnelID <= 0 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	forwards, err := h.repo.ListForwardsByUserAndTunnel(userID, tunnelID)
-	if err != nil || len(forwards) == 0 {
-		return nil, nil, nil
+	if err != nil {
+		return nil, nil, nil, markRepoError(err)
 	}
-	// R3X-016（E3-02）：本漏斗删转发此前从不刷新白名单——走共用漏斗，
-	// 删前按待删转发集收集受影响入站（已在 pending 的行不在本批终删
-	// 范围，排除收集、其物化处置随 jobs 终删面），删后统一刷新一次。
-	// nft 新标 pending 的行若在本批 reconcile 中终删，其入站刷新后
-	// 按现行 DB 重算掉出 allow；reconcile 失败留 pending 的行仍在库，
-	// 重算口径不变、不提前收回（N-04）。
+	if len(forwards) == 0 {
+		return nil, nil, nil, nil
+	}
 	var deletableIDs []int64
 	for i := range forwards {
 		if !isForwardPendingDelete(&forwards[i]) {
@@ -11631,48 +11648,78 @@ func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int6
 	}
 	affectedInboundIDs := h.inboundIDsForForwards(deletableIDs)
 	nftGroups := make(map[int64][]int64)
+	nftCandidates := make(map[int64]bool)
+	var cleanupErrors []error
 	for i := range forwards {
 		f := &forwards[i]
 		if isForwardPendingDelete(f) {
-			// R5-B5 补充 C 修正：已有 pending 行不跳过，合并进同节点清理批次，
-			// 统一重试时间表（避免分裂）。pending 记录中有 node_id。
-			if pending, err := h.repo.GetNftPendingDelete(f.ID); err == nil && pending != nil {
-				// 加入空批次触发该节点的 reconcile（pending 行会被 plan 排除，
-				// 但 reconcile 会尝试清理残留）。
-				if _, ok := nftGroups[pending.NodeID]; !ok {
-					nftGroups[pending.NodeID] = []int64{}
-				}
+			row, err := h.repo.GetNftPendingDelete(f.ID)
+			if err != nil {
+				cleanupErrors = append(cleanupErrors, markRepoError(err))
+				continue
 			}
+			if row == nil {
+				cleanupErrors = append(cleanupErrors, fmt.Errorf("转发 %d 缺少待删除登记，请检查面板日志", f.ID))
+				continue
+			}
+			nftGroups[row.NodeID] = append(nftGroups[row.NodeID], f.ID)
+			nftCandidates[f.ID] = true
 			continue
 		}
 		if f.Status != model.ForwardStatusActive {
-			_ = h.deleteForwardByID(f.ID)
+			if err := h.deleteForwardByID(f.ID); err != nil {
+				cleanupErrors = append(cleanupErrors, err)
+			}
 			continue
 		}
-		if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(f.TunnelID); modeErr == nil && nftMode && len(entryNodeIDs) > 0 {
-			// R35-FIX-F01：遗留/竞态混合态下跳过、不删库（gost/realm
-			// 服务不会被触碰）；行保留待管理员先编辑隧道去掉 nft/
-			// 多余入口后再清理，记日志不静默。
+		nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(f.TunnelID)
+		if modeErr != nil {
+			cleanupErrors = append(cleanupErrors, modeErr)
+			continue
+		}
+		if nftMode {
 			if err := h.rejectMixedNftForwardState(f.TunnelID, nftMode, entryNodeIDs); err != nil {
-				log.Printf("cleanup forwards for user tunnel: mixed nft state skipped forward_id=%d err=%v", f.ID, err)
+				cleanupErrors = append(cleanupErrors, err)
 				continue
 			}
-			if markErr := h.repo.MarkForwardPendingDelete(f.ID, entryNodeIDs[0], time.Now()); markErr == nil {
-				nftGroups[entryNodeIDs[0]] = append(nftGroups[entryNodeIDs[0]], f.ID)
+			if len(entryNodeIDs) == 0 {
+				cleanupErrors = append(cleanupErrors, errors.New("nftables 隧道缺少入口节点"))
 				continue
 			}
+			if err := h.repo.MarkForwardPendingDelete(f.ID, entryNodeIDs[0], time.Now()); err != nil {
+				cleanupErrors = append(cleanupErrors, markRepoError(err))
+				continue
+			}
+			nftGroups[entryNodeIDs[0]] = append(nftGroups[entryNodeIDs[0]], f.ID)
+			nftCandidates[f.ID] = true
+			continue
 		}
 		if err := h.controlForwardServices(f, "DeleteService", true); err != nil {
+			if isRepoError(err) {
+				cleanupErrors = append(cleanupErrors, err)
+				continue
+			}
 			warnings = append(warnings, fmt.Sprintf("转发 %d DeleteService 清理未确认: %v", f.ID, batchFailureErr(err)))
 		}
-		_ = h.deleteForwardByID(f.ID)
+		if err := h.deleteForwardByID(f.ID); err != nil {
+			cleanupErrors = append(cleanupErrors, err)
+		}
 	}
-	// best-effort：按节点聚合尝试一次，失败的组留在 pending 由 job 重试。
+	// Durable pending rows can be retried by the existing job. Name them in the
+	// receipt, including rows that were pending before this call.
 	_ = h.reconcileGroupedNftDeletes(nftGroups)
-	// R3X-016：删后统一刷新（漏斗收尾，见上方收集段）。
-	// T-001：刷新失败的入站 ID 返回给调用方点名。
+	for id := range nftCandidates {
+		row, err := h.repo.GetNftPendingDelete(id)
+		if err != nil {
+			cleanupErrors = append(cleanupErrors, markRepoError(err))
+			continue
+		}
+		if row != nil {
+			warnings = append(warnings, fmt.Sprintf("转发 %d 清理已登记，待节点确认后自动重试", id))
+		}
+	}
 	failed, pending = h.refreshInboundWhitelists(affectedInboundIDs)
-	return failed, pending, warnings
+	return failed, pending, warnings, errors.Join(cleanupErrors...)
 }
 
 // normalizeSpeedLimitReference validates an explicitly passed speed-limit
