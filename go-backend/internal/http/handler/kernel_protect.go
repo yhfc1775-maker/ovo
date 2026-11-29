@@ -234,7 +234,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 	}
 	relays, err := h.repo.ListInboundRelays(row.ID)
 	if err != nil {
-		return []string{err.Error()}
+		return []string{batchFailureErr(markRepoError(err)).Error()}
 	}
 	var problems []string
 	hasManaged := false
@@ -261,7 +261,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 		}
 		if err := h.repo.UpdateForward(fwd.ID, fwd.Name, fwd.TunnelID, fwd.RemoteAddr, fwd.Strategy, time.Now().UnixMilli(),
 			fwd.SpeedID, fwd.MaxConn, fwd.IPMaxConn, fwd.IPSpeedID, 0, fwd.ProxyProtocolReceive, want); err != nil {
-			problems = append(problems, rel.Name+": "+err.Error())
+			problems = append(problems, rel.Name+": "+batchFailureErr(markRepoError(err)).Error())
 			continue
 		}
 		updated, err := h.getForwardRecord(fwd.ID)
@@ -269,7 +269,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 			continue
 		}
 		if err := h.syncForwardServices(updated, "UpdateService", true); err != nil {
-			problems = append(problems, rel.Name+": "+err.Error())
+			problems = append(problems, rel.Name+": "+batchFailureErr(err).Error())
 		}
 	}
 	return problems

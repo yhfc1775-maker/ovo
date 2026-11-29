@@ -337,7 +337,7 @@ func (h *Handler) buildTunnelDeletePreview(tunnelID int64) (*tunnelDeletePreview
 
 	tunnelName, err := h.repo.GetTunnelName(tunnelID)
 	if err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 
 	forwards, err := h.listForwardsByTunnel(tunnelID)
@@ -816,7 +816,7 @@ func (h *Handler) executeTunnelDeleteForwardMigrations(plans []tunnelForwardMigr
 			if rbErr := h.rollbackTunnelForwardMigrationPlans(completed); rbErr != nil {
 				err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
 			}
-			return warnings, err, batchFailureDetail{ID: plan.forward.ID, Name: plan.forward.Name, Reason: normalizeBatchFailureReason(errString(err))}
+			return warnings, err, batchFailureDetail{ID: plan.forward.ID, Name: plan.forward.Name, Reason: normalizeBatchFailureReason(errString(batchFailureErr(err)))}
 		}
 		warnings = append(warnings, migrationWarnings...)
 		completed = append(completed, plan)
@@ -831,7 +831,7 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 	}
 
 	if err := h.repo.UpdateForwardTunnel(plan.forward.ID, plan.targetTunnelID, time.Now().UnixMilli()); err != nil {
-		return nil, err
+		return nil, markRepoError(err)
 	}
 	if plan.remoteAddrChanged {
 		// F03: the migrated target is recomputed from the new tunnel's
@@ -846,6 +846,7 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 			return nil, perr
 		}
 		if err := h.repo.UpdateForward(plan.forward.ID, plan.forward.Name, plan.targetTunnelID, plan.newRemoteAddr, plan.forward.Strategy, time.Now().UnixMilli(), plan.forward.SpeedID, plan.forward.MaxConn, plan.forward.IPMaxConn, plan.forward.IPSpeedID, 0, plan.forward.ProxyProtocolReceive, plan.forward.ProxyProtocolSend, policy); err != nil {
+			err = markRepoError(err)
 			if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
 				err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
 			}
@@ -853,6 +854,9 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 		}
 	}
 	if err := h.replaceForwardPorts(plan.forward.ID, plan.targetTunnelID, plan.targetPort, "", plan.oldPorts); err != nil {
+		if !errors.Is(err, repo.ErrPortInUse) {
+			err = markRepoError(err)
+		}
 		if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
 			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
 		}
@@ -875,7 +879,7 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 				if n, nErr := h.getNodeRecord(nodeID); nErr == nil && n != nil && strings.TrimSpace(n.Name) != "" {
 					nodeLabel = strings.TrimSpace(n.Name)
 				}
-				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧转发监听失败: %v", nodeLabel, delErr))
+				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧转发监听失败: %v", nodeLabel, batchFailureErr(delErr)))
 			}
 		}
 		time.Sleep(tunnelServiceBindRetryDelay)
@@ -899,7 +903,7 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 				if n, nErr := h.getNodeRecord(nodeID); nErr == nil && n != nil && strings.TrimSpace(n.Name) != "" {
 					nodeLabel = strings.TrimSpace(n.Name)
 				}
-				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧隧道残留服务失败: %v", nodeLabel, delErr))
+				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧隧道残留服务失败: %v", nodeLabel, batchFailureErr(delErr)))
 			}
 		}
 	}

@@ -4636,7 +4636,7 @@ func (h *Handler) cleanupTunnelForwardRuntimesOnRemovedEntryNodes(tunnelID int64
 
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
-		return []string{fmt.Sprintf("入口节点变更后清理旧节点转发服务失败：读取隧道转发列表出错（%v），残留服务将在节点重连对账时清除", err)}
+		return []string{fmt.Sprintf("入口节点变更后清理旧节点转发服务失败：读取隧道转发列表出错（%v），残留服务将在节点重连对账时清除", batchFailureErr(err))}
 	}
 	if len(forwards) == 0 {
 		return nil
@@ -4648,7 +4648,7 @@ func (h *Handler) cleanupTunnelForwardRuntimesOnRemovedEntryNodes(tunnelID int64
 	// 判定失败、本轮跳过清理（节点重连对账时补扫），不走错路。
 	nftMode, _, modeErr := h.tunnelUsesNftables(tunnelID)
 	if modeErr != nil {
-		return []string{fmt.Sprintf("隧道 %d 入口节点变更后清理旧节点转发服务失败：读取隧道模式出错（%v），本轮跳过清理，残留服务将在节点重连对账时清除", tunnelID, modeErr)}
+		return []string{fmt.Sprintf("隧道 %d 入口节点变更后清理旧节点转发服务失败：读取隧道模式出错（%v），本轮跳过清理，残留服务将在节点重连对账时清除", tunnelID, batchFailureErr(modeErr))}
 	}
 
 	var warnings []string
@@ -4663,7 +4663,7 @@ func (h *Handler) cleanupTunnelForwardRuntimesOnRemovedEntryNodes(tunnelID int64
 				// 若节点离线，reconcile 会返回错误：点名进回执
 				// warnings（B4-03），重连后由对账补扫，不静默。
 				if err := h.reconcileNftablesNodeByRequest(nodeID); err != nil {
-					warnings = append(warnings, fmt.Sprintf("节点 %d 的 nftables 规则清理失败（%v），将在节点重连对账时补扫", nodeID, err))
+					warnings = append(warnings, fmt.Sprintf("节点 %d 的 nftables 规则清理失败（%v），将在节点重连对账时补扫", nodeID, batchFailureErr(err)))
 					continue
 				}
 			} else {
@@ -4671,7 +4671,7 @@ func (h *Handler) cleanupTunnelForwardRuntimesOnRemovedEntryNodes(tunnelID int64
 				// 命令面处理）；realm 隧道走 Batch 变体的重渲染
 				// 清理。失败点名进 warnings（B4-03）。
 				if err := h.deleteForwardServicesOnNodeBatch(f, nodeID); err != nil {
-					warnings = append(warnings, fmt.Sprintf("节点 %d 上转发 %d 的旧服务清理失败（%v），将在节点重连对账时补扫", nodeID, f.ID, err))
+					warnings = append(warnings, fmt.Sprintf("节点 %d 上转发 %d 的旧服务清理失败（%v），将在节点重连对账时补扫", nodeID, f.ID, batchFailureErr(err)))
 				}
 			}
 		}
@@ -4791,7 +4791,7 @@ func (h *Handler) syncTunnelForwardsEntryPorts(tunnelID int64, entryNodeIDs []in
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
 		log.Printf("sync tunnel forwards entry ports failed tunnel_id=%d stage=list forwards err=%v", tunnelID, err)
-		return []string{fmt.Sprintf("隧道名下转发入口端口同步失败：%v", err)}
+		return []string{fmt.Sprintf("隧道名下转发入口端口同步失败：%v", batchFailureErr(err))}
 	}
 	if len(forwards) == 0 {
 		return nil
@@ -4806,7 +4806,7 @@ func (h *Handler) syncTunnelForwardsEntryPorts(tunnelID int64, entryNodeIDs []in
 		}
 		oldPorts, err := h.listForwardPorts(f.ID)
 		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("转发 %s 入口端口同步失败：%v", f.Name, err))
+			warnings = append(warnings, fmt.Sprintf("转发 %s 入口端口同步失败：%v", f.Name, batchFailureErr(err)))
 			continue
 		}
 		referencePort := pickForwardPortFromRecords(oldPorts)
@@ -4858,8 +4858,11 @@ func (h *Handler) syncTunnelForwardsEntryPorts(tunnelID int64, entryNodeIDs []in
 		// warnings 双通道（回执组装见 tunnelUpdate 的
 		// entryPortSyncWarnings），「成功回执 ≠ 已同步」就此消除。
 		if err := h.repo.ReplaceForwardPorts(f.ID, entries); err != nil {
+			if !errors.Is(err, repo.ErrPortInUse) {
+				err = markRepoError(err)
+			}
 			log.Printf("sync tunnel forwards entry ports failed tunnel_id=%d forward_id=%d err=%v", tunnelID, f.ID, err)
-			warnings = append(warnings, fmt.Sprintf("转发 %s 入口端口同步失败：%v", f.Name, err))
+			warnings = append(warnings, fmt.Sprintf("转发 %s 入口端口同步失败：%v", f.Name, batchFailureErr(err)))
 		}
 	}
 	return warnings
@@ -6565,7 +6568,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 				if n, nErr := h.getNodeRecord(nodeID); nErr == nil && n != nil && strings.TrimSpace(n.Name) != "" {
 					nodeLabel = strings.TrimSpace(n.Name)
 				}
-				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧转发监听失败: %v", nodeLabel, delErr))
+				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧转发监听失败: %v", nodeLabel, batchFailureErr(delErr)))
 			}
 		}
 		time.Sleep(tunnelServiceBindRetryDelay)
@@ -6600,7 +6603,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 				if n, nErr := h.getNodeRecord(nodeID); nErr == nil && n != nil && strings.TrimSpace(n.Name) != "" {
 					nodeLabel = strings.TrimSpace(n.Name)
 				}
-				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧隧道残留服务失败: %v", nodeLabel, delErr))
+				warnings = append(warnings, fmt.Sprintf("节点 %s 清理旧隧道残留服务失败: %v", nodeLabel, batchFailureErr(delErr)))
 			}
 		}
 	}

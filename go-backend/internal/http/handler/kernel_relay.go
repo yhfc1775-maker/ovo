@@ -753,7 +753,7 @@ func (h *Handler) recomputedRelayRemoteAddr(forward *forwardRecord, tunnel *tunn
 	if tunnel.Type == 2 {
 		exits, err := h.repo.TunnelExitNodeIDs(tunnel.ID)
 		if err != nil {
-			return "", false, err
+			return "", false, markRepoError(err)
 		}
 		return h.recomputedRelayRemoteAddrWithExits(forward, tunnel, exits)
 	}
@@ -816,7 +816,7 @@ func (h *Handler) applyRelayRemoteAddr(forward *forwardRecord, newAddr string) e
 	}
 	if err := h.repo.UpdateForward(forward.ID, forward.Name, forward.TunnelID, newAddr, forward.Strategy, time.Now().UnixMilli(),
 		forward.SpeedID, forward.MaxConn, forward.IPMaxConn, forward.IPSpeedID, 0, forward.ProxyProtocolReceive, forward.ProxyProtocolSend, policy); err != nil {
-		return err
+		return markRepoError(err)
 	}
 	updated, err := h.getForwardRecord(forward.ID)
 	if err != nil || updated == nil {
@@ -832,25 +832,25 @@ func (h *Handler) applyRelayRemoteAddr(forward *forwardRecord, newAddr string) e
 func (h *Handler) resyncManagedRelayRemoteAddrsForTunnel(tunnelID int64) []string {
 	tunnel, err := h.getTunnelRecord(tunnelID)
 	if err != nil || tunnel == nil {
-		return []string{fmt.Sprintf("中转目标地址重算失败: 隧道不存在 (%v)", err)}
+		return []string{fmt.Sprintf("中转目标地址重算失败: 隧道不存在 (%v)", batchFailureErr(err))}
 	}
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
-		return []string{fmt.Sprintf("中转目标地址重算失败: %v", err)}
+		return []string{fmt.Sprintf("中转目标地址重算失败: %v", batchFailureErr(err))}
 	}
 	var warnings []string
 	for i := range forwards {
 		fwd := &forwards[i]
 		newAddr, changed, rerr := h.recomputedRelayRemoteAddr(fwd, tunnel)
 		if rerr != nil {
-			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, rerr))
+			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, batchFailureErr(rerr)))
 			continue
 		}
 		if !changed {
 			continue
 		}
 		if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
-			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, err))
+			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err)))
 		}
 	}
 	return warnings
@@ -867,21 +867,21 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForTunnel(tunnelID int64) []strin
 func (h *Handler) resyncManagedRelayRemoteAddrForForward(forwardID int64) []string {
 	fwd, err := h.getForwardRecord(forwardID)
 	if err != nil || fwd == nil {
-		return []string{fmt.Sprintf("中转目标地址重算失败: 转发不存在 (%v)", err)}
+		return []string{fmt.Sprintf("中转目标地址重算失败: 转发不存在 (%v)", batchFailureErr(err))}
 	}
 	tunnel, err := h.getTunnelRecord(fwd.TunnelID)
 	if err != nil || tunnel == nil {
-		return []string{fmt.Sprintf("中转目标地址重算失败: 隧道不存在 (%v)", err)}
+		return []string{fmt.Sprintf("中转目标地址重算失败: 隧道不存在 (%v)", batchFailureErr(err))}
 	}
 	newAddr, changed, rerr := h.recomputedRelayRemoteAddr(fwd, tunnel)
 	if rerr != nil {
-		return []string{fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, rerr)}
+		return []string{fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, batchFailureErr(rerr))}
 	}
 	if !changed {
 		return nil
 	}
 	if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
-		return []string{fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, err)}
+		return []string{fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err))}
 	}
 	return nil
 }
@@ -892,7 +892,7 @@ func (h *Handler) resyncManagedRelayRemoteAddrForForward(forwardID int64) []stri
 func (h *Handler) resyncManagedRelayRemoteAddrsForInbound(inboundID int64) []string {
 	relays, err := h.repo.ListInboundRelays(inboundID)
 	if err != nil {
-		return []string{fmt.Sprintf("中转目标地址重算失败: %v", err)}
+		return []string{fmt.Sprintf("中转目标地址重算失败: %v", batchFailureErr(markRepoError(err)))}
 	}
 	var warnings []string
 	for _, rel := range relays {
@@ -909,14 +909,14 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForInbound(inboundID int64) []str
 		}
 		newAddr, changed, rerr := h.recomputedRelayRemoteAddr(fwd, tunnel)
 		if rerr != nil {
-			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, rerr))
+			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址重算失败: %v", fwd.Name, batchFailureErr(rerr)))
 			continue
 		}
 		if !changed {
 			continue
 		}
 		if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
-			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, err))
+			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err)))
 		}
 	}
 	return warnings
@@ -1089,15 +1089,15 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 	// 总开关关时该 forward 不在入口集内，重推亦无标记可补，跳过。
 	var warnings []string
 	if isNft, _, nftErr := h.tunnelUsesNftables(tunnel.ID); nftErr != nil {
-		warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败：隧道模式读取失败（%v），连接日志暂收不到该中转入口的记录", nftErr))
+		warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败：隧道模式读取失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(nftErr)))
 	} else if !isNft {
 		if entryIDs, entryErr := h.connlogEntryForwardIDs(); entryErr != nil {
-			warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败：入口集合读取失败（%v），连接日志暂收不到该中转入口的记录", entryErr))
+			warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败：入口集合读取失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(markRepoError(entryErr))))
 		} else if entryIDs[forwardID] {
 			if fwd, ferr := h.getForwardRecord(forwardID); ferr != nil || fwd == nil {
 				warnings = append(warnings, "中转入口标记重推失败：转发记录读取失败，连接日志暂收不到该中转入口的记录")
 			} else if err := h.syncForwardServices(fwd, "UpdateService", true); err != nil {
-				warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败（%v），连接日志暂收不到该中转入口的记录", err))
+				warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(err)))
 			}
 		}
 	}

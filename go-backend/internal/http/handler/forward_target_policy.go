@@ -63,7 +63,7 @@ func (h *Handler) forwardTargetPolicyForRetarget(fwd *forwardRecord, newAddr str
 	}
 	user, err := h.repo.GetUserByID(fwd.UserID)
 	if err != nil {
-		return "", err
+		return "", markRepoError(err)
 	}
 	roleID := 1
 	if user != nil {
