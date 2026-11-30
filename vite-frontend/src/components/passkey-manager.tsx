@@ -113,7 +113,9 @@ export function PasskeyManager() {
     } catch (error) {
       // E1-06：解码失败与用户取消分开呈现（同登录侧口径）。
       if (error instanceof PasskeyDataError) {
-        toast.error(error.message);
+        // 与登录侧同口径：原始异常文本只记日志，不向用户展示。
+        console.error("通行证绑定失败：密钥数据无效", error);
+        toast.error("通行证密钥数据无效，请重试");
       } else {
         toast.error("绑定已取消或失败");
       }
