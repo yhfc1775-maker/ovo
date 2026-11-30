@@ -353,7 +353,9 @@ const listToInterface = {
   ListUsers: "UserApiItem",
   ListSpeedLimits: "SpeedLimitApiItem",
   ListForwards: "ForwardApiItem",
+  ListForwardsPage: "ForwardApiItem",
   ListTunnels: "TunnelApiItem",
+  ListTunnelsPage: "TunnelApiItem",
 };
 
 // A4-04 普查推导：候选集不再只靠这张手工登记表——旧实现只遍历登记
