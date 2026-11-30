@@ -2429,12 +2429,8 @@ func resolveAgentBinaryPath() (string, error) {
 // (F-R2B-V2-05). Such installs use the self-restart script variant,
 // which kills and relaunches only this process.
 func agentInstallServiceManaged(binaryPath string) bool {
-	for _, name := range []string{agentInstallName, legacyAgentInstallName} {
-		if binaryPath == filepath.Join("/etc", name, name) {
-			return true
-		}
-	}
-	return false
+	name := filepath.Base(binaryPath)
+	return isAgentInstallName(name) && binaryPath == filepath.Join("/etc", name, name)
 }
 
 // checkedAgentStopCommand is shared by upgrade and rollback scripts. A

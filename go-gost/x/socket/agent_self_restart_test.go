@@ -12,9 +12,11 @@ import (
 func TestAgentInstallServiceManaged(t *testing.T) {
 	cases := map[string]bool{
 		"/etc/ovo_agent/ovo_agent":          true,
+		"/etc/flmx_agent/flmx_agent":        true,
 		"/etc/flux_agent/flux_agent":        true,
 		"/root/scratch/ovo_agent":           false,
 		"/root/scratch/ovo_agent/ovo_agent": false,
+		"/root/scratch/flmx_agent/flmx_agent": false,
 		"/opt/other/ovo_agent":              false,
 		"/usr/local/bin/ovo_agent":          false,
 		"/etc/ovo_agent/flux_agent":         false,
