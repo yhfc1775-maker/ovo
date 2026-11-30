@@ -174,6 +174,21 @@ func shareHostValue(host string) string {
 	return kernel.CanonicalShareHostValue(host)
 }
 
+// isLoopbackShareHost 报告 host 是否为回环 IP 字面量（E-01）：只
+// 有字面量 IP 才可能是回环值，主机名 / 空值返回 false。调用方只
+// 在 auto 解析的候选值上用它——custom / ipv4 / ipv6 的显式选择
+// 不受影响。
+func isLoopbackShareHost(host string) bool {
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
+}
+
 func inboundShareAddress(row *model.NodeInbound, node *model.Node) string {
 	switch inboundShareMode(row) {
 	case "custom":
@@ -186,7 +201,19 @@ func inboundShareAddress(row *model.NodeInbound, node *model.Node) string {
 		if node == nil {
 			return ""
 		}
-		return firstNonEmpty(stripShareHostPort(node.ServerIP), nodeShareIP(node, false), nodeShareIP(node, true))
+		// E-01：自节点环境的 ServerIP 可登记为 127.0.0.1；回环分享
+		// 地址会被订阅构建器按 ValidateImportHost 过滤、订阅 0
+		// 节点，所以 auto 解析到回环值时不止步，继续回退到节点
+		// 登记的 ServerIPV4 / ServerIPV6。所有候选都是回环时不
+		// 编造地址——原样返回回环值，构建器照旧跳过 + 日志，原因
+		// 由 subZeroEndpointReason 点名。
+		candidates := []string{stripShareHostPort(node.ServerIP), nodeShareIP(node, false), nodeShareIP(node, true)}
+		for _, cand := range candidates {
+			if cand != "" && !isLoopbackShareHost(cand) {
+				return cand
+			}
+		}
+		return firstNonEmpty(candidates...)
 	}
 }
 

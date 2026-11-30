@@ -1160,12 +1160,53 @@ func (h *Handler) subYieldsNothing(s *model.Subscription, rows []model.NodeInbou
 	return len(endpoints) == 0
 }
 
-// subZeroEndpointReason 报告订阅当前渲染 0 个端点的原因（C-08，
-// 仅行级判定，不查节点／中转视图）：停用／过期／超限走占位节点自带
-// 原因，本函数返回 ""；源为空／全缺／全停用／全仅中转或仅本机监听
-// 时点名；源本身能产出端点、却被订阅的中转范围筛空时点名范围原因
-// （无范围时落到通用原因——伴生凭据不可推导等深层成因已在服务端
-// 日志留痕）。
+// subShareAddressLoopback 报告是否有源入站的分享地址解析为回环
+// 地址（E-01）：自节点环境的 ServerIP 可登记为 127.0.0.1，auto
+// 模式解析出的回环地址会被订阅构建器按 ValidateImportHost 过滤，
+// 订阅因此 0 节点；auto 已有真实 ServerIPV4/IPv6 时
+// inboundShareAddress 会回退过去，本函数只在没有任何可回退地址
+// 时命中。查不到节点（repo 不可用／节点缺失）时返回 false、落到
+// 通用原因，绝不凭空编造地址。
+func (h *Handler) subShareAddressLoopback(rows []model.NodeInbound) bool {
+	if h == nil || h.repo == nil {
+		return false
+	}
+	nodeIDs := make([]int64, 0, len(rows))
+	seen := make(map[int64]struct{})
+	for _, row := range rows {
+		if row.Enabled != 1 || row.RelayOnly == 1 || isLoopbackListen(row.Listen) {
+			continue
+		}
+		if _, ok := seen[row.NodeID]; !ok {
+			seen[row.NodeID] = struct{}{}
+			nodeIDs = append(nodeIDs, row.NodeID)
+		}
+	}
+	if len(nodeIDs) == 0 {
+		return false
+	}
+	nodes, err := h.repo.ListNodesByIDs(nodeIDs)
+	if err != nil || len(nodes) == 0 {
+		return false
+	}
+	for i := range rows {
+		row := &rows[i]
+		if row.Enabled != 1 || row.RelayOnly == 1 || isLoopbackListen(row.Listen) {
+			continue
+		}
+		if node := nodes[row.NodeID]; node != nil && isLoopbackShareHost(inboundShareAddress(row, node)) {
+			return true
+		}
+	}
+	return false
+}
+
+// subZeroEndpointReason 报告订阅当前渲染 0 个端点的原因（C-08）：
+// 停用／过期／超限走占位节点自带原因，本函数返回 ""；源为空／全缺／
+// 全停用／全仅中转或仅本机监听时点名；源本身能产出端点、却被订阅
+// 的中转范围筛空时点名范围原因（无范围时落到通用原因——伴生凭据
+// 不可推导等深层成因已在服务端日志留痕）；分享地址解析为回环时
+// 点名回环原因（E-01，须查节点，见 subShareAddressLoopback）。
 func (h *Handler) subZeroEndpointReason(s *model.Subscription, rows []model.NodeInbound, now time.Time) string {
 	if subInactiveReason(s, now) != "" {
 		return ""
@@ -1217,6 +1258,9 @@ func (h *Handler) subZeroEndpointReason(s *model.Subscription, rows []model.Node
 	}
 	if allRelayOnly {
 		return "所选入站均为仅中转或仅本机监听，且其中转未就绪，拉取为空"
+	}
+	if h.subShareAddressLoopback(present) {
+		return "入站分享地址解析为本机地址（127.0.0.1），远端客户端无法使用，订阅拉取为空；请将入站分享地址改为 custom 并填写节点公网地址，或修正节点登记的公网 IPv4"
 	}
 	return "该订阅当前没有可用节点（中转未就绪、分享地址无效或格式过滤），请检查入站与中转状态"
 }

@@ -503,6 +503,42 @@ func TestSubYieldsNothingAndScopeReason(t *testing.T) {
 	}
 }
 
+// E-01：自节点环境的 ServerIP 登记为 127.0.0.1 时，auto 分享地址
+// 解析为回环值、被订阅构建器过滤，订阅 0 节点；原因须点名回环并
+// 提示改 custom 地址。节点一旦登记了真实公网 IPv4，auto 须回退
+// 过去、源恢复产出端点。
+func TestSubZeroEndpointReasonLoopbackShareAddress(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/loopback-reason.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	h := New(r, "unit-test-secret")
+	// seedRelayTargetNode 把 server_ip 与 server_ip_v4 写成同一值，
+	// 这里即全部候选都是 127.0.0.1：没有任何可回退地址。
+	nodeID := seedRelayTargetNode(t, r, "loopback-node", "127.0.0.1")
+	k := seedChainKernel(t, r, nodeID, kernel.TypeXray)
+	vless := seedChainInbound(t, r, k, "loopback-vless", kernel.Inbound{Protocol: kernel.ProtocolVLESS, Port: 443,
+		Security: kernel.Security{Type: kernel.SecurityReality}}, 0)
+	rows := []model.NodeInbound{*vless}
+	now := time.Now()
+	sub := &model.Subscription{ID: 1, Name: "l", Kind: model.SubscriptionShare, Enabled: 1, SourceAll: 1}
+	if !h.subYieldsNothing(sub, rows) {
+		t.Fatal("loopback share address must yield no endpoints")
+	}
+	want := "入站分享地址解析为本机地址（127.0.0.1），远端客户端无法使用，订阅拉取为空；请将入站分享地址改为 custom 并填写节点公网地址，或修正节点登记的公网 IPv4"
+	if got := h.subZeroEndpointReason(sub, rows, now); got != want {
+		t.Fatalf("loopback reason: got %q want %q", got, want)
+	}
+	// 节点登记了真实公网 IPv4 后，auto 回退过去、源恢复产出端点。
+	if err := r.DB().Model(&model.Node{}).Where("id = ?", nodeID).Update("server_ip_v4", "192.0.2.1").Error; err != nil {
+		t.Fatal(err)
+	}
+	if h.subYieldsNothing(sub, rows) {
+		t.Fatal("auto must fall back to the registered public IPv4 and yield endpoints")
+	}
+}
+
 // fetchSubFormat runs openSubscription for a token with an explicit
 // format (the notice-node reason is only legible in a text format).
 func fetchSubFormat(t *testing.T, h *Handler, token, format string) (int, string) {

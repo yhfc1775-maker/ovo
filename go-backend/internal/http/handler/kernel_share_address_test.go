@@ -81,6 +81,45 @@ func TestInboundShareAddressMatrix(t *testing.T) {
 	}
 }
 
+// E-01：自节点环境的 ServerIP 可登记为 127.0.0.1；auto 解析到回环
+// 地址会被订阅构建器按 ValidateImportHost 过滤、订阅 0 节点。
+// auto 须跳过回环候选、回退到节点登记的真实 IPv4/IPv6；没有任何
+// 非回环候选时不编造地址，原样返回回环值（构建器照旧跳过 + 日
+// 志，原因由 subZeroEndpointReason 点名）。
+func TestInboundShareAddressAutoSkipsLoopback(t *testing.T) {
+	loopbackV4 := &model.Node{
+		ServerIP:   "127.0.0.1",
+		ServerIPV4: sql.NullString{String: "192.0.2.1", Valid: true},
+		ServerIPV6: sql.NullString{String: "2001:db8::1", Valid: true},
+	}
+	if got := inboundShareAddress(&model.NodeInbound{}, loopbackV4); got != "192.0.2.1" {
+		t.Fatalf("auto with loopback ServerIP must fall back to ServerIPV4: got %q", got)
+	}
+	loopbackV6Only := &model.Node{
+		ServerIP:   "127.0.0.1",
+		ServerIPV6: sql.NullString{String: "2001:db8::1", Valid: true},
+	}
+	if got := inboundShareAddress(&model.NodeInbound{}, loopbackV6Only); got != "2001:db8::1" {
+		t.Fatalf("auto with loopback ServerIP must fall back to ServerIPV6: got %q", got)
+	}
+	// No routable candidate anywhere: never invent one.
+	allLoopback := &model.Node{ServerIP: "127.0.0.1"}
+	if got := inboundShareAddress(&model.NodeInbound{}, allLoopback); got != "127.0.0.1" {
+		t.Fatalf("auto with only loopback candidates must keep the loopback value: got %q", got)
+	}
+	// Explicit modes are untouched by the auto fallback.
+	if got := inboundShareAddress(&model.NodeInbound{ShareAddressMode: "ipv4"}, loopbackV4); got != "192.0.2.1" {
+		t.Fatalf("ipv4: got %q", got)
+	}
+	if got := inboundShareAddress(&model.NodeInbound{ShareAddressMode: "custom", ShareHost: "entry.example.com"}, loopbackV4); got != "entry.example.com" {
+		t.Fatalf("custom: got %q", got)
+	}
+	// A routable ServerIP still wins, exactly as before.
+	if got := inboundShareAddress(&model.NodeInbound{}, shareTestNode()); got != "192.0.2.10" {
+		t.Fatalf("routable ServerIP must still win: got %q", got)
+	}
+}
+
 func TestValidateShareAddress(t *testing.T) {
 	node := shareTestNode()
 	if err := validateShareAddress("auto", "", node); err != nil {
