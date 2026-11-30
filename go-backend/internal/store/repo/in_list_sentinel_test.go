@@ -71,6 +71,8 @@ var inListSiteRegistry = map[string]inListSiteClass{
 	"repository_kernel.go:deleteInboundRowsByIDsTx":                     {"chunkInt64IDs", "K8/B1+B2：删内核/删节点入站附属行分块清理"},
 	"repository_cascade_cleanup.go:loadNftPendingDeletesByForwardIDsTx": {"chunkInt64IDs", "FIX-CASCADE/E1-01：墓碑台账按 forward 集物化，已分块"},
 	"repository_cascade_cleanup.go:forwardIDsWithRemainingPortsTx":      {"chunkInt64IDs", "FIX-CASCADE/E1-11：受影响转发集的剩余端口判定，已分块"},
+	"repository_cascade_cleanup.go:participatingTunnelIDsTx":            {"chunkInt64IDs", "删节点连带删隧道：所选节点集按 inListChunkSize 分块，chain_tunnel 与 forward_port 两源并集"},
+	"repository_cascade_cleanup.go:tunnelNamesTx":                       {"chunkInt64IDs", "删节点连带删隧道：候选隧道 id 集按 inListChunkSize 分块取名称"},
 	"connlog.go:SumConnlogDroppedByNodes":                               {"chunkInt64IDs", "弹窗页脚 dropped 汇总的入口节点集，按 inListChunkSize 分块求和（2.1.5 合流补登：INT215 集成引入时漏登记）"},
 	"traffic_dropped.go:SumTrafficNodeDroppedByNodes":                   {"chunkInt64IDs", "节点流量页 dropped 汇总的节点集，按 inListChunkSize 分块求和（流量审计 A-中-1）"},
 	"repository_control.go:ListForwardPortsByNodes":                     {"chunkInt64IDs", "节点列表打标对账的节点集（lane C），按 inListChunkSize 分块"},
@@ -93,7 +95,7 @@ var inListSiteRegistry = map[string]inListSiteClass{
 	"repository_upgrade_verify.go:FailNodeCommandDispatch":                {"", "生命周期迟到拒绝结案：固定 2 元状态清单（pending/failed），非外部 ID 集"},
 	"repository_upgrade_verify.go:ClearNodeUpgradeVerification":           {"", "字面量 3 元核验状态清单（landed/failed/superseded 终态，清除面）"},
 	"repository_node_pending_uninstall.go:TransitionNodePendingUninstall": {"", "字面量 1–3 元待卸载前驱状态清单（issued/acked/unconfirmed，C4-G2 四态转移；全调用方均为代码字面量）"},
-	"repository_mutations.go:DeleteNodeCascadeWithOutcome":                {"", "字面量 2 元节点归属动态键清单（pending_realm_settle:<id> / kernel_orphan_recheck:<id>，FIX-CASCADE/E1-05）"},
+	"repository_mutations.go:deleteNodeCascadeWithOutcome":                {"", "字面量 2 元节点归属动态键清单（pending_realm_settle:<id> / kernel_orphan_recheck:<id>，FIX-CASCADE/E1-05）"},
 
 	// —— 子查询形（IN (?) 传 *gorm.DB，不展开变量）——
 	"repository_mutations.go:DeleteUserCascade":    {"", "forwardIDs/userTunnelIDs 为 Select 子查询，X01 A 集已核"},

@@ -263,6 +263,13 @@ export interface UserPackageInfoApiData {
   [key: string]: unknown;
 }
 
+/** 删节点连带删除的一条隧道（后端 nodeDeletePreview / nodeDelete / nodeBatchDelete 的 deletedTunnels，id + 名称）。 */
+export interface DeletedTunnel {
+  id: number;
+  name: string;
+  [key: string]: unknown;
+}
+
 export interface BatchOperationResult {
   successCount: number;
   failCount: number;
@@ -280,6 +287,9 @@ export interface BatchOperationResult {
   uninstallWarnings?: string[];
   /** 批量删节点使隧道失去唯一入口/出口的点名（后端 batchOperationResult.SoleRoleWarnings，仅删节点批量入口填充）。 */
   soleRoleWarnings?: string[];
+  /** 批量删节点连带删除的隧道（后端 batchOperationResult.DeletedTunnels，所选节点参与隧道的并集，仅删节点批量入口填充）。 */
+  deletedTunnels?: DeletedTunnel[];
+  deletedTunnelCount?: number;
   [key: string]: unknown;
 }
 

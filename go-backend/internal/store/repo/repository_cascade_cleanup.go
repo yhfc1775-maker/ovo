@@ -1,6 +1,8 @@
 package repo
 
 import (
+	"errors"
+	"sort"
 	"strconv"
 
 	"gorm.io/gorm"
@@ -29,6 +31,93 @@ type NodeCascadeOutcome struct {
 	// 删除的 Forward id（E1-11）；多入口 Forward 只摘本节点端口
 	// 行、不在此列。
 	DeletedForwardIDs []int64
+	// DeletedTunnels 是随节点删除一并删除的隧道（用户 2026-11-30
+	// 决定：删节点即删其参与的全部隧道）：本节点 chain_tunnel 行
+	// 或 forward_port 行触及的隧道，按 id 升序；隧道级联
+	// （deleteTunnelCascadeTx）删行，转发/relay/nft/ user_tunnel /
+	// 限速/指标随隧道走，不再另计 DeletedForwardIDs。
+	DeletedTunnels []DeletedTunnel
+}
+
+// DeletedTunnel 是随节点删除一并删除的一条隧道（id + 名称，供
+// 预览与删除回执点名；名称缺失——隧道行已不在——时为空串，调用
+// 方以 #id 兜底展示）。
+type DeletedTunnel struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// participatingTunnelIDsTx 收集一组节点参与的隧道 id（去重、升序）：
+// chain_tunnel 行（入口/中继/出口全含）与 forward_port 行经 forward
+// 表的隧道两源并集。生产写面保证 forward_port 节点 ⊆ 隧道入口节点
+// （forwardCreate 以隧道入口节点集校验转发入口），forward_port 源
+// 只覆盖 chain 腿已被改掉的历史遗留行。纯读，供级联事务内与预览共用。
+func participatingTunnelIDsTx(tx *gorm.DB, nodeIDs []int64) ([]int64, error) {
+	seen := make(map[int64]struct{})
+	for _, chunk := range chunkInt64IDs(nodeIDs) {
+		var chainIDs []int64
+		if err := tx.Model(&model.ChainTunnel{}).Where("node_id IN ?", chunk).
+			Distinct("tunnel_id").Pluck("tunnel_id", &chainIDs).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range chainIDs {
+			seen[id] = struct{}{}
+		}
+		var portTunnelIDs []int64
+		if err := tx.Table("forward_port fp").
+			Select("DISTINCT f.tunnel_id").
+			Joins("JOIN forward f ON f.id = fp.forward_id").
+			Where("fp.node_id IN ?", chunk).
+			Pluck("tunnel_id", &portTunnelIDs).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range portTunnelIDs {
+			seen[id] = struct{}{}
+		}
+	}
+	ids := make([]int64, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids, nil
+}
+
+// tunnelNamesTx 按 id 取隧道名；隧道行缺失的 id 不在 map 内（调用方
+// 以空串展示 #id）。
+func tunnelNamesTx(tx *gorm.DB, tunnelIDs []int64) (map[int64]string, error) {
+	names := make(map[int64]string, len(tunnelIDs))
+	for _, chunk := range chunkInt64IDs(tunnelIDs) {
+		var rows []model.Tunnel
+		if err := tx.Select("id", "name").Where("id IN ?", chunk).Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, t := range rows {
+			names[t.ID] = t.Name
+		}
+	}
+	return names, nil
+}
+
+// ListNodeParticipatingTunnels 是 participatingTunnelIDsTx 的非事务
+// 版：删节点预览与数据面清理前收集共用，纯读、无副作用。
+func (r *Repository) ListNodeParticipatingTunnels(nodeIDs []int64) ([]DeletedTunnel, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	ids, err := participatingTunnelIDsTx(r.db, nodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	names, err := tunnelNamesTx(r.db, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DeletedTunnel, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, DeletedTunnel{ID: id, Name: names[id]})
+	}
+	return out, nil
 }
 
 // TunnelCascadeOutcome 是 DeleteTunnelCascade 的墓碑终局处置结果。

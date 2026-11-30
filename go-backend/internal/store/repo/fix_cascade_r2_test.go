@@ -62,11 +62,23 @@ func TestFixCascadeNodeCascadeDeletesZeroPortForwardOnly(t *testing.T) {
 	createRow(t, r, &model.ForwardPort{ForwardID: 52, NodeID: 2, Port: 20003})
 	createRow(t, r, &model.UserQuota{UserID: 7, PausedForwardIDs: "51,52", CreatedTime: now, UpdatedTime: now})
 
+	// 2026-11-30 新规则（取代 E1-11 的「多入口转发只摘本节点端口行」）：
+	// 节点 1 经 forward_port 行参与隧道 5，删节点即整条隧道删除——
+	// 转发 52 纵有节点 2 的端口也随隧道走，不再保留；两条转发都由
+	// 隧道级联删掉，故 DeletedForwardIDs 为空（不重复点名）。
 	outcome, err := r.DeleteNodeCascadeWithOutcome(1)
 	if err != nil {
 		t.Fatalf("DeleteNodeCascadeWithOutcome: %v", err)
 	}
-	assertIDSet(t, "E1-11 outcome deleted forwards", outcome.DeletedForwardIDs, []int64{51})
+	if len(outcome.DeletedTunnels) != 1 || outcome.DeletedTunnels[0].ID != 5 || outcome.DeletedTunnels[0].Name != "t5" {
+		t.Fatalf("DeletedTunnels = %v, want [{5 t5}]", outcome.DeletedTunnels)
+	}
+	if len(outcome.DeletedForwardIDs) != 0 {
+		t.Fatalf("DeletedForwardIDs = %v, want empty (forwards belong to deleted tunnel 5)", outcome.DeletedForwardIDs)
+	}
+	if n := countWhere(t, r, "tunnel", "id = ?", 5); n != 0 {
+		t.Fatalf("tunnel 5 must be deleted with node 1, left %d", n)
+	}
 	if n := countWhere(t, r, "forward", "id = ?", 51); n != 0 {
 		t.Fatalf("E1-11: zero-port forward 51 must be deleted, left %d", n)
 	}
@@ -78,11 +90,8 @@ func TestFixCascadeNodeCascadeDeletesZeroPortForwardOnly(t *testing.T) {
 	if n := countWhere(t, r, "user_inbound", "relay_id = ?", 88); n != 0 {
 		t.Fatalf("E1-11: grants on deleted forward's relay left %d", n)
 	}
-	if n := countWhere(t, r, "forward", "id = ?", 52); n != 1 {
-		t.Fatalf("E1-11: multi-entry forward 52 must survive, count=%d", n)
-	}
-	if n := countWhere(t, r, "forward_port", "forward_id = ?", 52); n != 1 {
-		t.Fatalf("E1-11: multi-entry forward 52 must keep its node-2 port only, ports=%d", n)
+	if n := countWhere(t, r, "forward", "id = ?", 52); n != 0 {
+		t.Fatalf("forward 52 must be deleted with tunnel 5, left %d", n)
 	}
 	if n := countWhere(t, r, "forward_port", "node_id = ?", 1); n != 0 {
 		t.Fatalf("node 1 ports must all be removed, left %d", n)
@@ -91,8 +100,8 @@ func TestFixCascadeNodeCascadeDeletesZeroPortForwardOnly(t *testing.T) {
 	if err := r.DB().Where("user_id = ?", 7).First(&quota).Error; err != nil {
 		t.Fatalf("load quota: %v", err)
 	}
-	if quota.PausedForwardIDs != "52" {
-		t.Fatalf("E1-12: paused_forward_ids = %q, want %q", quota.PausedForwardIDs, "52")
+	if quota.PausedForwardIDs != "" {
+		t.Fatalf("E1-12: paused_forward_ids = %q, want %q (both 51 and 52 pruned with tunnel 5)", quota.PausedForwardIDs, "")
 	}
 }
 

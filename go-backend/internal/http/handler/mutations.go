@@ -1912,6 +1912,55 @@ func (h *Handler) persistNodeSSHConfig(nodeID int64, req map[string]interface{},
 	return h.applyNodeSSHConfig(nodeID, plan, now)
 }
 
+// nodeDeletePreview 是删节点确认框的服务端预览：返回所选节点参与
+// 的全部隧道（chain_tunnel 行或 forward_port 行触及的去重 tunnel_id，
+// 带名称），供确认前列出将被一并删除的隧道。只读纯计算：不拿在途
+// 操作锁（collectNodeDeleteGuard 式纯收集，不调 checkNodeDeleteGuards），
+// 无副作用。预览与实际删除之间状态可能变，以删除时 DB 实况为准
+// （与今天 brokenReferrers 的陈旧性同口径）。
+func (h *Handler) nodeDeletePreview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.WriteJSON(w, response.ErrDefault("请求失败"))
+		return
+	}
+	var req map[string]interface{}
+	if err := decodeJSON(r.Body, &req); err != nil {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	var ids []int64
+	if raw := asAnySlice(req["ids"]); len(raw) > 0 {
+		for _, x := range raw {
+			if id := asInt64(x, 0); id > 0 {
+				ids = append(ids, id)
+			}
+		}
+	} else if id := asInt64(req["id"], 0); id > 0 {
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		response.WriteJSON(w, response.ErrDefault("参数错误"))
+		return
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	ids = uniqueInt64s(ids)
+	if !checkBatchIDsCap(w, len(ids)) {
+		return
+	}
+	tunnels, err := h.repo.ListNodeParticipatingTunnels(ids)
+	if err != nil {
+		respondInternalError(w, "nodeDeletePreview", err)
+		return
+	}
+	if tunnels == nil {
+		tunnels = []repo.DeletedTunnel{}
+	}
+	response.WriteJSON(w, response.OK(map[string]interface{}{
+		"deletedTunnels":     tunnels,
+		"deletedTunnelCount": len(tunnels),
+	}))
+}
+
 func (h *Handler) nodeDelete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
@@ -2010,6 +2059,12 @@ func (h *Handler) nodeDelete(w http.ResponseWriter, r *http.Request) {
 	if nodeOutcome != nil && len(nodeOutcome.deletedForwardIDs) > 0 {
 		deleteResp["deletedForwards"] = nodeOutcome.deletedForwardIDs
 		deleteResp["deletedForwardCount"] = len(nodeOutcome.deletedForwardIDs)
+	}
+	// 删节点连带删除的隧道点名（用户 2026-11-30 决定：本节点参与
+	// 的全部隧道；无此类隧道时不出现，向后兼容）。
+	if nodeOutcome != nil && len(nodeOutcome.deletedTunnels) > 0 {
+		deleteResp["deletedTunnels"] = nodeOutcome.deletedTunnels
+		deleteResp["deletedTunnelCount"] = len(nodeOutcome.deletedTunnels)
 	}
 	// 连带卸载三态回执（新增字段，仅请求带 uninstall 时出现，向后兼容）。
 	if uninstallState != "" {
@@ -3076,6 +3131,10 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 	var uninstallPendings []batchFailureDetail
 	// FIX-CASCADE（E1-11）：零端口 Forward 整行删除聚合计数。
 	deletedForwardTotal := 0
+	// 删节点连带删除的隧道聚合（所选节点参与隧道的并集，按 tunnel
+	// id 去重；逐节点漏斗内已按 id 升序，聚合后仍升序）。
+	var deletedTunnels []repo.DeletedTunnel
+	seenDeletedTunnel := make(map[int64]struct{})
 	for _, id := range ids {
 		nodeName := ""
 		if n, nErr := h.getNodeRecord(id); nErr == nil && n != nil {
@@ -3162,6 +3221,13 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 		// 删除成功后累加（与卸载计数同口径，失败节点不计）。
 		if nodeOutcome != nil {
 			deletedForwardTotal += len(nodeOutcome.deletedForwardIDs)
+			for _, t := range nodeOutcome.deletedTunnels {
+				if _, dup := seenDeletedTunnel[t.ID]; dup {
+					continue
+				}
+				seenDeletedTunnel[t.ID] = struct{}{}
+				deletedTunnels = append(deletedTunnels, t)
+			}
 			// T-001：本节点级联删后白名单刷新失败的入站去重汇总。
 			for _, inboundID := range nodeOutcome.refreshFailed {
 				if _, dup := seenRefreshFailed[inboundID]; dup {
@@ -3189,7 +3255,8 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	// T-001：级联删后白名单刷新失败进批量回执 warnings。
 	batchWarnings = append(batchWarnings, whitelistRefreshNotes(batchRefreshFailed, batchRefreshPending)...)
-	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings, PendingCount: len(uninstallPendings), Pending: uninstallPendings, BrokenReferrers: brokenReferrers, SoleRoleWarnings: soleRoleWarnings, UninstallAckedCount: uninstallAckedCount, UninstallIssuedCount: uninstallIssuedCount, UninstallFailedCount: uninstallFailedCount, UninstallUnsupportedCount: uninstallUnsupportedCount, UninstallWarnings: uninstallWarnings, DeletedForwardCount: deletedForwardTotal}))
+	sort.Slice(deletedTunnels, func(i, j int) bool { return deletedTunnels[i].ID < deletedTunnels[j].ID })
+	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings, PendingCount: len(uninstallPendings), Pending: uninstallPendings, BrokenReferrers: brokenReferrers, SoleRoleWarnings: soleRoleWarnings, UninstallAckedCount: uninstallAckedCount, UninstallIssuedCount: uninstallIssuedCount, UninstallFailedCount: uninstallFailedCount, UninstallUnsupportedCount: uninstallUnsupportedCount, UninstallWarnings: uninstallWarnings, DeletedForwardCount: deletedForwardTotal, DeletedTunnels: deletedTunnels, DeletedTunnelCount: len(deletedTunnels)}))
 }
 
 func (h *Handler) nodeCheckStatus(w http.ResponseWriter, r *http.Request) {
@@ -5385,6 +5452,11 @@ type batchOperationResult struct {
 	// 整行删除的 Forward 总数（与单删的 deletedForwardCount 同口
 	// 径）；仅删节点批量入口填充。
 	DeletedForwardCount int `json:"deletedForwardCount,omitempty"`
+	// 删节点连带删除的隧道（用户 2026-11-30 决定：所选节点参与的
+	// 全部隧道的并集，按 tunnel id 去重、升序；与单删的
+	// deletedTunnels 同口径）；仅删节点批量入口填充。
+	DeletedTunnels     []repo.DeletedTunnel `json:"deletedTunnels,omitempty"`
+	DeletedTunnelCount int                  `json:"deletedTunnelCount,omitempty"`
 	// FIX-CASCADE（E1-01）：批量删隧道时墓碑转发的终局/保留聚合
 	// 计数（与单删的 pendingDeleteFinalizedCount 同口径）；仅删
 	// 隧道批量入口填充。
@@ -10657,6 +10729,9 @@ func (h *Handler) collectNodeDeleteGuard(id int64) (*nodeDeleteGuard, error) {
 // 单删/批删回执点名（E1-11）。
 type nodeDeleteOutcome struct {
 	deletedForwardIDs []int64
+	// 删节点连带删除的隧道（用户 2026-11-30 决定：本节点参与的
+	// 全部隧道），id + 名称，供单删/批删回执点名。
+	deletedTunnels []repo.DeletedTunnel
 	// T-001：级联删后白名单刷新失败的入站 ID。删除路径已改异步（NDEL-01），该字段不再填充（恒为空）；失败由后台重试并记汇总日志，回执以 refreshPending 为准。
 	refreshFailed []int64
 	// F2-APPLY-01 同族：级联删后白名单刷新确认待定的入站 ID
@@ -10810,6 +10885,42 @@ func (h *Handler) deleteNodeByIDAfterGuardsOutcome(id int64, guard *nodeDeleteGu
 	if pendingReadErr != nil {
 		logNodeUninstallRegistryReadFailure(id, "explicit-delete-audit", pendingReadErr)
 	}
+	// 删节点连带删隧道的数据面（新规则下整条隧道删掉，其在其他参
+	// 与节点上的腿与转发服务不能残留）：先以预览口径（纯读）收集
+	// 本节点参与的隧道，再按正常删隧道路径逐条尽力清理——转发数据
+	// 面（cleanupTunnelForwardsDataPlane：各节点 gost DeleteService /
+	// nft 待删台账，离线容忍）与隧道运行时（cleanupTunnelRuntime：
+	// Type 2 的 chains_<id> 与 tunnel_<id> 等服务；Type 1 无隧道级
+	// 服务，只有转发服务）。被删节点自身的服务已由上方
+	// cleanupNodeDataPlaneWithBudget 覆盖，此处覆盖其他参与节点。
+	// 清理失败只记日志、不中止删除（死节点必须能删；离线节点残留
+	// 监听由重连对账收敛，与正常删隧道离线分支同口径）。
+	// 同时物化删后收尾所需信息（realm 判定与入口节点集），级联删
+	// 库后 chain 行已不在、无法再查。
+	realmTunnelEntries := map[int64][]int64{}
+	if h != nil && h.repo != nil {
+		if tunnels, perr := h.repo.ListNodeParticipatingTunnels([]int64{id}); perr == nil {
+			for _, t := range tunnels {
+				if rec, rerr := h.getTunnelRecord(t.ID); rerr == nil && tunnelIsRealm(rec) {
+					if entryIDs, eerr := h.tunnelEntryNodeIDs(t.ID); eerr == nil {
+						realmTunnelEntries[t.ID] = entryIDs
+					}
+				}
+			}
+			tunnelCleanupStart := time.Now()
+			for _, t := range tunnels {
+				if _, cerr := h.cleanupTunnelForwardsDataPlane(t.ID); cerr != nil {
+					log.Printf("node delete: tunnel forward data-plane cleanup failed (continuing) node_id=%d tunnel_id=%d err=%v", id, t.ID, cerr)
+				}
+				if cerr := h.cleanupTunnelRuntime(t.ID); cerr != nil {
+					log.Printf("node delete: tunnel runtime cleanup failed (continuing) node_id=%d tunnel_id=%d err=%v", id, t.ID, cerr)
+				}
+			}
+			log.Printf("node delete: phase tunnel-cleanup node_id=%d tunnels=%d duration=%s", id, len(tunnels), time.Since(tunnelCleanupStart))
+		} else {
+			log.Printf("node delete: list participating tunnels failed node_id=%d err=%v (continuing; tunnel rows will still be cascade-deleted by repo)", id, perr)
+		}
+	}
 	cascadeStart := time.Now()
 	cascadeOutcome, err := h.repo.DeleteNodeCascadeWithOutcome(id)
 	log.Printf("node delete: phase cascade node_id=%d duration=%s success=%v", id, time.Since(cascadeStart), err == nil)
@@ -10834,6 +10945,19 @@ func (h *Handler) deleteNodeByIDAfterGuardsOutcome(id int64, guard *nodeDeleteGu
 	outcome := &nodeDeleteOutcome{}
 	if cascadeOutcome != nil {
 		outcome.deletedForwardIDs = cascadeOutcome.DeletedForwardIDs
+		outcome.deletedTunnels = cascadeOutcome.DeletedTunnels
+	}
+	// 连带删隧道的删后收尾（与 deleteTunnelByIDWithOutcome 同口径）：
+	// 清联邦孤儿标记、忘掉 best-exit 缓存、realm 隧道让入口节点收敛
+	// 到无端点。只对本次级联实际删掉的隧道做。
+	for _, t := range outcome.deletedTunnels {
+		h.clearOrphanTunnelFlag(t.ID)
+		if h.bestExit != nil {
+			h.bestExit.forgetTunnel(t.ID)
+		}
+		if entryIDs, ok := realmTunnelEntries[t.ID]; ok {
+			_, _ = h.syncRealmNodes(entryIDs, nil)
+		}
 	}
 	// port_alloc_lock 设计要求节点删除时清理锁表条目，此前无调用方。
 	repo.CleanupPortAllocLock(id)

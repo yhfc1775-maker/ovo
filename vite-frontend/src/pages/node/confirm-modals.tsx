@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { DeletedTunnel } from "@/api/types";
 
 import { useEffect, useState } from "react";
 
@@ -12,6 +13,25 @@ import {
   ModalFooter,
 } from "@/shadcn-bridge/heroui/modal";
 import { Node } from "@/pages/node/types";
+
+/** 删节点确认框里连带删除的隧道清单段：无清单时不渲染。 */
+function DeletedTunnelsNotice({
+  deletedTunnels,
+}: {
+  deletedTunnels?: DeletedTunnel[];
+}) {
+  if (!deletedTunnels || deletedTunnels.length === 0) {
+    return null;
+  }
+
+  return (
+    <p className="text-small text-danger-700">
+      删除将同时删除以下 {deletedTunnels.length} 条隧道：
+      {deletedTunnels.map((t) => (t.name ? t.name : `#${t.id}`)).join("、")}
+      。这些隧道断开后无法恢复，请确认继续。
+    </p>
+  );
+}
 
 /**
  * 政策点（2026-11-03 定版）：删除服务器时「同时卸载服务器上的
@@ -115,6 +135,8 @@ export interface DeleteNodeModalProps {
   confirmDelete: (uninstall: boolean) => Promise<void>;
   deleteLoading: boolean;
   deleteModalOpen: boolean;
+  /** 删节点连带删除的隧道清单（服务端预览：本节点参与的全部隧道），确认前点名。 */
+  deletedTunnels?: DeletedTunnel[];
   nodeToDelete: Node | null;
   setDeleteModalOpen: Dispatch<SetStateAction<boolean>>;
 }
@@ -125,6 +147,7 @@ export function DeleteNodeModal({
   confirmDelete,
   deleteLoading,
   deleteModalOpen,
+  deletedTunnels,
   nodeToDelete,
   setDeleteModalOpen,
 }: DeleteNodeModalProps) {
@@ -160,6 +183,7 @@ export function DeleteNodeModal({
                   。这些入站经本节点出去的流量将被丢弃，请先解除引用或确认继续。
                 </p>
               ) : null}
+              <DeletedTunnelsNotice deletedTunnels={deletedTunnels} />
               <UninstallAgentOption
                 isSelected={uninstall}
                 onValueChange={setUninstall}
@@ -192,6 +216,8 @@ export interface BatchDeleteNodesModalProps {
   batchLoading: boolean;
   /** R2X-045: 跨节点引用清单（删除将打断这些引用），确认前点名。 */
   brokenReferrers?: string[];
+  /** 删节点连带删除的隧道清单（服务端预览：所选节点参与隧道的并集），确认前点名。 */
+  deletedTunnels?: DeletedTunnel[];
   handleBatchDelete: (uninstall: boolean) => Promise<void>;
   selectedIds: Set<number>;
   setBatchDeleteModalOpen: Dispatch<SetStateAction<boolean>>;
@@ -202,6 +228,7 @@ export function BatchDeleteNodesModal({
   batchDeleteModalOpen,
   batchLoading,
   brokenReferrers,
+  deletedTunnels,
   handleBatchDelete,
   selectedIds,
   setBatchDeleteModalOpen,
@@ -237,6 +264,7 @@ export function BatchDeleteNodesModal({
                   。这些入站经被删节点出去的流量将被丢弃，请先解除引用或确认继续。
                 </p>
               ) : null}
+              <DeletedTunnelsNotice deletedTunnels={deletedTunnels} />
               <UninstallAgentOption
                 isSelected={uninstall}
                 onValueChange={setUninstall}

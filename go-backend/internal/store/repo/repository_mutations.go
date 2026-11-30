@@ -1214,19 +1214,60 @@ func (r *Repository) ListSoleSegmentTunnelsForNode(nodeID int64) ([]SoleSegmentT
 }
 
 func (r *Repository) DeleteNodeCascade(nodeID int64) error {
-	_, err := r.DeleteNodeCascadeWithOutcome(nodeID)
+	_, err := r.deleteNodeCascadeWithOutcome(nodeID, true)
+	return err
+}
+
+// DeleteNodeCascadeKeepTunnels 是 DeleteNodeCascade 的保留隧道变体，
+// 仅供 rmshare_v6 联邦移除迁移使用：远端节点删除后隧道行保留、
+// 待办键（RMShareOrphanTunnelsKey）点名供人工改指入口。面板删节点
+// 路径（DeleteNodeCascadeWithOutcome）按用户 2026-11-30 决定删其
+// 参与的全部隧道；迁移是升级清理、不是用户删节点，不适用该规则。
+func (r *Repository) DeleteNodeCascadeKeepTunnels(nodeID int64) error {
+	_, err := r.deleteNodeCascadeWithOutcome(nodeID, false)
 	return err
 }
 
 // DeleteNodeCascadeWithOutcome 是 DeleteNodeCascade 的结果变体：
 // 除级联删除外，把「失去最后一个入口端口而整行删除的 Forward」
 // 带回供 handler 在删节点回执中点名（FIX-CASCADE / E1-11）。
+// 本函数亦是面板删节点路径：按用户 2026-11-30 决定连带删除本节点
+// 参与的全部隧道（见 deleteNodeCascadeWithOutcome 的 deleteTunnels）。
 func (r *Repository) DeleteNodeCascadeWithOutcome(nodeID int64) (*NodeCascadeOutcome, error) {
+	return r.deleteNodeCascadeWithOutcome(nodeID, true)
+}
+
+// deleteNodeCascadeWithOutcome 是节点删除级联的唯一实现。
+// deleteTunnels=true（面板删节点）：连带删除本节点参与的全部隧道；
+// deleteTunnels=false（rmshare_v6 迁移）：保留隧道行，零端口转发
+// 仍按 E1-11 整行删除（候选集为空）。
+func (r *Repository) deleteNodeCascadeWithOutcome(nodeID int64, deleteTunnels bool) (*NodeCascadeOutcome, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 	outcome := &NodeCascadeOutcome{}
 	err := r.db.Transaction(func(tx *gorm.DB) error {
+		// 删节点连带删其参与的全部隧道（用户 2026-11-30 决定，仅
+		// deleteTunnels=true 的面板路径）：候选集必须在任何删除
+		// 行之前物化——chain 行与端口行删后即不可再反查归属隧道。
+		// chain 与 forward_port 两源并集（见 participatingTunnelIDsTx）。
+		var candidateTunnelIDs []int64
+		candidateSet := make(map[int64]struct{})
+		candidateNames := make(map[int64]string)
+		if deleteTunnels {
+			var err error
+			candidateTunnelIDs, err = participatingTunnelIDsTx(tx, []int64{nodeID})
+			if err != nil {
+				return err
+			}
+			for _, id := range candidateTunnelIDs {
+				candidateSet[id] = struct{}{}
+			}
+			candidateNames, err = tunnelNamesTx(tx, candidateTunnelIDs)
+			if err != nil {
+				return err
+			}
+		}
 		// R5-B7: 补全级联删除（C-004~C-008）。
 		// 数据面清理由 handler 的 deleteNodeByID 在调用本函数前尽力尝试
 		// （B4/F-056：删除其上转发服务 + nftables 节点清表，失败记录日志
@@ -1256,14 +1297,49 @@ func (r *Repository) DeleteNodeCascadeWithOutcome(nodeID int64) (*NodeCascadeOut
 				}
 			}
 			if len(zeroPortIDs) > 0 {
-				if err := deleteForwardCascadeSetTx(tx, zeroPortIDs); err != nil {
+				// 连带删隧道分流：属于候选隧道的零端口转发由下方
+				// 隧道级联整行删掉，不再走本段、不计入
+				// DeletedForwardIDs（避免一条转发两处点名）；
+				// 候选集外的零端口转发（防御性分支——候选集已含
+				// 全部端口触及的隧道，正常不可达）仍按 E1-11 整行删。
+				var forwardTunnelIDs []struct {
+					ID       int64 `gorm:"column:id"`
+					TunnelID int64 `gorm:"column:tunnel_id"`
+				}
+				if err := tx.Model(&model.Forward{}).Select("id", "tunnel_id").
+					Where("id IN ?", zeroPortIDs).Scan(&forwardTunnelIDs).Error; err != nil {
 					return err
 				}
-				outcome.DeletedForwardIDs = zeroPortIDs
+				var orphanZeroPortIDs []int64
+				for _, row := range forwardTunnelIDs {
+					if _, inCandidate := candidateSet[row.TunnelID]; !inCandidate {
+						orphanZeroPortIDs = append(orphanZeroPortIDs, row.ID)
+					}
+				}
+				if len(orphanZeroPortIDs) > 0 {
+					if err := deleteForwardCascadeSetTx(tx, orphanZeroPortIDs); err != nil {
+						return err
+					}
+					outcome.DeletedForwardIDs = orphanZeroPortIDs
+				}
 			}
 		}
 		if err := tx.Where("node_id = ?", nodeID).Delete(&model.ChainTunnel{}).Error; err != nil {
 			return err
+		}
+		// 连带删隧道（仅面板路径）：逐条复用 deleteTunnelCascadeTx（转发/relay/nft
+		// 行、user_tunnel、chain_tunnel、限速/指标/质量、最后 tunnel
+		// 行全套清理，不只删 tunnel 行）。chain 行已在上方删过本节
+		// 点的部分，隧道级联内再删全量无影响；墓碑转发按隧道级联
+		// 既有分流（耗尽终删、活调度保留）。
+		if deleteTunnels {
+			for _, tunnelID := range candidateTunnelIDs {
+				if _, err := deleteTunnelCascadeTx(tx, tunnelID); err != nil {
+					return err
+				}
+				outcome.DeletedTunnels = append(outcome.DeletedTunnels,
+					DeletedTunnel{ID: tunnelID, Name: candidateNames[tunnelID]})
+			}
 		}
 		if err := deleteNodeKernelsTx(tx, nodeID); err != nil {
 			return err

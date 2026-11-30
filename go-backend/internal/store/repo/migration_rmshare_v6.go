@@ -101,9 +101,13 @@ func migrateV6FederationRemoval(db *gorm.DB) error {
 		if err := db.Table("node").Where("is_remote = ?", 1).Pluck("id", &remoteNodeIDs).Error; err != nil {
 			return fmt.Errorf("migration %s: list remote nodes: %w", migrationRMShareV6Version, err)
 		}
-		// R18-B7-01：先算出引用远端节点的隧道——DeleteNodeCascade
+		// R18-B7-01：先算出引用远端节点的隧道——DeleteNodeCascadeKeepTunnels
 		// 会静默删掉 chain_tunnel 行，删完就再也算不出来了；隧道
 		// 行本身保留，但入口随节点一起没了，不断链也无信号。
+		// 保留隧道是有意的：迁移是升级清理、不是用户删节点，不适用
+		// 用户 2026-11-30「删节点连带删隧道」规则；隧道留给人工改指
+		// 入口（待办键 RMShareOrphanTunnelsKey 点名），故走
+		// DeleteNodeCascadeKeepTunnels 而非 DeleteNodeCascade。
 		var orphanTunnelIDs []int64
 		if len(remoteNodeIDs) > 0 && db.Migrator().HasTable("chain_tunnel") {
 			if err := db.Table("chain_tunnel").Where("node_id IN ?", remoteNodeIDs).Distinct("tunnel_id").Pluck("tunnel_id", &orphanTunnelIDs).Error; err != nil {
@@ -112,7 +116,7 @@ func migrateV6FederationRemoval(db *gorm.DB) error {
 		}
 		r := &Repository{db: db}
 		for _, nodeID := range remoteNodeIDs {
-			if err := r.DeleteNodeCascade(nodeID); err != nil {
+			if err := r.DeleteNodeCascadeKeepTunnels(nodeID); err != nil {
 				return fmt.Errorf("migration %s: delete remote node %d: %w", migrationRMShareV6Version, nodeID, err)
 			}
 		}

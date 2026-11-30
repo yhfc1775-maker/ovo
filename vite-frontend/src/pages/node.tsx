@@ -1,6 +1,7 @@
 import type {
   BatchOperationFailure,
   BatchOperationResult,
+  DeletedTunnel,
   InboundApiItem,
 } from "@/api/types";
 
@@ -48,6 +49,7 @@ import {
   getSpeedLimitList,
   updateNode,
   deleteNode,
+  previewNodeDelete,
   getNodeInstallCommand,
   updateNodeOrder,
   batchDeleteNodes,
@@ -308,6 +310,12 @@ export default function NodePage({
   );
   const [batchDeleteBrokenReferrers, setBatchDeleteBrokenReferrers] = useState<
     string[]
+  >([]);
+  // 删节点连带删除的隧道清单（服务端预览，单删/批删各一份）：确认
+  // 前列出将被一并删除的全部参与隧道，拉取失败时不显示该段。
+  const [deleteTunnels, setDeleteTunnels] = useState<DeletedTunnel[]>([]);
+  const [batchDeleteTunnels, setBatchDeleteTunnels] = useState<
+    DeletedTunnel[]
   >([]);
   const [protocolDisabled, setProtocolDisabled] = useState(false);
   const [protocolDisabledReason, setProtocolDisabledReason] = useState("");
@@ -1124,9 +1132,11 @@ export default function NodePage({
 
   // 删除节点（R2X-045：打开确认弹窗时先拉入站清单，确认前点名将被
   // 打断的跨节点引用；清单拉取失败不阻塞删除确认本身）。
+  // 另拉服务端预览：确认前列出将被一并删除的全部参与隧道。
   const handleDelete = async (node: Node) => {
     setNodeToDelete(node);
     setDeleteBrokenReferrers([]);
+    setDeleteTunnels([]);
     setDeleteModalOpen(true);
     try {
       const res = await getInboundList();
@@ -1139,11 +1149,22 @@ export default function NodePage({
     } catch {
       // 清单不可用时保持通用确认文案。
     }
+    try {
+      const preview = await previewNodeDelete([node.id]);
+
+      if (preview.code === 0 && Array.isArray(preview.data?.deletedTunnels)) {
+        setDeleteTunnels(preview.data.deletedTunnels);
+      }
+    } catch {
+      // 预览不可用时不显示隧道清单段。
+    }
   };
 
   // 批量删除入口（R2X-045：同单删口径，确认前点名跨节点引用）。
+  // 另拉服务端预览：确认前列出将被一并删除的全部参与隧道（并集）。
   const openBatchDeleteModal = async () => {
     setBatchDeleteBrokenReferrers([]);
+    setBatchDeleteTunnels([]);
     setBatchDeleteModalOpen(true);
     try {
       const res = await getInboundList();
@@ -1155,6 +1176,15 @@ export default function NodePage({
       }
     } catch {
       // 清单不可用时保持通用确认文案。
+    }
+    try {
+      const preview = await previewNodeDelete(Array.from(selectedIds));
+
+      if (preview.code === 0 && Array.isArray(preview.data?.deletedTunnels)) {
+        setBatchDeleteTunnels(preview.data.deletedTunnels);
+      }
+    } catch {
+      // 预览不可用时不显示隧道清单段。
     }
   };
 
@@ -1210,6 +1240,15 @@ export default function NodePage({
             icon: "⚠️",
             duration: 6000,
           });
+        }
+        // 连带删除的隧道：后端已回传权威清单，原样呈现不吞。
+        const deletedTunnels = res.data?.deletedTunnels ?? [];
+
+        if (deletedTunnels.length > 0) {
+          toast(
+            `同时删除了 ${deletedTunnels.length} 条隧道：${deletedTunnels.map((t) => t.name || `#${t.id}`).join("、")}`,
+            { icon: "⚠️", duration: 6000 },
+          );
         }
         setNodeList((prev) => prev.filter((n) => n.id !== nodeToDelete.id));
         setDeleteModalOpen(false);
@@ -2156,6 +2195,15 @@ export default function NodePage({
               icon: "⚠️",
               duration: 6000,
             });
+          }
+          // 连带删除的隧道：后端已回传权威清单（并集），原样呈现不吞。
+          const returnedDeletedTunnels = result?.deletedTunnels ?? [];
+
+          if (returnedDeletedTunnels.length > 0) {
+            toast(
+              `同时删除了 ${returnedDeletedTunnels.length} 条隧道：${returnedDeletedTunnels.map((t) => t.name || `#${t.id}`).join("、")}`,
+              { icon: "⚠️", duration: 6000 },
+            );
           }
         } else {
           // 后端未给逐条回执时不按选中数虚报全成功：以服务器列表为准刷新，
@@ -3663,6 +3711,7 @@ export default function NodePage({
         confirmDelete={confirmDelete}
         deleteLoading={deleteLoading}
         deleteModalOpen={deleteModalOpen}
+        deletedTunnels={deleteTunnels}
         nodeToDelete={nodeToDelete}
         setDeleteModalOpen={setDeleteModalOpen}
       />
@@ -3721,6 +3770,7 @@ export default function NodePage({
         batchDeleteModalOpen={batchDeleteModalOpen}
         batchLoading={batchLoading}
         brokenReferrers={batchDeleteBrokenReferrers}
+        deletedTunnels={batchDeleteTunnels}
         handleBatchDelete={handleBatchDelete}
         selectedIds={selectedIds}
         setBatchDeleteModalOpen={setBatchDeleteModalOpen}

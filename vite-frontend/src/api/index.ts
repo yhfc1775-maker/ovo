@@ -4,6 +4,7 @@ export { collectListPages };
 import { handleTokenExpired } from "@/utils/token-expired";
 import type {
   BatchOperationResult,
+  DeletedTunnel,
   ForwardDiagnosisApiData,
   NftablesTestResult,
   ForwardApiItem,
@@ -282,10 +283,19 @@ export const deleteNode = (id: number, uninstall = false) =>
     brokenReferrerCount?: number;
     /** 删除使隧道失去唯一入口/出口的点名（后端 mutations.go L4-03）。 */
     soleRoleWarnings?: string[];
+    /** 删节点连带删除的隧道（后端 nodeDelete 的 deletedTunnels，本节点参与的全部隧道）。 */
+    deletedTunnels?: DeletedTunnel[];
+    deletedTunnelCount?: number;
     /** 连带卸载三态：done 已确认卸载 / pending 离线待重连卸载 / unsupported agent 过旧。 */
     uninstall?: "done" | "pending" | "unsupported";
     uninstallWarnings?: string[];
   }>("/node/delete", { id, uninstall });
+/** 删节点确认框的服务端预览：返回所选节点参与的全部隧道（id + 名称），供确认前列出将被一并删除的隧道。只读，无副作用。 */
+export const previewNodeDelete = (ids: number[]) =>
+  Network.post<{
+    deletedTunnels?: DeletedTunnel[];
+    deletedTunnelCount?: number;
+  }>("/node/delete-preview", { ids });
 /** 节点安装形态：脚本 / Docker / Docker Compose（容器形态需 privileged 配合服务器调优）。 */
 export type NodeInstallMode = "script" | "docker" | "docker-compose";
 

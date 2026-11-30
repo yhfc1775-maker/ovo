@@ -472,6 +472,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/node/create", h.nodeCreate)
 	mux.HandleFunc("/api/v1/node/update", h.nodeUpdate)
 	mux.HandleFunc("/api/v1/node/delete", h.nodeDelete)
+	// 删节点确认框的服务端预览（只读）：返回所选节点参与的全部
+	// 隧道，供确认前列出将被一并删除的隧道。
+	mux.HandleFunc("/api/v1/node/delete-preview", h.nodeDeletePreview)
 	mux.HandleFunc("/api/v1/node/install", h.nodeInstall)
 	// F03：节点 secret 独立轮换入口（泄露止血），与安装命令轮换同源。
 	mux.HandleFunc("/api/v1/node/rotate-secret", h.nodeRotateSecret)
