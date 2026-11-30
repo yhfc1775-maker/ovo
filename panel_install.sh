@@ -1545,7 +1545,7 @@ panel_uninstall_frontend_port() {
 caddy_menu_prereqs() {
   if ! command -v systemctl >/dev/null 2>&1; then
     echo "❌ 本功能依赖 systemd（用 systemctl 重启/判活 Caddy），当前系统不支持，操作未执行（未修改任何文件）"
-    echo "   请按 doc/guide/install.md 在 Caddy 中手动添加该站点的反向代理配置"
+    echo "   请按 https://yhfc1775-maker.github.io/ovo/manual/index.html 在 Caddy 中手动添加该站点的反向代理配置"
     return 1
   fi
   return 0
@@ -2828,7 +2828,7 @@ ensure_panel_install_id() {
   fi
   if [[ -n "$install_id" ]]; then
     upsert_env_var .env OVO_INSTALL_ID "$install_id" || return 1
-    echo "🆔 安装唯一身份 OVO_INSTALL_ID 已写入 .env：升级后首次同步起用隔离表名，旧表规则由同步全量重建、旧表本身保留为残留（清理口径见 doc/guide/install.md）"
+    echo "🆔 安装唯一身份 OVO_INSTALL_ID 已写入 .env：升级后首次同步起用隔离表名，旧表规则由同步全量重建、旧表本身保留为残留（清理口径见图文手册）"
   else
     echo "⚠️ 未能生成安装唯一身份 OVO_INSTALL_ID（无 uuidgen 且 /proc/sys/kernel/random/uuid 不可读）：本次继续用实例键旧口径派生 nft 表名；两套默认实例面板共管同一节点时请手工为其一设置 OVO_INSTANCE"
   fi
@@ -5279,8 +5279,8 @@ report_compose_up_failure() {
     echo "❌ 部署未完成：${service_label}容器启动失败（GHCR 镜像拉取被拒绝：网络不可达或目标公开镜像不存在）${tail}"
     panel_print_image_download_guidance
   elif grep -qi "overlap" "$log_file"; then
-    echo "❌ 部署未完成：${service_label}容器启动失败（容器网络地址池重叠：新网络子网与宿主机已有网络重叠，改法见 doc/guide/install.md「子网冲突的改法」）${tail}"
-    echo "🔍 排查指引：先查宿主机已占用的子网（docker network ls，再逐个 docker network inspect 查 Subnet），按 install.md「子网冲突的改法」改部署目录 docker-compose.yml 里的子网后再 docker compose up -d；不要强制重装，强制重装修不好子网重叠。"
+    echo "❌ 部署未完成：${service_label}容器启动失败（容器网络地址池重叠：新网络子网与宿主机已有网络重叠，改法见图文手册「子网冲突的改法」）${tail}"
+    echo "🔍 排查指引：先查宿主机已占用的子网（docker network ls，再逐个 docker network inspect 查 Subnet），按图文手册「子网冲突的改法」改部署目录 docker-compose.yml 里的子网后再 docker compose up -d；不要强制重装，强制重装修不好子网重叠。"
   else
     echo "❌ 部署未完成：${service_label}容器启动失败（常见原因是镜像拉取失败）${tail}"
     print_force_reinstall_guidance
@@ -6538,7 +6538,7 @@ migrate_to_postgres() {
     pgloader_source="/sqlite/gost-migrate.db"
     echo "✅ 迁移副本已生成：$pgloader_source"
   else
-    echo "⚠️ 副本预处理未完成（例如容器内无法安装 sqlite），改用原始库迁移；若 pgloader 报 numeric \"false\" 错误或因 user 表函数索引 KABOOM（TYPE-ERROR: NIL is not of type PGLOADER.CATALOG:COLUMN），请按 doc/guide/postgresql.md「迁移被 release_legacy_family 堵住」一节手动处理"
+    echo "⚠️ 副本预处理未完成（例如容器内无法安装 sqlite），改用原始库迁移；若 pgloader 报 numeric \"false\" 错误或因 user 表函数索引 KABOOM（TYPE-ERROR: NIL is not of type PGLOADER.CATALOG:COLUMN），请按图文手册「迁移被 release_legacy_family 堵住」一节手动处理"
   fi
 
   # INV-9（事故专项审计路 3，P-3）：迁移成败的判据此前只有

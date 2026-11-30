@@ -54,7 +54,7 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 		}
 		status.Required = true
 		status.pendingVersions = append(status.pendingVersions, migrationV1Version)
-		status.Guide = "doc/guide/upgrade.md#从旧版本升级-含-r5-b4-并发修复"
+		status.Guide = "https://yhfc1775-maker.github.io/ovo/manual/index.html"
 		if precheck.ForwardPortDups > 0 {
 			var sample string
 			r.db.Raw(`SELECT 'node_id=' || node_id || ', port=' || port FROM forward_port GROUP BY node_id, port HAVING COUNT(*) > 1 LIMIT 1`).Scan(&sample)
@@ -82,7 +82,7 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 	pendingIndex := func(version, table, sample string, dups int64) {
 		status.Required = true
 		status.pendingVersions = append(status.pendingVersions, version)
-		status.Guide = "doc/guide/upgrade.md#从旧版本升级-含-r5-b4-并发修复"
+		status.Guide = "https://yhfc1775-maker.github.io/ovo/manual/index.html"
 		d := DuplicateDetail{Table: table, Sample: sample}
 		if dups >= 0 {
 			d.DuplicateGroups = dups
@@ -136,7 +136,7 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 		if len(missing) > 0 {
 			status.Required = true
 			status.pendingVersions = append(status.pendingVersions, migrationC12V4Version)
-			status.Guide = "doc/guide/upgrade.md#从旧版本升级-含-r5-b4-并发修复"
+			status.Guide = "https://yhfc1775-maker.github.io/ovo/manual/index.html"
 			status.Tables = append(status.Tables, DuplicateDetail{
 				Table:  "forward_port",
 				Sample: "转发查询索引缺失（" + missing[0] + " 等 " + strconv.Itoa(len(missing)) + " 个），v4 迁移待处理",
@@ -150,7 +150,7 @@ func (r *Repository) GetPendingMigrationStatus() *PendingMigrationStatus {
 		if groups, err := listUsernameFoldDupGroups(r.db); err == nil && len(groups) > 0 {
 			status.Required = true
 			status.pendingVersions = append(status.pendingVersions, migrationK10V5Version)
-			status.Guide = "doc/guide/upgrade.md#从旧版本升级-含-r5-b4-并发修复"
+			status.Guide = "https://yhfc1775-maker.github.io/ovo/manual/index.html"
 			sample := "大小写变体同名: folded=" + groups[0].Fold + " ids=[" + groups[0].IDs + "] stored=[" + groups[0].Forms + "]"
 			status.Tables = append(status.Tables, DuplicateDetail{
 				Table:           "user",

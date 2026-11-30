@@ -2067,8 +2067,7 @@ export default function ConfigPage() {
                     </p>
                     <p className="mt-2 text-xs font-semibold">
                       默认管理员账号缺失且用户名 admin@user
-                      已被其他账号占用，系统不会自动补建、也不会把任何现有账号提权为管理员。处置办法：把占用该用户名的账号改名或删除后重启面板，系统会自动补建默认管理员；或停面板后经数据库直接补建管理员账号（重复行清理口径见
-                      doc/guide/upgrade.md）。
+                      已被其他账号占用，系统不会自动补建、也不会把任何现有账号提权为管理员。处置办法：把占用该用户名的账号改名或删除后重启面板，系统会自动补建默认管理员；或停面板后经数据库直接补建管理员账号（重复行清理口径见图文手册 https://yhfc1775-maker.github.io/ovo/manual/index.html）。
                     </p>
                   </div>
                 )}

@@ -8,7 +8,7 @@
 
 在一个面板里管理中转与落地：一键部署 Xray / sing-box 节点，对接中转，生成订阅。
 
-[使用文档](https://yhfc1775-maker.github.io/ovo/) · [演示站](https://yhfc1775-maker.github.io/ovo/demo/) · [快速上手](https://yhfc1775-maker.github.io/ovo/guide/getting-started) · [下载](https://github.com/yhfc1775-maker/ovo/releases)
+[使用文档](https://yhfc1775-maker.github.io/ovo/manual/index.html) · [演示站](https://yhfc1775-maker.github.io/ovo/demo/) · [下载](https://github.com/yhfc1775-maker/ovo/releases)
 
 </div>
 
@@ -58,7 +58,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_
 
 > 提示：直接复制面板 **服务器** 页生成的安装命令即可——命令会逐个候选试取安装脚本，脚本运行后内置多代理自动测速直选（先测直连、直连不通按延迟选代理），无需再手工拼代理前缀或设置面板里的 GitHub 加速（该设置已移除）。确需固定某条路线时，可在执行安装脚本时用环境变量 `PROXY_URL=<代理前缀>` 手动覆盖，或 `PROXY_ENABLED=false` 强制直连。
 
-更多说明见 [使用文档](https://yhfc1775-maker.github.io/ovo/)：[安装部署](https://yhfc1775-maker.github.io/ovo/guide/install) · [搭建节点](https://yhfc1775-maker.github.io/ovo/guide/nodes) · [对接中转](https://yhfc1775-maker.github.io/ovo/guide/relay) · [导入节点](https://yhfc1775-maker.github.io/ovo/guide/import) · [升级](https://yhfc1775-maker.github.io/ovo/guide/upgrade) · [常见问题](https://yhfc1775-maker.github.io/ovo/guide/faq)
+更多说明见 [图文手册](https://yhfc1775-maker.github.io/ovo/manual/index.html)。
 
 ## 免责声明
 

@@ -4,7 +4,7 @@
 > 来源：https://github.com/kure29/flyx (main 分支)
 > 目标：flvx-max
 
-> 历史记录：本页只记录当时移植状态，不代表当前功能。订阅规则引擎、JS 脚本和链式处理已移除；当前订阅配置请以 [订阅指南](./guide/subscription.md) 为准。
+> 历史记录：本页只记录当时移植状态，不代表当前功能。订阅规则引擎、JS 脚本和链式处理已移除；当前订阅配置请以 [图文手册](https://yhfc1775-maker.github.io/ovo/manual/index.html) 为准。
 
 ## 移植批次总览
 

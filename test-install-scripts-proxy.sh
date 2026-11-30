@@ -10356,12 +10356,10 @@ test_main_requires_root() (
 # 0 秒 fail-fast，且自更新不被触发（桩函数留痕断言）。root 环境下
 # 功能臂改走 setpriv/runuser 以 nobody 执行（R18-R3-A1-01：此前
 # root 下直接跳过，排序回归零拦截）；两者皆无才跳过并点名原因。
-# 文档臂（install.md 登记 SELF_UPDATE_SKIP 逃生口）与环境无关、
-# 始终执行。
+# （文档臂已随文字指南删除而拆除：SELF_UPDATE_SKIP 逃生口不再
+# 由 install.md 登记。）
 test_panel_main_root_check_precedes_self_update() (
   set -euo pipefail
-  grep -Fq 'SELF_UPDATE_SKIP=1' "$ROOT_DIR/doc/guide/install.md" || \
-    fail "R18-A1-02: install.md must document the SELF_UPDATE_SKIP=1 escape hatch"
   local -a drop_priv=()
   if [[ $EUID -eq 0 ]]; then
     if command -v setpriv >/dev/null 2>&1; then

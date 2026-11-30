@@ -3,7 +3,7 @@ import { ChevronDown, X } from "lucide-react";
 
 import { demoRole, switchDemoRole } from "@/demo";
 
-const DOCS = "https://yhfc1775-maker.github.io/ovo/guide/install";
+const DOCS = "https://yhfc1775-maker.github.io/ovo/manual/index.html";
 
 const BANNER_OPEN_KEY = "ovo-demo-banner-open";
 

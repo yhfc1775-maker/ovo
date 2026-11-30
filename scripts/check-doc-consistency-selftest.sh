@@ -15,10 +15,9 @@
 # 依赖；本地同理（未装依赖时 §14 会先红在环境前提上，按其输出装
 # 依赖后复跑）。
 #
-# FIX-DOC-R 扩围：变体 5–7 覆盖 §19–§21（计量伴生原地口径、监控
-# 目标两面口径、服务监控限值披露），每族一个变体、改坏文案必须被
-# 对应节抓红并点名。（原变体 4 对应的 §18 去重键口径门已随订阅
-# 去重功能于 2.1.2 删除，同波拆除。）§10(b) 的 x 包计数标记属
+# （原变体 4 对应的 §18 去重键口径门已随订阅
+# 去重功能于 2.1.2 删除，同波拆除；变体 5–7 对应的 §19–§21 已随
+# 文字指南删除而拆除。）§10(b) 的 x 包计数标记属
 # 环境漂移敏感面（合并波次新增带测试包即漂移），不属本自检变体
 # 面：计数对账由 INT-3/R2 在合并尖端按实数重标定并点名。
 # FIX-XCOUNT 扩围：变体 8 覆盖 §10(b) x 包计数标记
@@ -36,10 +35,8 @@
 # PENDING 未核、变体不可判定，本自检在无 go 环境直接 FAIL 点名
 # 环境前提（与头部「无 go 时 §10/§16 等子项实核」口径一致），
 # 不静默跳过。注：变体 4–7（FIX-DOC-R 的 §18–§21 四族）与本变体
-# 同树，合并后自检依次跑变体 1–8。
-# FIX-212 W8 扩围：变体 9–12 覆盖 §22 四钉（探活参数、节点分组
-# 限定句、协议开关语义、残留词零命中），每钉一个变体、改坏文案
-# 必须被对应钉抓红并点名；变体 9–11 带变异落点断言防静默空转。
+# 同树，合并后自检依次跑变体 1、2、8。
+# （变体 9–12 对应的 §22 四钉已随文字指南删除而拆除。）
 # D-R7-01 扩围：变体 24 覆盖 §25（S05 前端计量默认门转跑），
 # emptyForm 默认改成 true 必须被 §25 抓红并点名——证明转跑本身
 # 真实执行，不止子门自检（子门自检只证子门，§25 被拆线时本变体
@@ -118,49 +115,6 @@ grep -q "zzz-ghost-route" "$TMP/v2.log" && echo "OK: variant 2 caught and named"
   echo "FAIL: variant 2 caught but the ghost route was not named"; sed 's/^/    /' "$TMP/v2.log"; exit 1; }
 cp "$ROOT/skills/ovo-api/SKILL.md" "$MIR/skills/ovo-api/SKILL.md"
 
-echo "== variant 3: guide claims a fixed default password again must FAIL and name it (§17) =="
-sed -i 's/默认账号 `admin@user`，密码没有固定默认值/默认账号 `admin@user` \/ `admin@user`/' "$MIR/doc/guide/getting-started.md"
-if run_gate "$TMP/v3.log"; then
-  echo "FAIL: variant 3 was not caught"; exit 1
-fi
-grep -q "初始口令口径门" "$TMP/v3.log" && echo "OK: variant 3 caught and named" || {
-  echo "FAIL: variant 3 caught but the drift was not named"; sed 's/^/    /' "$TMP/v3.log"; exit 1; }
-cp "$ROOT/doc/guide/getting-started.md" "$MIR/doc/guide/getting-started.md"
-
-echo "== variant 5: in-place metering sentence reverts to companion port allocation must FAIL and name it (§19) =="
-# 新版 §19 为原地模型门：文档须含「不创建伴生入站、额外计量端口或
-# 伴生内核」，不得含「随机取空闲端口」。旧变异锚点（[20000, 60000)
-# 区间句）已随伴生退役自文档消失、sed 零匹配静默空转；现把变异重
-# 锚到 subscription.md:138 的原地句——把原地口径改回伴生端口分配
-# 句，门禁须以缺原地口径（首分支）抓红并点名「计量伴生端口口径门」。
-sed -i 's/不创建伴生入站、额外计量端口或伴生内核/在 [20000, 60000) 内随机取空闲端口创建伴生入站/' "$MIR/doc/guide/subscription.md"
-grep -q "随机取空闲端口" "$MIR/doc/guide/subscription.md" || {
-  echo "FAIL: variant 5 mutation did not land (in-place sentence anchor drifted)"; exit 1; }
-if run_gate "$TMP/v5.log"; then
-  echo "FAIL: variant 5 was not caught"; exit 1
-fi
-grep -q "计量伴生端口口径门" "$TMP/v5.log" && echo "OK: variant 5 caught and named" || {
-  echo "FAIL: variant 5 caught but the drift was not named"; sed 's/^/    /' "$TMP/v5.log"; exit 1; }
-cp "$ROOT/doc/guide/subscription.md" "$MIR/doc/guide/subscription.md"
-
-echo "== variant 6: monitor targets collapse back to hard-reject-only must FAIL and name it (§20) =="
-sed -i 's/按\*\*非公网全集\*\*拒绝/按**硬拒集**拒绝/' "$MIR/doc/guide/monitoring.md"
-if run_gate "$TMP/v6.log"; then
-  echo "FAIL: variant 6 was not caught"; exit 1
-fi
-grep -q "监控目标口径门" "$TMP/v6.log" && echo "OK: variant 6 caught and named" || {
-  echo "FAIL: variant 6 caught but the drift was not named"; sed 's/^/    /' "$TMP/v6.log"; exit 1; }
-cp "$ROOT/doc/guide/monitoring.md" "$MIR/doc/guide/monitoring.md"
-
-echo "== variant 7: service-monitor limit disclosure drifts must FAIL and name it (§21) =="
-sed -i 's/并发上限默认 20（保存上限 50）/并发上限默认 30（保存上限 50）/' "$MIR/doc/guide/monitoring.md"
-if run_gate "$TMP/v7.log"; then
-  echo "FAIL: variant 7 was not caught"; exit 1
-fi
-grep -q "服务监控限值披露门" "$TMP/v7.log" && echo "OK: variant 7 caught and named" || {
-  echo "FAIL: variant 7 caught but the drift was not named"; sed 's/^/    /' "$TMP/v7.log"; exit 1; }
-cp "$ROOT/doc/guide/monitoring.md" "$MIR/doc/guide/monitoring.md"
-
 echo "== variant 8: ci-build.yml x-count marker drifts from go list reality must FAIL and name it (§10(b)) =="
 if ! command -v go >/dev/null 2>&1; then
   echo "FAIL: variant 8 undecidable — go toolchain missing, §10(b) is PENDING in this environment (see header)"; exit 1
@@ -187,161 +141,8 @@ grep -q "声称 tested=${MUT_T} untested=${CUR_U} ≠ 实数 tested=${CUR_T} unt
   echo "FAIL: variant 8 caught but the drift was not named"; sed 's/^/    /' "$TMP/v8.log"; exit 1; }
 cp "$ROOT/.github/workflows/ci-build.yml" "$MIR/.github/workflows/ci-build.yml"
 
-echo "== variant 9: keepalive params drift in forward.md must FAIL and name it (§22a) =="
-sed -i 's/满 180 秒后/满 181 秒后/' "$MIR/doc/guide/forward.md"
-grep -q "181 秒" "$MIR/doc/guide/forward.md" || {
-  echo "FAIL: variant 9 mutation did not land (keepalive anchor drifted)"; exit 1; }
-if run_gate "$TMP/v9.log"; then
-  echo "FAIL: variant 9 was not caught"; exit 1
-fi
-grep -q "探活参数钉子" "$TMP/v9.log" && echo "OK: variant 9 caught and named" || {
-  echo "FAIL: variant 9 caught but the drift was not named"; sed 's/^/    /' "$TMP/v9.log"; exit 1; }
-cp "$ROOT/doc/guide/forward.md" "$MIR/doc/guide/forward.md"
-
-echo "== variant 10: node-group section loses its subscription exclusion must FAIL and name it (§22b) =="
-sed -i 's/不参与订阅、转发、选线/不参与转发、选线/' "$MIR/doc/guide/nodes.md"
-grep -q "不参与订阅" "$MIR/doc/guide/nodes.md" && {
-  echo "FAIL: variant 10 mutation did not land (group-section anchor drifted)"; exit 1; }
-if run_gate "$TMP/v10.log"; then
-  echo "FAIL: variant 10 was not caught"; exit 1
-fi
-grep -q "节点分组钉子" "$TMP/v10.log" && echo "OK: variant 10 caught and named" || {
-  echo "FAIL: variant 10 caught but the drift was not named"; sed 's/^/    /' "$TMP/v10.log"; exit 1; }
-cp "$ROOT/doc/guide/nodes.md" "$MIR/doc/guide/nodes.md"
-
-echo "== variant 11: protocol-switch section reverts to listener wording must FAIL and name it (§22c) =="
-sed -i 's/屏蔽开关/监听是否开启/' "$MIR/doc/guide/nodes.md"
-grep -q "监听是否开启" "$MIR/doc/guide/nodes.md" || {
-  echo "FAIL: variant 11 mutation did not land (switch-section anchor drifted)"; exit 1; }
-if run_gate "$TMP/v11.log"; then
-  echo "FAIL: variant 11 was not caught"; exit 1
-fi
-grep -q "协议开关钉子" "$TMP/v11.log" && echo "OK: variant 11 caught and named" || {
-  echo "FAIL: variant 11 caught but the drift was not named"; sed 's/^/    /' "$TMP/v11.log"; exit 1; }
-cp "$ROOT/doc/guide/nodes.md" "$MIR/doc/guide/nodes.md"
-
-echo "== variant 12: banned term reappears in index.md must FAIL and name it (§22d) =="
-printf '\n远程节点（自测变异行）\n' >> "$MIR/doc/index.md"
-if run_gate "$TMP/v12.log"; then
-  echo "FAIL: variant 12 was not caught"; exit 1
-fi
-grep -q "残留词钉子" "$TMP/v12.log" && echo "OK: variant 12 caught and named" || {
-  echo "FAIL: variant 12 caught but the drift was not named"; sed 's/^/    /' "$TMP/v12.log"; exit 1; }
-cp "$ROOT/doc/index.md" "$MIR/doc/index.md"
-
-# FIX-R4-GATES 扩围：变体 13–22 覆盖 G-R4-02/G-R4-03/G-R4-04 的新断
-# 言（§5 正面、§17/§22a–c 代码侧、§23 四项、§24 测试在场）。每
-# 变体只动一处、改坏后必须被对应节抓红并点名；变异落点断言防静
-# 默空转；变异后逐个还原本变体文件。
-echo "== variant 13: Caddy example line deleted must FAIL and name it (§5 positive side) =="
-sed -i '/reverse_proxy 127\.0\.0\.1:6366/d' "$MIR/doc/guide/install.md"
-grep -q "reverse_proxy 127" "$MIR/doc/guide/install.md" && {
-  echo "FAIL: variant 13 mutation did not land (Caddy example anchor drifted)"; exit 1; }
-if run_gate "$TMP/v13.log"; then
-  echo "FAIL: variant 13 was not caught"; exit 1
-fi
-grep -q "Caddy 示例缺" "$TMP/v13.log" && echo "OK: variant 13 caught and named" || {
-  echo "FAIL: variant 13 caught but the drift was not named"; sed 's/^/    /' "$TMP/v13.log"; exit 1; }
-cp "$ROOT/doc/guide/install.md" "$MIR/doc/guide/install.md"
-
-echo "== variant 14: initial_admin.go loses crypto/rand must FAIL and name it (§17 code side) =="
-sed -i '/"crypto\/rand"/d' "$MIR/go-backend/internal/store/repo/initial_admin.go"
-grep -q "crypto/rand" "$MIR/go-backend/internal/store/repo/initial_admin.go" && {
-  echo "FAIL: variant 14 mutation did not land (crypto/rand anchor drifted)"; exit 1; }
-if run_gate "$TMP/v14.log"; then
-  echo "FAIL: variant 14 was not caught"; exit 1
-fi
-grep -q "初始口令口径门" "$TMP/v14.log" && echo "OK: variant 14 caught and named" || {
-  echo "FAIL: variant 14 caught but the drift was not named"; sed 's/^/    /' "$TMP/v14.log"; exit 1; }
-cp "$ROOT/go-backend/internal/store/repo/initial_admin.go" "$MIR/go-backend/internal/store/repo/initial_admin.go"
-
-echo "== variant 15: keepalive DefaultIdle drifts 180->181 must FAIL and name it (§22a code side) =="
-sed -i 's/DefaultIdle     = 180 \* time.Second/DefaultIdle     = 181 * time.Second/' "$MIR/go-gost/x/internal/keepalive/keepalive.go"
-grep -q "DefaultIdle     = 181" "$MIR/go-gost/x/internal/keepalive/keepalive.go" || {
-  echo "FAIL: variant 15 mutation did not land (DefaultIdle anchor drifted)"; exit 1; }
-if run_gate "$TMP/v15.log"; then
-  echo "FAIL: variant 15 was not caught"; exit 1
-fi
-grep -q "探活参数钉子" "$TMP/v15.log" && echo "OK: variant 15 caught and named" || {
-  echo "FAIL: variant 15 caught but the drift was not named"; sed 's/^/    /' "$TMP/v15.log"; exit 1; }
-cp "$ROOT/go-gost/x/internal/keepalive/keepalive.go" "$MIR/go-gost/x/internal/keepalive/keepalive.go"
-
-echo "== variant 16: DisplayGroup reference lands in share.go must FAIL and name it (§22b code side) =="
-printf '// DisplayGroup: selftest mutation — subscription rendering must not read the display label\n' >> "$MIR/go-backend/internal/kernel/share.go"
-grep -q "DisplayGroup" "$MIR/go-backend/internal/kernel/share.go" || {
-  echo "FAIL: variant 16 mutation did not land"; exit 1; }
-if run_gate "$TMP/v16.log"; then
-  echo "FAIL: variant 16 was not caught"; exit 1
-fi
-grep -q "节点分组钉子" "$TMP/v16.log" && echo "OK: variant 16 caught and named" || {
-  echo "FAIL: variant 16 caught but the drift was not named"; sed 's/^/    /' "$TMP/v16.log"; exit 1; }
-cp "$ROOT/go-backend/internal/kernel/share.go" "$MIR/go-backend/internal/kernel/share.go"
-
-echo "== variant 17: SetProtocolBlock renamed must FAIL and name it (§22c code side) =="
-sed -i 's/func SetProtocolBlock/func SetProtoBlock/' "$MIR/go-gost/x/service/service.go"
-grep -q "func SetProtocolBlock" "$MIR/go-gost/x/service/service.go" && {
-  echo "FAIL: variant 17 mutation did not land (SetProtocolBlock anchor drifted)"; exit 1; }
-if run_gate "$TMP/v17.log"; then
-  echo "FAIL: variant 17 was not caught"; exit 1
-fi
-grep -q "协议开关钉子" "$TMP/v17.log" && echo "OK: variant 17 caught and named" || {
-  echo "FAIL: variant 17 caught but the drift was not named"; sed 's/^/    /' "$TMP/v17.log"; exit 1; }
-cp "$ROOT/go-gost/x/service/service.go" "$MIR/go-gost/x/service/service.go"
-
-echo "== variant 18: subnet example drifts back to the template default must FAIL and name it (§23a) =="
-# 注意：示例值是文档值（a310aa5f 起为 172.27.0.0/16），写死旧值会随文档改值而漂移；
-# 故像 §23a 门一样动态提取当前示例与模板缺省，再把示例改回缺省。
-sec_v4=$(awk '/子网冲突的改法/{f=1} /不要给已部署的实例改实例键/{if(f)exit} f' "$MIR/doc/guide/install.md")
-cur_v4=$(printf '%s' "$sec_v4" | grep -oP '例如 `172\.[0-9.]+/[0-9]+`' | grep -oP '172\.[0-9.]+/[0-9]+' | head -1)
-def_v4=$(grep -oP -- '- subnet: \K172\.[0-9.]+/[0-9]+' "$MIR/docker-compose-v4.yml" | head -1)
-[ -n "$cur_v4" ] && [ -n "$def_v4" ] || {
-  echo "FAIL: variant 18 mutation did not land (subnet example anchor drifted)"; exit 1; }
-sed -i "s|例如 \`$cur_v4\`|例如 \`$def_v4\`|" "$MIR/doc/guide/install.md"
-grep -q "例如 \`$def_v4\`" "$MIR/doc/guide/install.md" || {
-  echo "FAIL: variant 18 mutation did not land (subnet example anchor drifted)"; exit 1; }
-if run_gate "$TMP/v18.log"; then
-  echo "FAIL: variant 18 was not caught"; exit 1
-fi
-grep -q "子网示例钉子" "$TMP/v18.log" && echo "OK: variant 18 caught and named" || {
-  echo "FAIL: variant 18 caught but the drift was not named"; sed 's/^/    /' "$TMP/v18.log"; exit 1; }
-cp "$ROOT/doc/guide/install.md" "$MIR/doc/guide/install.md"
-
-echo "== variant 19: identity key dropped from install.md must FAIL and name it (§23b) =="
-# 注意：PANEL_FRONTEND_CONTAINER 在 install.md:69 出现两次（六键清单
-# ＋同行自检 grep -cE 式），§23b 门是全文件 grep，故变异须用 /g
-# 全删、只删清单处门禁不红；落地断言同为全文件 grep，两者一致。
-sed -i 's/PANEL_FRONTEND_CONTAINER//g' "$MIR/doc/guide/install.md"
-grep -q "PANEL_FRONTEND_CONTAINER" "$MIR/doc/guide/install.md" && {
-  echo "FAIL: variant 19 mutation did not land (identity-key anchor drifted)"; exit 1; }
-if run_gate "$TMP/v19.log"; then
-  echo "FAIL: variant 19 was not caught"; exit 1
-fi
-grep -q "身份六键钉子" "$TMP/v19.log" && echo "OK: variant 19 caught and named" || {
-  echo "FAIL: variant 19 caught but the drift was not named"; sed 's/^/    /' "$TMP/v19.log"; exit 1; }
-cp "$ROOT/doc/guide/install.md" "$MIR/doc/guide/install.md"
-
-echo "== variant 20: bot menu loses /status must FAIL and name it (§23c) =="
-sed -i 's|、`/status` 得到同样的回答| 得到同样的回答|' "$MIR/doc/guide/notify.md"
-grep -q "/status" "$MIR/doc/guide/notify.md" && {
-  echo "FAIL: variant 20 mutation did not land (bot-menu anchor drifted)"; exit 1; }
-if run_gate "$TMP/v20.log"; then
-  echo "FAIL: variant 20 was not caught"; exit 1
-fi
-grep -q "机器人菜单钉子" "$TMP/v20.log" && echo "OK: variant 20 caught and named" || {
-  echo "FAIL: variant 20 caught but the drift was not named"; sed 's/^/    /' "$TMP/v20.log"; exit 1; }
-cp "$ROOT/doc/guide/notify.md" "$MIR/doc/guide/notify.md"
-
-echo "== variant 21: residual version drifts 2.1.13->2.1.12 must FAIL and name it (§23d) =="
-sed -i 's/2\.1\.13/2.1.12/g' "$MIR/doc/guide/upgrade.md"
-grep -q "2.1.13" "$MIR/doc/guide/upgrade.md" && {
-  echo "FAIL: variant 21 mutation did not land (residual version anchor drifted)"; exit 1; }
-if run_gate "$TMP/v21.log"; then
-  echo "FAIL: variant 21 was not caught"; exit 1
-fi
-grep -q "V1-01 残留段钉子" "$TMP/v21.log" && echo "OK: variant 21 caught and named" || {
-  echo "FAIL: variant 21 caught but the drift was not named"; sed 's/^/    /' "$TMP/v21.log"; exit 1; }
-cp "$ROOT/doc/guide/upgrade.md" "$MIR/doc/guide/upgrade.md"
-
+# FIX-R4-GATES 扩围：变体 22 覆盖 §24（F1-N2 测试在场）。变体
+# 13–21 对应的 §5、§17、§22a–c、§23 已随文字指南删除而拆除。
 echo "== variant 22: F1-N2 regression test deregistered must FAIL and name it (§24) =="
 sed -i '/^test_report_compose_up_failure_branches$/d' "$MIR/test-install-scripts-proxy.sh"
 grep -q "^test_report_compose_up_failure_branches$" "$MIR/test-install-scripts-proxy.sh" && {

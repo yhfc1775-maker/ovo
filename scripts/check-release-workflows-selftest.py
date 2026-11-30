@@ -83,12 +83,6 @@ esac
             self.assertIn('sha256sum -c ' + script + '.sha256', manual)
         self.assertNotIn('没有</strong>通行证登录入口', manual)
         self.assertIn('OVO_WEBAUTHN_ORIGIN', manual)
-        install = (ROOT / 'doc/guide/install.md').read_text()
-        alpine = install.split('Alpine Linux 最小化安装若未包含', 1)[1].split('```bash', 1)[1].split('```', 1)[0]
-        self.assertIn('wget -O install.sh ', alpine)
-        self.assertIn('sha256sum -c install.sh.sha256', alpine)
-        self.assertIn('apk add --no-cache bash', alpine)
-        self.assertNotIn('curl ', alpine)
 
 
 if __name__ == '__main__':

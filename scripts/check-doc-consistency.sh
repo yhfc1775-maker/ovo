@@ -2,17 +2,8 @@
 # check-doc-consistency.sh — 文档与代码一致性只读检查（审计 B1 批引入）。
 #
 # 覆盖：
-#   1. nodes.md 订阅格式表 XHTTP 行 vs kernel/share.go 实际渲染（xhttp-opts）
 #   2. skills/ovo-api 接口清单 vs handler.go＋router.go 路由集 diff（整域缺失即失败）
 #   3. 技能包版本字面量三处一致（SKILL.md / package.json / doc/ai-skill.md 发布示例）
-#   4. install.md 维护菜单 vs panel_install.sh show_menu 实际菜单
-#   5. install.md Caddy 示例反代目标 vs 脚本刻意使用的 127.0.0.1
-#      （双侧，G-R4-04：反面查无 localhost、正反面查含 127.0.0.1、
-#      脚本侧查生成行——只查反面时示例整行被删仍全绿）。
-#   23. 本轮文档断言兜底（R2-R4 G-R4-02）：install.md 子网示例值、
-#      身份六键清单、notify.md 机器人菜单小节、upgrade.md:83
-#      V1-01 残留段——四处真值已人工核对通过，本节守「改动漂移即
-#      红」，每项双侧对账（文档声称 vs 模板/脚本/代码实值）。
 #   24. F1-N2 回归测试在场门（R2-R4 G-R4-03）：test-install-scripts-
 #      proxy.sh 须含 report_compose_up_failure 双分支回归测试且已
 #      在文件末尾的执行清单里注册——测试被删或漏注册即红（CI
@@ -22,41 +13,6 @@
 #      ssSubscriptionUsers=false（原地计量显式 opt-in）且 toPayload 须
 #      按 SS＋Xray/sing-box 适格性设防（伴生时代的 meteringEnabled 默
 #      认开门已随伴生退役）；本门此前全仓无接线，在此转跑才有 CI 执行点。
-#   6. [known-pending] 默认账号字面量：guide vs seed/脚本——F-064 属 §十一.4
-#      待产品决策，本项只报告、不计入失败（决策落地后应改为硬检查）；
-#      但任一侧提取为空属前提失效、点名硬红，不得伪装一致
-#      （RR4-C6-I03）。
-#   17. 初始口令口径门（FIX-DOC 常设门）：用户面（getting-started.md、
-#      install.md、README.md）不得再宣称固定默认口令形态
-#      「admin@user / admin@user」；三处必须各含「没有固定默认值」
-#      口径字面（与 initial_admin.go 的随机播种实现对齐）。提取/
-#      命中为空属前提失效、点名硬红。§6 只对账用户名字面量，
-#      本项对账口令口径，两门互补。
-#   19. 计量伴生端口口径门（FIX-DOC-R 常设门）：伴生时代已退役，
-#      subscription.md 须按原地计量模型表述——含「不创建伴生入站、
-#      额外计量端口或伴生内核」，且不得再含伴生端口分配口径
-#      （「随机取空闲端口」任一区间表述均错）；代码面须仍声明
-#      伴生已退役且无伴生入站创建点（CompanionOf 写入点与伴生
-#      创建/同步函数均零命中）。旧口径 [20000, 60000) 已不是伴
-#      生端口范围：它是通用入站自动选口池（kernel.go
-#      pickFreeInboundPortExcluding），由 pick_free_port_b302_
-#      test.go / inbound_port_r1_test.go 钉住，文档对此无声称，
-#      故本门不再对账该区间——F1-03 上界漂移防复发改由反面断言
-#      承接（任一伴生端口分配句复活即红）。
-#   20. 监控目标口径门（FIX-DOC-R 常设门）：monitoring.md 必须同
-#      时含两面口径——本机面「非公网全集」拒绝＋经节点面「只拒硬
-#      拒集」——且代码面 monitor_ssrf.go 两函数同在、本机面注释
-#      仍含 NonPublic 全集口径、节点面注释仍含「只补硬拒子集」。
-#      F2-01 的旧形态（两面混写成只拒硬拒集）防复发。
-#   21. 服务监控限值披露门（FIX-DOC-R 常设门）：monitoring.md
-#      「系统级限值」行须逐项披露 7 个 service_monitor_* 键的缺省
-#      与上限（扫描 1s / 并发默认 20 上限 50 / 间隔最小·默认 1s /
-#      超时最小 1s·默认 5s·最大 60s、三超时键保存 ≤60），文案关键
-#      数字与 limits.go 的 DefaultServiceMonitorLimits 及域上限
-#      （MaxServiceMonitorWorkerLimit=50 / MaxServiceMonitorTimeoutSec
-#      =60）机械对账——F2-03 披露段防漂移。
-#   7. notify.md Webhook `event` 取值枚举 vs handler notifyEvent* 常量全集
-#      （R7-M-01 常设门：文档自称列全的枚举与代码常量集 diff 必须为 ∅）。
 #   8. 超时预算登记表 vs 产品代码（R8 T-GATE 常设门：转跑
 #      scripts/check-timeout-budgets.sh，前端超时/服务端放宽/后端界三层
 #      与 doc/audit/timeout-budgets.tsv 逐格对账，漂移点名失败）。
@@ -129,10 +85,6 @@
 #   27. 内核视图字段对齐门（E-02 常设门）：后端 kernelView 新增字段
 #      须同步前端 KernelApiItem 类型与一处渲染点——companionSplitNote
 #      三侧同在，后端加字段而前端无类型／无渲染即红。
-#   28. 内核安装原子交换＋离线缓存门（C NEW-2 常设门）：nodes.md
-#      的原子交换（只在替换件落盘验证后才换旧二进制）与离线重装
-#      本地缓存安装包口径，须与 install.go 的 swapBinDir／
-#      restoreInterruptedSwap／lookup+storeArchiveCache 三锚点同在。
 #   29. 请求体例文地址门（R4D-01 常设门）：forward/create 类请求体
 #      例文与 ai-skill.md 对话例的 remoteAddr／目标地址不得为私网
 #      地址（普通用户照抄即 403 "resolves to internal IP"）；auth.md
@@ -221,49 +173,6 @@ sh_strip_comments() {
     }'
 }
 
-# ── 1. XHTTP：share.go 输出 xhttp-opts 时，nodes.md 的 Clash/Shadowrocket 行不得再列 XHTTP 为「不包含」
-#    前提沿革：初版无引号 grep 被注释散文提及自满足（R5-03 同族）；
-#    第五轮改引号化 grep 后，第六轮复证把注释里的键名加上引号即可
-#    再满足（R6-C4-12）——逐形态收紧关不死。第六轮改对 go_strip
-#    剥注释后的代码面判定；第七轮（R7-27）再迁真解析器：前提＝
-#    share.go 的 AST 中存在值恰为 xhttp-opts 的字符串字面量（注
-#    释、原始字符串内的键名形文本均不是字面量节点）；发射行删除
-#    时前提失效、整节按 fail-closed 报红。无 go 时 PENDING 未核。
-#    第九轮（I-C6-03）再迁发射点断言：strlit 只证字面量存在——未
-#    用变量持同值字面量一行即满足、不证发射（原 H-C4-06，历轮迁
-#    移只换提取基底、断言逻辑型未变）。现前提＝keyemit：以
-#    xhttp-opts 为键的 yamlField 复合字面量位于 append(...) 实参
-#    子树内（share.go 渲染的真实发射形态）；未用变量与未追加的
-#    yamlField 赋值均不满足，删发射行同样失效。
-SHARE_GO="go-backend/internal/kernel/share.go"
-NODES_MD="doc/guide/nodes.md"
-xhttp_premise=""
-if [ -n "$DOC_EXTRACT" ]; then
-  if "$DOC_EXTRACT" keyemit "$SHARE_GO" "yamlField" "xhttp-opts" >/dev/null 2>&1; then
-    xhttp_premise="yes"
-  else
-    xhttp_premise="no"
-  fi
-elif command -v go >/dev/null 2>&1; then
-  note_fail "XHTTP 前提失效：doc-extract 助手构建失败，share.go 发射面未核（请人工复核）"
-else
-  echo "PENDING: XHTTP 前提未核（当前环境无 go 工具链，share.go 的 xhttp-opts 发射需 AST 提取）；请在装有 Go 的环境复跑本门"
-fi
-if [ "$xhttp_premise" = "yes" ]; then
-  for row in "Clash / Mihomo" "Shadowrocket"; do
-    line=$(grep -F "| $row |" "$NODES_MD" | head -1)
-    if [ -z "$line" ]; then
-      note_fail "nodes.md 订阅格式表找不到「$row」行"
-    elif echo "$line" | grep -q "XHTTP"; then
-      note_fail "nodes.md「$row」行仍把 XHTTP 列入不包含，但 share.go 已输出 xhttp-opts"
-    else
-      note_ok "nodes.md「$row」行与 share.go 的 XHTTP 渲染一致"
-    fi
-  done
-elif [ "$xhttp_premise" = "no" ]; then
-  note_fail "share.go 未找到 xhttp-opts（检查前提失效，请人工复核）"
-fi
-
 # ── 2. 技能包接口覆盖：注册面全部 /api/v1 路由必须在技能包或 ai-skill.md 中被引用
 HANDLER="go-backend/internal/http/handler/handler.go"
 ROUTER="go-backend/internal/http/router.go"
@@ -317,87 +226,6 @@ if [ -n "$v_skill" ] && [ "$v_skill" = "$v_pkg" ] && [ "$v_skill" = "$v_example"
   note_ok "技能包版本三处一致：$v_skill"
 else
   note_fail "技能包版本不一致：SKILL.md=$v_skill package.json=$v_pkg ai-skill.md示例=$v_example"
-fi
-
-# ── 4. 维护菜单：install.md 清单 vs panel_install.sh show_menu
-# 脚本侧先经 shell 词法剥注释再提取（R7-08）：注释掉的菜单行与
-# 删除同效，不再以原文形态留在提取面内。
-menu_script=$(sed -n '/^show_menu()/,/^}/p' panel_install.sh | sh_strip_comments | grep -oP 'echo "\K[0-9]+\. [^"]+' | sort)
-menu_doc=$(sed -n '/### 维护菜单/,/^## /p' doc/guide/install.md | grep -oP '^[0-9]+\. .*' | sed 's/[[:space:]]*$//' | sort)
-if [ "$menu_script" = "$menu_doc" ]; then
-  note_ok "install.md 维护菜单与 panel_install.sh 一致（$(echo "$menu_script" | wc -l) 项）"
-else
-  note_fail "install.md 维护菜单与 panel_install.sh 不一致："
-  diff <(echo "$menu_script") <(echo "$menu_doc") | sed 's/^/    /'
-fi
-
-# ── 5. Caddy 示例：install.md 不得再写 reverse_proxy localhost（脚本刻意用 127.0.0.1 避免 IPv6 解析 502）
-# 双侧（G-R4-04）：反面查无 localhost、正反面查含 127.0.0.1、脚本侧
-# 查生成行——只查反面时，示例整行被删仍全绿（表象在场断言同族）。
-if grep -q "reverse_proxy localhost" doc/guide/install.md; then
-  note_fail "install.md Caddy 示例仍写 reverse_proxy localhost，脚本口径为 127.0.0.1"
-elif ! grep -q "reverse_proxy 127\.0\.0\.1" doc/guide/install.md; then
-  note_fail "install.md Caddy 示例缺 reverse_proxy 127.0.0.1 正面断言（示例行被删亦须红，请人工复核）"
-elif ! grep -q "reverse_proxy 127\.0\.0\.1:" panel_install.sh; then
-  note_fail "panel_install.sh 未生成 reverse_proxy 127.0.0.1:端口（脚本侧反代目标漂移，请人工复核）"
-else
-  note_ok "install.md Caddy 示例反代目标与脚本一致（127.0.0.1）"
-fi
-
-# ── 6. [known-pending] 默认账号字面量（F-064，§十一.4 待决策，只报告）
-seed_user=$(grep -oP '"\Kadmin@[^"]+' go-backend/internal/store/repo/repository.go | head -1)
-guide_user=$(grep -oP '默认账号 `\K[^`]+' doc/guide/getting-started.md | head -1 | awk '{print $1}')
-if [ -z "$seed_user" ] || [ -z "$guide_user" ]; then
-  # RR4-C6-I03：提取为空属前提失效——旧实现落入 else 分支打印
-  # 「OK: 默认账号字面量一致：（空）」，提取失效伪装成一致。
-  # 本项的不一致处置仍是 known-pending 只报告，但前提失效必须
-  # 点名硬红（与 §7/§15 提取失败同口径），不得伪装 OK。
-  note_fail "默认账号字面量检查前提失效：提取为空（seed=${seed_user:-（空）}、guide=${guide_user:-（空）}），请人工复核"
-elif [ "$seed_user" != "$guide_user" ]; then
-  note_pend "guide 默认账号为 $guide_user，seed 为 $seed_user（改文档还是改 seed 待用户决策）"
-else
-  echo "OK:   默认账号字面量一致：$guide_user"
-fi
-
-# ── 7. Webhook event 枚举：notify.md `event` 取值 vs 代码 notifyEvent* 常量全集（R7-M-01）
-# 代码侧机械枚举全部 notifyEvent* 常量定义（排除测试文件）；文档侧取 notify.md
-# 中以 "- `event`" 开头的那一行的全部反引号取值（首个 `event` 本身除外，
-# 含行尾以「测试消息是 `test`」形式列出的 test）。
-NOTIFY_MD="doc/guide/notify.md"
-# 代码侧事件集由 doc-extract 按编译集枚举（R7-27：go/ast 取包级
-# notifyEvent* 字符串常量的值、go/build 按构建约束定文件集；
-# 注释掉的常量行、原始字符串里的声明形文本、构建排除文件均不
-# 入集——R6-C4-14 的注释口径并入编译集口径）。助手异常（值非
-# [a-z_]+ 形态等）按前提失效硬红；无 go 时 PENDING 未核。
-# 发射面同遍受守（修复轮 9，R9-27）：发射入口与 notifyJob/
-# notifyMessage 字面量的事件值若为字面量直发、或来源不可静态
-# 证明为 notifyEvent* 常量，助手退出 3 点名——「事件只来自常
-# 量」不再是隐含前提。
-code_events=""
-events_state="ok"
-if [ -n "$DOC_EXTRACT" ]; then
-  if ! code_events=$("$DOC_EXTRACT" events go-backend/internal/http/handler 2>"$EXTRACT_TMP/events.err"); then
-    events_state="broken"
-  fi
-elif command -v go >/dev/null 2>&1; then
-  events_state="buildfail"
-else
-  events_state="nogo"
-fi
-doc_events=$(grep -P '^- `event`' "$NOTIFY_MD" | grep -oP '`[a-z_]+`' | tr -d '`' | grep -vx event | sort -u)
-if [ "$events_state" = "nogo" ]; then
-  echo "PENDING: notify.md event 枚举未核（当前环境无 go 工具链，代码 notifyEvent* 常量全集需编译集提取）；请在装有 Go 的环境复跑本门"
-elif [ "$events_state" = "buildfail" ]; then
-  note_fail "notify.md event 枚举检查前提失效：doc-extract 助手构建失败（请人工复核）"
-elif [ "$events_state" = "broken" ]; then
-  note_fail "notify.md event 枚举检查前提失效：doc-extract 提取异常（$(cat "$EXTRACT_TMP/events.err")）"
-elif [ -z "$code_events" ] || [ -z "$doc_events" ]; then
-  note_fail "notify.md event 枚举检查前提失效（代码常量集或文档枚举为空，请人工复核）"
-elif [ "$code_events" = "$doc_events" ]; then
-  note_ok "notify.md event 枚举与代码 notifyEvent* 常量全集一致（$(echo "$code_events" | wc -l) 项）"
-else
-  note_fail "notify.md event 枚举与代码 notifyEvent* 常量全集不一致（< 代码有文档无 / > 文档有代码无）："
-  diff <(echo "$code_events") <(echo "$doc_events") | sed 's/^/    /'
 fi
 
 # ── 8. 超时预算常设门（R8 T-GATE）：转跑 check-timeout-budgets.sh
@@ -478,13 +306,13 @@ elif command -v go >/dev/null 2>&1; then
 else
   echo "PENDING: 计数对账 TestPostgres* 子项未核（当前环境无 go 工具链，用例数需编译集提取）；请在装有 Go 的环境复跑本门"
 fi
-tp_claims=$(grep -rhoP '\[K11-COUNT:testpostgres=\K[0-9]+' doc/guide/postgresql.md AGENTS.md 2>/dev/null | sort -u)
+tp_claims=$(grep -rhoP '\[K11-COUNT:testpostgres=\K[0-9]+' AGENTS.md 2>/dev/null | sort -u)
 if [ -z "$DOC_EXTRACT" ]; then
   : # 未核处置已在上方按环境分流报告（PENDING 或构建失败硬红）。
 elif [ -z "$tp_actual" ] || [ "$tp_actual" = "0" ]; then
   note_fail "计数对账前提失效：go-backend/tests/contract 未数到 TestPostgres* 用例"
 elif [ -z "$tp_claims" ]; then
-  note_fail "计数对账：doc/guide/postgresql.md 与 AGENTS.md 未声明 [K11-COUNT:testpostgres=N] 标记（实数 $tp_actual，裸数字计数不受门守）"
+  note_fail "计数对账：AGENTS.md 未声明 [K11-COUNT:testpostgres=N] 标记（实数 $tp_actual，裸数字计数不受门守）"
 elif [ "$tp_claims" != "$tp_actual" ]; then
   note_fail "计数对账：TestPostgres* 文档声称「$(echo "$tp_claims" | tr '\n' ' ')」≠ 实数 $tp_actual（doc-extract 编译集统计 go-backend/tests/contract）"
 else
@@ -684,279 +512,6 @@ else
   echo "PENDING: 技能包示例面门未核（当前环境无 go 工具链，routemethods/configkeys 无法提取）；请在装有 go 的环境复跑本门"
 fi
 
-# ── 17. 初始口令口径门（FIX-DOC）：用户面不得宣称固定默认口令，三处必含「没有固定默认值」
-for doc_file in doc/guide/getting-started.md doc/guide/install.md README.md; do
-  if grep -Fq 'admin@user` / `admin@user' "$doc_file"; then
-    note_fail "初始口令口径门：$doc_file 仍宣称固定默认口令「admin@user / admin@user」（实现为随机初始口令，见 initial_admin.go）"
-  elif ! grep -Fq '没有固定默认值' "$doc_file"; then
-    note_fail "初始口令口径门：$doc_file 缺「没有固定默认值」口径字面（提取为空/口径漂移，请人工复核）"
-  else
-    note_ok "初始口令口径门：$doc_file 与随机播种口径一致"
-  fi
-done
-# 双侧（G-R4-04）：文档口径须与 initial_admin.go 的随机播种实现对齐——
-# 只查文档时，实现改回固定口令仍全绿。代码侧断言：crypto/rand 导入
-# 在场且 generateInitialAdminPassword 内调 rand.Read。
-INIT_ADMIN_GO="go-backend/internal/store/repo/initial_admin.go"
-if ! grep -q '"crypto/rand"' "$INIT_ADMIN_GO"; then
-  note_fail "初始口令口径门：$INIT_ADMIN_GO 未导入 crypto/rand（随机播种实现漂移，请人工复核）"
-elif ! grep -q "rand\.Read" "$INIT_ADMIN_GO"; then
-  note_fail "初始口令口径门：$INIT_ADMIN_GO 未调用 rand.Read（随机播种实现漂移，请人工复核）"
-else
-  note_ok "初始口令口径门：initial_admin.go 以 crypto/rand 随机播种"
-fi
-
-# ── 19. 计量伴生端口口径门（FIX-DOC-R）：原地计量模型——文档须
-#    声明不创建伴生入站/额外计量端口/伴生内核，且不得再含伴生端口
-#    分配口径（「随机取空闲端口」任一区间表述均错）；代码面须仍
-#    声明伴生已退役且无伴生入站创建点。F1-03 防复发（旧形态：
-#    文档 59999 vs 实现 [20000, 60000)）由反面断言承接。旧口径
-#    的代码锚点已改义：[20000, 60000) 现为通用入站自动选口池
-#    （kernel.go pickFreeInboundPortExcluding），由
-#    pick_free_port_b302_test.go / inbound_port_r1_test.go 钉住，
-#    文档对此无声称，故本门不再对账该区间。
-SUB_MD="doc/guide/subscription.md"
-METERING_GO="go-backend/internal/http/handler/subscription_metering.go"
-BACKEND_GO="go-backend/internal"
-HANDLER_GO_DIR="go-backend/internal/http/handler"
-if ! grep -Fq '不创建伴生入站、额外计量端口或伴生内核' "$SUB_MD"; then
-  note_fail "计量伴生端口口径门：subscription.md 缺原地计量口径「不创建伴生入站、额外计量端口或伴生内核」（伴生已退役，文档须按原地模型表述，请人工复核）"
-elif grep -Fq '随机取空闲端口' "$SUB_MD"; then
-  note_fail "计量伴生端口口径门：subscription.md 仍含伴生端口分配口径「随机取空闲端口」（原地模型不分配伴生端口，任一区间表述均已过时，请人工复核）"
-elif ! grep -Fq 'never created, synced or' "$METERING_GO"; then
-  note_fail "计量伴生端口口径门：$METERING_GO 伴生退役声明缺失（原地模型锚点漂移或提取失效，请人工复核）"
-elif grep -rn --include='*.go' -E -e 'CompanionOf:|CompanionOf *=[^=]' "$BACKEND_GO" | grep -v '_test.go:' | grep -q .; then
-  note_fail "计量伴生端口口径门：非测试代码仍有 CompanionOf 写入点（伴生入站创建复活，请人工复核）"
-elif grep -rn --include='*.go' -E -e 'func \(h \*Handler\) (createCompanion|ensureCompanion|reconcileSSMetering|syncCompanion)' "$HANDLER_GO_DIR" | grep -v '_test.go:' | grep -q .; then
-  note_fail "计量伴生端口口径门：非测试代码仍有伴生创建/同步函数（伴生入站创建复活，请人工复核）"
-else
-  note_ok "计量伴生端口口径门：subscription.md 原地计量口径与代码面（伴生退役、无伴生创建点）一致"
-fi
-
-# ── 20. 监控目标口径门（FIX-DOC-R）：monitoring.md 两面口径齐备且代码面
-#    两校验函数与注释口径同在（F2-01 防复发）。
-MON_MD="doc/guide/monitoring.md"
-SSRF_GO="go-backend/internal/health/monitor_ssrf.go"
-if ! grep -Fq '按**非公网全集**拒绝' "$MON_MD" || ! grep -Fq '只拒**硬拒集**' "$MON_MD"; then
-  note_fail "监控目标口径门：monitoring.md 两面口径不全（本机面须「非公网全集」拒绝、经节点面须「只拒硬拒集」，F2-01 旧形态复发，请人工复核）"
-elif ! grep -Fq 'func ValidateMonitorTCPTarget' "$SSRF_GO" \
-     || ! grep -Fq 'func ValidateNodeMonitorTarget' "$SSRF_GO" \
-     || ! grep -Fq 'NonPublic' "$SSRF_GO" \
-     || ! grep -Fq '只补硬拒子集' "$SSRF_GO"; then
-  note_fail "监控目标口径门：$SSRF_GO 两校验函数或注释口径提取异常（ValidateMonitorTCPTarget/ValidateNodeMonitorTarget/NonPublic/只补硬拒子集任一缺失，请人工复核）"
-else
-  note_ok "监控目标口径门：monitoring.md 两面口径与 monitor_ssrf.go 两校验函数一致"
-fi
-
-# ── 21. 服务监控限值披露门（FIX-DOC-R）：monitoring.md 披露行的键集与关键
-#    数字同 limits.go 缺省/域上限机械对账（F2-03 防漂移）。
-LIMITS_GO="go-backend/internal/monitoring/limits.go"
-limits_line=$(grep -F '系统级限值' "$MON_MD" | grep 'service_monitor_' | head -1)
-limits_keys_want=$(grep -oP 'ConfigServiceMonitor\w+\s*=\s*"\Kservice_monitor_[a-z_]+' "$LIMITS_GO" | sort -u)
-def_block=$(sed -n '/func DefaultServiceMonitorLimits/,/^}/p' "$LIMITS_GO")
-def_scan=$(printf '%s' "$def_block" | grep -oP 'CheckerScanIntervalSec:\s*\K[0-9]+')
-def_worker=$(printf '%s' "$def_block" | grep -oP 'WorkerLimit:\s*\K[0-9]+')
-def_minint=$(printf '%s' "$def_block" | grep -oP 'MinIntervalSec:\s*\K[0-9]+')
-def_defint=$(printf '%s' "$def_block" | grep -oP 'DefaultIntervalSec:\s*\K[0-9]+')
-def_minto=$(printf '%s' "$def_block" | grep -oP 'MinTimeoutSec:\s*\K[0-9]+')
-def_defto=$(printf '%s' "$def_block" | grep -oP 'DefaultTimeoutSec:\s*\K[0-9]+')
-def_maxto=$(printf '%s' "$def_block" | grep -oP 'MaxTimeoutSec:\s*\K[0-9]+')
-cap_worker=$(grep -oP 'MaxServiceMonitorWorkerLimit\s*=\s*\K[0-9]+' "$LIMITS_GO")
-cap_timeout=$(grep -oP 'MaxServiceMonitorTimeoutSec\s*=\s*\K[0-9]+' "$LIMITS_GO")
-if [ -z "$limits_line" ] || [ -z "$limits_keys_want" ] \
-   || [ -z "$def_scan" ] || [ -z "$def_worker" ] || [ -z "$def_minint" ] || [ -z "$def_defint" ] \
-   || [ -z "$def_minto" ] || [ -z "$def_defto" ] || [ -z "$def_maxto" ] \
-   || [ -z "$cap_worker" ] || [ -z "$cap_timeout" ]; then
-  note_fail "服务监控限值披露门：前提失效（monitoring.md 限值行或 limits.go 缺省/上限提取为空，请人工复核）"
-elif ! printf '%s' "$limits_line" | grep -Fq "检查器扫描间隔默认 $def_scan 秒" \
-     || ! printf '%s' "$limits_line" | grep -Fq "并发上限默认 $def_worker（保存上限 $cap_worker）" \
-     || ! printf '%s' "$limits_line" | grep -Fq "单项间隔最小/默认 $def_minint 秒" \
-     || ! printf '%s' "$limits_line" | grep -Fq "单项超时最小 $def_minto 秒 / 默认 $def_defto 秒 / 最大 $def_maxto 秒" \
-     || ! printf '%s' "$limits_line" | grep -Fq "三个超时键保存时都不得超过 $cap_timeout"; then
-  note_fail "服务监控限值披露门：monitoring.md 限值数字与 limits.go 缺省/上限不一致（代码面：扫描 $def_scan / 并发 $def_worker 上限 $cap_worker / 间隔 $def_minint·$def_defint / 超时 $def_minto·$def_defto·$def_maxto 保存帽 $cap_timeout，请人工复核）"
-else
-  note_ok "服务监控限值披露门：monitoring.md 对 limits.go $(printf '%s\n' "$limits_keys_want" | wc -l | tr -d ' ') 个 service_monitor_* 键的缺省/上限披露一致"
-fi
-
-# ── 22. W7 口径钉子四点（FIX-212 W7 移交、W8 落门）：文档关键口径
-#    漂移即红，逐点 fail-closed（节提取为空＝前提失效，按红处理）。
-FORWARD_MD="doc/guide/forward.md"
-INDEX_MD="doc/index.md"
-UPGRADE_MD="doc/guide/upgrade.md"
-IMPORT_MD="doc/guide/import.md"
-
-# 22a. forward.md 会话无进展拆除节须含内核探活参数 180 秒 / 60 秒 /
-#      6 次与 OVO_KEEPALIVE（防再漂移回「探活不存在」口径）。
-ka_sec=$(awk '/^### 会话无进展拆除/{f=1;next} /^## /{if(f)exit} f' "$FORWARD_MD")
-if [ -z "$ka_sec" ]; then
-  note_fail "探活参数钉子：forward.md 找不到「会话无进展拆除」节（前提失效，请人工复核）"
-elif ! printf '%s' "$ka_sec" | grep -Fq "180 秒" \
-     || ! printf '%s' "$ka_sec" | grep -Fq "60 秒" \
-     || ! printf '%s' "$ka_sec" | grep -Fq "6 次" \
-     || ! printf '%s' "$ka_sec" | grep -Fq "OVO_KEEPALIVE"; then
-  note_fail "探活参数钉子：forward.md 拆除节缺 180 秒 / 60 秒 / 6 次 / OVO_KEEPALIVE 任一"
-else
-  note_ok "探活参数钉子：forward.md 拆除节含 180 秒 / 60 秒 / 6 次与 OVO_KEEPALIVE"
-fi
-# 双侧（G-R4-04）：文档数字须与 keepalive.go 缺省常量机械对账——只查
-# 文档时，实现改值仍全绿。
-KA_GO="go-gost/x/internal/keepalive/keepalive.go"
-ka_idle=$(grep -oP 'DefaultIdle\s*=\s*\K[0-9]+' "$KA_GO" | head -1)
-ka_int=$(grep -oP 'DefaultInterval\s*=\s*\K[0-9]+' "$KA_GO" | head -1)
-ka_cnt=$(grep -oP 'DefaultCount\s*=\s*\K[0-9]+' "$KA_GO" | head -1)
-if [ -z "$ka_idle" ] || [ -z "$ka_int" ] || [ -z "$ka_cnt" ]; then
-  note_fail "探活参数钉子：keepalive.go 缺省常量提取为空（前提失效，请人工复核）"
-elif [ "$ka_idle" != "180" ] || [ "$ka_int" != "60" ] || [ "$ka_cnt" != "6" ]; then
-  note_fail "探活参数钉子：keepalive.go 缺省值漂移（idle=${ka_idle}s interval=${ka_int}s count=${ka_cnt}，文档登记 180/60/6）"
-elif ! grep -q "OVO_KEEPALIVE" "$KA_GO"; then
-  note_fail "探活参数钉子：keepalive.go 未读 OVO_KEEPALIVE 环境开关（文档登记该开关，请人工复核）"
-else
-  note_ok "探活参数钉子：keepalive.go 缺省值与文档一致（180/60/6，OVO_KEEPALIVE 开关在场）"
-fi
-
-# 22b. nodes.md「节点展示分组」节在场且含「不参与订阅」限定句
-#      （防展示分组成员被后人写成订阅分组；B-03 合并后标题为「节点展示分组」，锚点随之改）。
-grp_sec=$(awk '/^## 节点展示分组/{f=1;next} /^## /{if(f)exit} f' "$NODES_MD")
-if [ -z "$grp_sec" ]; then
-  note_fail "节点分组钉子：nodes.md 找不到「## 节点展示分组」节（前提失效，请人工复核）"
-elif ! printf '%s' "$grp_sec" | grep -Fq "不参与订阅"; then
-  note_fail "节点分组钉子：nodes.md 分组节缺「不参与订阅」限定句"
-else
-  note_ok "节点分组钉子：nodes.md「节点展示分组」节在场且含「不参与订阅」"
-fi
-# 双侧（G-R4-04）：「不参与订阅」须由订阅渲染面背书——DisplayGroup
-# 只许出现在节点 CRUD/展示路径，不得进入订阅渲染（share.go）。
-SHARE_GO_CHECK="go-backend/internal/kernel/share.go"
-if grep -q "DisplayGroup" "$SHARE_GO_CHECK"; then
-  note_fail "节点分组钉子：share.go 引用了 DisplayGroup（展示分组进入订阅渲染，与「不参与订阅」口径冲突）"
-elif ! grep -q "DisplayGroup" go-backend/internal/store/model/model.go; then
-  note_fail "节点分组钉子：model.go 无 DisplayGroup 字段（分组功能缺失时文档限定句无所指，请人工复核）"
-else
-  note_ok "节点分组钉子：DisplayGroup 未进入订阅渲染（share.go 零引用）"
-fi
-
-# 22c. nodes.md 协议开关节含「屏蔽开关」且不含「监听是否开启」
-#      （F2-13 防反转复发）。
-sw_sec=$(awk '/^## 节点协议开关/{f=1;next} /^## /{if(f)exit} f' "$NODES_MD")
-if [ -z "$sw_sec" ]; then
-  note_fail "协议开关钉子：nodes.md 找不到「## 节点协议开关」节（前提失效，请人工复核）"
-elif ! printf '%s' "$sw_sec" | grep -Fq "屏蔽开关"; then
-  note_fail "协议开关钉子：nodes.md 协议开关节缺「屏蔽开关」"
-elif printf '%s' "$sw_sec" | grep -Fq "监听是否开启"; then
-  note_fail "协议开关钉子：nodes.md 协议开关节出现「监听是否开启」（F2-13 反转复发）"
-else
-  note_ok "协议开关钉子：nodes.md 协议开关节含「屏蔽开关」且无「监听是否开启」"
-fi
-# 双侧（G-R4-04）：「屏蔽开关」语义须由下发/应用面背书——面板经
-# SetProtocol 下发，agent 侧 handleSetProtocol（「设置屏蔽协议」）
-# 落盘 SetProtocolBlock。任一侧改名/改义即红。
-if ! grep -q '"SetProtocol"' go-backend/internal/http/handler/control_plane.go; then
-  note_fail "协议开关钉子：control_plane.go 未下发 SetProtocol 命令（下发面漂移，请人工复核）"
-elif ! grep -q "设置屏蔽协议" go-gost/x/socket/websocket_reporter.go; then
-  note_fail "协议开关钉子：websocket_reporter.go handleSetProtocol 缺「设置屏蔽协议」口径（应用面改义，请人工复核）"
-elif ! grep -q "func SetProtocolBlock" go-gost/x/service/service.go; then
-  note_fail "协议开关钉子：service.go 缺 SetProtocolBlock（屏蔽应用面漂移，请人工复核）"
-else
-  note_ok "协议开关钉子：SetProtocol 下发→屏蔽应用面一致"
-fi
-
-# 22d. 残留词零命中钉子：「远程节点」在 doc/index.md＋doc/guide/
-#      全域为 0、index.md「Snell」为 0；Snell 在 guide/ 内只许出现
-#      在导入语境（import.md 整篇属导入语境）或带「导入」/「已移除」
-#      的行（upgrade.md 移除项节、nodes.md/subscription.md 导入口径行）。
-remote_hits=$(grep -rn "远程节点" "$INDEX_MD" doc/guide/ 2>/dev/null || true)
-snell_index=$(grep -c "Snell" "$INDEX_MD" 2>/dev/null || true)
-snell_bad=$(grep -rn "Snell" doc/guide/ 2>/dev/null | grep -v "^$IMPORT_MD:" | grep -v "导入" | grep -v "已移除" || true)
-if [ -n "$remote_hits" ]; then
-  note_fail "残留词钉子：仍有「远程节点」：$(printf '%s' "$remote_hits" | head -3 | tr '\n' ';')"
-elif [ "${snell_index:-0}" != "0" ]; then
-  note_fail "残留词钉子：doc/index.md 仍有 Snell（${snell_index} 处）"
-elif [ -n "$snell_bad" ]; then
-  note_fail "残留词钉子：guide/ 内 Snell 脱离导入/移除语境：$(printf '%s' "$snell_bad" | head -3 | tr '\n' ';')"
-else
-  note_ok "残留词钉子：「远程节点」index＋guide 零命中、index.md Snell 零命中、guide/ 内 Snell 全在导入/移除语境"
-fi
-
-# ── 23. 本轮文档断言兜底（R2-R4 G-R4-02）：四处新增文档断言须有门禁——
-# install.md 子网示例、身份六键、notify.md 机器人菜单、upgrade.md:83
-# V1-01 残留段。真值已人工核对通过，本节守「改动漂移即红」，每项双侧
-# 对账（文档声称 vs 模板/脚本/代码实值）。
-
-# 23a. install.md「子网冲突的改法」示例子网：须与模板缺省不同（示例
-# 即缺省等于没改），且属 RFC1918 私网段 / ULA 段。F1-N1 前例：旧示例
-# 172.31.0.0/16 撞在用网络、fd00:dead:beee::/48 与他网同值。
-subnet_sec=$(awk '/子网冲突的改法/{f=1} /不要给已部署的实例改实例键/{if(f)exit} f' doc/guide/install.md)
-ex_v4=$(printf '%s' "$subnet_sec" | grep -oP '例如 `172\.[0-9.]+/[0-9]+`' | grep -oP '172\.[0-9.]+/[0-9]+' | head -1)
-ex_v6=$(printf '%s' "$subnet_sec" | grep -oP '例如 `fd00:[0-9a-f:]+/[0-9]+`' | grep -oP 'fd00:[0-9a-f:]+/[0-9]+' | head -1)
-def_v4=$(grep -oP -- '- subnet: \K172\.[0-9.]+/[0-9]+' docker-compose-v4.yml | head -1)
-def_v6=$(grep -oP -- '- subnet: \Kfd00:[0-9a-f:]+/[0-9]+' docker-compose-v6.yml | head -1)
-if [ -z "$ex_v4" ] || [ -z "$ex_v6" ] || [ -z "$def_v4" ] || [ -z "$def_v6" ]; then
-  note_fail "子网示例钉子：install.md 示例子网或模板缺省子网提取为空（示例 v4=${ex_v4:-空} v6=${ex_v6:-空}、缺省 v4=${def_v4:-空} v6=${def_v6:-空}，请人工复核）"
-elif [ "$ex_v4" = "$def_v4" ]; then
-  note_fail "子网示例钉子：install.md IPv4 示例 $ex_v4 与模板缺省相同（示例即缺省等于没改，F1-N1 复发）"
-elif [ "$ex_v6" = "$def_v6" ]; then
-  note_fail "子网示例钉子：install.md IPv6 示例 $ex_v6 与模板缺省相同（示例即缺省等于没改，F1-N1 复发）"
-elif ! printf '%s' "$ex_v4" | awk -F'[./]' '{ exit !($1==172 && $2>=16 && $2<=31) }'; then
-  note_fail "子网示例钉子：install.md IPv4 示例 $ex_v4 不在 RFC1918 172.16.0.0/12 内"
-elif ! printf '%s' "$ex_v6" | grep -q '^fd'; then
-  note_fail "子网示例钉子：install.md IPv6 示例 $ex_v6 不在 ULA fd00::/8 内"
-else
-  note_ok "子网示例钉子：install.md 示例子网与模板缺省不同（v4 $ex_v4 ≠ $def_v4、v6 $ex_v6 ≠ $def_v6），且属 RFC1918/ULA"
-fi
-
-# 23b. 身份六键：install.md 与 postgresql.md 的六键清单须彼此一致，
-# 且与脚本写入 .env 的六键、两模板引用的六键同一集合（F1-N3）。
-SIX_KEYS="PANEL_BACKEND_CONTAINER PANEL_FRONTEND_CONTAINER PANEL_POSTGRES_CONTAINER OVO_SQLITE_VOLUME OVO_POSTGRES_VOLUME OVO_NETWORK"
-six_bad=""
-for k in $SIX_KEYS; do
-  grep -Fq "$k" doc/guide/install.md || six_bad="$six_bad install.md 缺 $k;"
-  grep -Fq "$k" doc/guide/postgresql.md || six_bad="$six_bad postgresql.md 缺 $k;"
-  grep -Fq "upsert_env_var .env $k " panel_install.sh || six_bad="$six_bad panel_install.sh 未写 $k;"
-  grep -Fq "\${$k:-" docker-compose-v4.yml || six_bad="$six_bad docker-compose-v4.yml 未引用 $k;"
-  grep -Fq "\${$k:-" docker-compose-v6.yml || six_bad="$six_bad docker-compose-v6.yml 未引用 $k;"
-done
-if [ -n "$six_bad" ]; then
-  note_fail "身份六键钉子：$six_bad"
-else
-  note_ok "身份六键钉子：两文档六键清单与脚本写入、两模板引用同一集合（6 键）"
-fi
-
-# 23c. notify.md「机器人菜单」小节：四个命令与三个按钮须与 notify_bot.go
-# 的注册命令、菜单键盘逐字一致（bac16c1a 新增小节，门禁曾无断言）。
-bot_sec=$(awk '/^### 机器人菜单/{f=1;next} /^## |^### /{if(f)exit} f' "$NOTIFY_MD")
-bot_bad=""
-for c in "/start" "/nodes" "/traffic" "/status"; do
-  printf '%s' "$bot_sec" | grep -Fq "$c" || bot_bad="$bot_bad 文档缺 $c;"
-  grep -Fq "\"command\": \"${c#/}\"" go-backend/internal/http/handler/notify_bot.go || bot_bad="$bot_bad 代码未注册 ${c#/};"
-done
-for b in "🖥 节点状态" "📊 流量" "ℹ️ 面板状态"; do
-  printf '%s' "$bot_sec" | grep -Fq "$b" || bot_bad="$bot_bad 文档缺按钮 $b;"
-  grep -Fq "$b" go-backend/internal/http/handler/notify_bot.go || bot_bad="$bot_bad 代码缺按钮 $b;"
-done
-if [ -z "$bot_sec" ]; then
-  note_fail "机器人菜单钉子：notify.md 找不到「### 机器人菜单」小节（前提失效，请人工复核）"
-elif [ -n "$bot_bad" ]; then
-  note_fail "机器人菜单钉子：$bot_bad"
-else
-  note_ok "机器人菜单钉子：notify.md 菜单小节与 notify_bot.go 注册命令/按钮一致（4 命令＋3 按钮）"
-fi
-
-# 23d. upgrade.md V1-01 残留段「多 agent 同机过渡期注意」：须含版本门
-# 阈值，且与 kernel.go 两处版本门常量同值（面板门 2.1.13 起拒旧 agent）。
-res_sec=$(awk '/多 agent 同机过渡期注意/{f=1} /^### /{if(f)exit} f' "$UPGRADE_MD")
-doc_ver=$(printf '%s' "$res_sec" | grep -oP '2\.[0-9]+\.[0-9]+' | sort -u | head -1)
-nft_ver=$(grep -oP 'nftIsolatedAgentMinVersion = "\K[0-9.]+' go-backend/internal/http/handler/kernel.go | head -1)
-mark_ver=$(grep -oP 'userMarkBaseMinVersion = "\K[0-9.]+' go-backend/internal/http/handler/kernel.go | head -1)
-if [ -z "$res_sec" ]; then
-  note_fail "V1-01 残留段钉子：upgrade.md 找不到「多 agent 同机过渡期注意」段（前提失效，请人工复核）"
-elif [ -z "$doc_ver" ] || [ -z "$nft_ver" ] || [ -z "$mark_ver" ]; then
-  note_fail "V1-01 残留段钉子：版本阈值提取为空（文档 ${doc_ver:-空}、nft 门 ${nft_ver:-空}、mark 门 ${mark_ver:-空}，请人工复核）"
-elif [ "$doc_ver" != "$nft_ver" ] || [ "$doc_ver" != "$mark_ver" ]; then
-  note_fail "V1-01 残留段钉子：文档版本 $doc_ver 与 kernel.go 版本门不一致（nft 门 $nft_ver、mark 门 $mark_ver）"
-else
-  note_ok "V1-01 残留段钉子：upgrade.md 残留段版本与 kernel.go 两处版本门一致（$doc_ver）"
-fi
-
 # ── 24. F1-N2 回归测试在场门（R2-R4 G-R4-03）：test-install-scripts-
 # proxy.sh 须含 report_compose_up_failure 双分支回归测试且已在文件
 # 末尾的执行清单里注册——测试被删或漏注册即红（CI install-scripts
@@ -1065,24 +620,6 @@ else
   note_ok "R3-E-LOW-02：repush 回执 companionSplitNote 三侧同退（伴生已删）"
 fi
 
-# ── 28. 内核安装原子交换＋离线缓存门（C NEW-2 常设门）
-# nodes.md 称重启/重部署/升级只在替换件落盘验证后才换旧二进制、
-# 安装失败旧内核在位、离线重装用本地缓存；代码侧三锚点同在——
-# 原子交换 swapBinDir、中断恢复 restoreInterruptedSwap、缓存
-# lookup/storeArchiveCache——任一不在场即红（文档反成错口径）。
-if ! grep -Fq '原子交换' doc/guide/nodes.md; then
-  note_fail "C NEW-2：nodes.md 缺内核安装原子交换口径（重启/重部署只在替换件落盘验证后才换旧二进制）"
-elif ! grep -Fq '本地已验安装包缓存' doc/guide/nodes.md; then
-  note_fail "C NEW-2：nodes.md 缺离线重装本地缓存安装包口径"
-elif ! grep -Fq 'func swapBinDir' go-gost/x/kernel/install.go \
-     || ! grep -Fq 'func restoreInterruptedSwap' go-gost/x/kernel/install.go \
-     || ! grep -Fq 'func lookupArchiveCache' go-gost/x/kernel/install.go \
-     || ! grep -Fq 'func storeArchiveCache' go-gost/x/kernel/install.go; then
-  note_fail "C NEW-2：install.go 缺原子交换/中断恢复/安装包缓存锚点（前提失效，请人工复核）"
-else
-  note_ok "C NEW-2：nodes.md 原子交换＋离线缓存安装包口径与 install.go 三锚点同在"
-fi
-
 # ── 29. 请求体例文地址门（R4D-01 常设门）
 # forward/create 类请求体例文与 ai-skill.md 对话例的目标地址不得为
 # 私网地址——普通用户照抄即 403 "resolves to internal IP"（R3-E-LOW-03
@@ -1178,6 +715,7 @@ elif [[ "$V6_ANCHOR" != "$V6_PREFIX" ]]; then
 else
   note_ok "R18-A2-11：v6 判别锚与 docker-compose-v6.yml 的 IPv6 子网前缀一致（$V6_ANCHOR）"
 fi
+
 # ── 34. 发版 Release notes Quick Install 校验门（R18-A4-02 常设门）：
 # docker-build.yml 的 create-release 作业在 --notes 里印 4 条 Quick
 # Install 命令（定版 ×2、latest ×2）；每条须先下同名 .sha256 再

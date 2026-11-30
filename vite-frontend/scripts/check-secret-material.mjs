@@ -47,11 +47,6 @@ const ALLOWLIST = [
     reason: "CI e2e 专用一次性凭据，被测面板使用 /tmp 临时库、用完即弃",
   },
   {
-    path: "doc/guide/postgresql.md",
-    rule: "SECRET_ASSIGNMENT",
-    reason: "用户文档中的 .env 示例值，读者被指引替换为自生成值",
-  },
-  {
     path: "go-backend/internal/app/app_postgres_password_test.go",
     rule: "SECRET_ASSIGNMENT",
     reason: "口令强度校验的合成测试向量（强/弱口令样本），非真实凭据",
