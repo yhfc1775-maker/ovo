@@ -12926,6 +12926,12 @@ EOF
             *NetworkSettings.Networks*)
               printf '%s' "${FIXTURE_NETWORK:-gost-network}"
               ;;
+            *Created*)
+              # D-02 回滚归属核对：新名容器在改名重建时拉起，创建时间不早
+              # 于改名开始时刻；夹具以检查时刻（晚于改名开始）作答，
+              # 使回滚的 epoch 核对通过、按预期删新名容器。
+              date -u +%Y-%m-%dT%H:%M:%SZ
+              ;;
             *)
               printf '\n'
               ;;
