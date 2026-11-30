@@ -85,15 +85,17 @@ func TestR20F03IdleCopyStatesWindowedSemantics(t *testing.T) {
 		t.Fatalf("inbound form must state the windowed semantics (自末次数据起 1–2 倍该秒数后断开)")
 	}
 	// 文档必须同步：不得再写“空闲超过设定秒数后断开”，也不得再把
-	// 2× 写成恒定倍数；须写明 N–2N 区间与相位决定因素。
-	doc := r20f03ReadRepoFile(t, filepath.Join("doc", "guide", "nodes.md"))
+	// 2× 写成恒定倍数；须写明 N–2N 区间与相位决定因素。文档现为
+	// 图文手册（doc/public/manual/index.html），其空闲超时行以
+	// “(N, 2N) 窗口计时”表述该区间。
+	doc := r20f03ReadRepoFile(t, filepath.Join("doc", "public", "manual", "index.html"))
 	if strings.Contains(doc, "空闲超过设定秒数后由节点主动断开") {
 		t.Fatalf("doc still promises N-second idle cutoff")
 	}
 	if strings.Contains(doc, "约为设定值的 2 倍") {
 		t.Fatalf("doc still frames 2x as a constant factor")
 	}
-	if !strings.Contains(doc, "N–2N 秒") {
+	if !strings.Contains(doc, "(N, 2N)") {
 		t.Fatalf("doc must state the N–2N windowed semantics")
 	}
 }
