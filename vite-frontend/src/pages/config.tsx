@@ -2247,7 +2247,7 @@ export default function ConfigPage() {
           <CardHeader className="pb-2">
             <h3 className="text-base font-semibold">延迟测试点</h3>
             <p className="text-xs font-semibold text-foreground mt-1">
-              配置节点测量延迟的参考点，节点页将显示各节点到这些点的延迟
+              配置节点测量延迟的参考点，服务器页将显示各节点到这些点的延迟
             </p>
           </CardHeader>
           <CardBody>

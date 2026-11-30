@@ -149,7 +149,7 @@ export function NodeFormModal({
             />
 
             <Select
-              description="纯展示：节点页按分组分段排列，一个节点至多一个分组；新建分组请用节点页工具栏的「新建分组」"
+              description="纯展示：服务器页按分组分段排列，一个节点至多一个分组；新建分组请用服务器页工具栏的「新建分组」"
               label="分组"
               placeholder="未分组"
               selectedKeys={form.displayGroup ? [form.displayGroup] : []}
