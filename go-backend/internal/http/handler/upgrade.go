@@ -869,6 +869,12 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		}
 		holdOp = false
 		h.recordNodeDispatchFailure(req.ID, upgradeVerifyKindUpgrade, version, err.Error())
+		// D-02：容器形态拒绝改成直接给出完整替代路径（含在线节
+		// 点确认轮换一步），不要只说“无法通过面板升级”。
+		if enriched, ok := containerFormRejectionMessage(err); ok {
+			response.WriteJSON(w, response.Err(-2, enriched))
+			return
+		}
 		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("升级失败: %v", err)))
 		return
 	}
@@ -1293,6 +1299,12 @@ func (h *Handler) nodeRollback(w http.ResponseWriter, r *http.Request) {
 		}
 		holdOp = false
 		h.recordNodeDispatchFailure(req.ID, upgradeVerifyKindRollback, "", err.Error())
+		// D-02：容器形态拒绝改成直接给出完整替代路径（含在线节
+		// 点确认轮换一步），不要只说“无法通过面板回退”。
+		if enriched, ok := containerFormRejectionMessage(err); ok {
+			response.WriteJSON(w, response.Err(-2, enriched))
+			return
+		}
 		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("回退失败: %v", err)))
 		return
 	}
@@ -1344,6 +1356,30 @@ func (h *Handler) nodeRollback(w http.ResponseWriter, r *http.Request) {
 // upgradeDispatchPossiblyDelivered 判一次 SendCommand 失败是否
 // “可能已下发”：离线/过期会话确定未写出；关联的 agent 明确拒绝
 // 也是终局失败。其他传输错误保留未知，不能据此立即重发。
+// containerFormRejectionMessage 是容器形态节点升级/回退被 agent 拒
+// 绝时的面板侧 enriched 回执（D-02）：agent 的拒绝是按设计的终局
+// （容器内换不了镜像，面板不改 agent），但 agent 的收据只说“请重
+// 跑安装命令”，没提在线节点重取安装命令须确认轮换密钥——用户照
+// 做会在安装弹窗撞上轮换守卫。以 agent 的定型拒绝对话为识别信号
+// （upgradeInContainer 的收据文案，见
+// go-gost/x/socket/websocket_reporter.go handleUpgradeAgent /
+// handleRollbackAgent）：命中即把 code -2 回执改成直接给出完整替
+// 代路径（含在线节点确认轮换一步）；未命中返回 ""，调用方走原
+// “升级失败/回退失败”口径。
+func containerFormRejectionMessage(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	msg := err.Error()
+	if strings.Contains(msg, "容器形态节点无法通过面板升级") {
+		return "容器形态节点无法通过面板升级：请在面板的节点安装弹窗重新获取 Docker/Compose 安装命令并在节点上重跑，即可完成升级。节点在线时，重新获取安装命令需点「重新签发密钥」并确认轮换（旧密钥立即失效），再用新密钥重跑安装命令。", true
+	}
+	if strings.Contains(msg, "容器形态节点无法通过面板回退") {
+		return "容器形态节点无法通过面板回退：请在面板的节点安装弹窗重新获取 Docker/Compose 安装命令并在节点上重跑。节点在线时，重新获取安装命令需点「重新签发密钥」并确认轮换（旧密钥立即失效），再用新密钥重跑安装命令。", true
+	}
+	return "", false
+}
+
 func upgradeDispatchPossiblyDelivered(err error) bool {
 	return err != nil && !errors.Is(err, ws.ErrNodeOffline) && !ws.IsCommandRejected(err)
 }

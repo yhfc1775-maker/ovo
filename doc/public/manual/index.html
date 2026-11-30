@@ -382,7 +382,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.36/panel_
 ./install.sh -a "http://面板地址:6365" -s "节点密钥"</code></pre><button class="copy-btn">复制</button></div>
 <ul>
   <li><code>-a</code>：面板后端地址，节点用它回连面板，所以<a href="#/guide/config">网站配置</a>里的面板后端地址要先填对；</li>
-  <li><code>-s</code>：这个节点的密钥，在新建节点时生成；之后随时可以在<a href="#/guide/node-detail">节点详情</a>里点<strong>安装命令</strong>再看，不用怕丢。</li>
+  <li><code>-s</code>：这个节点的密钥，在节点详情的<strong>安装命令</strong>弹窗里点「重新签发密钥」并确认后生成，只显示一次。之后在<a href="#/guide/node-detail">节点详情</a>里点<strong>安装命令</strong>可随时查看安装命令（查看不轮换密钥、不影响正在跑的 agent）；密钥丢了须点弹窗里的「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 会掉线，须用新密钥重装后才能重新上线。</li>
 </ul>
 <div class="callout warn"><span class="t">部署注意：一台宿主机只装一个 agent</span><p>同一台宿主机上并行跑多个 agent 会共享宿主的 nftables 命名空间、互相干扰白名单规则。多节点请分开宿主机，一台机器一个 agent。</p></div>
 <h3>面板与节点同机时</h3>
@@ -419,6 +419,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.36/panel_
 <h2>节点 agent 升级与回退</h2>
 <ul>
   <li>单个节点：打开<a href="#/guide/node-detail">节点详情</a>，点<strong>升级</strong>；升级后看详情里的版本号与“已运行”时长确认新版本已起来。</li>
+  <li>容器形态节点（Docker / Docker Compose）无法通过面板升级或回退：打开节点详情，点<strong>安装命令</strong>重新获取 Docker/Compose 安装命令，在节点上重跑即可完成升级；节点在线时重取安装命令须点「重新签发密钥」并确认轮换（旧密钥立即失效），再用新密钥重跑安装命令。</li>
   <li>升级后异常：同一位置点<strong>回退</strong>，退回上一版本，再排查原因。</li>
   <li>节点长期离线先别急着升级：先确认机器本身和 agent 进程是否还活着，见 <a href="#/guide/faq">常见问题</a>。</li>
 </ul>
@@ -439,7 +440,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.36/panel_
   <li><b class="st">先确认面板后端地址</b>去 <a href="#/guide/config">网站配置</a> 确认后端地址是节点机器能访问到的地址——生成的安装命令会把这个地址带进去，填错了节点永远连不上。</li>
   <li><b class="st">打开新建节点</b>服务器页右上角点<strong>新建节点</strong>，弹出下面的表单。表单字段不少，逐项说明见下一节。</li>
   <li><b class="st">填名称与地址</b>节点名称可自定义、之后可改名；地址填这台机器的<strong>公网 IPv4 或域名</strong>。面板在表单里原话提醒：<strong>“节点ip地址是你要添加的入口/出口的ip地址，不是面板的ip地址”</strong>。</li>
-  <li><b class="st">复制安装命令</b>保存后复制面板生成的安装命令，形如 <code>./install.sh -a "http://面板地址:6365" -s "节点密钥"</code>（演示写法）。命令丢了不用慌，节点详情里的<strong>安装命令</strong>按钮随时能再看。</li>
+  <li><b class="st">复制安装命令</b>保存后复制面板生成的安装命令，形如 <code>./install.sh -a "http://面板地址:6365" -s "节点密钥"</code>（演示写法）。安装命令随时能再看（查看不轮换密钥）；密钥只显示一次，丢了须在安装弹窗里点「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 须用新密钥重装。</li>
   <li><b class="st">到目标服务器执行</b>SSH 登录那台机器，粘贴执行安装命令，等 agent 装好并回连面板。</li>
   <li><b class="st">确认在线</b>回到节点列表，状态变为<strong>在线</strong>即成功；长时间离线先查后端地址、6365 端口放行与机器网络。</li>
 </ol>

@@ -13,14 +13,16 @@ import (
 	"go-backend/internal/store/repo"
 )
 
-// F03（P1）安装侧：secret 只存哈希、只显示一次。nodeInstall 不再
-// 重取库内明文（库内已无明文可取），改为每次生成安装命令时轮换
-// 一枚新 secret、随回执一次性返回（command + secret），旧 secret
-// 立即失效；在节点在线时，未经显式确认（reissue=true）不得轮换，
-// 否则正在跑的 agent 会在下次会话复验时被踢线且无法重连。
+// D-01（P1）安装命令查看与密钥轮换分离：secret 只存哈希、只显示
+// 一次。nodeInstall 默认是查看模式——只返回安装命令、不轮换、不
+// 带 secret，正在跑的 agent 不受影响；只有显式重新签发
+// （reissue=true）才轮换一枚新 secret、随回执一次性返回，旧
+// secret 立即失效。
 //
-// 先红后绿：修复前回执 data 是含旧 secret 的命令字符串（可无限
-// 次重取同一 secret），GetNodeBySecret(旧值) 仍命中。
+// 旧行为（F03）是每次生成安装命令即轮换：仅打开安装弹窗、切换安装
+// 形态都会烧掉旧 secret，与手册“随时能再看，不用怕丢”冲突，且
+// 在线节点一点确认正在跑的 agent 即掉线。本文件按 D-01 新语义
+// 重写：查看永不轮换，轮换只认显式 reissue。
 
 type f03InstallEnvelope struct {
 	Code    int    `json:"code"`
@@ -46,7 +48,7 @@ func f03InstallCall(t *testing.T, h *Handler, nodeID int64, body map[string]inte
 	return env
 }
 
-func TestF03NodeInstallRotatesSecret(t *testing.T) {
+func TestF03NodeInstallViewDoesNotRotate(t *testing.T) {
 	t.Setenv("OVO_VERSION", "2.1.19")
 	t.Setenv("OVO_FETCH_PRIVATE_ALLOWLIST", "127.0.0.0/8")
 	clearReleasesCacheForTest(t)
@@ -75,52 +77,42 @@ func TestF03NodeInstallRotatesSecret(t *testing.T) {
 	swapGitHubBasesForTest(t, api.URL, api.URL)
 
 	h := New(r, "test-jwt-secret")
+	// 查看模式（不带 reissue）：返回命令、不轮换、不带 secret，旧
+	// secret 继续有效——正在跑的 agent 不受影响。
 	env := f03InstallCall(t, h, nodeID, map[string]interface{}{"id": nodeID, "channel": "stable"})
 	if env.Code != 0 {
-		t.Fatalf("nodeInstall must succeed, got code=%d msg=%q", env.Code, env.Msg)
+		t.Fatalf("view nodeInstall must succeed, got code=%d msg=%q", env.Code, env.Msg)
 	}
-	if !env.Data.Rotated || len(env.Data.Secret) != 32 || env.Data.Secret == oldSecret {
-		t.Fatalf("nodeInstall must return a fresh one-time secret, got rotated=%v secret=%q", env.Data.Rotated, env.Data.Secret)
+	if env.Data.Rotated || env.Data.Secret != "" {
+		t.Fatalf("view must not rotate and must not carry a secret, got rotated=%v secret=%q", env.Data.Rotated, env.Data.Secret)
 	}
 	if !strings.Contains(env.Data.Command, "2.1.19") {
 		t.Fatalf("install command must carry the resolved version, got %q", env.Data.Command)
 	}
-	// 旧 secret 立即失效，新 secret 可认证。
-	if n, err := r.GetNodeBySecret(oldSecret); err != nil || n != nil {
-		t.Fatalf("old secret must stop authenticating after rotation, got %+v err=%v", n, err)
+	if n, err := r.GetNodeBySecret(oldSecret); err != nil || n == nil || n.ID != nodeID {
+		t.Fatalf("old secret must keep authenticating after a view, got %+v err=%v", n, err)
 	}
-	if n, err := r.GetNodeBySecret(env.Data.Secret); err != nil || n == nil || n.ID != nodeID {
-		t.Fatalf("rotated secret must authenticate, got %+v err=%v", n, err)
-	}
-	// 再取一次即再轮换：命令永不重放同一 secret（只显示一次）。
+	// 再查看一次仍不轮换：重复查看永不烧掉旧 secret。
 	env2 := f03InstallCall(t, h, nodeID, map[string]interface{}{"id": nodeID, "channel": "stable"})
-	if env2.Code != 0 || env2.Data.Secret == env.Data.Secret {
-		t.Fatalf("second install fetch must rotate again, got code=%d secret=%q (first %q)", env2.Code, env2.Data.Secret, env.Data.Secret)
+	if env2.Code != 0 || env2.Data.Rotated || env2.Data.Secret != "" {
+		t.Fatalf("second view must still not rotate, got code=%d rotated=%v secret=%q", env2.Code, env2.Data.Rotated, env2.Data.Secret)
 	}
-}
-
-// 在线守卫的判定本身是纯规则（在线 + 未确认轮换 → 拒绝并点名），
-// 单测钉死；在线状态取自 wsServer.IsNodeOnline（真机腿覆盖）。
-func TestF03NodeInstallRotationGuard(t *testing.T) {
-	cases := []struct {
-		name    string
-		online  bool
-		reissue bool
-		allow   bool
-	}{
-		{"offline node may rotate", false, false, true},
-		{"online node without confirm must not rotate", true, false, false},
-		{"online node with explicit reissue may rotate", true, true, true},
+	if n, err := r.GetNodeBySecret(oldSecret); err != nil || n == nil || n.ID != nodeID {
+		t.Fatalf("old secret must keep authenticating after repeated views, got %+v err=%v", n, err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			allowed, reason := nodeInstallRotationAllowed(tc.online, tc.reissue)
-			if allowed != tc.allow {
-				t.Fatalf("nodeInstallRotationAllowed(online=%v, reissue=%v) = %v, want %v (reason %q)", tc.online, tc.reissue, allowed, tc.allow, reason)
-			}
-			if !tc.allow && !strings.Contains(reason, "轮换") {
-				t.Fatalf("refusal must name rotation, got %q", reason)
-			}
-		})
+	// 显式重新签发（reissue=true）：轮换一枚新 secret、一次性返回，
+	// 旧 secret 立即失效，新 secret 可认证。
+	env3 := f03InstallCall(t, h, nodeID, map[string]interface{}{"id": nodeID, "channel": "stable", "reissue": true})
+	if env3.Code != 0 {
+		t.Fatalf("reissue nodeInstall must succeed, got code=%d msg=%q", env3.Code, env3.Msg)
+	}
+	if !env3.Data.Rotated || len(env3.Data.Secret) != 32 || env3.Data.Secret == oldSecret {
+		t.Fatalf("reissue must return a fresh one-time secret, got rotated=%v secret=%q", env3.Data.Rotated, env3.Data.Secret)
+	}
+	if n, err := r.GetNodeBySecret(oldSecret); err != nil || n != nil {
+		t.Fatalf("old secret must stop authenticating after reissue, got %+v err=%v", n, err)
+	}
+	if n, err := r.GetNodeBySecret(env3.Data.Secret); err != nil || n == nil || n.ID != nodeID {
+		t.Fatalf("reissued secret must authenticate, got %+v err=%v", n, err)
 	}
 }

@@ -1243,8 +1243,9 @@ export default function NodePage({
   };
 
   // 拉取指定安装形态的命令（Only the stable channel is published）。
-  // F03：每次拉取即轮换 secret——回执 {command, secret, rotated}，
-  // secret 仅显示一次；在线节点须 reissue=true 才轮换（守卫见后端）。
+  // D-01：默认是查看模式——只返回安装命令、不轮换、不带 secret；
+  // 只有显式 reissue=true 才轮换并一次性返回新 secret。回执
+  // {command, secret, rotated}，secret 仅显示一次。
   const fetchInstallCommand = async (
     nodeId: number,
     mode: NodeInstallMode,
@@ -1280,7 +1281,8 @@ export default function NodePage({
       } else {
         setInstallCommand("");
         setInstallSecret("");
-        // 在线节点未确认轮换时后端点名拒绝：弹窗内出确认按钮重取。
+        // D-01 遗留防御：查看模式不再因在线被拒；仅当后端回执仍含
+        // 轮换/在线字样时才出确认按钮（正常路径不会走到这里）。
         setInstallNeedsReissue(
           (res.msg ?? "").includes("轮换") && (res.msg ?? "").includes("在线"),
         );
@@ -1319,6 +1321,13 @@ export default function NodePage({
         true,
       );
     }
+  };
+
+  // 请求重新签发密钥（D-01）：先出确认框（installNeedsReissue），
+  // 确认后才由 handleConfirmReissue 真正轮换；仅查看安装命令或
+  // 切换安装形态绝不轮换。
+  const handleRequestReissue = () => {
+    setInstallNeedsReissue(true);
   };
 
   // 复制本次轮换的新 secret（仅显示一次）。
@@ -3667,6 +3676,10 @@ export default function NodePage({
         installMode={installMode}
         installModeLoading={installModeLoading}
         installNeedsReissue={installNeedsReissue}
+        installNodeOnline={
+          nodeList.find((n) => n.id === installNodeId)?.connectionStatus ===
+          "online"
+        }
         installPrivileged={installPrivileged}
         installSecret={installSecret}
         installWarning={installWarning}
@@ -3675,6 +3688,7 @@ export default function NodePage({
         onCopySecret={handleCopySecret}
         onInstallModeChange={handleInstallModeChange}
         onInstallPrivilegedChange={handleInstallPrivilegedChange}
+        onRequestReissue={handleRequestReissue}
       />
 
       <RestartAgentModal

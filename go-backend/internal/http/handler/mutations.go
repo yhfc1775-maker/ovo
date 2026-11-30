@@ -2646,9 +2646,10 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 		// 消费（服务器调优需要特权容器）。
 		Mode       string `json:"mode"`
 		Privileged bool   `json:"privileged"`
-		// Reissue 是在线节点的显式轮换确认（F03）：在线节点重取安
-		// 装命令即轮换 secret，未确认时守卫拒绝（见
-		// nodeInstallRotationAllowed）。
+		// Reissue 是显式重新签发（D-01）：仅 reissue=true 时轮换
+		// secret 并随回执一次性返回新 secret；不带 reissue 时为
+		// 查看模式——只返回安装命令、不轮换、不带 secret，正在
+		// 跑的 agent 不受影响。
 		Reissue bool `json:"reissue"`
 	}
 	if err := decodeJSON(r.Body, &req); err != nil {
@@ -2664,12 +2665,11 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("安装方式无效"))
 		return
 	}
-	// F03 在线守卫（早拦：版本发现最长 120s，无谓的发现前先拦）：
-	// 在线节点未经显式确认不得轮换 secret。
-	if allowed, reason := nodeInstallRotationAllowed(h.nodeOnlineForInstall(req.ID), req.Reissue); !allowed {
-		response.WriteJSON(w, response.ErrDefault(reason))
-		return
-	}
+	// D-01：查看模式不轮换——未带 reissue 时只返回安装命令、不
+	// 碰 secret，正在跑的 agent 不受影响；只有显式 reissue 才
+	// 轮换（见下方轮换步）。旧的在线守卫（查看即拒）已随查看
+	// 模式退役：查看本身无害，不应被拒；轮换的显式性由 reissue
+	// 字段本身保证。
 
 	channel := normalizeReleaseChannel(req.Channel)
 	version, err := resolveLatestReleaseByChannel(channel)
@@ -2743,21 +2743,31 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 			mirrorWarning = fmt.Sprintf("面板镜像健康自检失败（%v），安装命令执行时下载可能失败，请稍后重试", err)
 		}
 	}
-	// F03：至此全部前置校验已过，才轮换 secret——每次生成安装命令
-	// 即生成一枚新 secret、只存哈希、随回执一次性返回（库内无明文
-	// 可再取，“只显示一次”）；旧 secret 自此失效。轮换失败即
-	// fail-closed，不生成命令。secret 值永不记日志。
-	secret, err := h.repo.RotateNodeSecret(req.ID)
-	if err != nil {
-		respondInternalError(w, "nodeInstall", err)
-		return
+	// D-01：只有显式 reissue 才轮换 secret——生成一枚新 secret、
+	// 只存哈希、随回执一次性返回（库内无明文可再取，“只显示一
+	// 次”）；旧 secret 自此失效。查看模式（未带 reissue）不碰
+	// secret、不返回 secret，正在跑的 agent 不受影响。轮换失败
+	// 即 fail-closed，不生成命令。secret 值永不记日志。
+	secret := ""
+	rotated := false
+	if req.Reissue {
+		var err error
+		secret, err = h.repo.RotateNodeSecret(req.ID)
+		if err != nil {
+			respondInternalError(w, "nodeInstall", err)
+			return
+		}
+		rotated = true
+		log.Printf("nodeInstall: node secret rotated node_id=%d (old secret invalidated)", req.ID)
 	}
-	log.Printf("nodeInstall: node secret rotated node_id=%d (old secret invalidated)", req.ID)
 	// B3-01：新 secret 先过字符集门再进命令构造（纵深：随机源
-	// 形态异常时点名拒绝，不让非法值抵达 root shell）。
-	if err := validateNodeSecretForInstall(secret); err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
-		return
+	// 形态异常时点名拒绝，不让非法值抵达 root shell）。查看模式
+	// 未签发新 secret，无值可验，跳过本门。
+	if rotated {
+		if err := validateNodeSecretForInstall(secret); err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
 	}
 	// F11：容器形态在生成命令前锁定镜像 digest——取到即 pin
 	// `image@digest`，取不到回退 tag 并在回执 warning 里点名（不阻
@@ -2796,11 +2806,12 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	if digestWarning != "" {
 		warnings = append(warnings, digestWarning)
 	}
-	// F03：回执 data 不再是裸命令字符串——secret 随本次轮换一次性
-	// 返回（command + secret + rotated），前端在“仅显示一次”的
-	// 密钥框里展示；旧版前端按字符串取 data 会取不到命令，随面板
-	// 前后端同版发布（不做跨版兼容）。
-	resp := nodeInstallResponse{Command: cmd, Secret: secret, Rotated: true}
+	// D-01：回执 data 是 command + secret + rotated——secret 仅在
+	// 显式 reissue 轮换时随回执一次性返回，前端在“仅显示一次”的
+	// 密钥框里展示；查看模式 secret 为空、rotated 为 false。旧版
+	// 前端按字符串取 data 会取不到命令，随面板前后端同版发布（不
+	// 做跨版兼容）。
+	resp := nodeInstallResponse{Command: cmd, Secret: secret, Rotated: rotated}
 	if len(warnings) > 0 {
 		response.WriteJSON(w, response.OKWithWarning(resp, strings.Join(warnings, "；")))
 		return
@@ -2808,37 +2819,21 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, response.OK(resp))
 }
 
-// nodeInstallResponse 是 /api/v1/node/install 的回执 data（F03）：
+// nodeInstallResponse 是 /api/v1/node/install 的回执 data（D-01）：
 // Command 为安装命令，Secret 为本次轮换的新 secret（仅显示一次，
-// 随回执一次性返回；库内无明文，关闭弹窗后无法再取——须重新生成
-// 命令轮换），Rotated 恒 true。
+// 随回执一次性返回；库内无明文，关闭弹窗后无法再取——须显式重新
+// 签发才轮换）；查看模式（未带 reissue）时 Secret 为空、Rotated
+// 为 false。Rotated 仅显式 reissue 时为 true。
 type nodeInstallResponse struct {
 	Command string `json:"command"`
 	Secret  string `json:"secret"`
 	Rotated bool   `json:"rotated"`
 }
 
-// nodeInstallRotationAllowed 是安装命令轮换的在线守卫判定（F03）：
-// 节点在线时，未经显式确认（reissue）不得轮换——正在跑的 agent
-// 会在下次会话复验（validateNodeSession）时被踢线且无法重连；离
-// 线节点或已确认轮换时放行。纯函数，便于单测钉死判定本身；在线
-// 状态取自 wsServer.IsNodeOnline，真机腿覆盖。
-func nodeInstallRotationAllowed(online, reissue bool) (bool, string) {
-	if online && !reissue {
-		return false, "节点当前在线：重新生成安装命令将轮换节点 secret 并使当前 agent 掉线；如需重装请确认轮换后重新生成安装命令"
-	}
-	return true, ""
-}
-
-// nodeOnlineForInstall 报告节点是否有存活 agent 会话（F03 轮换守卫）。
-// wsServer 为 nil 时按离线处理（无会话可踢；与删节点面的“未知按
-// 在线”相反——此处按在线会锁死全部重装，见 nodeOnlineForDelete）。
-func (h *Handler) nodeOnlineForInstall(id int64) bool {
-	if h == nil || h.wsServer == nil {
-		return false
-	}
-	return h.wsServer.IsNodeOnline(id)
-}
+// D-01：旧的在线轮换守卫（nodeInstallRotationAllowed /
+// nodeOnlineForInstall）已随查看模式退役——查看本身不轮换，轮换
+// 只发生在显式 reissue 时（reissue 字段本身就是显式确认），守卫
+// 再无可拦截的情形；误删轮换的防护改由“查看不轮换”这一结构保证。
 
 // nodeRotateSecret 是节点 secret 的独立轮换入口（F03，泄露止血）：
 // POST {id} → {secret, rotated}，新 secret 随回执一次性返回，旧

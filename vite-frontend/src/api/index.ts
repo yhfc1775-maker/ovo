@@ -289,9 +289,10 @@ export const deleteNode = (id: number, uninstall = false) =>
 /** 节点安装形态：脚本 / Docker / Docker Compose（容器形态需 privileged 配合服务器调优）。 */
 export type NodeInstallMode = "script" | "docker" | "docker-compose";
 
-/** F03：/node/install 每次生成命令即轮换 secret——回执不再是裸命令
- * 字符串，而是 {command, secret, rotated}：secret 随本次轮换一次
- * 性返回、仅显示一次，关闭弹窗后无法再取（须重新生成命令轮换）。 */
+/** D-01：/node/install 回执为 {command, secret, rotated}——仅显式
+ * 重新签发（reissue=true）时轮换 secret 并一次性返回新 secret；
+ * 查看模式（不带 reissue）只返回命令、不轮换、secret 为空，关闭
+ * 弹窗后无法再取到已签发的密钥（须重新签发才轮换）。 */
 export interface NodeInstallCommand {
   command: string;
   secret: string;

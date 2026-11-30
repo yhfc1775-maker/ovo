@@ -26,6 +26,8 @@ export interface InstallCommandModalProps {
   installSecret?: string;
   /** F03：在线节点未确认轮换时为 true，弹窗内出确认轮换按钮。 */
   installNeedsReissue?: boolean;
+  /** D-01：当前节点是否在线（确认轮换文案按在线/离线区分）。 */
+  installNodeOnline?: boolean;
   setInstallCommandModal: Dispatch<SetStateAction<boolean>>;
   /** 安装形态（脚本 / Docker / Docker Compose）与容器调优开关。 */
   installMode: NodeInstallMode;
@@ -35,6 +37,8 @@ export interface InstallCommandModalProps {
   onCopySecret?: () => Promise<void>;
   onInstallModeChange: (mode: NodeInstallMode) => void;
   onInstallPrivilegedChange: (privileged: boolean) => void;
+  /** D-01：请求重新签发密钥（先出确认框，确认后才轮换）。 */
+  onRequestReissue?: () => void;
 }
 
 const INSTALL_MODE_OPTIONS: { key: NodeInstallMode; label: string }[] = [
@@ -61,6 +65,7 @@ export function InstallCommandModal({
   installWarning,
   installSecret,
   installNeedsReissue,
+  installNodeOnline,
   setInstallCommandModal,
   installMode,
   installPrivileged,
@@ -69,6 +74,7 @@ export function InstallCommandModal({
   onCopySecret,
   onInstallModeChange,
   onInstallPrivilegedChange,
+  onRequestReissue,
 }: InstallCommandModalProps) {
   return (
     <Modal
@@ -94,8 +100,9 @@ export function InstallCommandModal({
             {installNeedsReissue ? (
               <div className="space-y-2 rounded-xl border border-warning-500/25 bg-warning-500/10 px-3 py-2 text-sm font-medium">
                 <div>
-                  该节点当前在线：重新生成安装命令将轮换节点密钥并使当前
-                  agent 掉线，须用新密钥重装后才能重新上线。
+                  {installNodeOnline
+                    ? "该节点当前在线：重新签发密钥将轮换节点密钥并使当前 agent 掉线，旧密钥立即失效，须用新密钥重装后才能重新上线。"
+                    : "重新签发密钥将生成一枚新密钥，旧密钥立即失效；离线节点的 agent 如之后用旧密钥重连将被拒绝，须用新密钥重装后才能重新上线。"}
                 </div>
                 <Button
                   color="warning"
@@ -104,6 +111,21 @@ export function InstallCommandModal({
                   onPress={() => void onConfirmReissue?.()}
                 >
                   确认轮换并重新生成
+                </Button>
+              </div>
+            ) : null}
+            {!installSecret && !installNeedsReissue ? (
+              <div className="space-y-2 rounded-xl border border-default-200 bg-default-50 px-3 py-2 text-sm font-medium">
+                <div>
+                  当前为查看模式：安装命令可直接查看，不会轮换密钥。密钥仅在签发时显示一次；首次安装或重装需要密钥时，点下方按钮重新签发。
+                </div>
+                <Button
+                  color="primary"
+                  size="sm"
+                  variant="flat"
+                  onPress={() => void onRequestReissue?.()}
+                >
+                  重新签发密钥
                 </Button>
               </div>
             ) : null}
@@ -135,7 +157,7 @@ export function InstallCommandModal({
                   </Button>
                 </div>
                 <p className="text-xs font-semibold text-foreground">
-                  关闭弹窗后无法再取到该密钥；再次生成安装命令会轮换密钥，旧密钥立即失效。
+                  关闭弹窗后无法再取到该密钥。仅查看安装命令不会轮换密钥；只有点「重新签发密钥」并确认后才会轮换，旧密钥立即失效。
                 </p>
               </div>
             ) : null}
@@ -342,6 +364,10 @@ export function UpgradeNodeModal({
                     {selectedVersion
                       ? `将升级到版本 ${selectedVersion}`
                       : "未选择版本，将自动使用最新版"}
+                  </p>
+                  <p className="text-sm font-semibold text-foreground">
+                    容器形态节点（Docker / Docker
+                    Compose）无法通过面板升级或回退：请在节点安装弹窗重新获取安装命令并在节点上重跑（在线节点需点「重新签发密钥」并确认轮换）。
                   </p>
                   {upgradeTarget === "batch" && (
                     <p
