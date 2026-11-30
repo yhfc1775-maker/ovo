@@ -1910,6 +1910,20 @@ func (h *Handler) appendPathDiagnosis(results *[]map[string]interface{}, nodeCac
 	}
 	item["nodeName"] = fromNode.Name
 
+	// E-02：回环目标不探活。转发目标常为出口节点本机的回环服务
+	// （如 127.0.0.1:18080），agent 的 TcpPing 在拨号前按
+	// PolicyHardDenyOrLoopback 拒绝对回环的探活（"目标地址不允许"），
+	// 但真实流量走转发本就通——此前该腿恒报失败是假阴性。本处在
+	// 探活前直接收口为「未探活」形态（与 R6-L4-01 的未验证形态同
+	// 形：success=false、unverified=true、延迟/丢包为 null，不计
+	// 成败，前端据 unverified 呈中性托盘），且绝不向 agent 下发
+	// 对回环目标的真实探活连接。
+	if diagnosisTargetIsLoopback(targetIP) {
+		markDiagnosisItemLoopbackSkipped(item)
+		*results = append(*results, item)
+		return
+	}
+
 	var (
 		pingData map[string]interface{}
 		pingErr  error
@@ -1966,6 +1980,41 @@ func (h *Handler) appendPathDiagnosis(results *[]map[string]interface{}, nodeCac
 // 未验证项 success=false 但不计成败、averageTime/packetLoss 为
 // null（未测），前端据 unverified 标记呈中性「未验证」托盘。
 const diagnosisUDPUnverifiedMessage = "UDP 无法实测连通性（无通用回声协议），本项未验证"
+
+// diagnosisLoopbackSkippedMessage 是回环目标「未探活」项的规范文案
+// （E-02）：与 diagnosisUDPUnverifiedMessage 同为「未验证」形态的
+// 固定文案，但含义不同——UDP 是“测不了”，回环是“不探活”；调用方
+// 据 message 与 unverified 标记区分「未探活」与「探活失败」。
+const diagnosisLoopbackSkippedMessage = "回环目标不探活：目标为节点本机回环地址，诊断跳过该腿探活（真实流量不受影响）"
+
+// diagnosisTargetIsLoopback 判定诊断目标是否为回环目标：字面回环
+// IP（127.0.0.0/8、::1）或回环别名主机名；别名名单与
+// tunnel_probe_target.go 的保存面名单同源。
+func diagnosisTargetIsLoopback(targetIP string) bool {
+	if ip := net.ParseIP(strings.TrimSpace(targetIP)); ip != nil {
+		return ip.IsLoopback()
+	}
+	lower := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(targetIP), "."))
+	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") {
+		return true
+	}
+	switch lower {
+	case "ip6-localhost", "ip6-loopback", "localhost.localdomain":
+		return true
+	}
+	return false
+}
+
+// markDiagnosisItemLoopbackSkipped 把一个回环目标腿收口为「未探活」
+// 形态（E-02）：与 markDiagnosisItemUnverified 同形（success=false、
+// unverified=true、延迟/丢包为 null，不计成败），文案为回环专用。
+func markDiagnosisItemLoopbackSkipped(item map[string]interface{}) {
+	item["success"] = false
+	item["unverified"] = true
+	item["averageTime"] = nil
+	item["packetLoss"] = nil
+	item["message"] = diagnosisLoopbackSkippedMessage
+}
 
 // markDiagnosisItemUnverified 把一个已执行 UDP 探测的结果项收口
 // 为未验证形态（R6-L4-01 单点定义）：不得呈 success、不得携带
