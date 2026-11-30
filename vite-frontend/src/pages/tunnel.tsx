@@ -3760,12 +3760,15 @@ export default function TunnelPage() {
                             type="number"
                             value={form.trafficRatio.toString()}
                             variant="bordered"
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              // C-03：清空输入框时保持上一个有效值，
+                              // 不静默变成 0（0 表示不计费，清空 ≠ 填 0）。
+                              if (e.target.value === "") return;
                               setForm((prev) => ({
                                 ...prev,
                                 trafficRatio: parseFloat(e.target.value) || 0,
-                              }))
-                            }
+                              }));
+                            }}
                           />
                         </div>
 
