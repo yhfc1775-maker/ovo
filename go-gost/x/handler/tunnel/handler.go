@@ -24,6 +24,7 @@ import (
 	stats_util "github.com/go-gost/x/internal/util/stats"
 	rate_limiter "github.com/go-gost/x/limiter/rate"
 	cache_limiter "github.com/go-gost/x/limiter/traffic/cache"
+	udplistener "github.com/go-gost/x/listener/udp"
 	xrecorder "github.com/go-gost/x/recorder"
 	"github.com/go-gost/x/registry"
 	xservice "github.com/go-gost/x/service"
@@ -45,16 +46,17 @@ func init() {
 }
 
 type tunnelHandler struct {
-	id      string
-	options handler.Options
-	pool    *ConnectorPool
-	epSvc   service.Service
-	ep      *entrypoint
-	md      metadata
-	log     logger.Logger
-	stats   *stats_util.HandlerStats
-	limiter traffic.TrafficLimiter
-	cancel  context.CancelFunc
+	id       string
+	options  handler.Options
+	pool     *ConnectorPool
+	epSvc    service.Service
+	epUDPSvc service.Service
+	ep       *entrypoint
+	md       metadata
+	log      logger.Logger
+	stats    *stats_util.HandlerStats
+	limiter  traffic.TrafficLimiter
+	cancel   context.CancelFunc
 }
 
 func NewHandler(opts ...handler.Option) handler.Handler {
@@ -184,6 +186,40 @@ func (h *tunnelHandler) initEntrypoint() (err error) {
 	go h.epSvc.Serve()
 	log.Infof("entrypoint: %s", h.epSvc.Addr())
 
+	// B-02: UDP entry on the same port and lifecycle as the TCP
+	// entrypoint. Datagrams arrive in the relay UDP format (SOCKS5
+	// UDP header + payload) and are forwarded through the tunnel,
+	// out as UDP at the exit.
+	udpLog := h.log.WithFields(map[string]any{
+		"service":  serviceName,
+		"listener": "udp",
+		"handler":  "tunnel-ep",
+		"kind":     "service",
+	})
+	epUDPListener := udplistener.NewListener(
+		listener.AddrOption(h.md.entryPoint),
+		listener.ServiceOption(serviceName),
+		listener.LoggerOption(udpLog.WithFields(map[string]any{
+			"kind": "listener",
+		})),
+	)
+	if err = epUDPListener.Init(nil); err != nil {
+		return
+	}
+	epUDPHandler := &entrypointUDPHandler{
+		ep:     h.ep,
+		bypass: h.options.Bypass,
+	}
+	if err = epUDPHandler.Init(nil); err != nil {
+		return
+	}
+	h.epUDPSvc = xservice.NewService(
+		serviceName, epUDPListener, epUDPHandler,
+		xservice.LoggerOption(udpLog),
+	)
+	go h.epUDPSvc.Serve()
+	udpLog.Infof("entrypoint udp: %s", h.epUDPSvc.Addr())
+
 	return
 }
 
@@ -306,6 +342,9 @@ func (h *tunnelHandler) Handle(ctx context.Context, conn net.Conn, opts ...handl
 func (h *tunnelHandler) Close() error {
 	if h.epSvc != nil {
 		h.epSvc.Close()
+	}
+	if h.epUDPSvc != nil {
+		h.epUDPSvc.Close()
 	}
 	h.pool.Close()
 
