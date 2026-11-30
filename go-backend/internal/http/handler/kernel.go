@@ -1038,13 +1038,22 @@ func (h *Handler) kernelLogs(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("节点上未安装 "+k.KernelType+" 内核，无法查询日志"))
 		return
 	}
+	// E-03：enabled 以 list 为准。agent 回的 enabled 是下发态
+	// （buildKernelApplyPayloadWith 下发 enabled = 库内开关 &&
+	// !rendered.Idle）：无入站的内核 agent 恒报 enabled=false、
+	// running=false；而 kernelList 的 enabled 直接读库内开关
+	// （k.Enabled == 1）。同一内核两处口径不一致是假阴性——
+	// 此处以库内开关覆盖 agent 值，与 list 同口径；running 仍
+	// 用 agent 实测进程态（无入站时仍为 false，属实），不改内核
+	// 的启停行为。
 	for _, ks := range status.Kernels {
 		if ks.Type == k.KernelType {
+			ks.Enabled = k.Enabled == 1
 			response.WriteJSON(w, response.OK(ks))
 			return
 		}
 	}
-	response.WriteJSON(w, response.OK(agentKernelState{Type: k.KernelType}))
+	response.WriteJSON(w, response.OK(agentKernelState{Type: k.KernelType, Enabled: k.Enabled == 1}))
 }
 
 // ---- inbound endpoints ----
