@@ -815,11 +815,9 @@ func ghMirrorParseOwnReleaseAsset(rawURL string) (repo, tag, file string, ok boo
 }
 
 // ghMirrorDownloadReleaseAssetAPI 经 GitHub API 下本仓库的 tag 资产：
-// 取 release JSON → 资产 id → Accept: application/octet-stream +
-// Bearer token 下文件（302 到 objects.githubusercontent.com 时
-// Go 跨 host 自动剥离 Authorization，签名的下载地址本身不需 token）。
-// token 复用 setGitHubPATAuthHeader（OVO_GITHUB_TOKEN 优先），
-// 不另起 token 路径。
+// 取 release JSON → 资产 id → Accept: application/octet-stream
+// 匿名下载（公开仓库；setGitHubPATAuthHeader 是空实现，永不读
+// 部署凭据、永不发 token，见 github_token.go）。
 func ghMirrorDownloadReleaseAssetAPI(repo, tag, file, path string) error {
 	rel, err := ghMirrorFetchReleaseByTag(repo, tag)
 	if err != nil {
@@ -857,10 +855,8 @@ func ghMirrorDownload(rawURL, path string) error {
 	if validateAPI {
 		req.Header.Set("Accept", "application/vnd.github+json")
 	}
-	// PAT（2.1.21）：仅 GitHub 自家主机上的本仓库带 token；代理前
-	// 缀与第三方仓库不发。旧实现对 api 面无条件发 GITHUB_TOKEN
-	// （含第三方仓库的内核版本 API），现收敛为仅本仓库——单仓细
-	// 粒度 PAT 发给第三方仓库本就无权，公开仓库匿名与旧口径等价。
+	// 匿名抓取（见 github_token.go）：公开仓库不读部署凭据、
+	// 不发 token；直链与 API 面均不带 Authorization。
 	setGitHubPATAuthHeader(req)
 	return ghMirrorDownloadRequest(req, path, validateAPI)
 }
