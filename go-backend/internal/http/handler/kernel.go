@@ -1020,7 +1020,9 @@ func (h *Handler) kernelLogs(w http.ResponseWriter, r *http.Request) {
 		"logs": k.KernelType,
 	}, kernelCommandTimeout, false, false)
 	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		// AUD-03 同口径：回执只给固定文案，节点命令层原错只记日志。
+		log.Printf("kernelLogs: KernelStatus command failed node_id=%d kernel=%s: %v", k.NodeID, k.KernelType, err)
+		response.WriteJSON(w, response.ErrDefault("查询内核状态失败，请稍后重试"))
 		return
 	}
 	var status agentKernelStatus
@@ -3502,7 +3504,9 @@ func (h *Handler) kernelVersions(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := kernelReleaseVersions(info)
 	if err != nil {
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		// AUD-03 同口径：回执只给固定文案，上游版本发现原错只记日志。
+		log.Printf("kernelVersions: GitHub version discovery failed kernel=%s: %v", req.KernelType, err)
+		response.WriteJSON(w, response.ErrDefault("获取内核版本列表失败，请稍后重试"))
 		return
 	}
 	// 发现 1：sing-box 的版本列表同时含 fork 构建（1.14.4-flmx1）
