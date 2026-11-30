@@ -2420,7 +2420,9 @@ legacy_flux_agent_service_status_hint() {
 # 存量布局迁移（改名）：把改名前的安装（$LEGACY_INSTALL_DIR＋
 # flux_agent 服务）整体迁到现行布局（$INSTALL_DIR＋ovo_agent
 # 服务）。调用前提：归属守卫已对存量目录通过、新目录尚无 agent
-# （调用方以 agent_dir_has_agent 判定）。步骤：停用并摘除旧服务
+# （调用方以 agent_dir_has_agent 判定；D-01：新目录已有 agent 时见
+# 函数内目标占用守卫——旧服务未运行则跳过迁移只禁用旧 unit，运行
+# 中则拒绝）。步骤：停用并摘除旧服务
 # → 整目录搬移（config.json、gost.json、调优原值备份、内核目录、
 # 序号状态等内容逐字随目录走，零丢失）→ 二进制与回滚工件改新名
 # （.old/.old.meta/.bak 是回滚源与配对记录，随之改名保持代际对
@@ -2435,8 +2437,22 @@ legacy_flux_agent_service_status_hint() {
 # 终态点名回滚结果（已自动回滚／回滚亦失败需人工）。
 migrate_legacy_agent_install() {
   if agent_dir_has_agent "$INSTALL_DIR"; then
-    echo "❌ 目标目录已有 agent，保留两套安装，请先确认迁移目标" >&2
-    return 1
+    # D-01：目标已有现版安装时不再无条件拒绝——与 migrate_coexisting_
+    # legacy_agents 的 AUD-24 跳过口径一致：旧服务未运行时跳过迁移、
+    # 只禁用旧 unit 自启（不删残留目录），继续现版流程；旧服务仍在
+    # 运行时仍硬拒绝。两处单代调用点（install_ovo_agent、update_ovo_
+    # agent）都经本函数，口径天然一致。
+    ensure_service_manager || return 1
+    if legacy_flux_agent_service_is_active; then
+      echo "❌ 目标目录已有 agent 且旧服务 flux_agent 仍在运行，保留两套安装，请先确认迁移目标" >&2
+      return 1
+    fi
+    if disable_legacy_flux_agent_service; then
+      echo "ℹ️ $INSTALL_DIR 已有现版安装，旧服务 flux_agent 未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 原样保留，旧 unit（flux_agent）已禁用自启，继续现版流程。"
+    else
+      echo "⚠️ $INSTALL_DIR 已有现版安装，旧服务 flux_agent 未运行；跳过 legacy 迁移，遗留目录 $LEGACY_INSTALL_DIR 原样保留，但旧 unit 禁用失败（flux_agent），重启后可能与新 ovo_agent 双拉起；请人工禁用失败的服务后确认，继续现版流程。"
+    fi
+    return 0
   fi
   ensure_service_manager || return 1
 
@@ -3051,8 +3067,22 @@ legacy_flmx_agent_service_status_hint() {
 
 migrate_legacy_flmx_agent_install() {
   if agent_dir_has_agent "$INSTALL_DIR"; then
-    echo "❌ 目标目录已有 agent，保留两套安装，请先确认迁移目标" >&2
-    return 1
+    # D-01：目标已有现版安装时不再无条件拒绝——与 migrate_coexisting_
+    # legacy_agents 的 AUD-24 跳过口径一致：旧服务未运行时跳过迁移、
+    # 只禁用旧 unit 自启（不删残留目录），继续现版流程；旧服务仍在
+    # 运行时仍硬拒绝。两处单代调用点（install_ovo_agent、update_ovo_
+    # agent）都经本函数，口径天然一致。
+    ensure_service_manager || return 1
+    if legacy_flmx_agent_service_is_active; then
+      echo "❌ 目标目录已有 agent 且旧服务 flmx_agent 仍在运行，保留两套安装，请先确认迁移目标" >&2
+      return 1
+    fi
+    if disable_legacy_flmx_agent_service; then
+      echo "ℹ️ $INSTALL_DIR 已有现版安装，旧服务 flmx_agent 未运行；跳过 legacy 迁移，遗留目录 $LEGACY2_INSTALL_DIR 原样保留，旧 unit（flmx_agent）已禁用自启，继续现版流程。"
+    else
+      echo "⚠️ $INSTALL_DIR 已有现版安装，旧服务 flmx_agent 未运行；跳过 legacy 迁移，遗留目录 $LEGACY2_INSTALL_DIR 原样保留，但旧 unit 禁用失败（flmx_agent），重启后可能与新 ovo_agent 双拉起；请人工禁用失败的服务后确认，继续现版流程。"
+    fi
+    return 0
   fi
   ensure_service_manager || return 1
 
