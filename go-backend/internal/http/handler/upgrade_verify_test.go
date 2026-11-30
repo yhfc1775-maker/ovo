@@ -30,9 +30,12 @@ func setupUpgradeVerifyHandler(t *testing.T) (*Handler, *repo.Repository) {
 func insertUpgradeVerifyNode(t *testing.T, r *repo.Repository, id int64, name, version string) {
 	t.Helper()
 	now := time.Now().UnixMilli()
+	// agent_layout 固定为 ovo_agent：这些节点模拟的是可正常面板
+	// 升级的安全节点（FLMX-35-GATE 只拦 flmx / 未知布局的修复
+	// 前版本；布局为空 + 旧版本会被门禁误拦）。
 	if err := r.DB().Exec(`
-		INSERT INTO node(id, name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, version, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx)
-		VALUES(?, ?, ?, '10.0.0.1', '10.0.0.1', '', '40000-40010', '', ?, 1, 1, 1, ?, ?, 1, '[::]', '[::]', 0)
+		INSERT INTO node(id, name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, version, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx, agent_layout)
+		VALUES(?, ?, ?, '10.0.0.1', '10.0.0.1', '', '40000-40010', '', ?, 1, 1, 1, ?, ?, 1, '[::]', '[::]', 0, 'ovo_agent')
 	`, id, name, "secret-x", version, now, now).Error; err != nil {
 		t.Fatalf("insert node: %v", err)
 	}

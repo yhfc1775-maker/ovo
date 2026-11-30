@@ -158,6 +158,14 @@ func stubRestartScheduleEnv(t *testing.T) *[][2]string {
 	oldExe := uninstallBinaryPath
 	uninstallBinaryPath = func() (string, error) { return "/etc/ovo_agent/ovo_agent", nil }
 	t.Cleanup(func() { uninstallBinaryPath = oldExe })
+
+	// agentInstallServiceManaged consults the live systemd unit: a
+	// fixture anchored at a service-managed layout must have a live
+	// unit for it, as a real install would. (Non-layout paths never
+	// consult the probe, so refusal tests stay unaffected.)
+	oldUnit := agentServiceUnitExists
+	agentServiceUnitExists = func(unit string) (bool, bool) { return true, true }
+	t.Cleanup(func() { agentServiceUnitExists = oldUnit })
 	return calls
 }
 

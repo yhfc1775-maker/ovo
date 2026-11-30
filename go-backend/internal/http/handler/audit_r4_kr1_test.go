@@ -20,12 +20,15 @@ import (
 
 // kr1SeedNode 以 raw SQL 播种节点行（含 forward_mode），
 // 与 batch_upgrade_wave_test 的 seedWaveNode 同范式。
+// agent_layout 固定为 ovo_agent：这些 mock 节点模拟的是可正常
+// 面板升级的安全节点（FLMX-35-GATE 只拦 flmx / 未知布局的
+// 修复前版本；布局为空 + 版本 v1 会被门禁误拦）。
 func kr1SeedNode(t *testing.T, r *repo.Repository, name, ip string, status int, forwardMode string) int64 {
 	t.Helper()
 	now := time.Now().UnixMilli()
 	if err := r.DB().Exec(`
-		INSERT INTO node(name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx, forward_mode)
-		VALUES(?, ?, ?, ?, '', '30000-30010', '', 0, 0, 0, ?, ?, ?, '[::]', '[::]', 0, ?)`,
+		INSERT INTO node(name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx, forward_mode, agent_layout)
+		VALUES(?, ?, ?, ?, '', '30000-30010', '', 0, 0, 0, ?, ?, ?, '[::]', '[::]', 0, ?, 'ovo_agent')`,
 		name, name+"-secret", ip, ip, now, now, status, forwardMode).Error; err != nil {
 		t.Fatal(err)
 	}

@@ -87,6 +87,22 @@ type ForwardPort struct {
 
 func (ForwardPort) TableName() string { return "forward_port" }
 
+// AgentLayout* 是 agent 安装布局名（安装目录 /etc/<name> 的
+// <name>）：agent 在 WS 握手时自报（见 go-gost/x/socket 的
+// agentInstallLayoutName），面板落库后供升级门禁使用。老 agent
+// 不报，值为空＝未知；未知布局在升级门禁里与 flmx 同口径
+// fail-closed（见 checkAgentUpgradeFlmxLayoutSafe）。
+const (
+	AgentLayoutOvo  = "ovo_agent"
+	AgentLayoutFlmx = "flmx_agent"
+	AgentLayoutFlux = "flux_agent"
+)
+
+// IsAgentLayout 报告 name 是否任一世代的 agent 安装布局名。
+func IsAgentLayout(name string) bool {
+	return name == AgentLayoutOvo || name == AgentLayoutFlmx || name == AgentLayoutFlux
+}
+
 type Node struct {
 	ID           int64          `gorm:"primaryKey;autoIncrement"`
 	Name         string         `gorm:"type:varchar(100);not null"`
@@ -100,30 +116,35 @@ type Node struct {
 	Secret string `gorm:"type:varchar(100);not null"`
 	// SecretHash 是节点 secret 的唯一存储形态（F03）：HashNodeSecret
 	//（域分隔 SHA-256，64 位 hex）。认证时对出示值哈希比对。
-	SecretHash              string         `gorm:"column:secret_hash;type:varchar(100)"`
-	ServerIP                string         `gorm:"column:server_ip;type:varchar(100);not null"`
-	ServerIPV4              sql.NullString `gorm:"column:server_ip_v4;type:varchar(100)"`
-	ServerIPV6              sql.NullString `gorm:"column:server_ip_v6;type:varchar(100)"`
-	ExtraIPs                sql.NullString `gorm:"column:extra_ips;type:text"`
-	Port                    string         `gorm:"type:text;not null"`
-	InterfaceName           sql.NullString `gorm:"column:interface_name;type:varchar(200)"`
-	Version                 sql.NullString `gorm:"type:varchar(100)"`
+	SecretHash    string         `gorm:"column:secret_hash;type:varchar(100)"`
+	ServerIP      string         `gorm:"column:server_ip;type:varchar(100);not null"`
+	ServerIPV4    sql.NullString `gorm:"column:server_ip_v4;type:varchar(100)"`
+	ServerIPV6    sql.NullString `gorm:"column:server_ip_v6;type:varchar(100)"`
+	ExtraIPs      sql.NullString `gorm:"column:extra_ips;type:text"`
+	Port          string         `gorm:"type:text;not null"`
+	InterfaceName sql.NullString `gorm:"column:interface_name;type:varchar(200)"`
+	Version       sql.NullString `gorm:"type:varchar(100)"`
+	// AgentLayout 是节点 agent 自报的安装布局（握手 layout 参数，
+	// 见 IsAgentLayout）：""＝未知（老 agent 不报；缺参不覆写，
+	// 见 UpdateNodeOnlineReport）。升级门禁据此识别 flmx 布局
+	// 节点（见 checkAgentUpgradeFlmxLayoutSafe）。
+	AgentLayout string `gorm:"column:agent_layout;type:varchar(32);not null;default:''"`
 	// BinarySHA 是当前在线 agent 进程运行中二进制的 SHA-256（NU-07）：
 	// 握手 query 的 binSha 落库，供升级落地核验在 ExpectedSHA 非空时
 	// 与期望哈希双条件比对。会话绑定——握手未带 binSha 时清为空串，
 	// 旧会话的残留哈希不得用来核验新一轮落地（老 agent 不带该参数）。
-	BinarySHA               string         `gorm:"column:binary_sha;type:varchar(128);not null;default:''"`
-	HTTP                    int            `gorm:"column:http;not null;default:0"`
-	TLS                     int            `gorm:"column:tls;not null;default:0"`
-	Socks                   int            `gorm:"not null;default:0"`
-	CreatedTime             int64          `gorm:"column:created_time;not null"`
-	UpdatedTime             sql.NullInt64  `gorm:"column:updated_time"`
-	Status                  int            `gorm:"not null"`
-	TCPListenAddr           string         `gorm:"column:tcp_listen_addr;type:varchar(100);not null;default:'[::]'"`
-	UDPListenAddr           string         `gorm:"column:udp_listen_addr;type:varchar(100);not null;default:'[::]'"`
-	Inx                     int            `gorm:"not null;default:0"`
-	ForwardMode             string         `gorm:"column:forward_mode;type:varchar(20);not null;default:'agent'"`
-	ExpiryReminderDismissed int            `gorm:"column:expiry_reminder_dismissed;not null;default:0"`
+	BinarySHA               string        `gorm:"column:binary_sha;type:varchar(128);not null;default:''"`
+	HTTP                    int           `gorm:"column:http;not null;default:0"`
+	TLS                     int           `gorm:"column:tls;not null;default:0"`
+	Socks                   int           `gorm:"not null;default:0"`
+	CreatedTime             int64         `gorm:"column:created_time;not null"`
+	UpdatedTime             sql.NullInt64 `gorm:"column:updated_time"`
+	Status                  int           `gorm:"not null"`
+	TCPListenAddr           string        `gorm:"column:tcp_listen_addr;type:varchar(100);not null;default:'[::]'"`
+	UDPListenAddr           string        `gorm:"column:udp_listen_addr;type:varchar(100);not null;default:'[::]'"`
+	Inx                     int           `gorm:"not null;default:0"`
+	ForwardMode             string        `gorm:"column:forward_mode;type:varchar(20);not null;default:'agent'"`
+	ExpiryReminderDismissed int           `gorm:"column:expiry_reminder_dismissed;not null;default:0"`
 	// 节点自选的延迟测试点（JSON），空则跟随全局默认。
 	LatencyTargets string `gorm:"column:latency_targets;type:text;not null;default:''"`
 	// 节点页展示分组标签（纯展示功能，用户 2026-11-09 拍板）：一
@@ -714,19 +735,19 @@ type KernelBackup struct {
 }
 
 type InboundBackup struct {
-	ID                  int64  `json:"id"`
-	KernelID            int64  `json:"kernelId"`
-	NodeID              int64  `json:"nodeId"`
-	Name                string `json:"name"`
-	Protocol            string `json:"protocol"`
-	Listen              string `json:"listen"`
-	Port                int    `json:"port"`
-	Transport           string `json:"transport"`
-	Security            string `json:"security"`
-	Settings            string `json:"settings"`
-	Extra               string `json:"extra"`
-	ShareAddressMode    string `json:"shareAddressMode,omitempty"`
-	ShareHost           string `json:"shareHost"`
+	ID               int64  `json:"id"`
+	KernelID         int64  `json:"kernelId"`
+	NodeID           int64  `json:"nodeId"`
+	Name             string `json:"name"`
+	Protocol         string `json:"protocol"`
+	Listen           string `json:"listen"`
+	Port             int    `json:"port"`
+	Transport        string `json:"transport"`
+	Security         string `json:"security"`
+	Settings         string `json:"settings"`
+	Extra            string `json:"extra"`
+	ShareAddressMode string `json:"shareAddressMode,omitempty"`
+	ShareHost        string `json:"shareHost"`
 	// MuxPort is the loopback port the inbound listens on while served
 	// behind the node's port mux (0 = not muxed); restored verbatim.
 	MuxPort             int    `json:"muxPort,omitempty"`

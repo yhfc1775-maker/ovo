@@ -47,7 +47,7 @@ func TestR18B804NodeUpgradePreheatUsesBareTag(t *testing.T) {
 	t.Cleanup(func() { _ = r.Close() })
 	h := New(r, "test-secret")
 	now := time.Now().UnixMilli()
-	if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version) VALUES('b804-node', 's804', '198.51.100.41', '1000-2000', ?, 1, '1.3.4')`, now).Error; err != nil {
+	if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version, agent_layout) VALUES('b804-node', 's804', '198.51.100.41', '1000-2000', ?, 1, '1.3.4', 'ovo_agent')`, now).Error; err != nil {
 		t.Fatal(err)
 	}
 	nodeID := mustLastInsertID(t, r, "node")
@@ -69,7 +69,7 @@ func TestR18B804NodeBatchUpgradePreheatUsesBareTag(t *testing.T) {
 	t.Cleanup(func() { _ = r.Close() })
 	h := New(r, "test-secret")
 	now := time.Now().UnixMilli()
-	if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version) VALUES('b804-node', 's804', '198.51.100.41', '1000-2000', ?, 1, '1.3.4')`, now).Error; err != nil {
+	if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version, agent_layout) VALUES('b804-node', 's804', '198.51.100.41', '1000-2000', ?, 1, '1.3.4', 'ovo_agent')`, now).Error; err != nil {
 		t.Fatal(err)
 	}
 	nodeID := mustLastInsertID(t, r, "node")

@@ -18,6 +18,7 @@ import (
 	"go-backend/internal/auth"
 	"go-backend/internal/clientip"
 	"go-backend/internal/security"
+	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
 )
 
@@ -815,6 +816,16 @@ func (s *Server) handleNode(w http.ResponseWriter, r *http.Request, nodeID int64
 	if query.Has("version") {
 		v := query.Get("version")
 		onlineReport.Version = &v
+	}
+	// 握手自报的安装布局（agentInstallLayoutName）：只收白名单内
+	// 的布局名，其他值按未自报处理（不让脏值污染升级门禁的布局
+	// 判定）；缺参时 Layout 保持 nil，仓储层不覆写既有值。
+	if query.Has("layout") {
+		if layout := strings.TrimSpace(query.Get("layout")); model.IsAgentLayout(layout) {
+			onlineReport.Layout = &layout
+		} else if layout != "" {
+			log.Printf("node online layout ignored node_id=%d: unknown layout %q", nodeID, layout)
+		}
 	}
 	if query.Has("http") {
 		n := parseIntDefault(query.Get("http"), 0)

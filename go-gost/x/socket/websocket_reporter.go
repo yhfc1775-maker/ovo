@@ -622,6 +622,14 @@ func buildWebSocketCandidates(addr string, secret string, version string, http i
 	query := "/system-info?type=1&secret=" + url.QueryEscape(secret) + "&version=" + url.QueryEscape(version) +
 		"&http=" + strconv.Itoa(http) + "&tls=" + strconv.Itoa(tls) + "&socks=" + strconv.Itoa(socks)
 
+	// 安装布局自报（FLMX-35-GATE）：面板据此识别 flmx 布局节点，
+	// 在其 agent 版本低于含自重启修复的版本时拒绝面板升级（旧
+	// agent 的重启脚本会在升级时被 systemd 的 cgroup 清理杀掉）。
+	// 老面板忽略未知 query 参数；未报（非布局安装）时不带该参数。
+	if layout := agentInstallLayoutName(); layout != "" {
+		query += "&layout=" + url.QueryEscape(layout)
+	}
+
 	// No silent downgrade (D1-02, behavior change): exactly one scheme is
 	// ever attempted. Previously a wss failure silently fell back to
 	// plaintext ws, letting anyone who can block/break TLS (or the panel's
@@ -2379,16 +2387,87 @@ func detectServiceManagerWith(p serviceManagerProbe) (serviceManager, error) {
 // layout from its binary path: install.sh names the unit (and the
 // OpenRC init script) after the binary it installs, in both layout
 // generations — ovo_agent for current installs, flux_agent for
-// not-yet-migrated legacy installs. Commands for a layout must
-// address that layout's own service: a legacy node upgraded in
-// place by the panel still runs under the flux_agent unit until
-// install.sh migrates it. Paths outside a recognized layout fall
-// back to the current generation's name.
+// not-yet-migrated legacy installs. A path in the exact
+// /etc/<name>/<name> layout is named after its own directory, whatever
+// the generation is called — deriving from the allowlist instead
+// would address another install's unit for a future generation the
+// allowlist predates (F-R2B-V2-05). Paths outside a recognized layout
+// fall back to the current generation's name.
 func agentServiceNameFor(binaryPath string) string {
+	if name := filepath.Base(binaryPath); binaryPath == filepath.Join("/etc", name, name) {
+		return name
+	}
 	if name := filepath.Base(binaryPath); isAgentInstallName(name) {
 		return name
 	}
 	return agentInstallName
+}
+
+// agentServiceUnitProbe abstracts the environment checks of
+// agentServiceUnitExistsWith so they can be unit tested.
+type agentServiceUnitProbe struct {
+	lookPath   func(string) (string, error)
+	runCommand func(name string, args ...string) (string, error)
+	fileExists func(string) bool
+	dirExists  func(string) bool
+}
+
+// agentServiceUnitExists reports whether a systemd unit of the given
+// name exists on this host. The second return value reports whether
+// the answer is known: on a host with no systemd runtime at all (no
+// /run/systemd/system) there are no systemd units to consult, so the
+// caller asks the host's other init system instead (see
+// agentLayoutServiceExists — an OpenRC init script is the same fact
+// there). There is no name-based fallback anywhere. A package-level
+// variable so tests can stub the host's systemd state.
+var agentServiceUnitExists = func(unit string) (exists bool, known bool) {
+	return agentServiceUnitExistsWith(unit, agentServiceUnitProbe{
+		lookPath: exec.LookPath,
+		runCommand: func(name string, args ...string) (string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, name, args...).Output()
+			return string(out), err
+		},
+		fileExists: func(path string) bool {
+			_, err := os.Stat(path)
+			return err == nil
+		},
+		dirExists: func(path string) bool {
+			st, err := os.Stat(path)
+			return err == nil && st.IsDir()
+		},
+	})
+}
+
+// agentServiceUnitExistsWith checks whether a systemd unit named unit
+// exists. systemctl is asked first — LoadState "loaded" covers units
+// whose files live anywhere systemd reads them, and a unit file that
+// was deleted but is still loaded in memory; a systemctl that is
+// missing or fails to answer falls through to the unit-file scan
+// (/etc, /usr/lib, /lib — the dirs install.sh writes and reads).
+// A systemctl answer of anything other than "loaded" ("not-found",
+// "masked", ...) means the unit does not exist.
+func agentServiceUnitExistsWith(unit string, p agentServiceUnitProbe) (exists bool, known bool) {
+	if p.dirExists == nil || !p.dirExists("/run/systemd/system") {
+		return false, false
+	}
+	if p.lookPath != nil && p.runCommand != nil {
+		if _, err := p.lookPath("systemctl"); err == nil {
+			if out, err := p.runCommand("systemctl", "show", unit, "--property=LoadState", "--value"); err == nil {
+				return strings.TrimSpace(out) == "loaded", true
+			}
+		}
+	}
+	if p.fileExists != nil {
+		for _, dir := range []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"} {
+			if p.fileExists(filepath.Join(dir, unit+".service")) {
+				return true, true
+			}
+		}
+		return false, true
+	}
+	return false, false
 }
 
 // resolveAgentBinaryPath returns the binary this process is running,
@@ -2418,19 +2497,86 @@ func resolveAgentBinaryPath() (string, error) {
 	return exe, nil
 }
 
+// agentInstallLayoutName reports the install layout this process
+// runs from (the /etc/<name> directory name), for the panel's
+// handshake: the panel must know the layout to refuse a panel
+// upgrade that a pre-fix flmx-layout agent cannot survive. The name
+// is read off the process's own executable path, not off any name
+// list — any /etc/<name>/<name> layout reports its own name,
+// including generations this binary predates. "" when this process
+// is not running from a layout path (scratch / manual run) — the
+// panel reads a missing layout as unknown, never as a layout.
+func agentInstallLayoutName() string {
+	exe, err := uninstallBinaryPath()
+	if err != nil {
+		return ""
+	}
+	name := filepath.Base(exe)
+	if exe != filepath.Join("/etc", name, name) {
+		return ""
+	}
+	return name
+}
+
 // agentInstallServiceManaged reports whether the running agent is
 // managed by an init service belonging to its own install.
 // install.sh only ever creates the /etc/<name>/<name> layouts
-// (INSTALL_DIR / LEGACY_INSTALL_DIR) with a unit of the same name,
+// (INSTALL_DIR / LEGACY_INSTALL_DIR) with a service of the same name,
 // so an executable at exactly that path is service-managed and the
 // layout service name belongs to it; any other path (scratch copy,
 // manual run) has no service of its own — restarting through the
 // layout service name would restart ANOTHER install's service
 // (F-R2B-V2-05). Such installs use the self-restart script variant,
 // which kills and relaunches only this process.
+//
+// The verdict is the live service, never a name allowlist: a service
+// named after this layout proves a service manages this install,
+// whatever the generation is called. The 2.1.35 agent only knew
+// ovo_agent/flux_agent, so it misjudged /etc/flmx_agent/flmx_agent
+// as self-managed; the panel upgrade then took the setsid
+// self-restart branch and systemd's KillMode=control-group cleanup
+// SIGTERM-killed the restart script before it could swap the binary
+// in, taking all flmx-era production nodes offline on the
+// 2.1.35→2.1.37 upgrade. There is no name list anywhere in this
+// verdict — ovo_agent, flux_agent, flmx_agent and any future install
+// name are judged the same way, by their own service's existence.
+// The check only ever addresses the service named after THIS binary's
+// own layout directory, never another install's service.
 func agentInstallServiceManaged(binaryPath string) bool {
 	name := filepath.Base(binaryPath)
-	return isAgentInstallName(name) && binaryPath == filepath.Join("/etc", name, name)
+	if binaryPath != filepath.Join("/etc", name, name) {
+		return false
+	}
+	return agentLayoutServiceExists(name)
+}
+
+// agentLayoutServiceExists reports whether a service named after this
+// layout exists on this host: a systemd unit when the host runs
+// systemd, an OpenRC init script when it runs OpenRC (install.sh
+// writes the init script to /etc/init.d/<name>, the same name rule
+// as the unit). A package-level variable so tests can stub the host's
+// service state.
+var agentLayoutServiceExists = func(name string) bool {
+	if exists, known := agentServiceUnitExists(name); known {
+		return exists
+	}
+	return agentOpenRCServiceExists(name)
+}
+
+// agentOpenRCServiceExists reports whether an OpenRC init script
+// named after this layout exists on an OpenRC host. The tools must
+// be present too: without rc-service the script cannot be managed,
+// so the install counts as not service-managed. A package-level
+// variable so tests can stub the host's service state.
+var agentOpenRCServiceExists = func(name string) bool {
+	if _, err := exec.LookPath("rc-service"); err != nil {
+		return false
+	}
+	if _, err := exec.LookPath("rc-update"); err != nil {
+		return false
+	}
+	_, err := os.Stat(filepath.Join("/etc/init.d", name))
+	return err == nil
 }
 
 // checkedAgentStopCommand is shared by upgrade and rollback scripts. A
@@ -2854,8 +3000,23 @@ func quoteShellPath(p string) string {
 // the newest record while bounding the file. Size probing is best
 // effort (wc failure reads as 0 = under cap) and truncation failure
 // never blocks the upgrade script itself.
+//
+// The segment starts with the SIGTERM trap: the first thing a detached
+// restart script does after killing the old agent is live through
+// the cgroup cleanup wave — when the old process dies, systemd's
+// KillMode=control-group cleanup SIGTERMs every remaining process
+// in the service cgroup, which used to kill the script before it
+// could swap the binary in (2.1.35→2.1.37 flmx outage). Ignoring
+// SIGTERM lets the script survive that instant long enough to
+// complete the mv + relaunch. The trap must be first: anything
+// before it runs unprotected. The relaunched agent does NOT inherit
+// the ignored disposition — the Go runtime installs its own SIGTERM
+// handler at startup even when SIGTERM was ignored at exec
+// (verified with a Go 1.25 test binary: forked from a shell
+// ignoring SIGTERM, it still dies on SIGTERM) — so a later
+// systemctl stop / kill of the new agent still works.
 func agentUpgradeLogCapSegment(logPath string) string {
-	return fmt.Sprintf("if [ -f %s ]; then _ovo_log_size=$(wc -c < %s 2>/dev/null || echo 0); case \"$_ovo_log_size\" in ''|*[!0-9]*) _ovo_log_size=0 ;; esac; if [ \"$_ovo_log_size\" -gt %d ]; then : > %s || true; fi; fi; ", quoteShellPath(logPath), quoteShellPath(logPath), agentUpgradeLogMaxBytes, quoteShellPath(logPath))
+	return "trap '' TERM; " + fmt.Sprintf("if [ -f %s ]; then _ovo_log_size=$(wc -c < %s 2>/dev/null || echo 0); case \"$_ovo_log_size\" in ''|*[!0-9]*) _ovo_log_size=0 ;; esac; if [ \"$_ovo_log_size\" -gt %d ]; then : > %s || true; fi; fi; ", quoteShellPath(logPath), quoteShellPath(logPath), agentUpgradeLogMaxBytes, quoteShellPath(logPath))
 }
 
 // buildAgentRestartScriptFor builds the self-contained upgrade restart
@@ -3093,15 +3254,43 @@ func agentSelfStopSegment(pid int) string {
 		pid, pid, pid, pid, pid, pid)
 }
 
+// agentSelfRestartScriptCommand returns the detached launcher for a
+// self-managed restart script. Under systemd the script must escape
+// the agent service's cgroup: setsid only detaches the session, the
+// script stays in the service cgroup, and when it kills the old
+// agent the unit stops and systemd's KillMode=control-group cleanup
+// SIGTERMs the script before it can swap the binary in (the
+// 2.1.35→2.1.37 production outage on flmx_agent nodes). systemd-run
+// --scope moves the script into its own scope unit outside the
+// service cgroup, so stopping the agent service cannot reach it.
+// Anywhere without systemd (OpenRC, unknown init) setsid provides
+// the same detachment without any unit.
+func agentSelfRestartScriptCommand(underSystemd bool, script string) (string, []string) {
+	if underSystemd {
+		return "systemd-run", []string{"--quiet", "--scope", "/bin/sh", "-c", script}
+	}
+	return "setsid", []string{"/bin/sh", "-c", script}
+}
+
+// agentSelfRestartUnderSystemd reports whether this process runs
+// under a live systemd runtime (see detectServiceManager). A
+// package-level variable so tests can stub the environment.
+var agentSelfRestartUnderSystemd = func() bool {
+	manager, err := detectServiceManager()
+	return err == nil && manager == serviceManagerSystemd
+}
+
 // launchAgentSelfRestartScript launches a self-managed restart script
-// detached from this process (setsid): the script kills this process,
-// so it must not share this process's process group, and it must not
-// run in a systemd transient unit — a transient unit would kill the
-// freshly relaunched agent with the unit's cgroup when the script
-// exits. setsid (the OpenRC launcher shape) detaches the session
-// without any unit, so the relaunched agent survives the script.
+// detached from this process: the script kills this process, so it
+// must not share this process's process group — and under systemd it
+// must not stay in this process's service cgroup either (see
+// agentSelfRestartScriptCommand). A launch failure is reported, not
+// silently retried with the other launcher: falling back to setsid
+// under systemd would reintroduce the cgroup kill, while the old
+// agent is still alive and the upgrade can simply abort safely.
 func launchAgentSelfRestartScript(script string) error {
-	cmd := exec.Command("setsid", "/bin/sh", "-c", script)
+	name, args := agentSelfRestartScriptCommand(agentSelfRestartUnderSystemd(), script)
+	cmd := exec.Command(name, args...)
 	if err := cmd.Start(); err != nil {
 		return err
 	}

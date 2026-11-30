@@ -118,9 +118,13 @@ func seedWaveNode(t *testing.T, r *repo.Repository, name, ip string) int64 {
 	now := time.Now().UnixMilli()
 	// version 留 NULL：批量路径跳过版本比较直达派发；status=0 使
 	// onNodeOnline 不触发重部署，mock 只需应付 UpgradeAgent。
+	// agent_layout 固定为 ovo_agent：这些 mock 节点模拟的是可正常
+	// 面板升级的安全节点（FLMX-35-GATE 只拦 flmx / 未知布局的
+	// 修复前版本；布局为空 + 版本 v1 会被门禁误拦，见
+	// TestCheckAgentUpgradeFlmxLayoutSafe）。
 	if err := r.DB().Exec(`
-		INSERT INTO node(name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx)
-		VALUES(?, ?, ?, ?, '', '30000-30010', '', 0, 0, 0, ?, ?, 0, '[::]', '[::]', 0)`, name, name+"-secret", ip, ip, now, now).Error; err != nil {
+		INSERT INTO node(name, secret, server_ip, server_ip_v4, server_ip_v6, port, interface_name, http, tls, socks, created_time, updated_time, status, tcp_listen_addr, udp_listen_addr, inx, agent_layout)
+		VALUES(?, ?, ?, ?, '', '30000-30010', '', 0, 0, 0, ?, ?, 0, '[::]', '[::]', 0, 'ovo_agent')`, name, name+"-secret", ip, ip, now, now).Error; err != nil {
 		t.Fatal(err)
 	}
 	var id int64

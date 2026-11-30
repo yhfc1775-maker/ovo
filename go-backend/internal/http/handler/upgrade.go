@@ -678,6 +678,60 @@ func checkAgentUpgradePanelCompatibility(targetVersion string) error {
 	return nil
 }
 
+// minSafeAgentVersionForFlmxLayout 是含 agent 自重启修复的首个
+// 发布版本。2.1.35 及更早的 agent 把 /etc/flmx_agent 误判为自管
+// 理安装，面板升级走 setsid 自重启分支，脚本在 mv 新二进制前被
+// systemd 的 KillMode=control-group 清理杀掉，节点离线
+// （2.1.35→2.1.37 生产事故）；该版本之前的 flmx 布局节点靠面板
+// 升级拿不到修复，一点升级就全灭。取值依据：当前最新发布是
+// 2.1.37，修复随下一版发布，按 2.1.x 递增惯例为 2.1.38；若发版
+// 号有变，以实际含重启修复的发布版本为准同步改这里。
+const minSafeAgentVersionForFlmxLayout = "2.1.38"
+
+// checkAgentUpgradeFlmxLayoutSafe 是 flmx 布局节点的升级门
+// （FLMX-35-GATE）：布局与版本共同决定是否拦截——
+//   - ovo / flux 布局已知安全，不受此门影响；
+//   - flmx 布局：agent 版本低于 minSafeAgentVersionForFlmxLayout
+//     时拒绝下发，并点名用 install.sh 一次性迁移布局到
+//     /etc/ovo_agent（重跑安装命令即迁移，之后面板升级才可用）；
+//   - 布局未知（""，老 agent 不报布局）：与 flmx 同口径 fail-closed，
+//     版本低于修复版（或缺失/不可比）时同样拒绝下发。老 agent 从
+//     不上报布局，未知布局无法与 flmx 区分，放行就可能把一台 flmx
+//     节点在重启时杀死（2.1.35→2.1.37 生产事故就是这么发生的；
+//     验证时一台真正 2.1.35 的 flmx 节点就因布局未知被放行而离线）。
+//     误拦的只是个别 ovo / flux 存量节点，它们同样可经 install.sh
+//     一次性迁移后恢复面板升级；布局未知但版本已达修复版时（其重
+//     启脚本已是修好的，与布局无关）照常下发。
+//
+// 布局已知为 flmx 但版本缺失/不可比时 fail-closed 拒绝：无法证
+// 明安全，就不下发。
+func checkAgentUpgradeFlmxLayoutSafe(agentLayout, reportedVersion string) error {
+	if agentLayout == model.AgentLayoutOvo || agentLayout == model.AgentLayoutFlux {
+		return nil
+	}
+	cur := strings.TrimSpace(reportedVersion)
+	if cur == "" {
+		if agentLayout == model.AgentLayoutFlmx {
+			return fmt.Errorf("该节点仍是 flmx 安装布局（/etc/flmx_agent），但面板无法确认其 agent 版本：为避免面板升级在重启时杀死节点，已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用")
+		}
+		return fmt.Errorf("该节点 agent 未上报安装布局（老版本 agent 不报布局），且面板无法确认其 agent 版本：无法确认它是否为 flmx 安装布局（/etc/flmx_agent），为避免面板升级在重启时杀死节点，已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用")
+	}
+	cmp, err := compareWithReportedVersion(minSafeAgentVersionForFlmxLayout, cur)
+	if err != nil {
+		if agentLayout == model.AgentLayoutFlmx {
+			return fmt.Errorf("该节点仍是 flmx 安装布局（/etc/flmx_agent），但其 agent 版本 %q 无法比较：为避免面板升级在重启时杀死节点，已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用", cur)
+		}
+		return fmt.Errorf("该节点 agent 未上报安装布局（老版本 agent 不报布局），且其 agent 版本 %q 无法比较：无法确认它是否为 flmx 安装布局（/etc/flmx_agent），为避免面板升级在重启时杀死节点，已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用", cur)
+	}
+	if cmp > 0 {
+		if agentLayout == model.AgentLayoutFlmx {
+			return fmt.Errorf("该节点仍是 flmx 安装布局（/etc/flmx_agent），当前 agent 版本 %s 低于含自重启修复的版本 %s：面板升级会在重启时杀死节点（旧 agent 误判布局走自重启分支，重启脚本在换入新二进制前被 systemd 清理掉），已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用", cur, minSafeAgentVersionForFlmxLayout)
+		}
+		return fmt.Errorf("该节点 agent 未上报安装布局（老版本 agent 不报布局），当前 agent 版本 %s 低于含自重启修复的版本 %s：无法确认它是否为 flmx 安装布局（/etc/flmx_agent），若是则面板升级会在重启时杀死节点（旧 agent 误判布局走自重启分支，重启脚本在换入新二进制前被 systemd 清理掉），已拒绝下发，请先在节点上用 install.sh 一次性迁移布局到 /etc/ovo_agent（重跑安装命令即可），迁移完成后面板升级才可用", cur, minSafeAgentVersionForFlmxLayout)
+	}
+	return nil
+}
+
 func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 	// R8-T-04: upgradeTimeout is 300s; the global 120s write cap
 	// truncated every slow upgrade's response.
@@ -748,33 +802,51 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 	// O9-005：目标版本低于节点当前版本时拒绝升级（防误降级；有意降级请用独立的
 	// nodeRollback 接口）。节点版本未知（未上报）时不拦截。
 	nodeArch := ""
-	if node, err := h.repo.GetNodeByID(req.ID); err == nil && node != nil && node.Version.Valid {
-		nodeArch = agentArchFromReportedVersion(node.Version.String)
-		if cur := strings.TrimSpace(node.Version.String); cur != "" {
-			// A11-132-06：不可比版本 fail-closed（与面板自升级口径一致）。
-			// R4-N1：cur 是 fullVersion（带 " (debian/amd64)" 后缀），
-			// 经 compareWithReportedVersion 提取首段语义版本再比。
-			cmp, cmpErr := compareWithReportedVersion(strings.TrimPrefix(version, "v"), cur)
-			if cmpErr != nil {
-				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v", version, cur, cmpErr)))
-				return
-			}
-			if cmp < 0 {
-				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("目标版本 %s 低于节点当前版本 %s，已拒绝。如确需降级请使用节点回滚功能。", version, cur)))
-				return
-			}
-			if cmp == 0 {
-				// X-P3-29（L-11-4）：同版本短路——已最新，不下发
-				// UpgradeAgent、不重启 agent。（面板自升级同版本
-				// 重装为有意口径，差异见 doc/guide/upgrade.md。）
-				response.WriteJSON(w, response.OK(map[string]interface{}{
-					"version":       version,
-					"alreadyLatest": true,
-					"message":       fmt.Sprintf("节点已是最新版本 %s，无需升级", version),
-				}))
-				return
+	// FLMX-35-GATE：布局与上报版本由此块带出——布局不依赖
+	// Version.Valid：布局已知但版本未上报的 flmx 节点、以及布
+	// 局未知且版本未上报的节点，同样拦截（fail-closed，见
+	// checkAgentUpgradeFlmxLayoutSafe）。
+	nodeLayout := ""
+	nodeReportedVersion := ""
+	if node, err := h.repo.GetNodeByID(req.ID); err == nil && node != nil {
+		nodeLayout = node.AgentLayout
+		if node.Version.Valid {
+			nodeArch = agentArchFromReportedVersion(node.Version.String)
+			nodeReportedVersion = node.Version.String
+			if cur := strings.TrimSpace(node.Version.String); cur != "" {
+				// A11-132-06：不可比版本 fail-closed（与面板自升级口径一致）。
+				// R4-N1：cur 是 fullVersion（带 " (debian/amd64)" 后缀），
+				// 经 compareWithReportedVersion 提取首段语义版本再比。
+				cmp, cmpErr := compareWithReportedVersion(strings.TrimPrefix(version, "v"), cur)
+				if cmpErr != nil {
+					response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v", version, cur, cmpErr)))
+					return
+				}
+				if cmp < 0 {
+					response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("目标版本 %s 低于节点当前版本 %s，已拒绝。如确需降级请使用节点回滚功能。", version, cur)))
+					return
+				}
+				if cmp == 0 {
+					// X-P3-29（L-11-4）：同版本短路——已最新，不下发
+					// UpgradeAgent、不重启 agent。（面板自升级同版本
+					// 重装为有意口径，差异见 doc/guide/upgrade.md。）
+					response.WriteJSON(w, response.OK(map[string]interface{}{
+						"version":       version,
+						"alreadyLatest": true,
+						"message":       fmt.Sprintf("节点已是最新版本 %s，无需升级", version),
+					}))
+					return
+				}
 			}
 		}
+	}
+
+	// FLMX-35-GATE：flmx 布局 + 修复前版本时拒绝下发（见
+	// checkAgentUpgradeFlmxLayoutSafe），在互斥登记/预热/派发之前——
+	// 被拒的升级不占登记、不预热、不建核验记录。
+	if err := checkAgentUpgradeFlmxLayoutSafe(nodeLayout, nodeReportedVersion); err != nil {
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
 	}
 
 	// L2-10：同节点已有升级/回退在途时下发前即拒绝——不让第二条
@@ -1073,26 +1145,41 @@ func (h *Handler) nodeBatchUpgrade(w http.ResponseWriter, r *http.Request) {
 			// O9-005：目标版本低于该节点当前版本时拒绝（防误降级；有意降级请用 nodeRollback）
 			// A11-132-06：不可比版本同样 fail-closed 拒绝。
 			nodeArch := ""
-			if node, err := h.repo.GetNodeByID(nodeID); err == nil && node != nil && node.Version.Valid {
-				nodeArch = agentArchFromReportedVersion(node.Version.String)
-				if cur := strings.TrimSpace(node.Version.String); cur != "" {
-					// R4-N1：同单节点路径，cur 经上报型比较提取首段版本。
-					cmp, cmpErr := compareWithReportedVersion(strings.TrimPrefix(version, "v"), cur)
-					if cmpErr != nil {
-						results[index] = upgradeResult{ID: nodeID, Success: false, Message: fmt.Sprintf("版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v", version, cur, cmpErr)}
-						return
-					}
-					if cmp < 0 {
-						results[index] = upgradeResult{ID: nodeID, Success: false, Message: fmt.Sprintf("目标版本 %s 低于节点当前版本 %s，已拒绝（降级请用回滚功能）", version, cur)}
-						return
-					}
-					if cmp == 0 {
-						// X-P3-29（L-11-4）：同版本短路，不下发不重启。
-						// R8-015：带 AlreadyLatest 标记供前端汇总分开计数。
-						results[index] = upgradeResult{ID: nodeID, Success: true, AlreadyLatest: true, Message: fmt.Sprintf("已是最新版本 %s，无需升级", version)}
-						return
+			// FLMX-35-GATE：布局与上报版本由此块带出（与单节点升级
+			// 同口径；布局不依赖 Version.Valid）。
+			nodeLayout := ""
+			nodeReportedVersion := ""
+			if node, err := h.repo.GetNodeByID(nodeID); err == nil && node != nil {
+				nodeLayout = node.AgentLayout
+				if node.Version.Valid {
+					nodeArch = agentArchFromReportedVersion(node.Version.String)
+					nodeReportedVersion = node.Version.String
+					if cur := strings.TrimSpace(node.Version.String); cur != "" {
+						// R4-N1：同单节点路径，cur 经上报型比较提取首段版本。
+						cmp, cmpErr := compareWithReportedVersion(strings.TrimPrefix(version, "v"), cur)
+						if cmpErr != nil {
+							results[index] = upgradeResult{ID: nodeID, Success: false, Message: fmt.Sprintf("版本号 %s 或节点当前版本 %s 无法比较，已拒绝: %v", version, cur, cmpErr)}
+							return
+						}
+						if cmp < 0 {
+							results[index] = upgradeResult{ID: nodeID, Success: false, Message: fmt.Sprintf("目标版本 %s 低于节点当前版本 %s，已拒绝（降级请用回滚功能）", version, cur)}
+							return
+						}
+						if cmp == 0 {
+							// X-P3-29（L-11-4）：同版本短路，不下发不重启。
+							// R8-015：带 AlreadyLatest 标记供前端汇总分开计数。
+							results[index] = upgradeResult{ID: nodeID, Success: true, AlreadyLatest: true, Message: fmt.Sprintf("已是最新版本 %s，无需升级", version)}
+							return
+						}
 					}
 				}
+			}
+
+			// FLMX-35-GATE：与单节点升级同口径——flmx 布局 +
+			// 修复前版本时逐条跳过并点名迁移，其余节点照常派发。
+			if err := checkAgentUpgradeFlmxLayoutSafe(nodeLayout, nodeReportedVersion); err != nil {
+				results[index] = upgradeResult{ID: nodeID, Success: false, Message: err.Error()}
+				return
 			}
 
 			// 面板源二期：本节点架构的期望哈希落地了才附加（逐节点

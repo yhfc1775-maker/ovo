@@ -6,20 +6,27 @@ import (
 )
 
 // F-R2B-V2-05: agent 升级/回滚/卸载不认安装位置，会升级 live 安装。
-// install.sh 只在 /etc/<name>/<name> 落盘并建同名 unit，故只有该
+// install.sh 只在 /etc/<name>/<name> 落盘并建同名服务，故只有该
 // 精确路径是服务管理安装；其余路径（scratch/手工运行）没有属于
 // 自己的服务，重启绝不能走布局服务名。
+// 本用例只覆盖布局路径规则：服务存在性 stub 为恒存在（任一布局
+// 名都有服务），由 TestAgentInstallServiceManagedUnitExists 覆盖
+// 服务不存在的判定；判定里没有任何名字名单——布局名本身不决定
+// 结论，只决定查哪个服务是否存在。
 func TestAgentInstallServiceManaged(t *testing.T) {
+	orig := agentLayoutServiceExists
+	agentLayoutServiceExists = func(name string) bool { return true }
+	t.Cleanup(func() { agentLayoutServiceExists = orig })
 	cases := map[string]bool{
-		"/etc/ovo_agent/ovo_agent":          true,
-		"/etc/flmx_agent/flmx_agent":        true,
-		"/etc/flux_agent/flux_agent":        true,
-		"/root/scratch/ovo_agent":           false,
-		"/root/scratch/ovo_agent/ovo_agent": false,
+		"/etc/ovo_agent/ovo_agent":            true,
+		"/etc/flmx_agent/flmx_agent":          true,
+		"/etc/flux_agent/flux_agent":          true,
+		"/root/scratch/ovo_agent":             false,
+		"/root/scratch/ovo_agent/ovo_agent":   false,
 		"/root/scratch/flmx_agent/flmx_agent": false,
-		"/opt/other/ovo_agent":              false,
-		"/usr/local/bin/ovo_agent":          false,
-		"/etc/ovo_agent/flux_agent":         false,
+		"/opt/other/ovo_agent":                false,
+		"/usr/local/bin/ovo_agent":            false,
+		"/etc/ovo_agent/flux_agent":           false,
 	}
 	for path, want := range cases {
 		if got := agentInstallServiceManaged(path); got != want {

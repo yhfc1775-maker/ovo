@@ -1347,6 +1347,12 @@ type NodeOnlineReport struct {
 	HTTP         *int
 	TLS          *int
 	Socks        *int
+	// Layout 是握手自报的安装布局名（agentInstallLayoutName）：
+	// 非 nil 时落库；nil 表示本次握手未自报（老 agent），落库时
+	// 不覆写既有值——布局是稳定的安装态，缺参清零会把已学到的
+	// flmx 布局在老 agent 每次重连时抹掉（与 BinarySHA 的会话
+	// 绑定清空口径不同，见上）。
+	Layout *string
 	// BinarySHA 是握手自报的运行中二进制 SHA-256（NU-07）：非 nil
 	// 时落库；nil 表示本次握手未自报，落库时清空——哈希是会话绑定
 	// 的，旧会话的残留值不得用来核验新一轮落地（与 version 等字段
@@ -1373,6 +1379,9 @@ func (r *Repository) UpdateNodeOnlineReport(nodeID int64, report NodeOnlineRepor
 	}
 	if report.HTTP != nil {
 		updates["http"] = *report.HTTP
+	}
+	if report.Layout != nil {
+		updates["agent_layout"] = *report.Layout
 	}
 	if report.TLS != nil {
 		updates["tls"] = *report.TLS
