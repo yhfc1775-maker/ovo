@@ -2969,6 +2969,11 @@ PANEL_IDENTITY_OLD_POSTGRES=""
 PANEL_IDENTITY_NEW_BACKEND=""
 PANEL_IDENTITY_NEW_FRONTEND=""
 PANEL_IDENTITY_NEW_POSTGRES=""
+# D-02：改名开始时刻（秒级时间戳，预检通过后、删旧容器前定格）。
+# 回滚删新名容器前以此核对归属：创建时间不早于此时刻的才认作本
+# 次重建拉起；更早（改名前已存在，即异属容器）或无法核对时只停
+# 不删。改名未触发或未到定格点时为空，回滚按无法核对处置。
+PANEL_IDENTITY_RENAME_EPOCH=""
 
 # 停并删单个容器（改名/回滚共用）：新旧同名或容器不存在即跳过；
 # 删除未成只告警——后续重建的健康检查与回滚会兜底暴露冲突。
@@ -2981,6 +2986,49 @@ panel_stop_remove_container() {
   if docker inspect "$target" >/dev/null 2>&1; then
     echo "⚠️ 容器 $target 删除未成，后续重建可能与之冲突；更新失败将自动回滚" >&2
   fi
+}
+
+# D-02 (1)：身份改名新名占用预检——新名不存在，或即为将被改名的
+# 旧容器本身（旧容器早已是新名）时放行；被异属容器占用时在删旧容
+# 器之前 fail-closed 中止并点名占用者（镜像/状态），与新装预检
+# panel_preflight_install_conflicts 的容器名占用检查同口径。
+panel_preflight_identity_rename_target() {
+  local new_name="$1" old_name="$2" role="$3"
+  [[ -n "$new_name" ]] || return 0
+  docker inspect "$new_name" >/dev/null 2>&1 || return 0
+  if [[ "$new_name" == "$old_name" ]]; then
+    return 0
+  fi
+  local cimage cstatus
+  cimage=$(docker inspect -f '{{.Config.Image}}' "$new_name" 2>/dev/null || true)
+  cstatus=$(docker inspect -f '{{.State.Status}}' "$new_name" 2>/dev/null || true)
+  echo "❌ 身份改名中止：新容器名 $new_name（$role）已被异属容器占用（镜像：${cimage:-未知}，状态：${cstatus:-未知}），旧容器 ${old_name:-未知} 未动；请先删掉占用容器，或改用不同实例安装（OVO_INSTANCE=<实例 id>），再重试" >&2
+  return 1
+}
+
+# D-02 (2)：改名回滚删新名容器前核对归属——只删本次重建拉起的容
+# 器：创建时间不早于改名开始时刻（PANEL_IDENTITY_RENAME_EPOCH，
+# 预检通过后定格；新名当时已验空闲，此后出现的新名容器只可能是
+# 本次重建拉起的）。创建时间更早（改名前已存在，即异属容器）或
+# 无法核对（时刻未定格/创建时间读不到）时，只停不删并点名人工处
+# 理，绝不删掉别人的容器。
+panel_rollback_remove_renamed_container() {
+  local new_name="$1" old_name="$2" role="$3"
+  [[ -n "$new_name" && "$new_name" != "$old_name" ]] || return 0
+  docker inspect "$new_name" >/dev/null 2>&1 || return 0
+  local created created_epoch
+  created=$(docker inspect -f '{{.Created}}' "$new_name" 2>/dev/null || true)
+  created_epoch=$(date -d "$created" +%s 2>/dev/null || true)
+  if [[ -n "${PANEL_IDENTITY_RENAME_EPOCH:-}" && -n "$created_epoch" && "$created_epoch" -ge "$PANEL_IDENTITY_RENAME_EPOCH" ]]; then
+    panel_stop_remove_container "$new_name" "$old_name" || true
+    return 0
+  fi
+  local cimage cstatus
+  cimage=$(docker inspect -f '{{.Config.Image}}' "$new_name" 2>/dev/null || true)
+  cstatus=$(docker inspect -f '{{.State.Status}}' "$new_name" 2>/dev/null || true)
+  echo "⚠️ 回滚保留异属容器 $new_name（$role）：创建时间 ${created:-未知} 早于本次改名开始时刻（或无法核对），非本次重建拉起，只停止、不删除（镜像：${cimage:-未知}，状态：${cstatus:-未知}）；请人工确认其归属后处理" >&2
+  docker stop -t 30 "$new_name" >/dev/null 2>&1 || true
+  return 0
 }
 
 # 卷内文件探测：经卷挂载点在宿主机侧只读查看（脚本以 root 运行、
@@ -3402,6 +3450,23 @@ apply_panel_identity_rename() {
   #    退名，自定义卷/网络名的无键存量升级后挂空卷却报成功
   #    （RR4-F7-01）。钉键失败也须在删容器之前中止，不留半改名态。
   panel_pin_missing_resource_keys "$PANEL_IDENTITY_OLD_BACKEND" "$PANEL_IDENTITY_OLD_POSTGRES" || return 1
+  # D-02 (1)：步骤 2 删旧容器之前，先对将被改用的三个新名做占用预
+  # 检——新名须不存在，或即为将被改名的旧容器本身；被异属容器占用
+  # 时在删旧容器之前 fail-closed 中止并点名占用者（与新装预检
+  # panel_preflight_install_conflicts 的容器名占用检查同口径）。
+  # 只检本次真正改名的分量：不改名的分量不启用新名，检它会误报
+  # 拦住正常升级。预检通过后定格改名开始时刻，供回滚核对新名容
+  # 器归属（见 panel_rollback_remove_renamed_container）。
+  if [[ -n "$rename_backend" ]]; then
+    panel_preflight_identity_rename_target "$new_backend" "$PANEL_IDENTITY_OLD_BACKEND" "后端" || return 1
+  fi
+  if [[ -n "$rename_frontend" ]]; then
+    panel_preflight_identity_rename_target "$new_frontend" "$PANEL_IDENTITY_OLD_FRONTEND" "前端" || return 1
+  fi
+  if [[ -n "$rename_postgres" ]]; then
+    panel_preflight_identity_rename_target "$new_postgres" "$PANEL_IDENTITY_OLD_POSTGRES" "数据库" || return 1
+  fi
+  PANEL_IDENTITY_RENAME_EPOCH=$(date +%s)
   # 2) 停并删将被改名的旧容器（先于重建腾空端口与卷挂载）。
   if [[ -n "$rename_backend" ]]; then
     panel_stop_remove_container "$PANEL_IDENTITY_OLD_BACKEND" "$new_backend"
@@ -4671,9 +4736,12 @@ rollback_panel_update() {
   # 旧名；下方恢复旧 .env＋旧 compose 后即按旧名拉起并等待健康。
   if [[ -n "${PANEL_IDENTITY_RENAMED:-}" ]]; then
     echo "↩️ 身份改名回滚：删除新名容器、恢复旧容器名..."
-    panel_stop_remove_container "${PANEL_IDENTITY_NEW_BACKEND:-}" "${PANEL_IDENTITY_OLD_BACKEND:-}"
-    panel_stop_remove_container "${PANEL_IDENTITY_NEW_FRONTEND:-}" "${PANEL_IDENTITY_OLD_FRONTEND:-}"
-    panel_stop_remove_container "${PANEL_IDENTITY_NEW_POSTGRES:-}" "${PANEL_IDENTITY_OLD_POSTGRES:-}"
+    # D-02 (2)：删新名容器前先核对归属——只删本次重建拉起的容器，
+    # 异属容器只停不删并点名人工处理（见 panel_rollback_remove_
+    # renamed_container）。
+    panel_rollback_remove_renamed_container "${PANEL_IDENTITY_NEW_BACKEND:-}" "${PANEL_IDENTITY_OLD_BACKEND:-}" "后端"
+    panel_rollback_remove_renamed_container "${PANEL_IDENTITY_NEW_FRONTEND:-}" "${PANEL_IDENTITY_OLD_FRONTEND:-}" "前端"
+    panel_rollback_remove_renamed_container "${PANEL_IDENTITY_NEW_POSTGRES:-}" "${PANEL_IDENTITY_OLD_POSTGRES:-}" "数据库"
     PANEL_BACKEND_CONTAINER="${PANEL_IDENTITY_OLD_BACKEND:-$PANEL_BACKEND_CONTAINER}"
     PANEL_FRONTEND_CONTAINER="${PANEL_IDENTITY_OLD_FRONTEND:-$PANEL_FRONTEND_CONTAINER}"
     PANEL_POSTGRES_CONTAINER="${PANEL_IDENTITY_OLD_POSTGRES:-$PANEL_POSTGRES_CONTAINER}"
