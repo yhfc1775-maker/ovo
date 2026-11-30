@@ -597,11 +597,36 @@ type githubReleaseJSON struct {
 	} `json:"assets"`
 }
 
+// B-08: Repo/Tag 来自面板下发的 GitHubRelease，未校验即拼进 API URL
+// 会让畸形值（../、?、# 等）改写请求路径/查询。Repo 复用 types.go
+// 已有的 githubRepoPattern（Download.validate() 同款）；Tag 只放行
+// 白名单字符。
+var githubTagPattern = regexp.MustCompile(`^[A-Za-z0-9_.\-+]+$`)
+
+// validateGitHubRelease checks the panel-supplied Repo/Tag before they
+// are interpolated into the GitHub API URL. Legal tags such as
+// v1.14.4-flmx1 and 26.11.9 pass; "" Tag means latest.
+func validateGitHubRelease(g *GitHubRelease) error {
+	if g == nil {
+		return fmt.Errorf("GitHub release is missing")
+	}
+	if !githubRepoPattern.MatchString(g.Repo) {
+		return fmt.Errorf("invalid GitHub repo %q: must be owner/name", g.Repo)
+	}
+	if g.Tag != "" && !githubTagPattern.MatchString(g.Tag) {
+		return fmt.Errorf("invalid GitHub tag %q", g.Tag)
+	}
+	return nil
+}
+
 // resolveGitHub fills in the download URL and digest of a release asset from
 // the GitHub API (the asset "digest" field is "sha256:<hex>").
 // note is the caller's panel-visible log surface for the anchor
 // corroboration's degradation notice (RV2-03); nil logs to stdout.
 func resolveGitHub(ctx context.Context, g *GitHubRelease, arch string, note func(string)) (url, digest string, err error) {
+	if err := validateGitHubRelease(g); err != nil {
+		return "", "", err
+	}
 	path := "latest"
 	if g.Tag != "" {
 		path = "tags/" + g.Tag
