@@ -116,11 +116,12 @@ func TestR9NodeDeleteBlockedByInFlightUpgradeOp(t *testing.T) {
 type r9BatchDeleteResp struct {
 	Code int `json:"code"`
 	Data struct {
-		SuccessCount int                  `json:"successCount"`
-		FailCount    int                  `json:"failCount"`
-		Failures     []batchFailureDetail `json:"failures"`
-		PendingCount int                  `json:"pendingCount"`
-		Pending      []batchFailureDetail `json:"pending"`
+		SuccessCount              int                  `json:"successCount"`
+		FailCount                 int                  `json:"failCount"`
+		Failures                  []batchFailureDetail `json:"failures"`
+		PendingCount              int                  `json:"pendingCount"`
+		Pending                   []batchFailureDetail `json:"pending"`
+		UninstallUnsupportedCount int                  `json:"uninstallUnsupportedCount"`
 	} `json:"data"`
 }
 
@@ -143,12 +144,17 @@ func TestR9NodeBatchDeleteBlockedByInFlightOp(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode batch response: %v body=%s", err, res.Body.String())
 	}
-	// C4-G2 两段式：离线的 plain 节点不走同步删除——登记待卸载进
-	// pending 明细（非删除成功）；在途的 blocked 节点记失败点名
-	// 在途操作。旧口径「plain 同步删、计 1 success」已按协议废止。
-	if env.Data.SuccessCount != 0 || env.Data.FailCount != 1 || env.Data.PendingCount != 1 {
-		t.Fatalf("R9-06: batch delete counts = %d success/%d fail/%d pending, want 0 success + 1 fail (in-flight) + 1 pending (plain, offline), body=%s",
+	// R9-06：在途的 blocked 节点记失败点名在途操作；离线的 plain
+	// 节点是「不支持自动卸载」终局——同步删除、计 1 success +
+	// uninstallUnsupportedCount=1，不进 pending（旧 C4-G2 口径
+	// 「离线只登记待补发」已被本修复废止：过期/离线服务器必须能
+	// 直接删）。
+	if env.Data.SuccessCount != 1 || env.Data.FailCount != 1 || env.Data.PendingCount != 0 {
+		t.Fatalf("R9-06: batch delete counts = %d success/%d fail/%d pending, want 1 success (plain, offline unsupported) + 1 fail (in-flight) + 0 pending, body=%s",
 			env.Data.SuccessCount, env.Data.FailCount, env.Data.PendingCount, res.Body.String())
+	}
+	if env.Data.UninstallUnsupportedCount != 1 {
+		t.Fatalf("R9-06: uninstallUnsupportedCount = %d, want 1, body=%s", env.Data.UninstallUnsupportedCount, res.Body.String())
 	}
 	named := false
 	for _, failure := range env.Data.Failures {
@@ -159,31 +165,17 @@ func TestR9NodeBatchDeleteBlockedByInFlightOp(t *testing.T) {
 	if !named {
 		t.Fatalf("R9-06: batch failure for the in-flight node must name the op, failures=%+v", env.Data.Failures)
 	}
-	pendingPlain := false
-	for _, pending := range env.Data.Pending {
-		if pending.ID == plain.ID && strings.Contains(pending.Reason, "已登记待卸载") {
-			pendingPlain = true
-		}
-	}
-	if !pendingPlain {
-		t.Fatalf("C4-G2: offline plain node must be listed as pending uninstall, pending=%+v", env.Data.Pending)
-	}
 	if got, _ := r.GetNodeByID(blocked.ID); got == nil {
 		t.Fatal("R9-06: in-flight node must survive the batch delete")
 	}
-	if got, _ := r.GetNodeByID(plain.ID); got == nil {
-		t.Fatal("C4-G2: plain node record must survive until the agent's final report")
-	}
-	// 模拟 plain 节点 agent 终局上报成功 → 清扫完成删除；在途的
-	// blocked 节点记录仍保留。
-	if won, err := r.TransitionNodePendingUninstall(plain.ID, auditPendingIssuedAt(t, r, plain.ID),
-		[]string{nodeUninstallIssued}, nodeUninstallSucceeded, "", time.Now()); err != nil || !won {
-		t.Fatalf("final-report transition: won=%v err=%v", won, err)
-	}
-	h.sweepNodePendingUninstalls(time.Now())
 	if got, _ := r.GetNodeByID(plain.ID); got != nil {
-		t.Fatal("C4-G2: plain node must be deleted after the final report + sweep")
+		t.Fatal("unsupported: offline plain node record must be deleted synchronously")
 	}
+	if row := pendingUninstallRow(t, r, plain.ID); row != nil {
+		t.Fatalf("unsupported: offline plain node pending uninstall row must be cleared with the record: %+v", row)
+	}
+	// 清扫后在途的 blocked 节点记录仍保留。
+	h.sweepNodePendingUninstalls(time.Now())
 	if got, _ := r.GetNodeByID(blocked.ID); got == nil {
 		t.Fatal("R9-06: in-flight node must still survive after the sweep")
 	}

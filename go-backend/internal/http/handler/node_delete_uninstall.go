@@ -35,6 +35,14 @@ const (
 	nodeUninstallUnconfirmed = repo.NodePendingUninstallUnconfirmed
 )
 
+// nodeUninstallUnsupported 是删节点漏斗的本地终局（不是 DB 登记
+// 状态，永不落库）：agent 明确表示不支持自动卸载（旧版回「未知
+// 命令」），或节点离线到无法下发。两种情形下再等终局都没有意
+// 义——卸载步直接放行，记录由漏斗级联删除，agent 残留由回警告
+// 知管理员手动卸载。已登记的待卸载行随级联同事务清除，不留孤
+// 儿行（DeleteNodeCascadeWithOutcome 内清）。
+const nodeUninstallUnsupported = "unsupported"
+
 // nodeUninstallCommandTimeout 是在线下发卸载命令的受理回执等待上限。
 const nodeUninstallCommandTimeout = 15 * time.Second
 
@@ -115,7 +123,11 @@ func agentReplyWarnings(data map[string]interface{}) []string {
 // 整次删除中止、本步不得执行（在线下发触发 agent 自卸载，不可
 // 逆）。返回发起后的登记状态（issued/acked/failed）；状态非空
 // 时节点记录必须保留（调用方不得级联删除），删除回执如实带
-// 状态。节点不存在时返回空状态（删除漏斗自会按原有口径处理）。
+// 状态。唯一例外是 nodeUninstallUnsupported（本地终局、非登记
+// 状态）：旧版 agent 明确拒绝（「未知命令」）或节点离线时返回，
+// 调用方不保留记录、继续级联删除，回执带 uninstall=
+// "unsupported" 并点名手动卸载。节点不存在时返回空状态（删除
+// 漏斗自会按原有口径处理）。
 // F-01：未终局登记（issued/acked/unconfirmed）的重试只复用原
 // issued_at 重发同一轮命令，绝不签发新键——agent 侧存量状态只
 // 认首次签发的键（存量 Key + uninstallStarted CAS），刷新键会
@@ -164,18 +176,24 @@ func (h *Handler) beginNodeAgentUninstall(node *model.Node) (string, []string) {
 }
 
 // beginNodeAgentUninstallWithKey 以给定 issuedAt 为幂等键执行一
-// 轮卸载下发（新签发与复用原键共用）：离线只登记不下发；在线
-// 下发受理后转 acked、明确拒绝转 failed、下发未确认则保持原
-// 状态（新签发为 issued、复用为登记现态）等终局或重连补发。
-// prevState 是本轮开始前的登记状态（新签发时为 issued）。
+// 轮卸载下发（新签发与复用原键共用）：离线不下发、直接回
+// nodeUninstallUnsupported（无法下发是终局，不等重连补发——删
+// 除漏斗随即删记录，登记随级联同事务清除）；在线下发受理后转
+// acked、「未知命令」明确拒绝（旧版 agent）回
+// nodeUninstallUnsupported、其余明确拒绝转 failed、下发未确认
+// 则保持原状态（新签发为 issued、复用为登记现态）等终局或重
+// 连补发。prevState 是本轮开始前的登记状态（新签发时为 issued）。
 func (h *Handler) beginNodeAgentUninstallWithKey(node *model.Node, issuedAt int64, prevState string) (string, []string) {
 	var warnings []string
 	warn := func(format string, args ...interface{}) {
 		warnings = append(warnings, node.Name+"："+fmt.Sprintf(format, args...))
 	}
 	if !nodeAgentIsOnline(h, node.ID) {
-		warn("节点离线，已登记待卸载，agent 重新连接时自动补发卸载命令")
-		return prevState, warnings
+		// 离线是终局：agent 连不上，再等重连补发也没有意义——
+		// 删除漏斗随即删记录，agent 残留由回警告知手动卸载。
+		// 不迁登记状态：登记随级联同事务清除，不留孤儿行。
+		warn("节点离线，agent 未卸载：如服务器还在用请在服务器上手动卸载 agent")
+		return nodeUninstallUnsupported, warnings
 	}
 	fromStates := []string{nodeUninstallIssued, nodeUninstallAcked, nodeUninstallUnconfirmed}
 	replyWarnings, err := nodeAgentSendCommand(h, node.ID, "UninstallAgent", map[string]interface{}{"issuedAt": issuedAt}, nodeUninstallCommandTimeout)
@@ -192,12 +210,16 @@ func (h *Handler) beginNodeAgentUninstallWithKey(node *model.Node, issuedAt int6
 		return nodeUninstallAcked, warnings
 	}
 	if ws.IsCommandRejected(err) {
-		// 明确拒绝是终局：agent 无自卸载能力，再问无意义，记
-		// failed＋点名原因，记录保留待管理员手动处置。
+		// 明确拒绝是终局，再问无意义。旧版 agent 的「未知命
+		// 令」是「不支持自动卸载」的终局：不记 failed、不留登
+		// 记——漏斗直接删记录，agent 残留由回警告知手动卸载。
 		reason := err.Error()
 		if strings.Contains(reason, "未知命令") {
-			reason = "agent 版本过旧，不支持自动卸载，请在服务器上手动卸载"
+			warn("agent 版本过旧，不支持自动卸载：如服务器还在用请在服务器上手动卸载 agent")
+			return nodeUninstallUnsupported, warnings
 		}
+		// 其余明确拒绝仍是终局失败：记 failed＋点名原因，记录
+		// 保留待管理员手动处置。
 		warn("%s", reason)
 		if _, terr := h.repo.TransitionNodePendingUninstall(node.ID, issuedAt,
 			fromStates, nodeUninstallFailed, reason, time.Now()); terr != nil {

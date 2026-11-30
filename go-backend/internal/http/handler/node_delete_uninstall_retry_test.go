@@ -146,7 +146,9 @@ func TestPrepareNodeAgentUninstallRetryAfterFailedReissues(t *testing.T) {
 	}
 }
 
-// 离线重试：登记为 issued 且节点仍离线时不下发、不刷新键。
+// 离线重试：离线是「不支持自动卸载」终局——两次发起都回
+// unsupported，不下发、不刷新键；登记仍为首次签发的 issued
+// （删除漏斗随即删记录时随级联清除）。
 func TestPrepareNodeAgentUninstallRetryOfflineKeepsKey(t *testing.T) {
 	r := openUninstallHandlerRepo(t)
 	h := New(r, "test-secret")
@@ -155,8 +157,8 @@ func TestPrepareNodeAgentUninstallRetryOfflineKeepsKey(t *testing.T) {
 	stubNodeAgentChannelCapturing(t, false, nil, &sent)
 
 	state, _ := h.prepareNodeAgentUninstall(node.ID)
-	if state != nodeUninstallIssued {
-		t.Fatalf("first state = %q, want issued", state)
+	if state != nodeUninstallUnsupported {
+		t.Fatalf("first state = %q, want unsupported", state)
 	}
 	if len(sent) != 0 {
 		t.Fatalf("offline dispatch must not send, sent = %v", sent)
@@ -164,8 +166,8 @@ func TestPrepareNodeAgentUninstallRetryOfflineKeepsKey(t *testing.T) {
 	firstKey := pendingUninstallRow(t, r, node.ID).IssuedAt
 
 	state, _ = h.prepareNodeAgentUninstall(node.ID)
-	if state != nodeUninstallIssued {
-		t.Fatalf("retry state = %q, want issued", state)
+	if state != nodeUninstallUnsupported {
+		t.Fatalf("retry state = %q, want unsupported", state)
 	}
 	row := pendingUninstallRow(t, r, node.ID)
 	if row == nil || row.IssuedAt != firstKey {

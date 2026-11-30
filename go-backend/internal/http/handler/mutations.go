@@ -1947,13 +1947,16 @@ func (h *Handler) nodeDelete(w http.ResponseWriter, r *http.Request) {
 	// 两段式：本步只发起（登记＋下发），状态非空即表示卸载流程
 	// 已接管该节点——节点记录保留至 agent 终局上报，删除回执如
 	// 实带状态，绝不在此级联删记录（见 node_delete_uninstall.go）。
+	// 唯一例外是 nodeUninstallUnsupported（旧版拒绝/离线）：卸载
+	// 已终局无望，记录不保留、继续走级联删除，回执带 uninstall=
+	// "unsupported" 并点名手动卸载。
 	uninstallState := ""
 	var uninstallWarnings []string
 	uninstallRequested := asBool(req["uninstall"], false)
 	if uninstallRequested {
 		uninstallState, uninstallWarnings = h.prepareNodeAgentUninstall(id)
 	}
-	if uninstallState != "" {
+	if uninstallState != "" && uninstallState != nodeUninstallUnsupported {
 		keptResp := map[string]interface{}{
 			"nodeDeleted": false,
 			"uninstall":   uninstallState,
@@ -2023,6 +2026,17 @@ func (h *Handler) nodeDelete(w http.ResponseWriter, r *http.Request) {
 		deleteResp["uninstall"] = "not_requested"
 		warning := "节点记录已删除，但本次未卸载该服务器上的 agent：agent 将残留在服务器上（其连接会被面板拒绝），请在服务器上手动卸载，或重新添加该节点后使用「同时卸载」删除"
 		// T-001：级联删后白名单刷新失败时警告须点名。
+		if nodeOutcome != nil && (len(nodeOutcome.refreshFailed) > 0 || len(nodeOutcome.refreshPending) > 0) {
+			warning += "；" + strings.Join(whitelistRefreshNotes(nodeOutcome.refreshFailed, nodeOutcome.refreshPending), "；")
+		}
+		response.WriteJSON(w, response.OKWithWarning(deleteResp, warning))
+		return
+	}
+	// 卸载不支持（旧版 agent 拒绝/节点离线）：记录已删、agent 残
+	// 留，须在回执顶层明示（与 not_requested 同口径），不可只靠
+	// uninstallWarnings。
+	if uninstallState == nodeUninstallUnsupported {
+		warning := "节点记录已删除，但该服务器上的 agent 未卸载（agent 版本过旧或节点离线，不支持自动卸载）：如服务器还在用请在服务器上手动卸载 agent"
 		if nodeOutcome != nil && (len(nodeOutcome.refreshFailed) > 0 || len(nodeOutcome.refreshPending) > 0) {
 			warning += "；" + strings.Join(whitelistRefreshNotes(nodeOutcome.refreshFailed, nodeOutcome.refreshPending), "；")
 		}
@@ -3059,8 +3073,10 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 	var soleRoleWarnings []string
 	seenSoleRole := make(map[string]struct{})
 	// 连带卸载聚合（仅请求带 uninstall 时填充）。C4-G2 状态机
-	// 后按登记状态分列计数，记录保留至终局的节点进 pending 明细。
-	uninstallAckedCount, uninstallIssuedCount, uninstallFailedCount := 0, 0, 0
+	// 后按登记状态分列计数，记录保留至终局的节点进 pending 明细；
+	// nodeUninstallUnsupported（旧版拒绝/离线）不保留记录、继续
+	// 级联删除并单列计数。
+	uninstallAckedCount, uninstallIssuedCount, uninstallFailedCount, uninstallUnsupportedCount := 0, 0, 0, 0
 	var uninstallWarnings []string
 	var uninstallPendings []batchFailureDetail
 	// FIX-CASCADE（E1-11）：零端口 Forward 整行删除聚合计数。
@@ -3091,14 +3107,16 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 		// 连带卸载步（同单删：赶在删记录前登记/下发）。C4-G2 起
 		// 状态非空即卸载流程接管该节点：记录保留至 agent 终局，
 		// 本轮不级联删除——issued/acked/succeeded 计入 pending
-		// 明细（非删除成功），failed 计失败并点名。
+		// 明细（非删除成功），failed 计失败并点名。唯一例外是
+		// nodeUninstallUnsupported（旧版拒绝/离线）：卸载已终局
+		// 无望，本轮继续级联删除并计入 UninstallUnsupportedCount。
 		var uninstallState string
 		if uninstall {
 			state, warns := h.prepareNodeAgentUninstall(id)
 			uninstallState = state
 			uninstallWarnings = append(uninstallWarnings, warns...)
 		}
-		if uninstallState != "" {
+		if uninstallState != "" && uninstallState != nodeUninstallUnsupported {
 			switch uninstallState {
 			case nodeUninstallFailed:
 				uninstallFailedCount++
@@ -3125,6 +3143,11 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 			fail++
 			failures = appendBatchFailure(failures, id, nodeName, delErr)
 			continue
+		}
+		// 卸载不支持（旧版拒绝/离线）：记录已删，计入不支持聚合
+		// （前端据此点名手动卸载），不进 pending。
+		if uninstallState == nodeUninstallUnsupported {
+			uninstallUnsupportedCount++
 		}
 		for _, referrer := range nodeReferrers {
 			if _, dup := seenReferrer[referrer.ID]; dup {
@@ -3171,7 +3194,7 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	// T-001：级联删后白名单刷新失败进批量回执 warnings。
 	batchWarnings = append(batchWarnings, whitelistRefreshNotes(batchRefreshFailed, batchRefreshPending)...)
-	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings, PendingCount: len(uninstallPendings), Pending: uninstallPendings, BrokenReferrers: brokenReferrers, SoleRoleWarnings: soleRoleWarnings, UninstallAckedCount: uninstallAckedCount, UninstallIssuedCount: uninstallIssuedCount, UninstallFailedCount: uninstallFailedCount, UninstallWarnings: uninstallWarnings, DeletedForwardCount: deletedForwardTotal}))
+	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings, PendingCount: len(uninstallPendings), Pending: uninstallPendings, BrokenReferrers: brokenReferrers, SoleRoleWarnings: soleRoleWarnings, UninstallAckedCount: uninstallAckedCount, UninstallIssuedCount: uninstallIssuedCount, UninstallFailedCount: uninstallFailedCount, UninstallUnsupportedCount: uninstallUnsupportedCount, UninstallWarnings: uninstallWarnings, DeletedForwardCount: deletedForwardTotal}))
 }
 
 func (h *Handler) nodeCheckStatus(w http.ResponseWriter, r *http.Request) {
