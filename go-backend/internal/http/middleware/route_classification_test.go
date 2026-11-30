@@ -174,7 +174,7 @@ var routeClassification = []routeEntry{
 	adm("/api/v1/node/batch-upgrade"),
 	adm("/api/v1/node/check-status"), adm("/api/v1/node/connlog"), adm("/api/v1/node/connlog-readiness"),
 	adm("/api/v1/node/connlog-repush"), adm("/api/v1/node/create"),
-	adm("/api/v1/node/delete"), adm("/api/v1/node/dismiss-expiry-reminder"),
+	adm("/api/v1/node/delete"), adm("/api/v1/node/delete-preview"), adm("/api/v1/node/dismiss-expiry-reminder"),
 	adm("/api/v1/node/group/create"), adm("/api/v1/node/group/delete"),
 	adm("/api/v1/node/group/rename"),
 	adm("/api/v1/node/install"), adm("/api/v1/node/latency/history"),

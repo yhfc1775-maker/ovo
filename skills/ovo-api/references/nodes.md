@@ -192,6 +192,15 @@ Delete a node.
 {"id": 2}
 ```
 
+## POST /api/v1/node/delete-preview
+
+Preview what deleting a node would affect (the tunnels it participates in) before actually deleting. Read-only, no side effects.
+
+**Request:**
+```json
+{"ids": [2]}
+```
+
 ## POST /api/v1/node/batch-delete
 
 Delete multiple nodes.

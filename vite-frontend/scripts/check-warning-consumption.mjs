@@ -246,7 +246,10 @@ const REGISTRY = [
     producer: "go-backend/internal/http/handler/mutations.go",
     endpoint: "/node/delete",
     apiFn: "deleteNode",
-    calls: 2,
+    // 3 处：未勾卸载（F2-21）＋卸载不支持（旧版 agent 拒绝/节点离线，
+    // 节点删除修复新增，记录已删、agent 残留须在信封 warning 明示）
+    // ＋白名单刷新失败（T-001）。
+    calls: 3,
     consumers: ["src/pages/node.tsx"],
   },
   {

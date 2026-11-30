@@ -115,7 +115,7 @@ export function InstallCommandModal({
               </div>
             ) : null}
             {!installSecret && !installNeedsReissue ? (
-              <div className="space-y-2 rounded-xl border border-default-200 bg-default-50 px-3 py-2 text-sm font-medium">
+              <div className="space-y-2 rounded-xl border border-default-200 glass-inset px-3 py-2 text-sm font-medium">
                 <div>
                   当前为查看模式：安装命令可直接查看，不会轮换密钥。密钥仅在签发时显示一次；首次安装或重装需要密钥时，点下方按钮重新签发。
                 </div>
