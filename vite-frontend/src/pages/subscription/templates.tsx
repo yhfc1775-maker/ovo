@@ -153,7 +153,7 @@ export function SubscriptionTemplatesModal({
     setAuxLoadFailed(auxFailed);
     if (catRes && catRes.code === 0) setCatalog(catRes.data ?? []);
     if (subRes && subRes.code === 0 && subRes.data)
-      setSubs(subRes.data.items ?? []);
+      setSubs(subRes.data ?? []);
   }, []);
 
   useEntityRefresh(() => isOpen ? load() : undefined);

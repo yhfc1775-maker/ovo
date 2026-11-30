@@ -1371,17 +1371,110 @@ func (h *Handler) fillLastReportedAt(views []subscriptionView) {
 	}
 }
 
+// subscriptionListInboundRows fetches only the inbound rows the given
+// subscriptions draw from (C-01): the explicitly selected inbound ids,
+// the rows imported from their selected sources, and — when any
+// subscription takes all sources — every non-companion inbound id
+// (a SourceAll view's NodeCount/endpoints genuinely span them all).
+// Rows come back in list order (inx, id), the same order
+// ListNodeInbounds returns, so the views are identical to the old
+// full-table read. Companion rows are never subscription sources
+// (subInboundIDs filters them first); a stale explicit id pointing
+// at one must not leak back into the view.
+func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]model.NodeInbound, error) {
+	ids := make(map[int64]bool)
+	sourceIDs := make(map[int64]bool)
+	needAll := false
+	for i := range subs {
+		if subs[i].SourceAll == 1 {
+			needAll = true
+		}
+		for _, id := range parseIDList(subs[i].InboundIDs) {
+			ids[id] = true
+		}
+		for _, id := range parseIDList(subs[i].SourceIDs) {
+			sourceIDs[id] = true
+		}
+	}
+	if needAll {
+		allIDs, err := h.repo.ListNodeInboundIDs()
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range allIDs {
+			ids[id] = true
+		}
+	}
+	idList := make([]int64, 0, len(ids))
+	for id := range ids {
+		idList = append(idList, id)
+	}
+	sort.Slice(idList, func(i, j int) bool { return idList[i] < idList[j] })
+	byID, err := h.repo.ListNodeInboundsByIDs(idList)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]model.NodeInbound, 0, len(byID))
+	for _, row := range byID {
+		if row.CompanionOf == 0 {
+			rows = append(rows, *row)
+		}
+	}
+	if len(sourceIDs) > 0 {
+		srcList := make([]int64, 0, len(sourceIDs))
+		for id := range sourceIDs {
+			srcList = append(srcList, id)
+		}
+		sort.Slice(srcList, func(i, j int) bool { return srcList[i] < srcList[j] })
+		srcRows, err := h.repo.ListNodeInboundsBySourceIDs(srcList)
+		if err != nil {
+			return nil, err
+		}
+		seen := make(map[int64]bool, len(rows))
+		for _, row := range rows {
+			seen[row.ID] = true
+		}
+		for _, row := range srcRows {
+			if !seen[row.ID] {
+				seen[row.ID] = true
+				rows = append(rows, row)
+			}
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Inx == rows[j].Inx {
+			return rows[i].ID < rows[j].ID
+		}
+		return rows[i].Inx < rows[j].Inx
+	})
+	return rows, nil
+}
+
 func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
 		return
 	}
-	subs, err := h.repo.ListSubscriptions()
+	// C-01: the body is decoded first — it now carries the page
+	// (current/size) as well as the optional format. 请求体可选：
+	// format 指定 NodeCount 的目标格式口径（A5-02/BC-11）。
+	var listReq struct {
+		Current int    `json:"current"`
+		Size    int    `json:"size"`
+		Format  string `json:"format"`
+	}
+	_ = decodeJSON(r.Body, &listReq)
+	// C-01: zero current/size keeps the legacy full list; explicit
+	// pages are selected in SQL (ListSubscriptionsPage), capped at 500.
+	subs, err := h.repo.ListSubscriptionsPage(listReq.Current, listReq.Size)
 	if err != nil {
 		respondInternalError(w, "subscriptionList", err)
 		return
 	}
-	if len(subs) == 0 {
+	// Only the first page (or the legacy unpaged call) creates the
+	// starter subscription for an empty store; a later page must
+	// stay empty instead of creating a row it does not return.
+	if len(subs) == 0 && (listReq.Current <= 0 || listReq.Current == 1) {
 		// Start everyone off with one; deleting it later is the user's call.
 		def, err := h.repo.DefaultSubscription(time.Now().UnixMilli())
 		if err != nil {
@@ -1390,16 +1483,14 @@ func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 		}
 		subs = append(subs, *def)
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// C-01: fetch only the inbound rows this page's subscriptions
+	// draw from (subscriptionListInboundRows), instead of the whole
+	// inbound table.
+	rows, err := h.subscriptionListInboundRows(subs)
 	if err != nil {
 		respondInternalError(w, "subscriptionList", err)
 		return
 	}
-	// 请求体可选：format 指定 NodeCount 的目标格式口径（A5-02/BC-11）。
-	var listReq struct {
-		Format string `json:"format"`
-	}
-	_ = decodeJSON(r.Body, &listReq)
 	now := time.Now()
 	// One F4 gate memo for the whole list request (Y-01): the applied
 	// gate is evaluated once per kernel across all views rendered here.
@@ -1410,10 +1501,13 @@ func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 	}
 	// 回填默认订阅标记（个人订阅链接的载体 = 排序第一条）。DefaultSubscription
 	// 在无订阅时会新建一条，与上方空列表分支的既有行为一致；此处失败不阻断
-	// 列表返回，标记保持 false。
-	if def, derr := h.repo.DefaultSubscription(now.UnixMilli()); derr == nil && def != nil {
-		for i := range items {
-			items[i].IsDefault = items[i].ID == def.ID
+	// 列表返回，标记保持 false。空页不触发该调用：它会为一个本不该建
+	// 订阅的请求建出默认订阅（C-01）。
+	if len(items) > 0 {
+		if def, derr := h.repo.DefaultSubscription(now.UnixMilli()); derr == nil && def != nil {
+			for i := range items {
+				items[i].IsDefault = items[i].ID == def.ID
+			}
 		}
 	}
 	// D-06：回填各订阅计量计数最近上报时刻（批量一次），列表／详情

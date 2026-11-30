@@ -1164,7 +1164,17 @@ func (h *Handler) tunnelList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, err := h.repo.ListTunnels()
+	var req struct {
+		Current int `json:"current"`
+		Size    int `json:"size"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil && err != io.EOF {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	// C-01: zero parameters preserve the legacy full list; explicit
+	// pages are selected in SQL (ListTunnelsPage), capped at 500.
+	items, err := h.repo.ListTunnelsPage(req.Current, req.Size)
 	if err != nil {
 		respondInternalError(w, "tunnelList", err)
 		return
@@ -1263,19 +1273,26 @@ func (h *Handler) forwardList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items, err := h.repo.ListForwards()
+	var req struct {
+		Current int `json:"current"`
+		Size    int `json:"size"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil && err != io.EOF {
+		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
+		return
+	}
+	// C-01: the non-admin restriction is pushed into the query
+	// (ListForwardsPage filters by user_id before Limit/Offset);
+	// filtering the page in memory would silently drop rows that
+	// belong on later pages. roleID 0 is the admin view (no filter).
+	var userFilter int64
+	if roleID != 0 {
+		userFilter = userID
+	}
+	items, err := h.repo.ListForwardsPage(req.Current, req.Size, userFilter)
 	if err != nil {
 		respondInternalError(w, "forwardList: ListForwards failed", err)
 		return
-	}
-	if roleID != 0 {
-		filtered := make([]map[string]interface{}, 0, len(items))
-		for _, item := range items {
-			if asInt64(item["userId"], 0) == userID {
-				filtered = append(filtered, item)
-			}
-		}
-		items = filtered
 	}
 	response.WriteJSON(w, response.OK(items))
 }

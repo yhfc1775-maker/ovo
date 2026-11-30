@@ -61,8 +61,8 @@ export default function SubscriptionAssignSection() {
         if (uRes.code === 0)
           setUsers((uRes.data ?? []).filter((u: UserApiItem) => u.id));
         else toast.error(uRes.msg || "加载用户列表失败");
-        if (sRes.code === 0 && Array.isArray(sRes.data?.items)) {
-          const items = sRes.data.items;
+        if (sRes.code === 0 && Array.isArray(sRes.data)) {
+          const items = sRes.data;
           const knownIds = new Set(items.map((subscription) => subscription.id));
           knownSubscriptionIdsRef.current = knownIds;
           setSubs(items);

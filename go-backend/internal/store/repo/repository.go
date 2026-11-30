@@ -1683,6 +1683,16 @@ func (r *Repository) ListSpeedLimits() ([]map[string]interface{}, error) {
 }
 
 func (r *Repository) ListForwards() ([]map[string]interface{}, error) {
+	return r.ListForwardsPage(0, 0, 0)
+}
+
+// ListForwardsPage is ListForwards with the shared list-page bound
+// (C-01): zero current/size keeps the legacy full list. userID > 0
+// restricts the list to one user's forwards, as a query predicate
+// applied BEFORE Limit/Offset — filtering the page in memory would
+// silently drop rows that belong on later pages. userID <= 0 means
+// no restriction (the admin view).
+func (r *Repository) ListForwardsPage(current, size int, userID int64) ([]map[string]interface{}, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
@@ -1713,14 +1723,16 @@ func (r *Repository) ListForwards() ([]map[string]interface{}, error) {
 	}
 
 	var rows []fwdRow
-	err := r.db.Model(&model.Forward{}).
+	q := r.db.Model(&model.Forward{}).
 		Select("forward.id, forward.user_id, forward.user_name, forward.name, forward.tunnel_id, COALESCE(tunnel.name, '') AS tunnel_name, COALESCE(tunnel.traffic_ratio, 1.0) AS traffic_ratio, forward.remote_addr, COALESCE(forward.strategy, 'fifo') AS strategy, forward.in_flow, forward.out_flow, forward.created_time, forward.status, forward.inx, forward.speed_id, forward.max_conn, forward.ip_max_conn, forward.ip_speed_id, COALESCE(ip_speed_limit.name, '') AS ip_speed_limit_name, forward.proxy_protocol, forward.proxy_protocol_receive, forward.proxy_protocol_send").
 		Joins("LEFT JOIN tunnel ON tunnel.id = forward.tunnel_id").
 		Joins("LEFT JOIN speed_limit AS ip_speed_limit ON ip_speed_limit.id = forward.ip_speed_id").
 		// R5-B3 D1-001 矩阵 #1: pending-delete 行对用户/管理员列表隐藏。
-		Where("forward.status <> ?", model.ForwardStatusPendingDelete).
-		Order("forward.inx ASC, forward.id ASC").
-		Find(&rows).Error
+		Where("forward.status <> ?", model.ForwardStatusPendingDelete)
+	if userID > 0 {
+		q = q.Where("forward.user_id = ?", userID)
+	}
+	err := applyListPage(q.Order("forward.inx ASC, forward.id ASC"), []int{current, size}).Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -2071,12 +2083,22 @@ func parseIntPort(s string) int {
 }
 
 func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
+	return r.ListTunnelsPage(0, 0)
+}
+
+// ListTunnelsPage is ListTunnels with the shared list-page bound
+// (C-01): zero current/size keeps the legacy full list. On an
+// explicit page the chain rows and the chain-referenced node IPs are
+// scoped to the page's tunnel ids, so the enrichment reads stay
+// proportional to the page instead of the whole tables.
+func (r *Repository) ListTunnelsPage(current, size int) ([]map[string]interface{}, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 
 	var tunnels []model.Tunnel
-	if err := r.db.Order("inx ASC, id ASC").Find(&tunnels).Error; err != nil {
+	paged := current > 0 && size > 0
+	if err := applyListPage(r.db.Order("inx ASC, id ASC"), []int{current, size}).Find(&tunnels).Error; err != nil {
 		return nil, err
 	}
 
@@ -2105,7 +2127,18 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 	var nodeList []model.Node
 	// Only chain-referenced nodes can contribute an ingress address. Keep the
 	// ID set inside SQL, avoiding both an all-node scan and bind-variable growth.
-	if err := r.db.Select("id, server_ip").Where("id IN (?)", r.db.Model(&model.ChainTunnel{}).Select("node_id")).Find(&nodeList).Error; err == nil {
+	// An empty page has no chain rows, so there is nothing to map.
+	if !paged || len(orderedIDs) > 0 {
+		chainNodes := r.db.Model(&model.ChainTunnel{}).Select("node_id")
+		if paged {
+			// The page holds at most 500 ids (applyListPage cap).
+			chainNodes = chainNodes.Where("tunnel_id IN ?", orderedIDs)
+		}
+		if err := r.db.Select("id, server_ip").Where("id IN (?)", chainNodes).Find(&nodeList).Error; err != nil {
+			nodeList = nil
+		}
+	}
+	if nodeList != nil {
 		for _, n := range nodeList {
 			// R28-FIX-F01：inIp 回退展示值须为裸 host；含 :port 的
 			// ServerIP 原值会让前端 formatInAddress 把面板端口当
@@ -2116,8 +2149,16 @@ func (r *Repository) ListTunnels() ([]map[string]interface{}, error) {
 
 	// Load chain tunnels
 	var chains []model.ChainTunnel
-	if err := r.db.Order("tunnel_id ASC, chain_type ASC, inx ASC, id ASC").Find(&chains).Error; err != nil {
-		return nil, err
+	if !paged || len(orderedIDs) > 0 {
+		chainQ := r.db.Order("tunnel_id ASC, chain_type ASC, inx ASC, id ASC")
+		if paged {
+			// C-01: only the page's tunnels need their chain rows; the
+			// page holds at most 500 ids (applyListPage cap).
+			chainQ = chainQ.Where("tunnel_id IN ?", orderedIDs)
+		}
+		if err := chainQ.Find(&chains).Error; err != nil {
+			return nil, err
+		}
 	}
 
 	chainBucket := map[int64]map[int][]map[string]interface{}{}

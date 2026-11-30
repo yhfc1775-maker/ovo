@@ -268,7 +268,7 @@ export function AdminOverview() {
       if (k.code === 0) setKernels(k.data ?? []);
       if (i.code === 0) setInbounds(i.data ?? []);
       if (r.code === 0) setRelays(r.data ?? []);
-      if (s.code === 0) setSubs(s.data?.items ?? []);
+      if (s.code === 0) setSubs(s.data ?? []);
       setLoadError([n, k, i, r, s].some((res) => res.code !== 0));
     } finally {
       loadInFlightRef.current = false;

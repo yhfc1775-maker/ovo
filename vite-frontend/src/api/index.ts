@@ -388,7 +388,9 @@ export const createTunnel = (data: TunnelMutationPayload, idemKey?: string) =>
   // R8-T-07：与 update 共用同等重腿，前端预算与 update 对齐 120s。
   Network.post("/tunnel/create", data, { idemKey, timeout: 120_000 });
 export const getTunnelList = () =>
-  Network.post<TunnelApiItem[]>("/tunnel/list");
+  collectListPages((current, size) =>
+    Network.post<TunnelApiItem[]>("/tunnel/list", { current, size }),
+  );
 export const updateTunnel = (data: TunnelMutationPayload) =>
   Network.post("/tunnel/update", data, { timeout: 120_000 });
 export const previewTunnelDelete = (id: number) =>
@@ -454,7 +456,9 @@ export const userTunnel = () =>
 export const createForward = (data: ForwardMutationPayload, idemKey?: string) =>
   Network.post("/forward/create", data, { idemKey });
 export const getForwardList = () =>
-  Network.post<ForwardApiItem[]>("/forward/list");
+  collectListPages((current, size) =>
+    Network.post<ForwardApiItem[]>("/forward/list", { current, size }),
+  );
 export const updateForward = (data: ForwardMutationPayload) =>
   Network.post("/forward/update", data);
 export const deleteForward = (id: number) =>
@@ -1038,7 +1042,13 @@ export const removeMonitorPermission = (userId: number) =>
 export const getKernelCapabilities = () =>
   Network.post<KernelCapabilitiesApiData>("/kernel/capabilities");
 export const getKernelList = (nodeId?: number) =>
-  Network.post<KernelApiItem[]>("/kernel/list", nodeId ? { nodeId } : {});
+  collectListPages((current, size) =>
+    Network.post<KernelApiItem[]>("/kernel/list", {
+      ...(nodeId ? { nodeId } : {}),
+      current,
+      size,
+    }),
+  );
 // R8-T-03：冷缓存后端界 60s（双腿各 30s 客户端），前端须 ≥90s。
 export const getKernelVersions = (kernelType: string) =>
   Network.post<
@@ -1208,9 +1218,17 @@ export interface SubPreviewItem {
   own?: boolean;
 }
 export const getSubscriptions = () =>
-  Network.post<{
-    items: SubscriptionItem[];
-  }>("/subscription/list");
+  // C-01: the endpoint still returns the { items } envelope, so each
+  // page is unwrapped to the bare array collectListPages collects;
+  // the merged result is the bare array (call sites read res.data).
+  collectListPages((current, size) =>
+    Network.post<{
+      items: SubscriptionItem[];
+    }>("/subscription/list", { current, size }).then((res) => ({
+      ...res,
+      data: res.code === 0 ? (res.data?.items ?? []) : [],
+    })),
+  );
 export const saveSubscription = (data: SubscriptionDraft, idemKey?: string) =>
   // B11-001 家族（R2-K2）：保存后同步下发订阅涉及的各内核，未装
   // 版本时每次下发带 300s 条件界，前端 ≥330s（与 createInbound 同

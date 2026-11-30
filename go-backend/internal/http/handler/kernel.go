@@ -321,11 +321,13 @@ func (h *Handler) kernelList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		NodeID int64 `json:"nodeId"`
+		NodeID  int64 `json:"nodeId"`
+		Current int   `json:"current"`
+		Size    int   `json:"size"`
 	}
 	_ = decodeJSON(r.Body, &req)
 
-	views, err := h.kernelViews(req.NodeID)
+	views, err := h.kernelViewsPage(req.NodeID, req.Current, req.Size)
 	if err != nil {
 		respondInternalError(w, "kernelList", err)
 		return
@@ -334,20 +336,26 @@ func (h *Handler) kernelList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) kernelViews(nodeID int64) ([]kernelView, error) {
-	kernels, err := h.repo.ListNodeKernels(nodeID)
+	return h.kernelViewsPage(nodeID, 0, 0)
+}
+
+func (h *Handler) kernelViewsPage(nodeID int64, current, size int) ([]kernelView, error) {
+	// C-01: zero current/size keeps the legacy full list; explicit
+	// pages are selected in SQL (ListNodeKernelsPage), capped at 500.
+	kernels, err := h.repo.ListNodeKernelsPage(nodeID, current, size)
 	if err != nil {
 		return nil, err
 	}
-	inbounds, err := h.repo.ListNodeInbounds()
+	// C-01: count inbounds only for the kernels on this page, one
+	// grouped query (AUD-14 pattern), instead of reading the whole
+	// inbound table.
+	kernelIDs := make([]int64, 0, len(kernels))
+	for _, k := range kernels {
+		kernelIDs = append(kernelIDs, k.ID)
+	}
+	counts, err := h.repo.CountNodeInboundsByKernelIDs(kernelIDs)
 	if err != nil {
 		return nil, err
-	}
-	counts := make(map[int64]int)
-	for _, in := range inbounds {
-		if in.CompanionOf > 0 {
-			continue // 计量伴生入站是派生态，不计入内核入站数
-		}
-		counts[in.KernelID]++
 	}
 	nodeIDs := make([]int64, 0, len(kernels))
 	seenNodes := make(map[int64]bool)

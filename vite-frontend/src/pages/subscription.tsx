@@ -1013,7 +1013,7 @@ export default function SubscriptionPage() {
 
         if (!current()) return;
         if (res.code !== 0 || !res.data) throw new Error(res.msg || "加载订阅失败");
-        setSubs(res.data.items ?? []);
+        setSubs(res.data ?? []);
         setSubsLoadFailed(false);
       } catch {
         if (current()) {

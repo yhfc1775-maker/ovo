@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go-backend/internal/kernel"
 	"go-backend/internal/store/model"
 
 	"gorm.io/gorm"
@@ -25,6 +26,16 @@ type InboundCounterSample struct {
 }
 
 func (r *Repository) ListNodeKernels(nodeID int64) ([]model.NodeKernel, error) {
+	return r.ListNodeKernelsPage(nodeID, 0, 0)
+}
+
+// ListNodeKernelsPage is ListNodeKernels with the shared list-page
+// bound (C-01): zero current/size keeps the legacy full list. On an
+// explicit page the managed companion kernels are excluded in SQL so
+// they never consume a visible page slot — kernelViews drops them
+// from the view either way, and the companion type is always written
+// as kernel.TypeSingboxCompanion.
+func (r *Repository) ListNodeKernelsPage(nodeID int64, current, size int) ([]model.NodeKernel, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
@@ -33,7 +44,38 @@ func (r *Repository) ListNodeKernels(nodeID int64) ([]model.NodeKernel, error) {
 	if nodeID > 0 {
 		q = q.Where("node_id = ?", nodeID)
 	}
-	return rows, q.Find(&rows).Error
+	if current > 0 && size > 0 {
+		q = q.Where("kernel_type <> ?", kernel.TypeSingboxCompanion)
+	}
+	return rows, applyListPage(q, []int{current, size}).Find(&rows).Error
+}
+
+// CountNodeInboundsByKernelIDs counts non-companion inbounds per
+// kernel, one grouped query per 500-id chunk (C-01: kernelViews must
+// not read the whole inbound table to count the current kernel page).
+func (r *Repository) CountNodeInboundsByKernelIDs(ids []int64) (map[int64]int, error) {
+	out := make(map[int64]int, len(ids))
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []struct {
+			KernelID int64 `gorm:"column:kernel_id"`
+			Count    int64 `gorm:"column:n"`
+		}
+		if err := r.db.Model(&model.NodeInbound{}).
+			Select("kernel_id, COUNT(*) AS n").
+			Where("kernel_id IN ?", chunk).
+			Where("companion_of <= 0 OR companion_of IS NULL").
+			Group("kernel_id").
+			Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for _, row := range rows {
+			out[row.KernelID] = int(row.Count)
+		}
+	}
+	return out, nil
 }
 
 // ListNodeKernelsByIDs returns the kernels for the given IDs, keyed by ID.
@@ -367,6 +409,41 @@ func (r *Repository) ListNodeInbounds(page ...int) ([]model.NodeInbound, error) 
 		q = q.Where("companion_of <= 0 OR companion_of IS NULL")
 	}
 	return rows, applyListPage(q, page).Find(&rows).Error
+}
+
+// ListNodeInboundIDs returns the ids of all non-companion inbounds,
+// in list order (C-01: a SourceAll subscription's view needs exactly
+// this set; the id-only pluck keeps the fetch off the row payload).
+func (r *Repository) ListNodeInboundIDs() ([]int64, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var ids []int64
+	err := r.db.Model(&model.NodeInbound{}).
+		Where("companion_of <= 0 OR companion_of IS NULL").
+		Order("inx ASC, id ASC").Pluck("id", &ids).Error
+	return ids, err
+}
+
+// ListNodeInboundsBySourceIDs returns the non-companion inbounds
+// imported from the given remote sources, in list order (C-01:
+// subscription views resolve source-derived inbounds without
+// reading the whole inbound table).
+func (r *Repository) ListNodeInboundsBySourceIDs(sourceIDs []int64) ([]model.NodeInbound, error) {
+	out := make([]model.NodeInbound, 0)
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(sourceIDs) {
+		var rows []model.NodeInbound
+		if err := r.db.Where("source_id IN ?", chunk).
+			Where("companion_of <= 0 OR companion_of IS NULL").
+			Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+			return out, err
+		}
+		out = append(out, rows...)
+	}
+	return out, nil
 }
 
 // ListNodeInboundRelays returns all inbound-relay links.

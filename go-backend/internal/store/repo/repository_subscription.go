@@ -160,11 +160,18 @@ func migrateSubscriptions(db *gorm.DB, now int64) error {
 }
 
 func (r *Repository) ListSubscriptions() ([]model.Subscription, error) {
+	return r.ListSubscriptionsPage(0, 0)
+}
+
+// ListSubscriptionsPage is ListSubscriptions with the shared
+// list-page bound (C-01): zero current/size keeps the legacy full
+// list; explicit pages are capped at 500 rows (applyListPage).
+func (r *Repository) ListSubscriptionsPage(current, size int) ([]model.Subscription, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 	var out []model.Subscription
-	err := r.db.Order("inx ASC, id ASC").Find(&out).Error
+	err := applyListPage(r.db.Order("inx ASC, id ASC"), []int{current, size}).Find(&out).Error
 	return out, err
 }
 
