@@ -5,7 +5,7 @@
 ### S-02 (commit 39235fa)
 关闭 UpgradeAgent 下载链：
 - 面板：`isValidAgentVersion` 严格校验 `^v?[0-9]+\.[0-9]+\.[0-9]+$`，只发送 `version` 参数
-- Agent：拒绝面板传入的 `downloadUrl`，用编译期常量 `iiiiiiiii7125-art/flmx-max` 本地拼 URL
+- Agent：拒绝面板传入的 `downloadUrl`，面板只下发版本；agent 用编译期常量 `yhfc1775-maker/ovo` 本地拼 Release 下载地址（sing-box 内核下载另按 `SingboxForkRepo`（`yhfc1775-maker/sing-box`）的 Release 资产解析）
 - Checksum 强制：拿不到/为空/不匹配 → 删除临时文件并中止，不再降级跳过
 
 测试：
