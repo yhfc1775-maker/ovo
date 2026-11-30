@@ -12,7 +12,7 @@ export default defineConfig({
     logo: "/logo.jpg",
     nav: [
       { text: "指南", link: "/guide/getting-started" },
-      { text: "图文手册", link: "/manual/index.html" },
+      { text: "图文手册", link: "https://yhfc1775-maker.github.io/ovo/manual/index.html" },
       { text: "在线演示", link: "https://yhfc1775-maker.github.io/ovo/demo/" },
       { text: "下载", link: "https://github.com/yhfc1775-maker/ovo/releases" },
     ],
@@ -48,7 +48,7 @@ export default defineConfig({
       ]},
       { text: "帮助", items: [
         {text:"常见问题",link:"/guide/faq"},
-        {text:"图文手册",link:"/manual/index.html"},
+        {text:"图文手册",link:"https://yhfc1775-maker.github.io/ovo/manual/index.html"},
         {text:"在线演示",link:"https://yhfc1775-maker.github.io/ovo/demo/"},
       ]},
     ],
