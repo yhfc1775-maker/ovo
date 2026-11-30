@@ -8,13 +8,13 @@ hero:
   actions:
     - theme: brand
       text: 快速上手
-      link: /guide/getting-started
+      link: https://yhfc1775-maker.github.io/ovo/manual/index.html
     - theme: alt
       text: 在线演示
       link: https://yhfc1775-maker.github.io/ovo/demo/
     - theme: alt
       text: 安装部署
-      link: /guide/install
+      link: https://yhfc1775-maker.github.io/ovo/manual/index.html
     - theme: alt
       text: GitHub
       link: https://github.com/yhfc1775-maker/ovo
