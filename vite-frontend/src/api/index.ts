@@ -220,8 +220,15 @@ export const getUserPackageInfo = () =>
 
 
 // 节点CRUD操作 - 全部使用POST请求
+/** 方案 A-(a)：/node/create 成功回执 data 为 {id, secret}——新建节
+ * 点的 ID 与首个密钥（仅显示一次；库内只存哈希，关闭后无法再取，
+ * 丢了须显式重新签发才轮换）。 */
+export interface NodeCreateResult {
+  id: number;
+  secret: string;
+}
 export const createNode = (data: NodeMutationPayload, idemKey?: string) =>
-  Network.post("/node/create", data, { idemKey });
+  Network.post<NodeCreateResult>("/node/create", data, { idemKey });
 export const getNodeList = () =>
   collectListPages((current, size) =>
     Network.post<NodeApiItem[]>("/node/list", { current, size }),
@@ -302,11 +309,36 @@ export type NodeInstallMode = "script" | "docker" | "docker-compose";
 /** D-01：/node/install 回执为 {command, secret, rotated}——仅显式
  * 重新签发（reissue=true）时轮换 secret 并一次性返回新 secret；
  * 查看模式（不带 reissue）只返回命令、不轮换、secret 为空，关闭
- * 弹窗后无法再取到已签发的密钥（须重新签发才轮换）。 */
+ * 弹窗后无法再取到已签发的密钥（须重新签发才轮换）。
+ * 方案 A-(b)：oneClickCommand 仅 rotated==true 时由后端填充——
+ * 刚签发的 secret 以 OVO_NODE_SECRET 环境变量前缀拼进现有命令，
+ * 复制粘贴即可安装；查看模式该字段为空，command 本身在任何模式
+ * 下都不含 secret。 */
 export interface NodeInstallCommand {
   command: string;
   secret: string;
   rotated: boolean;
+  oneClickCommand?: string;
+}
+
+/**
+ * 方案 A-(a) 创建流的客户端拼装：建节点成功后，后端只给了首个
+ * secret、没有给命令——一键命令由该 secret + 查看模式拉回的命令
+ * 在此拼成，与后端 buildOneClickInstallCommand 逐字同形（export
+ * 前缀 + 末尾 unset；compose 命令以 heredoc 换行收尾时 unset 另
+ * 起一行）。secret 须过 32 位小写 hex 门才拼装，否则原样返回命令
+ * （密钥异常时不把坏值拼进可执行文本）。
+ */
+export function buildOneClickInstallCommand(
+  secret: string,
+  command: string,
+): string {
+  if (!/^[0-9a-f]{32}$/.test(secret) || !command) return command;
+  const suffix = command.endsWith("\n")
+    ? "unset OVO_NODE_SECRET"
+    : "; unset OVO_NODE_SECRET";
+
+  return `export OVO_NODE_SECRET='${secret}'; ${command}${suffix}`;
 }
 
 export const getNodeInstallCommand = (

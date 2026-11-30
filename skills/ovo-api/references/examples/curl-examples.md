@@ -68,17 +68,23 @@ curl -s -X POST "${OVO_BASE_URL}/api/v1/node/list" \
   -H "Content-Type: application/json" \
   -d '{}' | jq '.data[] | {name, status: (.status == 1), ip: .serverIp}'
 
-# Create node
+# Create node (data is {id, secret}: the one-time secret, shown only once)
 curl -s -X POST "${OVO_BASE_URL}/api/v1/node/create" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"name":"US-Node-1","serverIp":"203.0.113.10"}' | jq '.'
 
-# Get install command (data is the command string itself)
+# Get install command (view mode: data is {command, secret: "", rotated: false})
 curl -s -X POST "${OVO_BASE_URL}/api/v1/node/install" \
   -H "Authorization: ${TOKEN}" \
   -H "Content-Type: application/json" \
-  -d '{"id":2}' | jq -r '.data'
+  -d '{"id":2}' | jq -r '.data.command'
+
+# Reissue secret and get the one-click command (data.oneClickCommand)
+curl -s -X POST "${OVO_BASE_URL}/api/v1/node/install" \
+  -H "Authorization: ${TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"id":2,"reissue":true}' | jq -r '.data.oneClickCommand'
 
 # Check node status
 curl -s -X POST "${OVO_BASE_URL}/api/v1/node/check-status" \

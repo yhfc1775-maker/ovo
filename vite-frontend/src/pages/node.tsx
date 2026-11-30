@@ -38,6 +38,7 @@ import { Input } from "@/shadcn-bridge/heroui/input";
 import { Progress } from "@/shadcn-bridge/heroui/progress";
 import { Switch } from "@/shadcn-bridge/heroui/switch";
 import {
+  buildOneClickInstallCommand,
   createNode,
   getConfigs,
   updateConfig,
@@ -444,6 +445,11 @@ export default function NodePage({
   // F03：本次轮换的新 secret（仅显示一次）与在线轮换确认态。
   const [installSecret, setInstallSecret] = useState("");
   const [installNeedsReissue, setInstallNeedsReissue] = useState(false);
+  // 方案 A-(b)：后端在 rotated==true 时给的一键命令（仅显示一次）。
+  const [installOneClickCommand, setInstallOneClickCommand] = useState("");
+  // 方案 A-(a)：建节点成功后一次性带回的首个 secret——查看模式拉回
+  // 的命令与它拼成一键命令展示；重签发后由新 secret 替换（旧值已作废）。
+  const [installFreshSecret, setInstallFreshSecret] = useState("");
   const [currentNodeName, setCurrentNodeName] = useState("");
   const [installNodeId, setInstallNodeId] = useState<number | null>(null);
   const [installMode, setInstallMode] = useState<NodeInstallMode>("script");
@@ -1308,9 +1314,22 @@ export default function NodePage({
             ? { command: res.data, secret: "", rotated: false }
             : res.data;
         setInstallCommand(data.command);
-        setInstallSecret(data.secret ?? "");
         setInstallNeedsReissue(false);
         setInstallWarning(res.warning ?? "");
+
+        if (data.rotated) {
+          // 本次刚签发：新 secret 与后端 oneClickCommand 为准；创建
+          // 流带来的旧 freshSecret 已随轮换作废，由新 secret 替换。
+          setInstallSecret(data.secret ?? "");
+          setInstallOneClickCommand(data.oneClickCommand ?? "");
+          setInstallFreshSecret(data.secret ?? "");
+        } else {
+          // 查看模式：后端不给 oneClickCommand，也不带新 secret——
+          // 不碰当前展示的密钥（创建流带来的首个密钥 / 刚重签发的
+          // 密钥在弹窗未关前继续展示，切形态不会把它清掉）；打开
+          // 弹窗时 openInstallSelector 已按需复位。
+          setInstallOneClickCommand("");
+        }
         // R7-J-01: a plaintext (ws://) install address must be shown
         // explicitly BEFORE the command is copied/used — never let it
         // be used in silence; the modal renders it as a banner too.
@@ -1320,6 +1339,7 @@ export default function NodePage({
       } else {
         setInstallCommand("");
         setInstallSecret("");
+        setInstallOneClickCommand("");
         // D-01 遗留防御：查看模式不再因在线被拒；仅当后端回执仍含
         // 轮换/在线字样时才出确认按钮（正常路径不会走到这里）。
         setInstallNeedsReissue(
@@ -1330,20 +1350,42 @@ export default function NodePage({
     } catch {
       setInstallCommand("");
       setInstallSecret("");
+      setInstallOneClickCommand("");
       toast.error("获取安装命令失败");
     } finally {
       setInstallModeLoading(false);
     }
   };
 
+  // 弹窗里实际展示/复制的命令：重签发时以后端 oneClickCommand 为准；
+  // 创建流（或重签发后切形态）以后端没给 oneClick 的查看命令 + 本次
+  // 有效的 freshSecret 在客户端拼装；都没有时就是查看模式的无密钥命令。
+  // 拼装失败（密钥异常）时 helper 原样返回命令，不误判为一键命令。
+  const installDisplayOneClick =
+    installOneClickCommand ||
+    (installFreshSecret
+      ? buildOneClickInstallCommand(installFreshSecret, installCommand)
+      : "");
+  const installDisplayIsOneClick =
+    installDisplayOneClick !== "" && installDisplayOneClick !== installCommand;
+  const installDisplayCommand = installDisplayIsOneClick
+    ? installDisplayOneClick
+    : installCommand;
+
   // 打开安装窗：默认脚本形态，方式/调优切换时重新拉取对应命令。
-  const openInstallSelector = (node: Node) => {
+  // freshSecret 只在创建成功后自动打开时传入（首个密钥仅显示一次）。
+  const openInstallSelector = (
+    node: Pick<Node, "id" | "name">,
+    freshSecret: string = "",
+  ) => {
     setCurrentNodeName(node.name);
     setInstallNodeId(node.id);
     setInstallMode("script");
     setInstallPrivileged(false);
     setInstallCommand("");
-    setInstallSecret("");
+    setInstallSecret(freshSecret);
+    setInstallOneClickCommand("");
+    setInstallFreshSecret(freshSecret);
     setInstallNeedsReissue(false);
     setInstallWarning("");
     setInstallCommandModal(true);
@@ -1393,9 +1435,9 @@ export default function NodePage({
     }
   };
 
-  // 手动复制安装命令
+  // 手动复制安装命令（一键命令展示时复制的即一键命令）
   const handleManualCopy = async () => {
-    if (await copyWithToast(installCommand, "安装命令已复制到剪贴板")) {
+    if (await copyWithToast(installDisplayCommand, "安装命令已复制到剪贴板")) {
       setInstallCommandModal(false);
     }
   };
@@ -1934,6 +1976,24 @@ export default function NodePage({
           );
         } else {
           loadNodes();
+          // 方案 A-(a)：新建成功自动打开安装弹窗，首个密钥仅显示
+          // 一次；旧后端（回执无 id/secret）时不自动打开，保持原有行为。
+          const created = (res.data ?? {}) as {
+            id?: unknown;
+            secret?: unknown;
+          };
+
+          if (
+            typeof created.id === "number" &&
+            created.id > 0 &&
+            typeof created.secret === "string" &&
+            /^[0-9a-f]{32}$/.test(created.secret)
+          ) {
+            openInstallSelector(
+              { id: created.id, name: form.name },
+              created.secret,
+            );
+          }
         }
       } else {
         toast.error(res.msg || (isEdit ? "更新失败" : "创建失败"));
@@ -3720,7 +3780,7 @@ export default function NodePage({
       <InstallCommandModal
         currentNodeName={currentNodeLabel(installNodeId, currentNodeName)}
         handleManualCopy={handleManualCopy}
-        installCommand={installCommand}
+        installCommand={installDisplayCommand}
         installCommandModal={installCommandModal}
         installMode={installMode}
         installModeLoading={installModeLoading}
@@ -3728,6 +3788,9 @@ export default function NodePage({
         installNodeOnline={
           nodeList.find((n) => n.id === installNodeId)?.connectionStatus ===
           "online"
+        }
+        installOneClickCommand={
+          installDisplayIsOneClick ? installDisplayOneClick : ""
         }
         installPrivileged={installPrivileged}
         installSecret={installSecret}

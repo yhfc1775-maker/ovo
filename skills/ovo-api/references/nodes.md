@@ -134,12 +134,12 @@ Create a new node.
 
 The panel generates the node secret itself at creation.
 
-**Response:** success envelope with no `data`:
+**Response:** success envelope with the new node's ID and its
+one-time secret (shown only once — the panel stores only the secret
+hash, so the plaintext cannot be retrieved again; reissue to rotate):
 ```json
-{"code": 0, "msg": "操作成功"}
+{"code": 0, "msg": "操作成功", "data": {"id": 7, "secret": "0123456789abcdef0123456789abcdef"}}
 ```
-
-To get the new node's ID, read it back from `/api/v1/node/list`.
 
 ## POST /api/v1/node/install
 
@@ -152,16 +152,29 @@ Generate installation command for a node.
 
 Optional fields: `channel` (release channel), `mode` (`"script"`
 default, `"docker"` or `"docker-compose"`), `privileged` (container
-modes only).
+modes only), `reissue` (`true` rotates the secret and returns the new
+one once; omitted/`false` is view mode — command only, no rotation,
+no secret).
 
-**Response:** `data` is the install command **string itself**:
-
+**Response:** `data` is an object:
 ```json
 {
   "code": 0,
-  "data": "curl -fsSL https://panel.example.com/install.sh | bash -s -- ..."
+  "data": {
+    "command": "ok=0; ... VERSION=2.1.37 ./install.sh -a 'wss://panel.example.com:6365'",
+    "secret": "",
+    "rotated": false,
+    "oneClickCommand": ""
+  }
 }
 ```
+View mode returns `secret: ""`, `rotated: false` and no
+`oneClickCommand`. With `reissue: true`, `secret` is the fresh secret
+(shown only once) and `oneClickCommand` is the same command prefixed
+with the secret as an environment variable
+(`export OVO_NODE_SECRET='<secret>'; <command>; unset OVO_NODE_SECRET`),
+ready to paste on the target server; the plain `command` never
+contains the secret.
 
 ## POST /api/v1/node/update
 

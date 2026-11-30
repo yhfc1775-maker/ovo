@@ -924,6 +924,16 @@ func normalizeNodeDisplayGroup(raw string) (string, error) {
 	return group, nil
 }
 
+// nodeCreateResponse 是 /api/v1/node/create 的回执 data（方案 A-(a)）：
+// 新建节点的 ID 与首个 secret——明文随本次回执一次性返回，关闭
+// 后无法再取（库内只存哈希）；丢了须经 /node/install 显式重新签发
+// 才轮换。Idempotency-Key 重放回放的是首次回执全文（含同一份
+// secret），同键重试不会丢密钥、也不会建出第二个节点。
+type nodeCreateResponse struct {
+	ID     int64  `json:"id"`
+	Secret string `json:"secret"`
+}
+
 func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
@@ -1167,7 +1177,9 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 		respondNodeSSHConfigError(w, "nodeCreate", err)
 		return
 	}
-	response.WriteJSON(w, response.OKEmpty())
+	// 方案 A-(a)：首个 secret 随成功回执一次性返回（建节点时刚生
+	// 成的明文，此前在此丢弃）；secret 值永不记日志。
+	response.WriteJSON(w, response.OK(nodeCreateResponse{ID: nodeID, Secret: nodeSecret}))
 }
 
 func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
@@ -2336,6 +2348,40 @@ func shellQuoteForInstall(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// buildOneClickInstallCommand 把刚签发的 secret 以环境变量形态拼
+// 在安装命令之前，拼成一条可直接粘贴执行的一键命令（方案 A-(b)）：
+//
+//	export OVO_NODE_SECRET='<32 位 hex>'; <现有命令>; unset OVO_NODE_SECRET
+//
+// 只给本次刚签发了新 secret 的回执用（nodeInstall rotated==true）；
+// 查看模式（rotated==false）绝不拼装。形态取舍（实测依据）：
+//   - 不用 -s：install.sh 注释（A3-07）已把 -s 定为兼容回退——密钥
+//     在数分钟安装期间驻留进程 argv（ps 可见）；env 只在进程环境
+//     （属主与 root 可读），且 install.sh 读入后立即 unset。
+//   - 不用裸前缀 `OVO_NODE_SECRET='…' <命令>`：脚本形态虽能用（首
+//     词是赋值语句 ok=0），容器形态首词是 `{ …; }` 复合命令，
+//     bash 报 syntax error（实测 exit 2）；export 前缀三态通用。
+//   - 末尾补 `unset OVO_NODE_SECRET`：install.sh 的 unset 只在其
+//     子进程内生效，粘贴的父 shell 里变量会滞留；容器形态的写配置
+//     步中途已 unset 一次，末尾再 unset 一次是无害的空操作。
+//     compose 形态命令以 heredoc 结束符行收尾（末尾已是换行），
+//     此时 unset 另起一行、不加前导分号（行首分号是语法错误）。
+//   - 含密钥的一键命令粘贴进 bash 即写入节点机 ~/.bash_history
+//     （F09 当初把 secret 移出命令文本的原因）：这是方案 A 已接受
+//     的取舍，UI 上须明确标注、执行后建议清理 history，泄露时立即
+//     轮换止血；`command` 字段本身仍不含 secret（F09 锁定行为不变）。
+func buildOneClickInstallCommand(secret, cmd string) (string, error) {
+	if err := validateNodeSecretForInstall(secret); err != nil {
+		return "", err
+	}
+	prefix := "export OVO_NODE_SECRET=" + shellQuoteForInstall(secret) + "; "
+	suffix := "; unset OVO_NODE_SECRET"
+	if strings.HasSuffix(cmd, "\n") {
+		suffix = "unset OVO_NODE_SECRET"
+	}
+	return prefix + cmd + suffix, nil
+}
+
 func buildNodeInstallCommand(version, agentAddr string) string {
 	const verifyStep = ` && test "$(awk '{print $1}' ./install.sh.sha256)" = "$(sha256sum ./install.sh | awk '{print $1}')"`
 	routes := make([]string, 0, len(githubFetchProxyCandidates)+2)
@@ -2839,7 +2885,9 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	// F09：安装命令文本里不再带 secret——secret 只随回执一次性
 	// 返回（F03），节点机上执行时再交互读入（脚本形态 install.sh
-	// 提示输入；容器形态命令内 /dev/tty 读入）。
+	// 提示输入；容器形态命令内 /dev/tty 读入）。方案 A-(b) 的例外
+	// 只在回执的 oneClickCommand 字段里（rotated==true 时才有，
+	// 见下方回执组装），command 字段本身在任何模式下都不含 secret。
 	var cmd string
 	switch mode {
 	case nodeInstallModeDocker:
@@ -2866,7 +2914,19 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	// 密钥框里展示；查看模式 secret 为空、rotated 为 false。旧版
 	// 前端按字符串取 data 会取不到命令，随面板前后端同版发布（不
 	// 做跨版兼容）。
+	// 方案 A-(b)：oneClickCommand 仅 rotated==true 时填充——刚签
+	// 发的 secret 以 OVO_NODE_SECRET 环境变量前缀拼进现有命令
+	// （见 buildOneClickInstallCommand）；查看模式该字段为空
+	// （omitempty，查看回执与改前同形），command 本身仍不含 secret。
 	resp := nodeInstallResponse{Command: cmd, Secret: secret, Rotated: rotated}
+	if rotated {
+		oneClick, err := buildOneClickInstallCommand(secret, cmd)
+		if err != nil {
+			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			return
+		}
+		resp.OneClickCommand = oneClick
+	}
 	if len(warnings) > 0 {
 		response.WriteJSON(w, response.OKWithWarning(resp, strings.Join(warnings, "；")))
 		return
@@ -2879,10 +2939,13 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 // 随回执一次性返回；库内无明文，关闭弹窗后无法再取——须显式重新
 // 签发才轮换）；查看模式（未带 reissue）时 Secret 为空、Rotated
 // 为 false。Rotated 仅显式 reissue 时为 true。
+// OneClickCommand（方案 A-(b)）是含密钥的一键命令，仅 Rotated 为
+// true 时填充；查看模式为空，Command 本身在任何模式下都不含 secret。
 type nodeInstallResponse struct {
-	Command string `json:"command"`
-	Secret  string `json:"secret"`
-	Rotated bool   `json:"rotated"`
+	Command         string `json:"command"`
+	Secret          string `json:"secret"`
+	Rotated         bool   `json:"rotated"`
+	OneClickCommand string `json:"oneClickCommand,omitempty"`
 }
 
 // D-01：旧的在线轮换守卫（nodeInstallRotationAllowed /

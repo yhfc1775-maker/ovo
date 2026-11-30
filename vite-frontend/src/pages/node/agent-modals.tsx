@@ -24,6 +24,10 @@ export interface InstallCommandModalProps {
   installWarning?: string;
   /** F03：本次轮换的新 secret（仅显示一次），关闭后无法再取。 */
   installSecret?: string;
+  /** 方案 A-(b)：当前展示的一键安装命令（已含密钥，仅显示一次）；
+   * 非空时弹窗展示/复制的即该命令，文案切换为一键形态并提示
+   * shell 历史风险；为空时为查看模式的无密钥命令。 */
+  installOneClickCommand?: string;
   /** F03：在线节点未确认轮换时为 true，弹窗内出确认轮换按钮。 */
   installNeedsReissue?: boolean;
   /** D-01：当前节点是否在线（确认轮换文案按在线/离线区分）。 */
@@ -64,6 +68,7 @@ export function InstallCommandModal({
   installCommandModal,
   installWarning,
   installSecret,
+  installOneClickCommand,
   installNeedsReissue,
   installNodeOnline,
   setInstallCommandModal,
@@ -199,11 +204,26 @@ export function InstallCommandModal({
                 </div>
               ) : null}
             </div>
-            <p className="text-sm text-foreground">
-              请复制以下安装命令到服务器上执行：执行时会提示输入节点密钥（不回显），请把上方「节点密钥」框里的密钥粘贴到提示处。安装命令本身不再包含密钥，粘贴后也不会留在服务器的
-              shell 历史里；无终端的自动化执行请预置 OVO_NODE_SECRET
-              环境变量。
-            </p>
+            {installOneClickCommand ? (
+              <>
+                <div className="space-y-2 rounded-xl border border-warning-500/25 bg-warning-500/10 px-3 py-2 text-sm font-medium">
+                  <div>
+                    {
+                      "以下是一键安装命令，已包含节点密钥：复制到目标服务器粘贴执行即可，安装时不再提示输入密钥。注意：该命令会原样写入目标服务器的 shell 历史（~/.bash_history），执行后建议在服务器上清理历史；密钥一旦泄露，请立即点「重新签发密钥」轮换止血。"
+                    }
+                  </div>
+                </div>
+                <p className="text-sm text-foreground">
+                  请复制以下一键安装命令到服务器上执行：密钥已包含在命令里，执行完成后请回到节点列表确认该节点显示为在线。
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-foreground">
+                请复制以下安装命令到服务器上执行：执行时会提示输入节点密钥（不回显），请把上方「节点密钥」框里的密钥粘贴到提示处。安装命令本身不再包含密钥，粘贴后也不会留在服务器的
+                shell 历史里；无终端的自动化执行请预置 OVO_NODE_SECRET
+                环境变量。
+              </p>
+            )}
             <div className="relative">
               <Textarea
                 readOnly

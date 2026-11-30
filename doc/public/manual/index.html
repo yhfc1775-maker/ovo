@@ -377,12 +377,12 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.37/panel_
 <h2>节点端</h2>
 <p>需要手动下载时，先取脚本与校验文件，验证成功才运行；再按提示输入自己的面板地址和节点密钥。</p>
 <div class="codeblock"><pre><code>curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.37/install.sh -o install.sh &amp;&amp; curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.37/install.sh.sha256 -o install.sh.sha256 &amp;&amp; sha256sum -c install.sh.sha256 &amp;&amp; bash install.sh</code></pre><button class="copy-btn">复制</button></div>
-<p>优先使用<strong>面板生成的安装命令</strong>：在面板里新建节点后，命令里已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
+<p>优先使用<strong>面板生成的安装命令</strong>：在面板里新建节点后，安装弹窗会自动打开，里面的一键安装命令已经带好面板地址与该节点的密钥，复制到目标服务器执行即可。命令的占位写法是：</p>
 <div class="codeblock"><pre><code># 演示指令（示例）：实际命令请在面板「服务器 → 新建节点」里生成后复制
-./install.sh -a "http://面板地址:6365" -s "节点密钥"</code></pre><button class="copy-btn">复制</button></div>
+OVO_NODE_SECRET='节点密钥' ./install.sh -a "http://面板地址:6365"</code></pre><button class="copy-btn">复制</button></div>
 <ul>
   <li><code>-a</code>：面板后端地址，节点用它回连面板，所以<a href="#/guide/config">网站配置</a>里的面板后端地址要先填对；</li>
-  <li><code>-s</code>：这个节点的密钥，在节点详情的<strong>安装命令</strong>弹窗里点「重新签发密钥」并确认后生成，只显示一次。之后在<a href="#/guide/node-detail">节点详情</a>里点<strong>安装命令</strong>可随时查看安装命令（查看不轮换密钥、不影响正在跑的 agent）；密钥丢了须点弹窗里的「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 会掉线，须用新密钥重装后才能重新上线。</li>
+  <li><code>OVO_NODE_SECRET</code>：一键安装命令里的节点密钥，以环境变量形式带入（不再用 <code>-s</code> 参数传密钥）。新建节点成功后安装弹窗自动打开，命令里已带入本次生成的密钥，只显示一次；也可以在节点详情的<strong>安装命令</strong>弹窗里点「重新签发密钥」并确认后生成一枚新密钥，同样只显示一次。之后在<a href="#/guide/node-detail">节点详情</a>里点<strong>安装命令</strong>可随时查看安装命令（查看不轮换密钥、不影响正在跑的 agent），但查看时命令里不带密钥，安装时需按提示输入密钥；密钥丢了须点弹窗里的「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 会掉线，须用新密钥重装后才能重新上线。注意：一键安装命令会原样写入目标服务器的 shell 历史（~/.bash_history），执行后建议清理历史。</li>
 </ul>
 <div class="callout warn"><span class="t">部署注意：一台宿主机只装一个 agent</span><p>同一台宿主机上并行跑多个 agent 会共享宿主的 nftables 命名空间、互相干扰白名单规则。多节点请分开宿主机，一台机器一个 agent。</p></div>
 <h3>面板与节点同机时</h3>
@@ -440,7 +440,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.37/panel_
   <li><b class="st">先确认面板后端地址</b>去 <a href="#/guide/config">网站配置</a> 确认后端地址是节点机器能访问到的地址——生成的安装命令会把这个地址带进去，填错了节点永远连不上。</li>
   <li><b class="st">打开新建节点</b>服务器页右上角点<strong>新建节点</strong>，弹出下面的表单。表单字段不少，逐项说明见下一节。</li>
   <li><b class="st">填名称与地址</b>节点名称可自定义、之后可改名；地址填这台机器的<strong>公网 IPv4 或域名</strong>。面板在表单里原话提醒：<strong>“节点ip地址是你要添加的入口/出口的ip地址，不是面板的ip地址”</strong>。</li>
-  <li><b class="st">复制安装命令</b>保存后复制面板生成的安装命令，形如 <code>./install.sh -a "http://面板地址:6365" -s "节点密钥"</code>（演示写法）。安装命令随时能再看（查看不轮换密钥）；密钥只显示一次，丢了须在安装弹窗里点「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 须用新密钥重装。</li>
+  <li><b class="st">复制安装命令</b>保存后安装弹窗自动打开，复制里面的一键安装命令，形如 <code>OVO_NODE_SECRET='节点密钥' ./install.sh -a "http://面板地址:6365"</code>（演示写法；实际命令以面板生成为准）。一键命令只在新建成功 / 重新签发那一次给，密钥只显示一次；安装命令随时能再看（查看不轮换密钥），但查看时命令里不带密钥，安装时需按提示输入密钥；密钥丢了须在安装弹窗里点「重新签发密钥」并确认，旧密钥立即失效，正在跑的 agent 须用新密钥重装。一键命令会进目标服务器的 shell 历史，执行后建议清理。</li>
   <li><b class="st">到目标服务器执行</b>SSH 登录那台机器，粘贴执行安装命令，等 agent 装好并回连面板。</li>
   <li><b class="st">确认在线</b>回到节点列表，状态变为<strong>在线</strong>即成功；长时间离线先查后端地址、6365 端口放行与机器网络。</li>
 </ol>
@@ -985,7 +985,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
 <div class="doc-wrap"><article class="doc">
 <h1>常见问题</h1>
 <h2>面板与安装</h2>
-<details><summary>安装命令从哪来？如何校验定版资产？</summary><div class="inner"><p>面板脚本与节点命令都以你自己的实际部署为准：面板安装使用本页的公开定版 Release 资产与 SHA-256 校验；<strong>节点安装命令由面板生成</strong>（新建节点后复制，或在节点详情点“安装命令”再看），形如 <code>./install.sh -a "http://面板地址:6365" -s "节点密钥"</code>。节点连接地址与密钥参数由面板生成。</p></div></details>
+<details><summary>安装命令从哪来？如何校验定版资产？</summary><div class="inner"><p>面板脚本与节点命令都以你自己的实际部署为准：面板安装使用本页的公开定版 Release 资产与 SHA-256 校验；<strong>节点安装命令由面板生成</strong>（新建节点后安装弹窗自动打开、复制一键命令，或在节点详情点“安装命令”再看），形如 <code>OVO_NODE_SECRET='节点密钥' ./install.sh -a "http://面板地址:6365"</code>（一键命令只在新建成功 / 重新签发那一次给；之后查看只给无密钥命令）。节点连接地址与密钥由面板生成。</p></div></details>
 <details><summary>节点一直离线怎么办？</summary><div class="inner"><p>按顺序查：① 网站配置里的<strong>面板后端地址</strong>是不是节点机器能访问的地址；② 后端端口 <code>6365</code> 是否放行；③ 目标机器上 agent 是否装好、进程是否在跑（重装就用节点详情里的安装命令）；④ 机器本身网络是否正常。四项都正常再看 <a href="#/guide/node-detail">节点详情</a> 的连接日志。节点列表里离线节点长什么样，见 <a href="#/guide/nodes">搭建节点</a> 的列表截图（地址后显示「未知」）。</p></div></details>
 <details><summary>复制按钮 / 复制链接没反应？</summary><div class="inner"><p>浏览器只在 HTTPS 或 localhost 页面开放完整剪贴板能力。给面板配域名 + HTTPS 后重试，或在客户端里手动粘贴订阅链接添加。</p></div></details>
 <details><summary>登录页是英文的，是不是装错了？</summary><div class="inner"><p>不是。登录页<strong>只有英文版</strong>：字段是 Username / Password、按钮是 Sign In，文案写死在源码里；实测把浏览器语言改成中文后仍是英文，没有中文版。登录进入面板后内页是中文，与安装无关。</p></div></details>
