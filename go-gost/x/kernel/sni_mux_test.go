@@ -16,6 +16,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	xconn "github.com/go-gost/x/limiter/conn"
+	xlogger "github.com/go-gost/x/logger"
 )
 
 func selfSignedCert(t *testing.T, hosts ...string) tls.Certificate {
@@ -315,4 +318,85 @@ func TestManagerMuxPersistAndRestore(t *testing.T) {
 	if err != nil || stOff.Running {
 		t.Fatalf("disable mux failed: st=%+v err=%v", stOff, err)
 	}
+}
+
+// B-03: listener-layer connection limit. A mux with a global cap of 1
+// rejects a second concurrent connection while the slot is held, and
+// accepts again once the slot is freed.
+func TestSNIMuxConnLimit(t *testing.T) {
+	backend, stopBackend := startRawEchoBackend(t, "echo")
+	defer stopBackend()
+
+	m := newSNIMux()
+	m.limiter = xconn.NewConnLimiter(xconn.LimitsOption("$ 1"), xconn.LoggerOption(xlogger.Nop()))
+	port := freeLocalTCPPort(t)
+	st, err := m.apply(MuxConfig{
+		Enabled:        true,
+		Listen:         "127.0.0.1",
+		Port:           port,
+		FallbackTarget: backend,
+	})
+	if err != nil {
+		t.Fatalf("apply mux: %v", err)
+	}
+	if !st.Running {
+		t.Fatalf("mux not running: %+v", st)
+	}
+	defer m.stop()
+	addr := net.JoinHostPort("127.0.0.1", fmt.Sprintf("%d", port))
+
+	dialEcho := func(msg string) (net.Conn, error) {
+		c, err := net.DialTimeout("tcp", addr, 2*time.Second)
+		if err != nil {
+			return nil, err
+		}
+		_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+		if _, err := fmt.Fprint(c, msg+"\n"); err != nil {
+			_ = c.Close()
+			return nil, err
+		}
+		buf := make([]byte, 64)
+		n, err := c.Read(buf)
+		if err != nil || !strings.Contains(string(buf[:n]), "echo|"+msg) {
+			_ = c.Close()
+			return nil, fmt.Errorf("echo = %q, err %v", buf[:n], err)
+		}
+		return c, nil
+	}
+
+	// First connection occupies the single slot.
+	c1, err := dialEcho("hello")
+	if err != nil {
+		t.Fatalf("first connection should be accepted: %v", err)
+	}
+	defer c1.Close()
+
+	// Second connection must be rejected while the slot is held.
+	c2, err := net.DialTimeout("tcp", addr, 2*time.Second)
+	if err != nil {
+		t.Fatalf("dial second connection: %v", err)
+	}
+	defer c2.Close()
+	_ = c2.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := c2.Read(make([]byte, 64)); err == nil {
+		t.Fatal("second connection should have been rejected (limit 1), but read succeeded")
+	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		t.Fatalf("second connection read timed out instead of being rejected: %v", err)
+	}
+
+	// Free the slot; a new connection must be accepted again (poll:
+	// the server notices the close asynchronously).
+	_ = c1.Close()
+	var c3 net.Conn
+	for i := 0; i < 25; i++ {
+		c3, err = dialEcho("again")
+		if err == nil {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("connection after freeing the slot should be accepted: %v", err)
+	}
+	_ = c3.Close()
 }

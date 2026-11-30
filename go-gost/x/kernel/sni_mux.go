@@ -12,6 +12,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	limiter "github.com/go-gost/core/limiter/conn"
+	xnet "github.com/go-gost/x/internal/net"
+	xconn "github.com/go-gost/x/limiter/conn"
+	climiter "github.com/go-gost/x/limiter/conn/wrapper"
+	xlogger "github.com/go-gost/x/logger"
 )
 
 const (
@@ -19,6 +25,20 @@ const (
 	muxPeekTimeout     = 5 * time.Second
 	muxDialTimeout     = 5 * time.Second
 	maxMuxAllowEntries = 512
+	// maxMuxConns caps concurrent SNI mux connections (B-03). :443 is
+	// an unauthenticated surface; without a cap a slow attacker can
+	// pin a goroutine + two sockets + a backend connection per
+	// ClientHello forever.
+	maxMuxConns = 1024
+)
+
+// muxConnLimiter is the shared global connection limiter for the SNI
+// mux (created once so the count survives listener rebinds).
+// NewConnLimiter requires a logger (it panics in load() without one),
+// so a Nop logger is supplied; the limiter only logs at debug level.
+var muxConnLimiter = xconn.NewConnLimiter(
+	xconn.LimitsOption(fmt.Sprintf("$ %d", maxMuxConns)),
+	xconn.LoggerOption(xlogger.Nop()),
 )
 
 // MuxRoute maps a TLS SNI (exact or "*.example.com") to a backend TCP target.
@@ -242,6 +262,9 @@ type sniMux struct {
 	running bool
 	err     string
 	table   atomic.Pointer[muxTable]
+	// limiter caps concurrent connections (B-03). Nil means the shared
+	// package-level muxConnLimiter; tests may inject a smaller one.
+	limiter limiter.ConnLimiter
 }
 
 func newSNIMux() *sniMux {
@@ -292,6 +315,14 @@ func (s *sniMux) apply(cfg MuxConfig) (MuxState, error) {
 		s.table.Store(&muxTable{})
 		return s.stateLocked(), fmt.Errorf("监听 %s 失败: %w", net.JoinHostPort(cfg.Listen, fmt.Sprintf("%d", cfg.Port)), err)
 	}
+
+	// B-03: cap concurrent mux connections at the listener layer
+	// (global cap, shared across rebinds).
+	lim := s.limiter
+	if lim == nil {
+		lim = muxConnLimiter
+	}
+	ln = climiter.WrapListener(lim, ln)
 
 	s.ln = ln
 	s.cfg = cfg
@@ -415,18 +446,11 @@ func (s *sniMux) handleConn(client net.Conn) {
 }
 
 func relayBidirectional(a, b net.Conn) {
-	done := make(chan struct{}, 2)
-	copyOne := func(dst, src net.Conn) {
-		_, _ = io.Copy(dst, src)
-		if tc, ok := dst.(*net.TCPConn); ok {
-			_ = tc.CloseWrite()
-		}
-		done <- struct{}{}
-	}
-	go copyOne(b, a)
-	go copyOne(a, b)
-	<-done
-	<-done
+	// B-03: route through TransportScoped (same idle-timeout + reaper
+	// treatment as relay/forward) instead of bare io.Copy, so a
+	// stalled mux session is reaped once the node-level idle window /
+	// reaper is configured. a is the client side, b the backend.
+	_ = xnet.TransportScoped(a, b, xnet.Scope{Role: "edge", Service: "sni-mux"})
 }
 
 // writeProxyV1Header writes a HAProxy PROXY protocol v1 line describing the
