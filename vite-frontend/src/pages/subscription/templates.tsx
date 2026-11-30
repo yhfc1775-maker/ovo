@@ -317,9 +317,10 @@ export function SubscriptionTemplatesModal({
 
         return;
       }
-      if (res.data.lastError)
-        toast.error(`刷新失败，继续用上次内容：${res.data.lastError}`);
-      else toast.success("已刷新");
+      if (res.data.lastError) {
+        console.error("订阅模板刷新失败，继续用上次内容", res.data.lastError);
+        toast.error("刷新失败，继续用上次内容");
+      } else toast.success("已刷新");
       await load();
     } finally {
       setBusy(false);
