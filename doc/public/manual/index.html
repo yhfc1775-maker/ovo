@@ -370,7 +370,7 @@ curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.35/panel_
   <li><strong>前端端口</strong>：默认 <code>6366</code>，浏览器访问面板用它；</li>
   <li><strong>后端端口</strong>：默认 <code>6365</code>，节点 agent 回连面板用它。</li>
 </ul>
-<p>这里的定版命令使用公开 Release 资产与配套 SHA-256；安装脚本自更新/下载路线及升级口径以 <a href="../guide/install.html">文档站安装部署</a>为准。独立旧手册不是当前 OVO 安装入口。</p>
+<p>这里的定版命令使用公开 Release 资产与配套 SHA-256；安装脚本自更新/下载路线及升级口径以 <a href="#/guide/install">安装部署</a>为准。独立旧手册不是当前 OVO 安装入口。</p>
 <h3>访问面板</h3>
 <p>安装完成后访问 <code>http://服务器IP:6366</code>。默认管理员账号是 <code>admin@user</code>；初始密码是随机生成的（安装时也可以用 <code>OVO_ADMIN_PASSWORD</code> 环境变量指定），安装输出里会明文给出一次，并写进容器内一次性文件 <code>/app/data/initial-admin-password.txt</code>。登录页是英文界面（<code>Username</code> / <code>Password</code> / <code>Sign In</code>），不随浏览器语言变化、没有中文版，属正常现象；面板内页为中文。</p>
 <div class="callout warn"><span class="t">警告</span><p>首次登录后请<strong>立即修改初始密码</strong>。初始密码只在安装输出和一次性文件里出现一次，面板又直接管着所有节点，不要裸奔。已有数据库升级不会重播口令。</p></div>
@@ -970,7 +970,7 @@ curl -sI "https://sub.example.com/api/v1/open_api/sub/你的订阅标识" | grep
   <img src="images/manual-31.webp" alt="真实面板截图：选择导出内容弹窗，13 类数据：用户、节点、隧道、规则、用户隧道权限、限速规则、系统配置、内核与入站、用户入站分配、监控权限、订阅分配、监控定义、通行证密钥，有全选与清空，底部取消与确认导出">
   <figcaption><b>选择导出内容</b> —— 13 类数据逐项勾选（可全选 / 清空）：用户、节点、隧道、规则、用户隧道权限、限速规则、系统配置、内核与入站、用户入站分配、监控权限、订阅分配、监控定义、通行证密钥（实拍 · 094 测试面板，演示数据已清理）。</figcaption>
 </figure>
-<div class="callout info"><span class="t">关于“通行证密钥”</span><p>它既是<strong>数据导出里的一个数据类型</strong>，也是可选的登录凭据。需要先配置 <code>OVO_WEBAUTHN_ORIGIN</code>，并在个人资料中注册密钥；未配置时不显示登录入口。配置方法见 <a href="../guide/passkey.html">通行证密钥</a>。</p></div>
+<div class="callout info"><span class="t">关于“通行证密钥”</span><p>它既是<strong>数据导出里的一个数据类型</strong>，也是可选的登录凭据。需要先配置 <code>OVO_WEBAUTHN_ORIGIN</code>，并在个人资料中注册密钥；未配置时不显示登录入口。配置方法见 <a href="#/guide/config">网站配置</a>。</p></div>
 <ul>
   <li><strong>升级前必导出</strong>：面板升级前先导一份全量 JSON（流程见 <a href="#/guide/upgrade">升级</a>）；</li>
   <li><strong>恢复 = 导入 JSON</strong>：换机器 / 故障恢复时把导出的 JSON 按类型导回；导入会覆盖同类数据，操作前再确认一次备份在手；</li>
