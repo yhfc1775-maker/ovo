@@ -66,7 +66,14 @@ func createServices(req createServicesRequest) error {
 
 		svc, err := parser.ParseService(&serviceConfig)
 		if err != nil {
-			return errors.New("create service " + name + " failed: " + err.Error())
+			// B-04: 与 updateServices 同口径——端口冲突须打 port_conflict:
+			// 标记，面板侧据此判定孤儿监听者占口，而不是把一切创建失败
+			// 都当作“服务不存在”去自愈重建。
+			createErr := err
+			if isAddrInUseError(err) {
+				createErr = fmt.Errorf("port_conflict: %w", err)
+			}
+			return errors.New("create service " + name + " failed: " + createErr.Error())
 		}
 
 		parsedServices = append(parsedServices, struct {
