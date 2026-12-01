@@ -155,7 +155,7 @@ func TestR3Gen02RelayDeleteForceHintContract(t *testing.T) {
 	if out.Code != -1 || !strings.Contains(out.Msg, "删除中转转发失败") || !strings.Contains(out.Msg, "可强制删除") {
 		t.Fatalf("GEN-02② non-force relay delete must carry the force-delete hint, got code=%d msg=%q", out.Code, out.Msg)
 	}
-	if !strings.Contains(out.Msg, "请先编辑隧道去掉多余入口") {
+	if !strings.Contains(out.Msg, "已加入待清理队列，后台将自动重试") {
 		t.Fatalf("GEN-02② receipt must embed the mixed-state reason, got %q", out.Msg)
 	}
 	if got := mustQueryInt(t, r, `SELECT COUNT(*) FROM node_inbound_relay WHERE id = ?`, relayID); got != 1 {
@@ -288,7 +288,7 @@ func TestR3Gen04DeleteMixedNftContract(t *testing.T) {
 	tunnelID := seedMixed("gen04a", 1)
 	out := requestContractEnvelope(t, router, admin, "/api/v1/tunnel/delete",
 		map[string]interface{}{"id": tunnelID})
-	if out.Code != -2 || !strings.Contains(out.Msg, "请先编辑隧道去掉多余入口") {
+	if out.Code != -2 || !strings.Contains(out.Msg, "已加入待清理队列，后台将自动重试") {
 		t.Fatalf("GEN-04 tunnel delete over mixed state must return the typed rejection, got code=%d msg=%q", out.Code, out.Msg)
 	}
 	if got := mustQueryInt(t, r, `SELECT COUNT(*) FROM tunnel WHERE id = ?`, tunnelID); got != 1 {
@@ -300,7 +300,7 @@ func TestR3Gen04DeleteMixedNftContract(t *testing.T) {
 	seedMixed("gen04b", 88)
 	out = requestContractEnvelope(t, router, admin, "/api/v1/user/delete",
 		map[string]interface{}{"id": 88})
-	if out.Code != -2 || !strings.Contains(out.Msg, "请先编辑隧道去掉多余入口") {
+	if out.Code != -2 || !strings.Contains(out.Msg, "已加入待清理队列，后台将自动重试") {
 		t.Fatalf("GEN-04 user delete over mixed state must return the typed rejection, got code=%d msg=%q", out.Code, out.Msg)
 	}
 	if got := mustQueryInt(t, r, `SELECT COUNT(*) FROM user WHERE id = 88`); got != 1 {
