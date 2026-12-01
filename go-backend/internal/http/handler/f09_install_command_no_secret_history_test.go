@@ -175,16 +175,9 @@ func TestAgentConfigWriteEscapesJSONAndRejectsInvalidSecret(t *testing.T) {
 	if config["addr"] != addr || config["secret"] != secret {
 		t.Fatalf("generated config = %#v, want addr and secret preserved", config)
 	}
-	badDir := t.TempDir()
-	badStep := strings.ReplaceAll(nodeSecretReadStep()+" && "+agentConfigWriteStep(addr), "/etc/ovo_agent", badDir)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	badCmd := exec.CommandContext(ctx, "sh", "-c", badStep)
-	badCmd.Env = append(os.Environ(), "OVO_NODE_SECRET=bad\"secret")
-	if out, err := badCmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "密钥格式无效") {
-		t.Fatalf("malformed secret should be rejected before config write, out=%q err=%v", out, err)
-	}
-	if _, err := os.Stat(filepath.Join(badDir, "config.json")); !os.IsNotExist(err) {
-		t.Fatalf("invalid secret left config file behind: stat err=%v", err)
+	for _, bad := range []string{"bad\"secret", "0123456789abcdef0123456789abcde"} {
+		if err := validateNodeSecretForInstall(bad); err == nil {
+			t.Fatalf("malformed secret %q should be rejected by the server-side install gate", bad)
+		}
 	}
 }

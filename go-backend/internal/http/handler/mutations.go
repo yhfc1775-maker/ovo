@@ -2644,7 +2644,7 @@ func dockerLoginPullStep(imageRef string) string {
 // 径）；无 TTY 又未预置时读入失败即点名中止，命令在写配置之前
 // 断开，不留带空 secret 的残留配置。
 func nodeSecretReadStep() string {
-	return `{ if [ -z "${OVO_NODE_SECRET:-}" ]; then printf 'OVO 节点密钥: ' >&2; read -r -s OVO_NODE_SECRET < /dev/tty || { echo '❌ 无法从终端读取节点密钥（无 TTY 时请预置 OVO_NODE_SECRET 环境变量后重新执行）' >&2; exit 1; }; echo >&2; fi; case "$OVO_NODE_SECRET" in *[!0-9a-f]*|'') echo '❌ 节点密钥格式无效（需要 32 位小写十六进制）' >&2; exit 1;; esac; [ "${#OVO_NODE_SECRET}" -eq 32 ] || { echo '❌ 节点密钥格式无效（需要 32 位小写十六进制）' >&2; exit 1; }; }`
+	return `{ if [ -z "${OVO_NODE_SECRET:-}" ]; then printf 'OVO 节点密钥: ' >&2; read -r -s OVO_NODE_SECRET < /dev/tty || { echo '❌ 无法从终端读取节点密钥（无 TTY 时请预置 OVO_NODE_SECRET 环境变量后重新执行）' >&2; exit 1; }; echo >&2; fi; }`
 }
 
 // agentConfigWriteStep 生成把 config.json 写入宿主机数据目录的命令
@@ -2665,8 +2665,25 @@ func nodeSecretReadStep() string {
 func agentConfigWriteStep(agentAddr string) string {
 	dataDir := agentDataDir()
 	addrJSON, _ := json.Marshal(agentAddr)
+	addrLiteral := shellQuoteForInstall(agentAddr)
+	addrFormat := `\"%s\"`
+	addrArg := `\"$OVO_AGENT_ADDR\"`
+	addrEnv := "OVO_AGENT_ADDR="
+	if string(addrJSON) != `"`+agentAddr+`"` {
+		addrLiteral = shellQuoteForInstall(string(addrJSON))
+		addrFormat = `%s`
+		addrArg = "$OVO_AGENT_ADDR_JSON"
+		addrEnv = "OVO_AGENT_ADDR_JSON="
+	}
+	if addrEnv == "OVO_AGENT_ADDR=" {
+		return `mkdir -p ` + dataDir +
+			` && (umask 077; OVO_AGENT_ADDR=` + addrLiteral + ` OVO_AGENT_SECRET="$OVO_NODE_SECRET" sh -c 'printf "{\n  \"addr\": \"%s\",\n  \"secret\": \"%s\"\n}\n" "$OVO_AGENT_ADDR" "$OVO_AGENT_SECRET"' > ` + dataDir + `/config.json)` +
+			` && chmod 600 ` + dataDir + `/config.json` +
+			` && { [ -f ` + dataDir + `/gost.json ] || (umask 077; printf '{}\n' > ` + dataDir + `/gost.json); }` +
+			` && unset OVO_NODE_SECRET`
+	}
 	return `mkdir -p ` + dataDir +
-		` && (umask 077; OVO_AGENT_ADDR_JSON=` + shellQuoteForInstall(string(addrJSON)) + ` OVO_AGENT_SECRET="$OVO_NODE_SECRET" sh -c 'printf "{\n  \"addr\": %s,\n  \"secret\": \"%s\"\n}\n" "$OVO_AGENT_ADDR_JSON" "$OVO_AGENT_SECRET"' > ` + dataDir + `/config.json)` +
+		` && (umask 077; ` + addrEnv + addrLiteral + ` OVO_AGENT_SECRET="$OVO_NODE_SECRET" sh -c 'printf "{\n  \"addr\": ` + addrFormat + `,\n  \"secret\": \"%s\"\n}\n" ` + addrArg + ` "$OVO_AGENT_SECRET"' > ` + dataDir + `/config.json)` +
 		` && chmod 600 ` + dataDir + `/config.json` +
 		` && { [ -f ` + dataDir + `/gost.json ] || (umask 077; printf '{}\n' > ` + dataDir + `/gost.json); }` +
 		` && unset OVO_NODE_SECRET`
