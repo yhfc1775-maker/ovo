@@ -51,6 +51,8 @@ import (
 const (
 	tunnelTLSCACertFileName = "tunnel_tls_ca.crt"
 	tunnelTLSKeyFileName    = "tunnel_tls_ca.key"
+	// TunnelTLSCARenewBefore is the renewal safety window for a CA.
+	TunnelTLSCARenewBefore = 90 * 24 * time.Hour
 )
 
 // TunnelTLSCA is a loaded (or freshly created) per-install tunnel CA.
@@ -232,7 +234,7 @@ func LoadOrCreateTunnelTLSCA(dir string) (*TunnelTLSCA, error) {
 		if err != nil {
 			return nil, fmt.Errorf("加载隧道 TLS CA（%s）: %w", dir, err)
 		}
-		if time.Now().Add(90 * 24 * time.Hour).After(ca.Cert.NotAfter) {
+		if time.Now().Add(TunnelTLSCARenewBefore).After(ca.Cert.NotAfter) {
 			rotated, rotateErr := deriveTunnelTLSCACert(ca.Key.(*ecdsa.PrivateKey), time.Now())
 			if rotateErr != nil {
 				return nil, fmt.Errorf("隧道 TLS CA 临期且轮换失败: %w", rotateErr)

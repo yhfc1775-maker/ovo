@@ -134,13 +134,17 @@ func (r *Repository) ListNodeTunnelTLSByNodeIDs(nodeIDs []int64) (map[int64]*mod
 }
 
 // ListNodeTunnelTLSNeedingRenewal returns ready certificates whose
-// fixed two-year lifetime reaches the supplied renewal window.
-func (r *Repository) ListNodeTunnelTLSNeedingRenewal(nowSeconds, renewBeforeSeconds int64) ([]model.NodeTunnelTLS, error) {
+// fixed two-year lifetime reaches the supplied renewal window or whose
+// CA generation differs from the panel's current generation.
+func (r *Repository) ListNodeTunnelTLSNeedingRenewal(nowSeconds, renewBeforeSeconds int64, currentCASHA string) ([]model.NodeTunnelTLS, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
+	if currentCASHA == "" {
+		return nil, errors.New("current tunnel TLS CA fingerprint is empty")
+	}
 	var rows []model.NodeTunnelTLS
 	cutoff := nowSeconds + renewBeforeSeconds - 2*365*24*60*60
-	err := r.db.Where("ready = 1 AND issued_at > 0 AND issued_at <= ?", cutoff).Order("issued_at ASC, node_id ASC").Find(&rows).Error
+	err := r.db.Where("ready = 1 AND ((issued_at > 0 AND issued_at <= ?) OR ca_sha256 <> ?)", cutoff, currentCASHA).Order("issued_at ASC, node_id ASC").Find(&rows).Error
 	return rows, err
 }

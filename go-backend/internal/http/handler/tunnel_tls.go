@@ -82,7 +82,8 @@ func (h *Handler) tunnelTLSAuthority() (*config.TunnelTLSCA, error) {
 	}
 	h.tunnelTLSMu.Lock()
 	defer h.tunnelTLSMu.Unlock()
-	if h.tunnelTLSCA != nil {
+	if h.tunnelTLSCA != nil && h.tunnelTLSCA.Cert != nil &&
+		time.Until(h.tunnelTLSCA.Cert.NotAfter) > config.TunnelTLSCARenewBefore {
 		return h.tunnelTLSCA, nil
 	}
 	ca, err := config.LoadOrCreateTunnelTLSCA(h.tunnelTLSDataDir())

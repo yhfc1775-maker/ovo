@@ -602,7 +602,12 @@ func (h *Handler) runTunnelTLSRenewalJob(now time.Time) {
 	if h == nil || h.repo == nil {
 		return
 	}
-	rows, err := h.repo.ListNodeTunnelTLSNeedingRenewal(now.Unix(), int64(tunnelTLSRenewBefore/time.Second))
+	ca, err := h.tunnelTLSAuthority()
+	if err != nil {
+		log.Printf("tunnel-tls renewal job failed op=load-ca err=%v", err)
+		return
+	}
+	rows, err := h.repo.ListNodeTunnelTLSNeedingRenewal(now.Unix(), int64(tunnelTLSRenewBefore/time.Second), ca.CASha256())
 	if err != nil {
 		log.Printf("tunnel-tls renewal job failed op=list err=%v", err)
 		return

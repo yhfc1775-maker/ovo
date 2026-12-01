@@ -48,7 +48,7 @@ func TestNodeTunnelTLSReadyRoundTrip(t *testing.T) {
 	if err != nil || issued[7] == nil || issued[7].CertSha256 != "cbbbb2" || issued[8] != nil {
 		t.Fatalf("issued metadata = %+v err=%v", issued, err)
 	}
-	due, err := r.ListNodeTunnelTLSNeedingRenewal(2000, 2*365*24*60*60)
+	due, err := r.ListNodeTunnelTLSNeedingRenewal(2000, 2*365*24*60*60, "caaaa2")
 	if err != nil || len(due) != 1 || due[0].NodeID != 7 {
 		t.Fatalf("renewal candidates = %+v err=%v", due, err)
 	}

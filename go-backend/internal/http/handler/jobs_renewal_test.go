@@ -59,7 +59,7 @@ func TestRunNodeRenewalCycleJob_AdvancesOverdueAnchorTimes(t *testing.T) {
 	}
 }
 
-func TestRunTunnelTLSRenewalJobReissuesReadyExpiringCertificate(t *testing.T) {
+func TestRunTunnelTLSRenewalJobReissuesReadyCertificateOnCAMismatch(t *testing.T) {
 	r, err := repo.Open(t.TempDir() + "/tunnel-tls-renewal.db")
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestRunTunnelTLSRenewalJobReissuesReadyExpiringCertificate(t *testing.T) {
 	if err := r.DB().Create(node).Error; err != nil {
 		t.Fatal(err)
 	}
-	const oldIssued int64 = 1000
+	oldIssued := time.Now().Unix()
 	if err := r.MarkNodeTunnelTLSReady(node.ID, "old-ca", "old-cert", "node-77.ovo.internal", oldIssued); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestRunTunnelTLSRenewalJobReissuesReadyExpiringCertificate(t *testing.T) {
 	}
 	h.runTunnelTLSRenewalJob(time.Now())
 	state, err := r.GetNodeTunnelTLS(node.ID)
-	if err != nil || state == nil || issued != 1 || state.CertSha256 == "old-cert" || state.IssuedAt <= oldIssued {
+	if err != nil || state == nil || issued != 1 || state.CASha256 == "old-ca" || state.CertSha256 == "old-cert" || state.IssuedAt < oldIssued {
 		t.Fatalf("renewal state=%+v issued=%d err=%v", state, issued, err)
 	}
 }
