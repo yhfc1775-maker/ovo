@@ -325,7 +325,11 @@ func TestR7H01ValidRestoresPassUntouched(t *testing.T) {
 			{NodeID: 71, Host: "203.0.113.10", Port: 2222, Username: "root", AuthType: "password", Password: "pw", SudoMode: "none", CreatedTime: now},
 		},
 		Tunnels: []model.TunnelBackup{
-			{ID: 21, Name: "r7h01-valid-tunnel", Type: 2, Flow: 1, TrafficRatio: 1, Status: 1, CreatedTime: now,
+			// C-1/C-2 后入口为 nftables 节点的隧道必须是 Type 1 直连：
+			// 链式（Type 2）行是导入面刻意逐行跳过的混合行（见
+			// TestC2ImportTunnelsRejectMixedRows），不再是本测试
+			// 「合法恢复原样通过」的有效形态，故夹具改用直连。
+			{ID: 21, Name: "r7h01-valid-tunnel", Type: 1, Flow: 1, TrafficRatio: 1, Status: 1, CreatedTime: now,
 				ProbeTargetHost: "www.bing.com", ProbeTargetPort: 443,
 				ChainTunnels: []model.ChainTunnelBackup{
 					{ID: 51, TunnelID: 21, ChainType: "1", NodeID: 71, Port: intPtr(0)},
