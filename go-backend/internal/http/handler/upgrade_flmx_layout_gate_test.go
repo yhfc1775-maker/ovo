@@ -117,3 +117,65 @@ func TestFlmxLayoutGateBeforeDispatch(t *testing.T) {
 		t.Fatalf("batch upgrade must refuse the flmx + 2.1.35 and unknown layout + 2.1.35 nodes with the migration message, got body=%s", body)
 	}
 }
+
+// B1-2：回退与升级走同一 agent 自重启换版路径，执行方是当前运
+// 行的 agent——2.1.35 flmx 布局节点点回退同样会被重启脚本杀死
+// （2026-11-30 事故）。回退入口必须与升级同口径过
+// checkAgentUpgradeFlmxLayoutSafe：flmx + 修复前版本、未知布局
+// + 修复前版本、版本缺失/不可上报一律拒绝下发并点名 install.sh
+// 迁移；ovo / flux 布局任意版本、flmx / 未知布局 + 修复版必须
+// 走到派发（离线节点派发失败可以，但失败原因不得是这道门）。
+func TestFlmxLayoutGateOnRollback(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/flmx-gate-rollback.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	h := New(r, "test-secret")
+	now := time.Now().UnixMilli()
+	insertNode := func(name, layout, version string) int64 {
+		if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version, agent_layout) VALUES(?, 'sflmx', '198.51.100.42', '1000-2000', ?, 1, ?, ?)`, name, now, version, layout).Error; err != nil {
+			t.Fatal(err)
+		}
+		return mustLastInsertID(t, r, "node")
+	}
+	insertNodeNullVersion := func(name, layout string) int64 {
+		if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version, agent_layout) VALUES(?, 'sflmx', '198.51.100.42', '1000-2000', ?, 1, NULL, ?)`, name, now, layout).Error; err != nil {
+			t.Fatal(err)
+		}
+		return mustLastInsertID(t, r, "node")
+	}
+	flmxOld := insertNode("rb-flmx-old", model.AgentLayoutFlmx, "2.1.35")
+	flmxFixed := insertNode("rb-flmx-fixed", model.AgentLayoutFlmx, minSafeAgentVersionForFlmxLayout)
+	flmxNoVersion := insertNode("rb-flmx-nover", model.AgentLayoutFlmx, "")
+	ovoOld := insertNode("rb-ovo-old", model.AgentLayoutOvo, "2.1.35")
+	fluxOld := insertNode("rb-flux-old", model.AgentLayoutFlux, "2.1.35")
+	unknownOld := insertNode("rb-unknown-old", "", "2.1.35")
+	unknownFixed := insertNode("rb-unknown-fixed", "", minSafeAgentVersionForFlmxLayout)
+	unknownNoVersion := insertNode("rb-unknown-nover", "", "")
+	unknownNullVersion := insertNodeNullVersion("rb-unknown-nullver", "")
+
+	// 被拒腿：回执必须是迁移原因，而不是派发失败（派发失败意味
+	// 着门没拦住、节点已死）。
+	for name, id := range map[string]int64{
+		"flmx + 2.1.35":             flmxOld,
+		"flmx + missing version":    flmxNoVersion,
+		"unknown + 2.1.35":          unknownOld,
+		"unknown + missing version": unknownNoVersion,
+		"unknown + NULL version":    unknownNullVersion,
+	} {
+		out := decodeCode(t, postJSONToHandler(t, h.nodeRollback, map[string]interface{}{"id": id}).Body.String())
+		if out.Code == 0 || !strings.Contains(out.Msg, "install.sh") || !strings.Contains(out.Msg, "/etc/ovo_agent") {
+			t.Fatalf("%s rollback must be refused with the migration message, got code=%d msg=%q", name, out.Code, out.Msg)
+		}
+	}
+
+	// 放行腿：门必须放行——离线节点派发失败可以，但失败原因不
+	// 得是这道门。
+	for name, id := range map[string]int64{"flmx+fixed": flmxFixed, "ovo+2.1.35": ovoOld, "flux+2.1.35": fluxOld, "unknown+fixed": unknownFixed} {
+		out := decodeCode(t, postJSONToHandler(t, h.nodeRollback, map[string]interface{}{"id": id}).Body.String())
+		if strings.Contains(out.Msg, "install.sh") || strings.Contains(out.Msg, "flmx 安装布局") {
+			t.Fatalf("%s rollback must pass the flmx gate, got code=%d msg=%q", name, out.Code, out.Msg)
+		}
+	}
+}

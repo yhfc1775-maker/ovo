@@ -1336,6 +1336,25 @@ func (h *Handler) nodeRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// B1-2 (FLMX-35-GATE)：回退与升级走同一 agent 自重启换版路
+	// 径，执行方是当前运行的 agent——2.1.35 flmx 布局节点点回
+	// 退同样会被重启脚本杀死（2026-11-30 事故）。与升级同口
+	// 径，在互斥登记/派发之前先过布局门；被拒的回退不占登记、
+	// 不建核验记录。读不到节点（或版本未上报）时 layout/version
+	// 为 ""，门禁 fail-closed 拦截，与单节点升级同口径。
+	nodeLayout := ""
+	nodeReportedVersion := ""
+	if node, err := h.repo.GetNodeByID(req.ID); err == nil && node != nil {
+		nodeLayout = node.AgentLayout
+		if node.Version.Valid {
+			nodeReportedVersion = node.Version.String
+		}
+	}
+	if err := checkAgentUpgradeFlmxLayoutSafe(nodeLayout, nodeReportedVersion); err != nil {
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
+	}
+
 	// L2-10：与升级共用同节点在途登记——回退排在升级之后会被
 	// 升级的重启切断，回退本身也会误动刚替换的二进制，下发前
 	// 即拒绝并告知在途操作。
