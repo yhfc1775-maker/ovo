@@ -351,6 +351,7 @@ function goFuncSpan(source, signature) {
 const listToInterface = {
   ListNodesPage: "NodeApiItem",
   ListUsers: "UserApiItem",
+  ListUsersPage: "UserApiItem",
   ListSpeedLimits: "SpeedLimitApiItem",
   ListForwards: "ForwardApiItem",
   ListForwardsPage: "ForwardApiItem",
