@@ -2643,8 +2643,13 @@ func dockerLoginPullStep(imageRef string) string {
 // OVO_NODE_SECRET 环境变量时跳过提示、直接用环境值（自动化路
 // 径）；无 TTY 又未预置时读入失败即点名中止，命令在写配置之前
 // 断开，不留带空 secret 的残留配置。
+//
+// A-2（b）：读入后立即按 validateNodeSecretForInstall 同口径校验
+// （32 位小写 hex）——无论交互手输还是预置环境值都过这一关。
+// 手输含引号/反斜杠的值此前直通写配置步，会把 config.json 写成
+// 非法 JSON；现在不合规即点名中止，不写配置、不删容器。
 func nodeSecretReadStep() string {
-	return `{ if [ -z "${OVO_NODE_SECRET:-}" ]; then printf 'OVO 节点密钥: ' >&2; read -r -s OVO_NODE_SECRET < /dev/tty || { echo '❌ 无法从终端读取节点密钥（无 TTY 时请预置 OVO_NODE_SECRET 环境变量后重新执行）' >&2; exit 1; }; echo >&2; fi; }`
+	return `{ if [ -z "${OVO_NODE_SECRET:-}" ]; then printf 'OVO 节点密钥: ' >&2; read -r -s OVO_NODE_SECRET < /dev/tty || { echo '❌ 无法从终端读取节点密钥（无 TTY 时请预置 OVO_NODE_SECRET 环境变量后重新执行）' >&2; exit 1; }; echo >&2; fi; case "$OVO_NODE_SECRET" in ` + strings.Repeat("[0-9a-f]", 32) + `) ;; *) echo '❌ 节点密钥格式异常（应为 32 位小写十六进制），请重新执行并输入正确的密钥' >&2; exit 1;; esac; }`
 }
 
 // agentConfigWriteStep 生成把 config.json 写入宿主机数据目录的命令
@@ -2689,9 +2694,20 @@ func agentConfigWriteStep(agentAddr string) string {
 		` && unset OVO_NODE_SECRET`
 }
 
+// agentConfigJSONCheckStep 生成写配置后的 JSON 可解析校验步
+// （A-2（c））：config.json 落盘后、删旧容器前，先以 jq（优先）
+// 或 python3 真解析一次——任一解析失败即整条 && 链中止，旧容
+// 器与旧配置原样保留。两者都没有时 fail-closed：点名缺失并中
+// 止，绝不在未校验配置的情况下删旧容器（装 jq 后重新执行即可）。
+func agentConfigJSONCheckStep() string {
+	dataDir := agentDataDir()
+	return `{ if command -v jq >/dev/null 2>&1; then jq -e . ` + dataDir + `/config.json >/dev/null 2>&1 || { echo '❌ config.json 写入后校验失败（JSON 解析错误），已中止，未删除旧容器' >&2; exit 1; }; elif command -v python3 >/dev/null 2>&1; then python3 -c 'import json,sys; json.load(open(sys.argv[1]))' ` + dataDir + `/config.json || { echo '❌ config.json 写入后校验失败（JSON 解析错误），已中止，未删除旧容器' >&2; exit 1; }; else echo '❌ 未找到 jq 或 python3，无法校验 config.json，请安装 jq 后重新执行（旧容器未动）' >&2; exit 1; fi; }`
+}
+
 // buildNodeDockerInstallCommand 生成 Docker 形态安装命令：docker 预检
 // → GHCR 鉴权拉取 → 交互读密钥（F09，/dev/tty，预置环境变量时
-// 跳过）→ 写配置 → 移除同名旧容器（仅我方容器名，重跑即重建，
+// 跳过；A-2（b）读后按 32 位小写 hex 校验）→ 写配置 → JSON 可解析
+// 校验（A-2（c），失败即中止、旧容器不动）→ 移除同名旧容器（仅我方容器名，重跑即重建，
 // 兼作升级/重装路径）→ docker run。privileged 时附加
 // --privileged（服务器调优需要：sysctl 写入与 modprobe 在非特权容器
 // 内不可用）。imageRef 由调用方传入（tag 或 pin digest 形态，见
@@ -2707,6 +2723,7 @@ func buildNodeDockerInstallCommand(imageRef, agentAddr string, privileged bool) 
 		` && ` + dockerLoginPullStep(imageRef) +
 		` && ` + nodeSecretReadStep() +
 		` && ` + agentConfigWriteStep(agentAddr) +
+		` && ` + agentConfigJSONCheckStep() +
 		` && { docker rm -f ` + containerName + ` >/dev/null 2>&1 || true; }` +
 		` && docker run -d --name ` + containerName +
 		` --network host --cap-add NET_ADMIN` + priv +
@@ -2717,8 +2734,10 @@ func buildNodeDockerInstallCommand(imageRef, agentAddr string, privileged bool) 
 
 // buildNodeDockerComposeInstallCommand 生成 Compose 形态安装命令：
 // docker 预检（含 compose 插件）→ GHCR 鉴权拉取 → 交互读密钥
-// （F09，/dev/tty，预置环境变量时跳过）→ 写配置 → 把 compose
-// 文件写到固定落位（文件内无 secret，secret 只在数据目录的
+// （F09，/dev/tty，预置环境变量时跳过；A-2（b）读后按 32 位小写
+// hex 校验）→ 写配置 → JSON 可解析校验（A-2（c），失败即中止、
+// 不写 compose 文件、不 up 容器）→ 把 compose 文件写到固定落位
+// （文件内无 secret，secret 只在数据目录的
 // config.json 中）→ docker compose up -d。改调优开关时重新获取
 // 命令重跑即可，只重写这一个 compose 文件。imageRef 由调用方传入
 // （tag 或 pin digest 形态）。
@@ -2745,6 +2764,7 @@ func buildNodeDockerComposeInstallCommand(imageRef, agentAddr string, privileged
 		` && ` + dockerLoginPullStep(imageRef) +
 		` && ` + nodeSecretReadStep() +
 		` && ` + agentConfigWriteStep(agentAddr) +
+		` && ` + agentConfigJSONCheckStep() +
 		` && mkdir -p ` + composeDir +
 		` && cat > ` + composeDir + `/docker-compose.yaml <<'OVO_AGENT_COMPOSE_EOF' && docker compose -f ` + composeDir + `/docker-compose.yaml up -d
 ` + compose + `OVO_AGENT_COMPOSE_EOF
