@@ -1,10 +1,19 @@
 git rev-parse HEAD: 39aecd854e21ec476eae24ef3428804c04bcc319
 gh release view 2.1.39: published, 14 assets, not draft/prerelease
 handler routes: 195 HandleFunc lines; 204 /api route entries plus /system-info
-mux443 exact token scan: 0
+Cancelled-feature identifier source scan: 0 before evidence files were written
 frontend build: PASS (rolldown-vite; Node 22.23.5)
 frontend tests: 27/27 PASS
 frontend check: 18/18 PASS
 small-text-weight gate: PASS
 scripts/check-doc-consistency.sh: PASS
 bash -n install.sh panel_install.sh: PASS
+
+go test ./internal/config -count=1 -timeout=30m: PASS (CA renewal cases)
+go test ./internal/store/repo -count=1 -timeout=30m: PASS (276.160s)
+go test ./internal/http/handler -run 'Test(AgentConfigWriteEscapesJSONAndRejectsInvalidSecret|AgentConfigWriteStep|NodeSecretReadStep|RunTunnelTLSRenewalJobReissuesReadyExpiringCertificate)' -count=1: PASS
+go test ./internal/http/handler -count=1 -timeout=30m: PASS (865.261s)
+go-gost: go test ./...: PASS
+go-gost/x: go test ./...: PASS
+command contract: TestD1CommandSetContract PASS; 39 names including 3 reject-only, 36 sendable; panel/agent set difference 0
+cancelled-feature identifier scan: 0 exact identifier matches; named feature symbols occur in 31 files and generic mux state in 3 more

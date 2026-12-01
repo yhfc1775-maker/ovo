@@ -1,35 +1,45 @@
 # OVO 2.1.39 full audit, fixes and re-audit
 
-## Scope and baseline
+## Baseline and coverage
 
-This audit uses `39aecd854e21ec476eae24ef3428804c04bcc319` (`2.1.39`) on branch `audit/20261201-full`. The 2.1.39 Release is published with 14 assets. The three supplied ledgers, verification report and PR #40 performance verification report were read before review.
+Reviewed baseline `39aecd854e21ec476eae24ef3428804c04bcc319` (`2.1.39`) on `audit/20261201-full`; the published release has 14 assets. The supplied 2.1.38 and 2.1.39 ledgers, hard-gate verification, and PR #40 performance report were read. Route census measured 195 `HandleFunc` registrations (204 API route entries) plus `/system-info`. Both agent module test suites and the frontend were exercised. Coverage details and command receipts are in `audit-evidence/20261201-full/`.
 
-## Fixes in this PR
+## Findings and changes
 
-- SQL user-list filtering/pagination, with escaped search literals and regression coverage.
-- Batch relay entry resolution and request-level subscription endpoint snapshots, removing the remaining list N+1 path while preserving best-effort enrichment behavior.
-- Month-end renewal arithmetic now clamps to target-month length from the original anchor; the frontend uses the same rule.
-- Container agent install commands validate the 32-character lowercase hex secret and emit JSON-safe address values before writing `config.json`.
-- Tunnel TLS certificates now have a background renewal sweep for ready certificates within 30 days, and node list rows expose an estimated remaining lifetime. The estimate is derived from the persisted issue timestamp and the fixed two-year issuance lifetime.
-- The dashboard uses `createdTime` to distinguish same-hour buckets across dates; old responses retain the legacy label fallback.
-- The frontend renders a clear no-default-subscription state, asks for confirmation before an actual username change during password update, validates latency target rows inline, and displays pending-delete final/retained counts.
+| ID / severity | Baseline location | Verification and outcome | Fix / evidence |
+|---|---|---|---|
+| PERF-02 / P1 | `go-backend/internal/http/handler/subscription.go:746`; `kernel_relay.go` relay rendering | Subscription list rendered endpoints using repeated node/kernel lookups; relay entries also resolved one forward at a time. | Added request-level endpoint snapshot and batch forward resolution. `ForwardEntriesBatch` equivalence and focused handler tests pass; commits `579cc7c`, `9b19c94`. |
+| PERF-03 / P1 | `go-backend/internal/http/handler/handler.go:1041`; `go-backend/internal/store/repo/repository.go:1635` | User search and page slicing occurred after loading all users. | Added SQL-backed `ListUsersPage`, escaped wildcard search, and repository test; handler uses SQL paging. `go-backend/internal/store/repo` passes; commit `579cc7c`. Other reviewed list paths already had bounded pagination. |
+| PERF-01 / P1 | `go-backend/internal/store/repo/repository.go` metric query helpers | The baseline already uses the latest-per-node metric query; no regression found. | Existing query and contract tests pass. The 7.2M-row benchmark was not repeated; supplied PR #40 report is retained in `performance.md`. |
+| PERF-04 / P1 | `go-backend/internal/store/repo` incremental vacuum/reclaim helpers | Baseline uses page/time budgets. | Existing bounded-reclaim tests pass on isolated fixtures. No production database was accessed. |
+| A-2 / P2 | `go-backend/internal/http/handler/mutations.go:2665` | Container agent config command interpolated an address into JSON without JSON escaping or format validation. | JSON-encodes special addresses; preserves the golden command for simple addresses. Added escaping and server-side secret-format validation test. Commits `9b19c94`, `04f9b0c`. |
+| E-1 / P2 | `vite-frontend/src/pages/dashboard.tsx` flow graph | Hour-only labels merged buckets from different dates. | Bucket key now includes `createdTime` date and hour; old response fallback retained. Frontend build and checks pass; commit `579cc7c`. |
+| E-2 / P2 | `vite-frontend/src/pages/change-password.tsx`; `profile.tsx` | Username was not prefilled and accidental username edits could be submitted without confirmation. | Prefills the current username and confirms an actual rename. Frontend build/checks pass; commit `579cc7c`. |
+| E-3 / P2 | `vite-frontend/src/pages/tunnel.tsx` delete actions | Pending-delete completion/retention counts were discarded. | Single and batch delete feedback now reports the returned counts. Frontend checks pass; commit `579cc7c`. |
+| E-5 / P2 | `vite-frontend/src/pages/config/latency-card.tsx` | Latency target edits lacked row-level validation. | Added inline required/name/duplicate/address/port checks. Frontend build and static checks pass; commit `579cc7c`. |
+| E-6 / P2 | `vite-frontend/src/pages/my-subscription.tsx` | Legacy area rendered an empty link box when no default subscription existed. | Shows an explanatory empty state and only renders links when a path exists. Frontend checks pass; commit `579cc7c`. |
+| F-1 / P2 | `go-backend/internal/http/handler/jobs.go`; `node_collect_health.go`; `go-backend/internal/config/tunnel_tls_ca.go` | No renewal sweep/visible expiry existed; CA loading rejected imminent expiry rather than renewing it. | Added a 30-day node-certificate renewal sweep, node-list remaining-life metadata, and CA certificate renewal within 90 days while preserving its private key. Isolated renewal and CA tests pass; commits `579cc7c`, `9b19c94`, `04f9b0c`. Real-node certificate distribution remains unverified. |
+| F-2 / P2 | `go-backend/internal/store/repo/repository_mutations.go:2821`; `vite-frontend/src/pages/node/renewal.ts` | Repeated month increments drifted after short months instead of preserving the original renewal anchor. | Computes from the original day-of-month and clamps to each target month. Go regression tests and frontend build pass; commit `579cc7c`. |
 
-## Regression result
+The detailed 2.1.39 repair regression checklist is in `regression-checklist.md`. Local tests found no regression in the repaired P0/P1/P2 families. PERF-01 and PERF-04 were present on the baseline and did not require source changes.
 
-The detailed checklist is in [regression-checklist.md](audit-evidence/20261201-full/regression-checklist.md). Focused tests for the 2.1.39 repairs, PERF-01..04 families, installer secret handling, realm offline errors, nft gates, renewal arithmetic and TLS renewal passed. No local P0/P1/P2 regression was found.
+## Other requested checks
+
+- 2.1.39 repair checks: B1-2 rollback gate, D-1 uninstall identity/Swap ownership, C-1..C-5 nft/import/deletion/isolation/quota behavior, B1-1 zero flow limit, F-3 offline pause errors, R-1 ruleset/deploy checks, R-9 dependency versions, P2-1 BindIP isolation, and B-REALM-DEL typed offline errors were rechecked. Source tests and the supplied true-machine gate report passed where applicable.
+- GitHub repository settings: main ruleset active, no bypass actor, 11 required status checks; secret scanning, push protection and Dependabot enabled. Non-provider patterns and validity checks are unavailable through the tested API/UI and remain disabled; no further enablement attempts were made.
+- Manual source names OVO and 2.1.39. The demo returned the OVO shell and the deployment run for the baseline succeeded. Historical screenshots remain explicitly historical. This run did not complete the requested 15-by-60-second Pages propagation polling or browser-level step-by-step manual walkthrough.
+- The exact cancelled-feature identifier scan returned zero before evidence was written. However, the baseline still contains an active 443/SNI port-multiplexing feature under names such as `node_port_mux`, `/node/port-mux/*`, and `KernelMuxApply` (31 files with named feature symbols, plus 3 files using its generic mux state). This conflicts with the cancellation requirement and is **unresolved** in this branch; it must not be treated as a completed audit or merged as-is.
+- Command-contract test passes with zero panel/agent set difference. Its measured set is 39 names including 3 agent-side reject-only legacy commands, hence 36 sendable commands; this differs from the prompt's 35-item anchor and is recorded rather than altering the compatibility contract.
+- The supplied PR #40 report confirms the original synthetic 7.2M-row benchmark. That full benchmark was not repeated here.
 
 ## Validation
 
-Frontend build, 27 frontend tests, 18 static checks, small-text-weight gate, shell syntax and documentation consistency passed. Backend and both agent test modules were started with isolated temporary directories; their final logs are retained under `/home/adminuser/ovo-audit-tmp/` for handoff. No production host, 094, Lightsail or production database was accessed.
+Frontend build passed; `pnpm test` passed 27/27; `pnpm run check:all` passed 18/18; small-text gate, documentation consistency and shell syntax checks passed. Agent root and `go-gost/x` test suites passed. Backend repository and handler packages passed after the identified fixes; the final `go test ./...` run is underway. Detailed command evidence is in `commands.txt`.
 
-## Known items and limitations
+## Explicitly unverified
 
-- GitHub secret-scanning non-provider-pattern and validity-check settings remain disabled and have no usable API/UI control in this environment; the enabled core protections were verified.
-- The supplied PR #40 large synthetic benchmark was not repeated; the supplied report is the evidence for the original 7.2M-row measurements.
-- Native PostgreSQL, real protocol multi-user behavior (Hy2/TUIC/Naive/AnyTLS), reject-RST timing, and real-node certificate expiry/rotation were not run here.
-- The live demo shell and deploy workflow were checked; Pages propagation and browser interaction were not treated as a substitute for Muse's real-machine acceptance.
-- The exact cancelled-feature token `mux443` has zero source matches. Historical `port-mux` implementation names remain in the baseline's migration/compatibility and test inventory; this audit did not revive or extend that feature and records the inventory for Muse's separate removal decision.
+Native PostgreSQL migration/compatibility behavior, Hy2/TUIC/Naive/AnyTLS native multi-user operation, production reject-RST timing, and real-node certificate expiration/renewal were not run. They require an isolated PostgreSQL service, protocol-capable test nodes, and the 094/Lightsail machines. No production panel or database, 094, or Lightsail host was accessed by this audit run. The full-size PR #40 benchmark and the complete live manual/demo propagation checks also remain outstanding. A line-by-line disposition of every P3 row in all three ledgers and every legacy PR #31–38 repair was not completed; the checklist records the key release-critical regression families, not a false all-green assertion for those rows.
 
-## Delivery note
+## Delivery status
 
-This checkout contains the audit branch and local commits only. It does not merge main, tag, release, or access production systems.
+This report documents an unresolved P1 cancellation mismatch (443/SNI multiplexing remains active) and outstanding requested verification. The branch is not ready for merge or release. No production systems, main branch, tag, or release were modified.
