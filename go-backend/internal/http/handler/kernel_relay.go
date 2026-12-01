@@ -70,6 +70,25 @@ func (h *Handler) relayViews(inboundID int64) ([]relayView, error) {
 	if err != nil {
 		return nil, err
 	}
+	forwardIDs := make([]int64, 0, len(rows))
+	seenForwards := make(map[int64]struct{}, len(rows))
+	for _, row := range rows {
+		if !row.ForwardExists || row.ForwardID <= 0 {
+			continue
+		}
+		if _, ok := seenForwards[row.ForwardID]; !ok {
+			seenForwards[row.ForwardID] = struct{}{}
+			forwardIDs = append(forwardIDs, row.ForwardID)
+		}
+	}
+	entriesByForward, err := h.repo.ForwardEntriesBatch(forwardIDs)
+	if err != nil {
+		// Preserve the legacy best-effort enrichment behavior: a failed
+		// address lookup leaves relay entries empty without failing the
+		// entire inbound or subscription list response.
+		log.Printf("relayViews: batch forward entry lookup failed: %v", err)
+		entriesByForward = make(map[int64][]repo.ForwardEntry)
+	}
 	out := make([]relayView, 0, len(rows))
 	for _, rw := range rows {
 		v := relayView{
@@ -91,7 +110,7 @@ func (h *Handler) relayViews(inboundID int64) ([]relayView, error) {
 			Latency:       h.relayLatencyView(rw.ID),
 		}
 		if rw.ForwardExists {
-			if entries, err := h.repo.ForwardEntries(rw.ForwardID, rw.TunnelID); err == nil && entries != nil {
+			if entries, ok := entriesByForward[rw.ForwardID]; ok && entries != nil {
 				v.Entries = entries
 			}
 		}
@@ -1583,45 +1602,70 @@ func (h *Handler) inboundEndpoints(rows []model.NodeInbound) ([]kernel.Endpoint,
 		// M-003：中转视图查询失败会导致所有中转端点静默丢失，必须记录
 		log.Printf("inboundEndpoints: relayViews failed, relay endpoints will be missing: %v", err)
 	}
-	byInbound := make(map[int64][]relayView)
-	for _, rel := range relays {
-		byInbound[rel.InboundID] = append(byInbound[rel.InboundID], rel)
-	}
-	// P2-3 (PR #21 fix): batch-load the distinct nodes once — this
-	// was one GetNodeByID per distinct node on the subscription hot
-	// path (callers subscription.go:760/:1159). A failed batch keeps
-	// the partial map; missing nodes stay nil exactly as the old
-	// per-node failures left them.
-	nodeIDs := make([]int64, 0, len(rows))
-	seenNodeIDs := make(map[int64]struct{})
+	return h.inboundEndpointsWithRelayViews(rows, relays)
+}
+
+func (h *Handler) inboundEndpointsWithRelayViews(rows []model.NodeInbound, relays []relayView) ([]kernel.Endpoint, []string) {
+	snapshot := h.loadInboundEndpointSnapshot(rows, relays)
+	return h.inboundEndpointsWithSnapshot(rows, &snapshot)
+}
+
+type inboundEndpointSnapshot struct {
+	relays  []relayView
+	nodes   map[int64]*model.Node
+	kernels map[int64]*model.NodeKernel
+}
+
+func (h *Handler) loadInboundEndpointSnapshot(rows []model.NodeInbound, relays []relayView) inboundEndpointSnapshot {
+	snapshot := inboundEndpointSnapshot{relays: relays, nodes: make(map[int64]*model.Node), kernels: make(map[int64]*model.NodeKernel)}
+	nodeIDs, kernelIDs := make([]int64, 0, len(rows)), make([]int64, 0, len(rows))
+	seenNodes, seenKernels := make(map[int64]struct{}, len(rows)), make(map[int64]struct{}, len(rows))
 	for _, row := range rows {
 		if row.Enabled != 1 || row.CompanionOf > 0 {
 			continue
 		}
-		if _, ok := seenNodeIDs[row.NodeID]; !ok {
-			seenNodeIDs[row.NodeID] = struct{}{}
+		if _, ok := seenNodes[row.NodeID]; !ok {
+			seenNodes[row.NodeID] = struct{}{}
 			nodeIDs = append(nodeIDs, row.NodeID)
 		}
+		if row.KernelID > 0 {
+			if _, ok := seenKernels[row.KernelID]; !ok {
+				seenKernels[row.KernelID] = struct{}{}
+				kernelIDs = append(kernelIDs, row.KernelID)
+			}
+		}
 	}
-	nodes, err := h.repo.ListNodesByIDs(nodeIDs)
-	if err != nil {
+	if nodes, err := h.repo.ListNodesByIDs(nodeIDs); err != nil {
 		log.Printf("inboundEndpoints: batch node load failed: %v", err)
+	} else if nodes != nil {
+		snapshot.nodes = nodes
 	}
-	if nodes == nil {
-		nodes = make(map[int64]*model.Node)
+	if kernels, err := h.repo.ListNodeKernelsByIDs(kernelIDs); err != nil {
+		log.Printf("inboundEndpoints: batch kernel load failed: %v", err)
+	} else if kernels != nil {
+		snapshot.kernels = kernels
 	}
-	// Per-kernel cache for the post-quantum Reality gate: many inbounds
-	// share one kernel, and the lookup hits the DB.
+	return snapshot
+}
+
+func (h *Handler) inboundEndpointsWithSnapshot(rows []model.NodeInbound, snapshot *inboundEndpointSnapshot) ([]kernel.Endpoint, []string) {
+	if snapshot == nil {
+		loaded := h.loadInboundEndpointSnapshot(rows, nil)
+		snapshot = &loaded
+	}
+	byInbound := make(map[int64][]relayView)
+	for _, rel := range snapshot.relays {
+		byInbound[rel.InboundID] = append(byInbound[rel.InboundID], rel)
+	}
+	// Node and kernel reads are preloaded once for the list request.
 	pqByKernel := make(map[int64]bool)
 	pqFor := func(kernelID int64) bool {
 		if v, ok := pqByKernel[kernelID]; ok {
 			return v
 		}
 		v := false
-		if kernelID > 0 {
-			if k, err := h.repo.GetNodeKernel(kernelID); err == nil {
-				v = kernelSupportsPostQuantumReality(k)
-			}
+		if k := snapshot.kernels[kernelID]; k != nil {
+			v = kernelSupportsPostQuantumReality(k)
 		}
 		pqByKernel[kernelID] = v
 		return v
@@ -1645,7 +1689,7 @@ func (h *Handler) inboundEndpoints(rows []model.NodeInbound) ([]kernel.Endpoint,
 			log.Printf("inboundEndpoints: inboundFromModel failed for inbound ID %d (node %d), skipping: %v", row.ID, row.NodeID, err)
 			continue
 		}
-		node := nodes[row.NodeID]
+		node := snapshot.nodes[row.NodeID]
 		proxy := importedProxy(&row)
 		// The PQ Reality marker belongs to the landing inbound's hosting
 		// kernel; imported nodes (proxy != nil, no local kernel) never

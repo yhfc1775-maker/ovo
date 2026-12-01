@@ -53,7 +53,7 @@ export default function ProfilePage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordForm, setPasswordForm] = useState<PasswordForm>({
-    newUsername: "",
+    newUsername: getSessionName() || "",
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -63,6 +63,17 @@ export default function ProfilePage() {
     // Role remains token-derived; account boundaries remount this state.
     setIsAdmin(getAdminFlag());
   }, []);
+
+  useEffect(() => {
+    const name = currentUser?.name || currentUser?.user;
+    if (name) {
+      setPasswordForm((prev) =>
+        prev.currentPassword || prev.newPassword
+          ? prev
+          : { ...prev, newUsername: name },
+      );
+    }
+  }, [currentUser]);
 
   // 管理员菜单项
   const adminMenuItems: MenuItem[] = [
@@ -141,6 +152,16 @@ export default function ProfilePage() {
   const handlePasswordSubmit = async () => {
     if (!validatePasswordForm()) return;
 
+    const currentName = currentUser?.name || currentUser?.user || getSessionName() || "";
+    if (
+      passwordForm.newUsername.trim() !== currentName.trim() &&
+      !window.confirm(
+        `新用户名“${passwordForm.newUsername.trim()}”与当前用户名“${currentName.trim()}”不同。确认要同时更改用户名吗？`,
+      )
+    ) {
+      return;
+    }
+
     setPasswordLoading(true);
     try {
       const response = await updatePassword(passwordForm);
@@ -162,7 +183,7 @@ export default function ProfilePage() {
   // 重置密码表单
   const resetPasswordForm = () => {
     setPasswordForm({
-      newUsername: "",
+      newUsername: currentUser?.name || currentUser?.user || getSessionName() || "",
       currentPassword: "",
       newPassword: "",
       confirmPassword: "",

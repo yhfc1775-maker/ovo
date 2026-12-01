@@ -1633,11 +1633,23 @@ func (r *Repository) ListNodesPage(current, size int) ([]map[string]interface{},
 }
 
 func (r *Repository) ListUsers() ([]map[string]interface{}, error) {
+	return r.ListUsersPage(0, 0, "")
+}
+
+// ListUsersPage applies search and pagination in SQL before loading quota
+// metadata. The old ListUsers path loaded every user and sliced in memory,
+// making /user/list grow linearly with the account table.
+func (r *Repository) ListUsersPage(current, size int, keyword string) ([]map[string]interface{}, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")
 	}
 	var users []model.User
-	if err := r.db.Where("role_id != ?", 0).Order("id DESC").Find(&users).Error; err != nil {
+	q := r.db.Where("role_id != ?", 0)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		literal := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(keyword))
+		q = q.Where("LOWER(\"user\") LIKE ? ESCAPE '!'", "%"+literal+"%")
+	}
+	if err := applyListPage(q.Order("id DESC"), []int{current, size}).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	userIDs := make([]int64, 0, len(users))

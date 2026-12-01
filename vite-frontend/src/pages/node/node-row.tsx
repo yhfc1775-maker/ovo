@@ -639,6 +639,19 @@ const NodeCardContent = memo(function NodeCardContent({
                 <h3 className="font-semibold text-foreground truncate text-lg leading-5">
                   {node.name}
                 </h3>
+                {typeof node.tunnelTLSCertDaysLeft === "number" &&
+                  node.tunnelTLSCertDaysLeft <= 30 && (
+                    <Chip
+                      color={node.tunnelTLSCertDaysLeft <= 0 ? "danger" : "warning"}
+                      size="sm"
+                      title="TLS 隧道节点证书即将到期；下次隧道部署会尝试重新签发"
+                      variant="flat"
+                    >
+                      {node.tunnelTLSCertDaysLeft <= 0
+                        ? "TLS 证书已过期"
+                        : `TLS 证书 ${node.tunnelTLSCertDaysLeft} 天后到期`}
+                    </Chip>
+                  )}
                 <div
                   className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold flex-shrink-0
                   ${connectionStatusMeta.color === "success" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}

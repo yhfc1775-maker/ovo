@@ -501,8 +501,21 @@ export default function MySubscriptionPage() {
         </div>
       )}
 
+      {assigned.length === 0 && hasLegacy && !subPath && (
+        <Card>
+          <CardBody className="py-5">
+            <p className="text-sm font-semibold text-warning-800">
+              你的入站不在默认订阅范围内，暂时无法生成个人订阅链接。
+            </p>
+            <p className="mt-1 text-xs font-semibold text-foreground">
+              请联系管理员为你分配订阅，或调整默认订阅范围。
+            </p>
+          </CardBody>
+        </Card>
+      )}
+
       {/* 旧个人链接（未分配订阅时的回退） */}
-      {assigned.length === 0 && hasLegacy && (
+      {assigned.length === 0 && hasLegacy && Boolean(subPath) && (
         <>
       {/* 全部订阅 */}
       <Card>

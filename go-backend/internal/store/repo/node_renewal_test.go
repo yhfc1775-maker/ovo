@@ -47,3 +47,28 @@ func TestAdvanceNodeRenewalCyclesReportsFailedWriteAndContinues(t *testing.T) {
 		}
 	}
 }
+
+func TestAdvanceByMonthsPreservesEndOfMonthAnchor(t *testing.T) {
+	loc := time.UTC
+	cases := []struct {
+		name   string
+		start  time.Time
+		months int
+		want   time.Time
+	}{
+		{"jan31-to-february", time.Date(2025, 1, 31, 12, 34, 56, 789000000, loc), 1, time.Date(2025, 2, 28, 12, 34, 56, 789000000, loc)},
+		{"leap-february", time.Date(2024, 1, 31, 12, 0, 0, 0, loc), 1, time.Date(2024, 2, 29, 12, 0, 0, 0, loc)},
+		{"quarter-end", time.Date(2025, 1, 31, 12, 0, 0, 0, loc), 3, time.Date(2025, 4, 30, 12, 0, 0, 0, loc)},
+		{"mid-month-clamp", time.Date(2025, 1, 30, 12, 0, 0, 0, loc), 1, time.Date(2025, 2, 28, 12, 0, 0, 0, loc)},
+		{"mid-month-anchor-after-short-month", time.Date(2025, 1, 30, 12, 0, 0, 0, loc), 2, time.Date(2025, 3, 30, 12, 0, 0, 0, loc)},
+		{"ordinary-anchor", time.Date(2025, 1, 15, 12, 0, 0, 0, loc), 1, time.Date(2025, 2, 15, 12, 0, 0, 0, loc)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := time.UnixMilli(advanceByMonths(tc.start.UnixMilli(), tc.months))
+			if !got.Equal(tc.want) {
+				t.Fatalf("advanceByMonths(%s, %d) = %s, want %s", tc.start, tc.months, got, tc.want)
+			}
+		})
+	}
+}

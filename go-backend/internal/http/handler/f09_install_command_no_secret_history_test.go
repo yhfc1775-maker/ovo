@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,5 +145,46 @@ func TestF09DockerCommandFunctionalSecretFromEnv(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dataDir2, "config.json")); err == nil {
 		t.Fatalf("failed secret read must not leave a config.json behind")
+	}
+}
+
+func TestAgentConfigWriteEscapesJSONAndRejectsInvalidSecret(t *testing.T) {
+	addr := `wss://panel.example.com/path?q="quoted"\tail`
+	dataDir := t.TempDir()
+	step := strings.ReplaceAll(nodeSecretReadStep()+" && "+agentConfigWriteStep(addr), "/etc/ovo_agent", dataDir)
+	run := func(secret string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "sh", "-c", step)
+		cmd.Env = append(os.Environ(), "OVO_NODE_SECRET="+secret)
+		_, err := cmd.CombinedOutput()
+		return err
+	}
+	secret := "0123456789abcdef0123456789abcdef"
+	if err := run(secret); err != nil {
+		t.Fatalf("valid secret should write config: %v", err)
+	}
+	contents, err := os.ReadFile(filepath.Join(dataDir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config map[string]string
+	if err := json.Unmarshal(contents, &config); err != nil {
+		t.Fatalf("generated config is not valid JSON: %q: %v", contents, err)
+	}
+	if config["addr"] != addr || config["secret"] != secret {
+		t.Fatalf("generated config = %#v, want addr and secret preserved", config)
+	}
+	badDir := t.TempDir()
+	badStep := strings.ReplaceAll(nodeSecretReadStep()+" && "+agentConfigWriteStep(addr), "/etc/ovo_agent", badDir)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	badCmd := exec.CommandContext(ctx, "sh", "-c", badStep)
+	badCmd.Env = append(os.Environ(), "OVO_NODE_SECRET=bad\"secret")
+	if out, err := badCmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "密钥格式无效") {
+		t.Fatalf("malformed secret should be rejected before config write, out=%q err=%v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(badDir, "config.json")); !os.IsNotExist(err) {
+		t.Fatalf("invalid secret left config file behind: stat err=%v", err)
 	}
 }

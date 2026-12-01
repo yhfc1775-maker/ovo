@@ -52,6 +52,7 @@ export interface DashboardStatisticsFlow {
   flow: number;
   totalFlow: number;
   time: string;
+  createdTime?: number;
 }
 
 // AP-10：原 DashboardNodeExpiryItem／normalizeNodeExpiryReminders／

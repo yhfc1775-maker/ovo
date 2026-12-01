@@ -47,6 +47,8 @@ export interface NodeApiItem {
   lastMetricAt?: number;
   /** 指标是否陈旧（A-低-6）：5 分钟无新指标行即为真，累计数可能停在旧值。 */
   metricStale?: boolean;
+  /** Estimated remaining days for the panel-issued tunnel TLS node certificate. */
+  tunnelTLSCertDaysLeft?: number;
   /** 与本节点共用整机网卡计数的其他节点 ID（A-低-5）：同机多 agent 时本月流量只计一次。 */
   nicSharedWith?: number[];
   [key: string]: unknown;

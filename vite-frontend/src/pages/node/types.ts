@@ -31,6 +31,8 @@ export interface Node {
   udpListenAddr?: string;
   extraIPs?: string | null;
   version?: string | null;
+  /** Panel-issued tunnel TLS certificate freshness: remaining days. */
+  tunnelTLSCertDaysLeft?: number;
   /** A4-V-06 升级/回退落地核验（后端仅回 pending/failed，landed 不下发）：failed 时版本行下显示未落地标记。 */
   upgradeVerification?: {
     dispatchStatus?: string;
