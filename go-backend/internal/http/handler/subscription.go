@@ -744,6 +744,10 @@ func (h *Handler) subRenderEndpoints(s *model.Subscription, rows []model.NodeInb
 // same endpoint building, credential stamping and relay scope, driven
 // by ids instead of the subscription's own sources.
 func (h *Handler) subEndpointsForIDs(s *model.Subscription, rows []model.NodeInbound, ids []int64) []kernel.Endpoint {
+	return h.subEndpointsForIDsWithSnapshot(s, rows, ids, nil)
+}
+
+func (h *Handler) subEndpointsForIDsWithSnapshot(s *model.Subscription, rows []model.NodeInbound, ids []int64, snapshot *inboundEndpointSnapshot) []kernel.Endpoint {
 	want := map[int64]bool{}
 	for _, id := range ids {
 		want[id] = true
@@ -757,7 +761,12 @@ func (h *Handler) subEndpointsForIDs(s *model.Subscription, rows []model.NodeInb
 			selected = append(selected, row)
 		}
 	}
-	endpoints, _ := h.inboundEndpoints(selected)
+	var endpoints []kernel.Endpoint
+	if snapshot == nil {
+		endpoints, _ = h.inboundEndpoints(selected)
+	} else {
+		endpoints, _ = h.inboundEndpointsWithSnapshot(selected, snapshot)
+	}
 	if s != nil && isShare(s) {
 		ku := kernelUser(s)
 		byID := make(map[int64]*model.NodeInbound, len(rows))
@@ -987,6 +996,10 @@ func (h *Handler) subscriptionView(s *model.Subscription, rows []model.NodeInbou
 // response, instead of twice per view.
 func (h *Handler) subscriptionViewMemo(s *model.Subscription, rows []model.NodeInbound, now time.Time, format string, memo *kernelAppliedMemo) subscriptionView {
 	return h.subscriptionViewForAssignmentsMemo(s, rows, now, format, nil, memo)
+}
+
+func (h *Handler) subscriptionViewMemoWithSnapshot(s *model.Subscription, rows []model.NodeInbound, now time.Time, format string, memo *kernelAppliedMemo, snapshot *inboundEndpointSnapshot) subscriptionView {
+	return h.subscriptionViewForAssignmentsMemoWithSnapshot(s, rows, now, format, nil, memo, snapshot)
 }
 
 // subscriptionViewForAssignments 在 subscriptionView 基础上按用户入站
@@ -1266,6 +1279,10 @@ func (h *Handler) subZeroEndpointReason(s *model.Subscription, rows []model.Node
 }
 
 func (h *Handler) subscriptionViewForAssignmentsMemo(s *model.Subscription, rows []model.NodeInbound, now time.Time, format string, assignments []repo.UserInboundAssignment, memo *kernelAppliedMemo) subscriptionView {
+	return h.subscriptionViewForAssignmentsMemoWithSnapshot(s, rows, now, format, assignments, memo, nil)
+}
+
+func (h *Handler) subscriptionViewForAssignmentsMemoWithSnapshot(s *model.Subscription, rows []model.NodeInbound, now time.Time, format string, assignments []repo.UserInboundAssignment, memo *kernelAppliedMemo, snapshot *inboundEndpointSnapshot) subscriptionView {
 	if memo == nil {
 		memo = &kernelAppliedMemo{}
 	}
@@ -1323,7 +1340,12 @@ func (h *Handler) subscriptionViewForAssignmentsMemo(s *model.Subscription, rows
 		// 1.14+ 口径含 Naive（≥1.13），与 SingboxSnell 同置 true。
 		countOpts.SingboxNaive = true
 	}
-	endpoints := h.subRenderEndpointsMemo(s, rows)
+	var endpoints []kernel.Endpoint
+	if snapshot == nil {
+		endpoints = h.subRenderEndpointsMemo(s, rows)
+	} else {
+		endpoints = h.subEndpointsForIDsWithSnapshot(s, rows, subInboundIDs(s, rows), snapshot)
+	}
 	if len(assignments) > 0 {
 		endpoints = filterEndpointsByUserAssignments(endpoints, assignments)
 	}
@@ -1495,9 +1517,15 @@ func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 	// One F4 gate memo for the whole list request (Y-01): the applied
 	// gate is evaluated once per kernel across all views rendered here.
 	gateMemo := &kernelAppliedMemo{}
+	requestRelayViews, relayErr := h.relayViews(0)
+	if relayErr != nil {
+		log.Printf("subscriptionList: relay snapshot failed, relay endpoints will be missing: %v", relayErr)
+		requestRelayViews = []relayView{}
+	}
+	endpointSnapshot := h.loadInboundEndpointSnapshot(rows, requestRelayViews)
 	items := make([]subscriptionView, 0, len(subs))
 	for i := range subs {
-		items = append(items, h.subscriptionViewMemo(&subs[i], rows, now, listReq.Format, gateMemo))
+		items = append(items, h.subscriptionViewMemoWithSnapshot(&subs[i], rows, now, listReq.Format, gateMemo, &endpointSnapshot))
 	}
 	// 回填默认订阅标记（个人订阅链接的载体 = 排序第一条）。DefaultSubscription
 	// 在无订阅时会新建一条，与上方空列表分支的既有行为一致；此处失败不阻断

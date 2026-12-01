@@ -811,6 +811,8 @@ export default function TunnelPage() {
           deletedForwardCount?: number;
           migratedCount?: number;
           portAdjustedCount?: number;
+          pendingDeleteFinalizedCount?: number;
+          pendingDeleteRetainedCount?: number;
         } | null;
 
         // R2-C5-05：连带处置计数与清理提示全文呈现，不再只报条数。
@@ -826,6 +828,12 @@ export default function TunnelPage() {
         }
         if ((deleteResult?.portAdjustedCount ?? 0) > 0) {
           countParts.push(`端口已调整 ${deleteResult?.portAdjustedCount} 条`);
+        }
+        if ((deleteResult?.pendingDeleteFinalizedCount ?? 0) > 0) {
+          countParts.push(`待清理转发已最终删除 ${deleteResult?.pendingDeleteFinalizedCount} 条`);
+        }
+        if ((deleteResult?.pendingDeleteRetainedCount ?? 0) > 0) {
+          countParts.push(`待清理转发保留重试 ${deleteResult?.pendingDeleteRetainedCount} 条`);
         }
         toast.success(
           countParts.length > 0
@@ -1565,6 +1573,8 @@ export default function TunnelPage() {
           deletedForwardCount?: number;
           migratedCount?: number;
           portAdjustedCount?: number;
+          pendingDeleteFinalizedCount?: number;
+          pendingDeleteRetainedCount?: number;
         };
         const batchWarnings = result?.warnings ?? [];
 
@@ -1585,6 +1595,12 @@ export default function TunnelPage() {
           }
           if ((result.portAdjustedCount ?? 0) > 0) {
             countParts.push(`端口已调整 ${result.portAdjustedCount} 条`);
+          }
+          if ((result.pendingDeleteFinalizedCount ?? 0) > 0) {
+            countParts.push(`待清理转发已最终删除 ${result.pendingDeleteFinalizedCount} 条`);
+          }
+          if ((result.pendingDeleteRetainedCount ?? 0) > 0) {
+            countParts.push(`待清理转发保留重试 ${result.pendingDeleteRetainedCount} 条`);
           }
           toast.success(
             countParts.length > 0

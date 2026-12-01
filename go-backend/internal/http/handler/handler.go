@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -1054,46 +1053,13 @@ func (h *Handler) userList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	users, err := h.repo.ListUsers()
+	users, err := h.repo.ListUsersPage(req.Current, req.Size, req.Keyword)
 	if err != nil {
 		// F4-01：仓储错误收口——真因进服务端日志、对外泛化，
 		// 与监控面 respondInternalError 纪律一致（原文直出会把
 		// SQL/驱动细节漏给前端）。
 		respondInternalError(w, "userList: ListUsers failed", err)
 		return
-	}
-
-	keyword := strings.ToLower(strings.TrimSpace(req.Keyword))
-	if keyword != "" {
-		filtered := make([]map[string]interface{}, 0, len(users))
-		for _, item := range users {
-			username := strings.ToLower(strings.TrimSpace(fmt.Sprint(item["user"])))
-			displayName := strings.ToLower(strings.TrimSpace(fmt.Sprint(item["name"])))
-			if strings.Contains(username, keyword) || strings.Contains(displayName, keyword) {
-				filtered = append(filtered, item)
-			}
-		}
-		users = filtered
-	}
-
-	// O5-003：正确使用 current/size 分页。旧逻辑解析了参数却完全忽略、全量返回。
-	// 未传分页参数（current/size 为 0）时保持旧全量行为兼容。
-	if req.Current > 0 && req.Size > 0 {
-		// R16-X-02：(Current-1)*Size 与 start+Size 均可回绕 int64（溢出形
-		// 见 audit-out-132/r16/R16-L3-sentinel-a2.md:196-198），回绕为负后
-		// users[start:end] panic；乘前判溢出、超界即空页，不改变正常分页语义。
-		start := len(users)
-		if req.Current-1 <= math.MaxInt64/req.Size {
-			start = (req.Current - 1) * req.Size
-			if start > len(users) {
-				start = len(users)
-			}
-		}
-		end := len(users)
-		if req.Size <= len(users)-start {
-			end = start + req.Size
-		}
-		users = users[start:end]
 	}
 
 	response.WriteJSON(w, response.OK(users))
@@ -1124,6 +1090,7 @@ func (h *Handler) nodeList(w http.ResponseWriter, r *http.Request) {
 	h.attachNodeLatency(items)
 	h.attachNodeUninstallStates(items)
 	h.attachConnlogMarkStates(items)
+	h.attachNodeTunnelTLSExpiry(items)
 	h.attachNodeMetricStaleness(items)
 	if req.Current > 0 && req.Size > 0 {
 		ids := make([]int64, 0, len(items))

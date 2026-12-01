@@ -6,6 +6,38 @@ import (
 	"time"
 )
 
+const nodeTunnelTLSCertificateLifetimeSeconds int64 = 2 * 365 * 24 * 60 * 60
+
+// attachNodeTunnelTLSExpiry exposes an estimate from the persisted issue
+// timestamp (panel-issued node certificates have a fixed two-year life).
+// This read is batch-scoped to the already selected node page.
+func (h *Handler) attachNodeTunnelTLSExpiry(items []map[string]interface{}) {
+	if h == nil || h.repo == nil || len(items) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		if id := asInt64(item["id"], 0); id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	rows, err := h.repo.ListNodeTunnelTLSByNodeIDs(ids)
+	if err != nil {
+		log.Printf("node list: tunnel TLS issue-state lookup failed: %v", err)
+		return
+	}
+	for _, item := range items {
+		id := asInt64(item["id"], 0)
+		row := rows[id]
+		if row == nil || row.IssuedAt <= 0 {
+			continue
+		}
+		expiresAt := (row.IssuedAt + nodeTunnelTLSCertificateLifetimeSeconds) * 1000
+		item["tunnelTLSCertExpiresAt"] = expiresAt
+		item["tunnelTLSCertDaysLeft"] = (expiresAt - time.Now().UnixMilli()) / int64((24*time.Hour)/time.Millisecond)
+	}
+}
+
 // nodeMetricStaleAfter 是节点指标陈旧阈值（A-低-6）：agent 每 30 秒
 // 上报一次指标，5 分钟（10 倍间隔）无新行即视为累计数冻结——节
 // 点离线时 node_metric 行停止推进，月流量等累计数静默停在旧值；

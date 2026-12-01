@@ -11,9 +11,17 @@ export interface NodeRenewalSnapshot {
 
 const addMonths = (timestamp: number, months: number): number => {
   const date = new Date(timestamp);
-  const next = new Date(date);
+  const next = new Date(date.getTime());
+  const day = date.getDate();
 
-  next.setMonth(next.getMonth() + months);
+  next.setDate(1);
+  next.setMonth(date.getMonth() + months);
+  const lastDay = new Date(
+    next.getFullYear(),
+    next.getMonth() + 1,
+    0,
+  ).getDate();
+  next.setDate(Math.min(day, lastDay));
 
   return next.getTime();
 };
@@ -63,9 +71,11 @@ export const getNodeRenewalSnapshot = (
 
   const intervalMonths = cycleToMonths(normalizedCycle);
   let nextDueTime = anchorTime;
+  let periods = 0;
 
   while (nextDueTime < Date.now()) {
-    const advanced = addMonths(nextDueTime, intervalMonths);
+    periods++;
+    const advanced = addMonths(anchorTime, periods * intervalMonths);
 
     if (advanced === nextDueTime) {
       break;

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/pem"
 	"os"
@@ -75,6 +76,34 @@ func TestLoadOrCreateTunnelTLSAKeyWithoutCertReDerives(t *testing.T) {
 	}
 	if !publicKeysEqual(oldPub, ca2.Cert.PublicKey) {
 		t.Fatal("re-derived CA cert must carry the same public key, so issued node certs keep verifying")
+	}
+}
+
+func TestLoadOrCreateTunnelTLSCARotatesNearExpiryWithSameKey(t *testing.T) {
+	dir := t.TempDir()
+	ca, err := LoadOrCreateTunnelTLSCA(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey := ca.Key.(*ecdsa.PrivateKey)
+	oldPublic := oldKey.PublicKey
+	// Replace the certificate with one using the same key but expiring soon.
+	near, err := deriveTunnelTLSCACert(oldKey, time.Now().Add(-(10*365*24*time.Hour - 24*time.Hour)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, tunnelTLSCACertFileName), near.CertPEM, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rotated, err := LoadOrCreateTunnelTLSCA(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !publicKeysEqual(&oldPublic, rotated.Cert.PublicKey) {
+		t.Fatal("CA rotation must preserve the original public key")
+	}
+	if time.Until(rotated.Cert.NotAfter) < 9*365*24*time.Hour {
+		t.Fatalf("rotated CA remains near expiry: %v", time.Until(rotated.Cert.NotAfter))
 	}
 }
 

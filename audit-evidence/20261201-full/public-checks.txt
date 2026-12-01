@@ -1,0 +1,4 @@
+Release 2.1.39: verified with gh release view; 14 uploaded assets.
+Live demo: https://yhfc1775-maker.github.io/ovo/demo/ returned the OVO demo shell and deployed asset HTML. GitHub deploy-docs runs for 39aecd8 were successful.
+Manual source: doc/public/manual/index.html names OVO and 2.1.39; historical screenshots are explicitly labelled with their source versions. This is a documentation limitation, not a claim that every historical screenshot is a 2.1.39 screenshot.
+Secret protection: secret scanning, push protection, and Dependabot security updates enabled; non-provider patterns and validity checks remain disabled via GitHub API and are recorded as unavailable/manual settings, not as code findings.

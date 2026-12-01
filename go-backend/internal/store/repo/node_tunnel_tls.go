@@ -113,3 +113,38 @@ func (r *Repository) ListNodeTunnelTLSReady(nodeIDs []int64) (map[int64]bool, er
 	}
 	return out, nil
 }
+
+// ListNodeTunnelTLSByNodeIDs returns certificate issuance metadata for a
+// bounded node set. A missing row means tunnel TLS was never issued.
+func (r *Repository) ListNodeTunnelTLSByNodeIDs(nodeIDs []int64) (map[int64]*model.NodeTunnelTLS, error) {
+	out := make(map[int64]*model.NodeTunnelTLS, len(nodeIDs))
+	if r == nil || r.db == nil {
+		return out, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(nodeIDs) {
+		var rows []model.NodeTunnelTLS
+		if err := r.db.Where("node_id IN ?", chunk).Find(&rows).Error; err != nil {
+			return out, err
+		}
+		for i := range rows {
+			out[rows[i].NodeID] = &rows[i]
+		}
+	}
+	return out, nil
+}
+
+// ListNodeTunnelTLSNeedingRenewal returns ready certificates whose
+// fixed two-year lifetime reaches the supplied renewal window or whose
+// CA generation differs from the panel's current generation.
+func (r *Repository) ListNodeTunnelTLSNeedingRenewal(nowSeconds, renewBeforeSeconds int64, currentCASHA string) ([]model.NodeTunnelTLS, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	if currentCASHA == "" {
+		return nil, errors.New("current tunnel TLS CA fingerprint is empty")
+	}
+	var rows []model.NodeTunnelTLS
+	cutoff := nowSeconds + renewBeforeSeconds - 2*365*24*60*60
+	err := r.db.Where("ready = 1 AND ((issued_at > 0 AND issued_at <= ?) OR ca_sha256 <> ?)", cutoff, currentCASHA).Order("issued_at ASC, node_id ASC").Find(&rows).Error
+	return rows, err
+}

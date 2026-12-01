@@ -2847,13 +2847,12 @@ func (r *Repository) AdvanceNodeRenewalCycles(now int64) (int, error) {
 			continue
 		}
 
-		anchorTime := node.ExpiryTime.Int64
+		baseAnchor := node.ExpiryTime.Int64
+		periods := int64(1)
+		anchorTime := advanceByMonths(baseAnchor, cycleMonths)
 		for anchorTime <= now {
-			nextAnchor := advanceByMonths(anchorTime, cycleMonths)
-			if nextAnchor <= anchorTime {
-				break
-			}
-			anchorTime = nextAnchor
+			periods++
+			anchorTime = advanceByMonths(baseAnchor, int(periods*int64(cycleMonths)))
 		}
 
 		if anchorTime == node.ExpiryTime.Int64 {
@@ -2871,8 +2870,17 @@ func (r *Repository) AdvanceNodeRenewalCycles(now int64) (int, error) {
 }
 
 func advanceByMonths(timestamp int64, months int) int64 {
-	t := time.Unix(timestamp/1000, 0)
-	next := t.AddDate(0, months, 0)
+	t := time.UnixMilli(timestamp)
+	// Keep the original day-of-month anchor and clamp it to the target
+	// month's last day. Callers advance from the original anchor so a
+	// January 30 renewal resumes on March 30 after February's clamp.
+	targetMonth := time.Date(t.Year(), t.Month()+time.Month(months), 1, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
+	lastTargetDay := time.Date(targetMonth.Year(), targetMonth.Month()+1, 0, 0, 0, 0, 0, t.Location()).Day()
+	day := t.Day()
+	if day > lastTargetDay {
+		day = lastTargetDay
+	}
+	next := time.Date(targetMonth.Year(), targetMonth.Month(), day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 	return next.UnixMilli()
 }
 

@@ -86,34 +86,42 @@ function UserDashboard() {
     // 生成最近24小时的时间数组（从当前小时往前推24小时）
     const now = new Date();
     const hours: string[] = [];
+    const dates: Date[] = [];
 
     for (let i = 23; i >= 0; i--) {
       const time = new Date(now.getTime() - i * 60 * 60 * 1000);
       const hourString = time.getHours().toString().padStart(2, "0") + ":00";
 
+      dates.push(time);
       hours.push(hourString);
     }
 
-    // 创建数据映射
+    // Prefer the full hour timestamp so identical HH:00 labels from
+    // different dates do not collapse into one chart bucket. Keep the
+    // legacy time label as a fallback for older server responses.
     const flowMap = new Map<string, number>();
+    const bucketKey = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}-${String(date.getHours()).padStart(2, "0")}`;
 
     statisticsFlows.forEach((item) => {
-      // AP-8：同一小时键只取首见行——后端按时间倒序返回，先到的
-      // 是该小时较新的一行；此前无条件 set 让靠后的旧行覆盖新值，
-      // 图表静默画出陈旧流量。（键本身只有 HH:00、无日期，跨日
-      // 同小时仍会并格，根治须后端补日期字段，非前端可解。）
-      if (!flowMap.has(item.time)) {
-        flowMap.set(item.time, item.flow || 0);
+      const key = Number.isFinite(item.createdTime)
+        ? bucketKey(new Date(item.createdTime as number))
+        : item.time;
+      if (!flowMap.has(key)) {
+        flowMap.set(key, item.flow || 0);
       }
     });
 
     // 生成图表数据，没有数据的小时显示为0
-    return hours.map((hour) => ({
-      time: hour,
-      flow: flowMap.get(hour) || 0,
-      // 格式化显示用的流量值
-      formattedFlow: formatFlow(flowMap.get(hour) || 0),
-    }));
+    return hours.map((hour, index) => {
+      const flow = flowMap.get(bucketKey(dates[index])) ?? flowMap.get(hour) ?? 0;
+      return {
+        time: hour,
+        flow,
+        // 格式化显示用的流量值
+        formattedFlow: formatFlow(flow),
+      };
+    });
   };
 
   const getExpStatus = (expTime?: string | number) => {

@@ -98,6 +98,19 @@ func TestForwardBatchEquivalence_X04(t *testing.T) {
 	if _, ok := batch[999]; ok {
 		t.Fatalf("nonexistent forward 999 must be absent from batch map")
 	}
+	entryBatch, err := r.ForwardEntriesBatch([]int64{20, 22, 20, 999})
+	if err != nil {
+		t.Fatalf("ForwardEntriesBatch: %v", err)
+	}
+	for _, fid := range []int64{20, 22} {
+		want, err := r.ForwardEntries(fid, 1)
+		if err != nil {
+			t.Fatalf("ForwardEntries(%d): %v", fid, err)
+		}
+		if !reflect.DeepEqual(entryBatch[fid], want) {
+			t.Fatalf("forward %d entry batch = %#v, want %#v", fid, entryBatch[fid], want)
+		}
+	}
 	// 金值（改造前探针实测）：port=0 行产生尾随空条目，逐字锁定。
 	if got := batch[20].IP; got != "198.51.100.20:8080,203.0.113.12:8080,[2001:db8::14]:7070," {
 		t.Fatalf("f20 inIp golden mismatch: %q", got)

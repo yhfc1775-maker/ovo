@@ -1150,6 +1150,35 @@ func (r *Repository) ForwardEntries(forwardID, tunnelID int64) ([]ForwardEntry, 
 	return out, nil
 }
 
+// ForwardEntriesBatch resolves the public entry addresses for a set of
+// forwards in one bounded query per chunk. Relay list rendering uses this
+// instead of issuing one ForwardEntries query for every relay row.
+func (r *Repository) ForwardEntriesBatch(forwardIDs []int64) (map[int64][]ForwardEntry, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	result := make(map[int64][]ForwardEntry, len(forwardIDs))
+	ingress, err := resolveForwardIngressBatch(r.db, forwardIDs)
+	if err != nil {
+		return nil, err
+	}
+	for id, value := range ingress {
+		entries := make([]ForwardEntry, 0)
+		for _, pair := range strings.Split(value.IP, ",") {
+			host, portText, splitErr := net.SplitHostPort(strings.TrimSpace(pair))
+			if splitErr != nil {
+				continue
+			}
+			port, parseErr := strconv.Atoi(portText)
+			if parseErr == nil && port > 0 {
+				entries = append(entries, ForwardEntry{Host: host, Port: port})
+			}
+		}
+		result[id] = entries
+	}
+	return result, nil
+}
+
 func (r *Repository) TunnelExitNodeIDs(tunnelID int64) ([]int64, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")

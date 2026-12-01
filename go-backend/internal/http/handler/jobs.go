@@ -58,6 +58,8 @@ func (h *Handler) StartBackgroundJobs() {
 	h.jobsWG.Add(1)
 	go h.runNodeRenewalCycleLoop(ctx)
 	h.jobsWG.Add(1)
+	go h.runTunnelTLSRenewalLoop(ctx)
+	h.jobsWG.Add(1)
 	go h.runMetricsIngestion(ctx)
 	h.jobsWG.Add(1)
 	go h.runHealthChecks(ctx)
@@ -576,6 +578,54 @@ func (h *Handler) runNodeRenewalCycleLoop(ctx context.Context) {
 		case <-timer.C:
 			h.runNodeRenewalCycleJob(time.Now())
 		}
+	}
+}
+
+const tunnelTLSRenewBefore = 30 * 24 * time.Hour
+
+func (h *Handler) runTunnelTLSRenewalLoop(ctx context.Context) {
+	defer h.jobsWG.Done()
+	h.runTunnelTLSRenewalJob(time.Now())
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			h.runTunnelTLSRenewalJob(now)
+		}
+	}
+}
+
+func (h *Handler) runTunnelTLSRenewalJob(now time.Time) {
+	if h == nil || h.repo == nil {
+		return
+	}
+	ca, err := h.tunnelTLSAuthority()
+	if err != nil {
+		log.Printf("tunnel-tls renewal job failed op=load-ca err=%v", err)
+		return
+	}
+	rows, err := h.repo.ListNodeTunnelTLSNeedingRenewal(now.Unix(), int64(tunnelTLSRenewBefore/time.Second), ca.CASha256())
+	if err != nil {
+		log.Printf("tunnel-tls renewal job failed op=list err=%v", err)
+		return
+	}
+	for _, row := range rows {
+		node, err := h.repo.GetNodeByID(row.NodeID)
+		if err != nil {
+			log.Printf("tunnel-tls renewal skipped node_id=%d: node lookup failed: %v", row.NodeID, err)
+			continue
+		}
+		if node == nil || node.Status != 1 {
+			continue
+		}
+		if err := h.distributeNodeTunnelTLS(row.NodeID); err != nil {
+			log.Printf("tunnel-tls renewal failed node_id=%d cert_expires_at=%d err=%v", row.NodeID, (row.IssuedAt+nodeTunnelTLSCertificateLifetimeSeconds)*1000, err)
+			continue
+		}
+		log.Printf("tunnel-tls renewal succeeded node_id=%d", row.NodeID)
 	}
 }
 

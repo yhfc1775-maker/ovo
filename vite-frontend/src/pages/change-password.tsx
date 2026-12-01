@@ -8,6 +8,7 @@ import { title } from "@/components/primitives";
 import { updatePassword } from "@/api";
 import DefaultLayout from "@/layouts/default";
 import { safeLogout } from "@/utils/logout";
+import { getSessionName } from "@/utils/session";
 
 interface PasswordForm {
   newUsername: string;
@@ -18,7 +19,7 @@ interface PasswordForm {
 
 export default function ChangePasswordPage() {
   const [form, setForm] = useState<PasswordForm>({
-    newUsername: "",
+    newUsername: getSessionName() || "",
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -77,6 +78,17 @@ export default function ChangePasswordPage() {
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
+
+    const currentName = getSessionName()?.trim();
+    if (
+      currentName &&
+      form.newUsername.trim() !== currentName &&
+      !window.confirm(
+        `新用户名“${form.newUsername.trim()}”与当前用户名“${currentName}”不同。确认要同时更改用户名吗？`,
+      )
+    ) {
+      return;
+    }
 
     setLoading(true);
     try {

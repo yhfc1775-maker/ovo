@@ -51,6 +51,8 @@ import (
 const (
 	tunnelTLSCACertFileName = "tunnel_tls_ca.crt"
 	tunnelTLSKeyFileName    = "tunnel_tls_ca.key"
+	// TunnelTLSCARenewBefore is the renewal safety window for a CA.
+	TunnelTLSCARenewBefore = 90 * 24 * time.Hour
 )
 
 // TunnelTLSCA is a loaded (or freshly created) per-install tunnel CA.
@@ -97,10 +99,18 @@ func parseTunnelTLSCA(certPEM, keyPEM []byte) (*TunnelTLSCA, error) {
 	if !publicKeysEqual(cert.PublicKey, &priv.PublicKey) {
 		return nil, errors.New("CA 证书与私钥不匹配")
 	}
-	if time.Now().Add(24 * time.Hour).After(cert.NotAfter) {
-		return nil, errors.New("CA 证书已过期或即将过期")
-	}
 	return &TunnelTLSCA{CertPEM: certPEM, KeyPEM: keyPEM, Cert: cert, Key: priv}, nil
+}
+
+func writeTunnelTLSCACert(path string, certPEM []byte) error {
+	if err := os.WriteFile(path+".tmp", certPEM, 0o644); err != nil {
+		return fmt.Errorf("写入 %s: %w", path+".tmp", err)
+	}
+	if err := os.Rename(path+".tmp", path); err != nil {
+		_ = os.Remove(path + ".tmp")
+		return fmt.Errorf("发布 %s: %w", path, err)
+	}
+	return nil
 }
 
 func publicKeysEqual(a, b crypto.PublicKey) bool {
@@ -224,6 +234,17 @@ func LoadOrCreateTunnelTLSCA(dir string) (*TunnelTLSCA, error) {
 		if err != nil {
 			return nil, fmt.Errorf("加载隧道 TLS CA（%s）: %w", dir, err)
 		}
+		if time.Now().Add(TunnelTLSCARenewBefore).After(ca.Cert.NotAfter) {
+			rotated, rotateErr := deriveTunnelTLSCACert(ca.Key.(*ecdsa.PrivateKey), time.Now())
+			if rotateErr != nil {
+				return nil, fmt.Errorf("隧道 TLS CA 临期且轮换失败: %w", rotateErr)
+			}
+			if rotateErr = writeTunnelTLSCACert(certPath, rotated.CertPEM); rotateErr != nil {
+				return nil, rotateErr
+			}
+			log.Printf("隧道 TLS CA 来源: 已轮换临期 CA（保留原私钥，文件 %s）", certPath)
+			return rotated, nil
+		}
 		log.Printf("隧道 TLS CA 来源: 读到既有 CA（文件 %s）", certPath)
 		return ca, nil
 	case certMissing && keyMissing:
@@ -240,12 +261,8 @@ func LoadOrCreateTunnelTLSCA(dir string) (*TunnelTLSCA, error) {
 		// The certificate is public material; 0644 keeps it readable
 		// by the panel's own tooling without weakening anything (the
 		// key file carries the 0600 protection).
-		if err := os.WriteFile(certPath+".tmp", ca.CertPEM, 0o644); err != nil {
-			return nil, fmt.Errorf("写入 %s: %w", certPath+".tmp", err)
-		}
-		if err := os.Rename(certPath+".tmp", certPath); err != nil {
-			_ = os.Remove(certPath + ".tmp")
-			return nil, fmt.Errorf("发布 %s: %w", certPath, err)
+		if err := writeTunnelTLSCACert(certPath, ca.CertPEM); err != nil {
+			return nil, err
 		}
 		log.Printf("隧道 TLS CA 来源: 新生成 CA（文件 %s）", certPath)
 		return ca, nil
@@ -268,12 +285,8 @@ func LoadOrCreateTunnelTLSCA(dir string) (*TunnelTLSCA, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(certPath+".tmp", ca.CertPEM, 0o644); err != nil {
-			return nil, fmt.Errorf("写入 %s: %w", certPath+".tmp", err)
-		}
-		if err := os.Rename(certPath+".tmp", certPath); err != nil {
-			_ = os.Remove(certPath + ".tmp")
-			return nil, fmt.Errorf("发布 %s: %w", certPath, err)
+		if err := writeTunnelTLSCACert(certPath, ca.CertPEM); err != nil {
+			return nil, err
 		}
 		log.Printf("隧道 TLS CA 来源: 私钥在、证书缺失，已从既有私钥重签 CA 证书（文件 %s），已下发的节点证书继续有效", certPath)
 		return ca, nil

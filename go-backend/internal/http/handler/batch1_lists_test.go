@@ -209,7 +209,8 @@ func TestBatch1NodeListQueryBudget(t *testing.T) {
 	for _, n := range counts {
 		total += n
 	}
-	if code != 0 || len(items) != 8 || total != 7 {
+	// The node-list budget includes page-local tunnel TLS expiry metadata.
+	if code != 0 || len(items) != 8 || total != 8 {
 		t.Fatalf("code=%d rows=%d queries=%v", code, len(items), counts)
 	}
 	t.Logf("nodeList 8 nodes x 10000 samples: queries=%d by-table=%v elapsed=%s", total, counts, time.Since(start))
