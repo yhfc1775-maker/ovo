@@ -53,6 +53,26 @@ type NodePlan struct {
 	// must be left alone, it may be another panel's live table.
 	MigratePlainTables bool
 	Rules              []Rule
+	// Skipped lists forwards the plan builder deliberately left out
+	// (C-4): a forward whose rules this sync will NOT render, so a
+	// successful apply drops whatever rules it previously had on
+	// this node. The handler names each entry (log) and, for
+	// NeedsLedger entries, queues it in the pending-delete ledger so
+	// the row converges with the data plane instead of staying
+	// active-but-ruleless.
+	Skipped []SkippedForward
+}
+
+// SkippedForward is one forward left out of a node plan (C-4).
+type SkippedForward struct {
+	ForwardID int64
+	Reason    string
+	// NeedsLedger marks validation-failed (mixed/legacy) forwards:
+	// their rules were dropped by this sync, so they must enter the
+	// pending-delete ledger (C-3) for the retry loop to delete the
+	// row. Multi-entry forwards (NeedsLedger=false) keep serving
+	// through their other engines and are only named, never queued.
+	NeedsLedger bool
 }
 
 type SSHConfig struct {

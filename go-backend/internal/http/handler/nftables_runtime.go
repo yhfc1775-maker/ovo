@@ -114,11 +114,11 @@ func (h *Handler) validateNftablesForwardRequest(tunnel *tunnelRecord, remoteAdd
 	if tunnel == nil {
 		return errors.New("隧道不存在")
 	}
-	if tunnel.Type != 1 {
-		return errors.New("nftables 节点仅支持直连隧道")
-	}
-	if len(entryNodeIDs) != 1 {
-		return errors.New("nftables 节点仅支持单入口隧道")
+	// C-1：type/入口数两支委托给共用门
+	// repo.ValidateNftTunnelEntryGate（创建/更新/导入三面同款，
+	// hasNftEntry=true——本函数只在已确认含 nft 入口时调用）。
+	if err := repo.ValidateNftTunnelEntryGate(tunnel.Type, entryNodeIDs, true); err != nil {
+		return err
 	}
 	target, err := runtimenft.ParseSingleTarget(remoteAddr)
 	if err != nil {
@@ -205,6 +205,46 @@ func (h *Handler) rejectMixedNftForwardState(tunnelID int64, nftMode bool, entry
 	}
 	return mixedNftForwardStateError(tunnel, entryNodeIDs)
 }
+
+// isMixedNftForwardRejection 识别定型混合态拒绝（C-3）：只有这类
+// 拒绝才走待清理台账路径；仓储错等其余错误不得建行。
+func isMixedNftForwardRejection(err error) bool {
+	var mixed *mixedNftForwardStateRejection
+	return errors.As(err, &mixed)
+}
+
+// firstNftEntryNodeID 返回入口集中首个 nftables 模式节点（C-3/C-4）：
+// 待清理台账按节点聚合 reconcile，混合隧道的 [0] 未必是 nft 节点，
+// 必须按模式定位，不能默认取首元。
+func (h *Handler) firstNftEntryNodeID(entryNodeIDs []int64) (int64, error) {
+	for _, nodeID := range entryNodeIDs {
+		ok, err := h.nodeUsesNftables(nodeID)
+		if err != nil {
+			return 0, err
+		}
+		if ok {
+			return nodeID, nil
+		}
+	}
+	return 0, errors.New("nftables 转发缺少 nft 入口节点")
+}
+
+// markMixedNftForwardPendingDelete 把一条混合态转发记入待清理台账
+// （C-3）：拒绝发生在建行之前即无重试、无可见项。本函数在删除意图
+// 的混合拒绝分支调用——行 status 置 pending-delete，后台 60s 重试环
+// reconcile 该节点（规则下线）后删行；只建行、不立即删库，调用方
+// 回“已入待清理队列”回执。暂停/恢复/重部署意图不得调用（意图不是删除）。
+func (h *Handler) markMixedNftForwardPendingDelete(forwardID int64, entryNodeIDs []int64) error {
+	nodeID, err := h.firstNftEntryNodeID(entryNodeIDs)
+	if err != nil {
+		return err
+	}
+	return h.repo.MarkForwardPendingDelete(forwardID, nodeID, time.Now())
+}
+
+// mixedNftForwardQueuedMessage 是删除意图混合拒绝建行后的回执文案
+// （C-3/C-6）：只说已入队，不谎称“节点不可达”。
+const mixedNftForwardQueuedMessage = "转发所在隧道为混合态，已加入待清理队列，后台将自动重试"
 
 // entryNodeTunnelWithForwards 找节点作为入口节点、且名下已有转发的第一
 // 条隧道（按隧道 ID 升序），供 nodeUpdate 翻转发模式前置拒绝时点名。
@@ -415,14 +455,32 @@ func (h *Handler) buildNftablesNodePlanWithOverrides(nodeID int64, exclude map[i
 		if err != nil {
 			return runtimenft.NodePlan{}, nil, err
 		}
-		if len(entryNodeIDs) != 1 || entryNodeIDs[0] != nodeID {
+		if len(entryNodeIDs) != 1 {
+			// C-4：多入口转发不毒化整节点计划——跳过并点名（与
+			// Type-2 单入口同口径），其余健康转发继续渲染；多入口
+			// 转发仍经其余引擎服务，只记名、不入待清理台账。
+			plan.Skipped = append(plan.Skipped, runtimenft.SkippedForward{
+				ForwardID: forward.ID,
+				Reason:    "多入口隧道，nft 侧不渲染",
+			})
+			continue
+		}
+		if entryNodeIDs[0] != nodeID {
+			// 单入口在他节点：本节点只是中继/出口口行，不渲染。
 			continue
 		}
 		// R18-C3-03：此处 BindIP 按端口行才有（见下方 fp.InIP），
 		// 逐转发校验时无值可传，传 ""；混用族由渲染层 ValidatePlan
 		// 在 Reconcile 前整单拦截并点名转发。
 		if err := h.validateNftablesForwardRequest(tunnel, forward.RemoteAddr, entryNodeIDs, ""); err != nil {
-			return runtimenft.NodePlan{}, nil, err
+			// C-4：一条坏转发不毒化整节点计划——记入 skipped 并继
+			// 续渲染其余健康转发；同步成功后由 sync 侧记入待清理台账。
+			plan.Skipped = append(plan.Skipped, runtimenft.SkippedForward{
+				ForwardID:   forward.ID,
+				Reason:      err.Error(),
+				NeedsLedger: true,
+			})
+			continue
 		}
 		ports, err := h.listForwardPorts(forward.ID)
 		if err != nil {
@@ -588,7 +646,31 @@ func (h *Handler) syncNftablesNodeWithOverridesCtx(ctx context.Context, nodeID i
 	// 时刻钉定，不再等首个 30s 周期样本（窗口内流量会被首样本
 	// 基线吞掉）。失败不阻塞 sync，见 settleNftCountersAfterSync。
 	h.settleNftCountersAfterSync(ctx, nodeID, cfgModel)
+	// C-4：被跳过的转发点名。校验失败的混合行规则已被本次成功的
+	// reconcile 撤下，须入待清理台账使行与数据面收敛（否则行保持
+	// active 却无规则、继续计费）；多入口行只记名。
+	h.reportSkippedNftForwards(nodeID, plan.Skipped)
 	return nil
+}
+
+// reportSkippedNftForwards 点名一次成功 sync 里被跳过的转发（C-4）：
+// NeedsLedger 的混合行记入待清理台账（重试环删行收敛），其余只记日志。
+func (h *Handler) reportSkippedNftForwards(nodeID int64, skipped []runtimenft.SkippedForward) {
+	if len(skipped) == 0 {
+		return
+	}
+	now := time.Now()
+	for _, s := range skipped {
+		if !s.NeedsLedger {
+			log.Printf("nftables sync: forward skipped node_id=%d forward_id=%d reason=%q", nodeID, s.ForwardID, s.Reason)
+			continue
+		}
+		if err := h.repo.MarkForwardPendingDelete(s.ForwardID, nodeID, now); err != nil {
+			log.Printf("nftables sync: queue skipped mixed forward failed node_id=%d forward_id=%d reason=%q err=%v", nodeID, s.ForwardID, s.Reason, err)
+			continue
+		}
+		log.Printf("nftables sync: mixed forward skipped and queued for pending-delete node_id=%d forward_id=%d reason=%q", nodeID, s.ForwardID, s.Reason)
+	}
 }
 
 // nftBlockedPorts 计算本次 sync 后该节点应处于封禁状态的入口端口集：

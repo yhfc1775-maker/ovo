@@ -479,7 +479,9 @@ func (h *Handler) disableExpiredUsers(nowMs int64) {
 	for _, userID := range userIDs {
 		forwards, err := h.listActiveForwardsByUser(userID)
 		if err == nil {
-			h.pauseForwardRecords(forwards, nowMs)
+			// C-5：混合态转发未被暂停、仍在转发——汇总点名。
+			_, mixed := h.pauseForwardRecords(forwards, nowMs)
+			logMixedNftPauseSkipped("expired_user", userID, 0, mixed)
 		}
 		if err := h.repo.DisableUser(userID, nowMs); err != nil {
 			log.Printf("expired user disable failed op=disable user_id=%d err=%v", userID, err)
@@ -497,7 +499,9 @@ func (h *Handler) disableExpiredUserTunnels(nowMs int64) {
 	for _, item := range items {
 		forwards, err := h.listActiveForwardsByUserTunnel(item.UserID, item.TunnelID)
 		if err == nil {
-			h.pauseForwardRecords(forwards, nowMs)
+			// C-5：混合态转发未被暂停、仍在转发——汇总点名。
+			_, mixed := h.pauseForwardRecords(forwards, nowMs)
+			logMixedNftPauseSkipped("expired_user_tunnel", item.UserID, item.TunnelID, mixed)
 		}
 		if err := h.repo.DisableUserTunnel(item.ID); err != nil {
 			log.Printf("expired user tunnel disable failed op=disable id=%d err=%v", item.ID, err)

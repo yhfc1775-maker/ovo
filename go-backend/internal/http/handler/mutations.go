@@ -3514,6 +3514,14 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		respondInternalError(w, "tunnelCreate: collectNftablesSSHConfigsTx failed", err)
 		return
 	}
+	// C-1：含 nft 入口的隧道必须 Type 1 单入口——与 tunnelUpdate
+	// 同款校验，共用 repo.ValidateNftTunnelEntryGate（hasNftEntry
+	// 即 nftPairs 非空）。持久化之前拒绝，混合态隧道不得落库。
+	if err := repo.ValidateNftTunnelEntryGate(typeVal, entryNodeIDs, len(nftPairs) > 0); err != nil {
+		validationTx.Rollback()
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
+	}
 	if engine == tunnelEngineRealm {
 		if err := h.validateRealmTunnelTx(validationTx, typeVal, entryNodeIDs); err != nil {
 			validationTx.Rollback()
@@ -4142,13 +4150,10 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// syncForwardServices 即被单入口门拒绝（此前该错误被 `_ =`
 		// 吞掉），DB 与数据面分叉。realm 隧道由下方
 		// validateRealmTunnelTx 另行拒绝 nft 入口。
-		if len(pairs) > 0 {
-			if typeVal != 1 {
-				return errors.New("nftables 节点仅支持直连隧道"), 0
-			}
-			if len(entryNodeIDs) != 1 {
-				return errors.New("nftables 节点仅支持单入口隧道"), 0
-			}
+		// C-1：内联两支改为共用门 repo.ValidateNftTunnelEntryGate
+		// （与 tunnelCreate / 导入面同款，不再各自抄写）。
+		if err := repo.ValidateNftTunnelEntryGate(typeVal, entryNodeIDs, len(pairs) > 0); err != nil {
+			return err, 0
 		}
 		if engine == tunnelEngineRealm {
 			if err := h.validateRealmTunnelTx(validationTx, typeVal, entryNodeIDs); err != nil {
@@ -6816,6 +6821,16 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardDelete: rejectMixedNftForwardState failed", err) {
 				return
 			}
+			// C-3：混合拒绝同时建待清理台账行（重试环收敛），再回
+			// 已入队回执；建行失败才回原拒绝。
+			if isMixedNftForwardRejection(err) {
+				if markErr := h.markMixedNftForwardPendingDelete(id, entryNodeIDs); markErr == nil {
+					response.WriteJSON(w, response.Err(-2, mixedNftForwardQueuedMessage))
+					return
+				} else {
+					log.Printf("forwardDelete: queue mixed forward failed forward_id=%d err=%v", id, markErr)
+				}
+			}
 			response.WriteJSON(w, response.ErrDefault(err.Error()))
 			return
 		}
@@ -7387,6 +7402,20 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 			// R35-FIX-F01：遗留/竞态混合态下记失败而不是先标记 pending
 			// 再报成功（gost/realm 服务会残留监听）。
 			if err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {
+				// C-3：混合拒绝同时建待清理台账行，记 pending 而不是
+				// 失败（重试环收敛）；建行失败才记失败。
+				if isMixedNftForwardRejection(err) {
+					if markErr := h.markMixedNftForwardPendingDelete(id, entryNodeIDs); markErr == nil {
+						pending = append(pending, batchFailureDetail{
+							ID:     id,
+							Name:   forward.Name,
+							Reason: "混合态，已加入待清理队列，后台将自动重试",
+						})
+						continue
+					} else {
+						log.Printf("forwardBatchDelete: queue mixed forward failed forward_id=%d err=%v", id, markErr)
+					}
+				}
 				f++
 				failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
 				continue
@@ -7858,6 +7887,21 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 			fail++
 			failures = appendBatchFailure(failures, id, forward.Name, err)
 			continue
+		}
+		// C-1：换入含 nft 入口的隧道须先过转发 intake 门（与
+		// forwardCreate 同款，经 validateNftablesForwardRequest
+		// 委托给共用门）：目标隧道为混合态即整条拒绝、不落库——
+		// 此前只在落库后的下发阶段才验，验不过靠回滚恢复。
+		if targetNftMode, _, targetModeErr := h.tunnelUsesNftables(req.TargetTunnelID); targetModeErr != nil {
+			fail++
+			failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(markRepoError(targetModeErr)))
+			continue
+		} else if targetNftMode {
+			if err := h.validateNftablesForwardRequest(targetTunnel, effectiveRemoteAddr, bctEntryNodes, ""); err != nil {
+				fail++
+				failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
+				continue
+			}
 		}
 		// X-P3-17（L-04-3）：换隧道+换端口收敛为 repo 单 tx（锁内占用
 		// 复检）；失败整条回滚、无中间态，此段不再需要补偿恢复。
@@ -11887,6 +11931,16 @@ func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int6
 		}
 		if nftMode {
 			if err := h.rejectMixedNftForwardState(f.TunnelID, nftMode, entryNodeIDs); err != nil {
+				// C-3：混合拒绝同时建待清理台账行；行由重试环收敛，
+				// 下方按 nftCandidates 点名进 warnings，不记失败。
+				if isMixedNftForwardRejection(err) {
+					if markErr := h.markMixedNftForwardPendingDelete(f.ID, entryNodeIDs); markErr == nil {
+						nftCandidates[f.ID] = true
+						continue
+					} else {
+						log.Printf("cleanupForwardsForUserTunnel: queue mixed forward failed forward_id=%d err=%v", f.ID, markErr)
+					}
+				}
 				cleanupErrors = append(cleanupErrors, err)
 				continue
 			}

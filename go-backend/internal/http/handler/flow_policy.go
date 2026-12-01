@@ -103,7 +103,9 @@ func (h *Handler) enforceFlowPolicies(userID int64, userTunnelID int64) {
 	now := time.Now().UnixMilli()
 
 	if h.shouldPauseUser(userID, now) {
-		paused := h.pauseUserForwards(userID, now)
+		paused, mixed := h.pauseUserForwards(userID, now)
+		// C-5：混合态转发未被暂停、仍在转发——汇总点名，不只记逐条日志。
+		logMixedNftPauseSkipped("user", userID, 0, mixed)
 		// C-(1)：流停的转发须进配额恢复清单，否则配额重置/回补无从
 		// 恢复它们（“重置成功但转发仍停”）。只记流量超限所致的
 		// 暂停——过期/停用账号的暂停归过期面管，不进清单（否则
@@ -119,7 +121,8 @@ func (h *Handler) enforceFlowPolicies(userID int64, userTunnelID int64) {
 	}
 
 	if shouldPauseUserTunnel(policy, now) {
-		paused := h.pauseUserTunnelForwards(policy.UserID, policy.TunnelID, now)
+		paused, mixed := h.pauseUserTunnelForwards(policy.UserID, policy.TunnelID, now)
+		logMixedNftPauseSkipped("user_tunnel", policy.UserID, policy.TunnelID, mixed)
 		if userTunnelFlowStopAttributable(policy, now) {
 			h.recordFlowStoppedForwards(policy.UserID, paused)
 		}
@@ -306,20 +309,30 @@ func (h *Handler) getUserTunnelPolicy(userTunnelID int64) (*userTunnelPolicy, er
 	}, nil
 }
 
-func (h *Handler) pauseUserForwards(userID int64, now int64) []int64 {
+func (h *Handler) pauseUserForwards(userID int64, now int64) ([]int64, []int64) {
 	forwards, err := h.listActiveForwardsByUser(userID)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	return h.pauseForwardRecords(forwards, now)
 }
 
-func (h *Handler) pauseUserTunnelForwards(userID int64, tunnelID int64, now int64) []int64 {
+func (h *Handler) pauseUserTunnelForwards(userID int64, tunnelID int64, now int64) ([]int64, []int64) {
 	forwards, err := h.listActiveForwardsByUserTunnel(userID, tunnelID)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	return h.pauseForwardRecords(forwards, now)
+}
+
+// logMixedNftPauseSkipped 汇总点名一轮暂停里因混合态而未能停下的转发
+// （C-5）：它们仍在转发、仍在计费；逐条 skip 日志之外，每个暂停入口
+// 再出一行聚合行（含处置指引），避免淹没在日志里。
+func logMixedNftPauseSkipped(scope string, userID, tunnelID int64, forwardIDs []int64) {
+	if len(forwardIDs) == 0 {
+		return
+	}
+	log.Printf("quota pause skipped mixed nft forwards scope=%s user_id=%d tunnel_id=%d forward_ids=%v action=edit_tunnel_to_remove_nft_or_extra_entry_or_force_delete", scope, userID, tunnelID, forwardIDs)
 }
 
 // pauseForwardRecords pauses the given forwards on the data plane and
@@ -330,12 +343,16 @@ func (h *Handler) pauseUserTunnelForwards(userID int64, tunnelID int64, now int6
 // no release/backstop would ever resume it (C-(1)). IDs whose pause
 // failed (service error / reconcile gap / mixed nft state) are excluded:
 // they are still running and must not enter the recovery list.
-func (h *Handler) pauseForwardRecords(forwards []forwardRecord, now int64) []int64 {
+// The second return lists mixed-state forwards that were skipped (C-5):
+// they keep forwarding and billing, and the caller must name them
+// (logMixedNftPauseSkipped) instead of letting the skip stay silent.
+func (h *Handler) pauseForwardRecords(forwards []forwardRecord, now int64) (paused []int64, mixedSkipped []int64) {
 	// R5-B3 D1-002: 配额超限的 nft 转发必须真正移除规则。原实现只调了 gost 的
 	// controlForwardServices，nft 规则残留导致继续产生流量、继续扣配额。
 	// R1: 按入口节点聚合，每节点只 reconcile 一次，每节点 30s 总超时，
 	// 超时记 gap 并继续下一节点；不无限阻塞采集循环。
-	paused := make([]int64, 0, len(forwards))
+	paused = make([]int64, 0, len(forwards))
+	mixedSkipped = make([]int64, 0)
 	nftGroups := make(map[int64][]int64)
 	for i := range forwards {
 		forward := &forwards[i]
@@ -344,7 +361,9 @@ func (h *Handler) pauseForwardRecords(forwards []forwardRecord, now int64) []int
 			// R35-FIX-F01：遗留/竞态混合态下跳过、不写 paused（gost/
 			// realm 服务不会被暂停）；行保持 active 待管理员先编辑
 			// 隧道去掉 nft/多余入口，记日志不静默。
+			// C-5：跳过的行同时进 mixedSkipped，由调用方汇总点名。
 			if err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {
+				mixedSkipped = append(mixedSkipped, forward.ID)
 				log.Printf("quota pause skipped op=mixed_nft_state forward_id=%d err=%v", forward.ID, err)
 				continue
 			}
@@ -379,7 +398,7 @@ func (h *Handler) pauseForwardRecords(forwards []forwardRecord, now int64) []int
 			}
 		}
 	}
-	return paused
+	return paused, mixedSkipped
 }
 
 // reconcileNodeWithTimeout 按节点执行一次带总超时的 reconcile（R1）。

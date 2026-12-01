@@ -4443,6 +4443,27 @@ func (r *Repository) importTunnels(tx *gorm.DB, tunnels []model.TunnelBackup, no
 			rep.warnf("备份恢复：隧道 #%d（%q）的 status=%d 不在合法枚举 {0,1} 内，已跳过该行未恢复", t.ID, t.Name, t.Status)
 			continue
 		}
+		// C-1/C-2：含 nft 入口的隧道必须 Type 1 单入口——与创建/
+		// 更新面共用 ValidateNftTunnelEntryGate；混合行逐行跳过
+		// + warning，不得静默写入。入口集取备份声明的 chain_type
+		// "1" 行；引用节点不存在时该入口按非 nft 计（其链路行在
+		// 下方 D4-03 同样被跳过）。仓储错整单中止。
+		{
+			var entryNodeIDs []int64
+			for _, ct := range t.ChainTunnels {
+				if strings.TrimSpace(ct.ChainType) == "1" {
+					entryNodeIDs = append(entryNodeIDs, ct.NodeID)
+				}
+			}
+			if err := r.ValidateNftTunnelEntryGateTx(tx, t.Type, entryNodeIDs); err != nil {
+				if errors.Is(err, ErrNftTunnelNotDirect) || errors.Is(err, ErrNftTunnelNotSingleEntry) {
+					rep.skip("tunnels")
+					rep.warnf("备份恢复：隧道 #%d（%q）：%s，已跳过该行未恢复", t.ID, t.Name, err)
+					continue
+				}
+				return 0, err
+			}
+		}
 		validTunnels = append(validTunnels, t)
 	}
 	tunnels = validTunnels
@@ -4942,6 +4963,27 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 		tunnelEngines[tunnelID] = tun.Engine
 		return tun.Engine, nil
 	}
+	// C-1/C-2：转发所属隧道过 nft 共用门——含 nft 入口的隧道必须
+	// Type 1 单入口；混合行逐行跳过 + warning，不得静默写入。
+	// 与 tunnelEngineOf 同形按隧道 ID 缓存判定；门禁拒绝返回定型
+	// 哨兵（调用方 errors.Is 识别），仓储错原样返回。
+	tunnelNftGate := make(map[int64]error)
+	tunnelNftGateOf := func(tunnelID int64) error {
+		if err, ok := tunnelNftGate[tunnelID]; ok {
+			return err
+		}
+		var tun model.Tunnel
+		if err := tx.Select("type").Where("id = ?", tunnelID).First(&tun).Error; err != nil {
+			return err
+		}
+		entryNodeIDs, err := r.TunnelEntryNodeIDsTx(tx, tunnelID)
+		if err != nil {
+			return err
+		}
+		gateErr := r.ValidateNftTunnelEntryGateTx(tx, tun.Type, entryNodeIDs)
+		tunnelNftGate[tunnelID] = gateErr
+		return gateErr
+	}
 	for _, f := range forwards {
 		// R1-03-M2：本行起进入处理——其存量端口行此后按最终形态
 		// （被替换或存活）参与后续行的占用复检，移出待处理排除集。
@@ -5016,6 +5058,16 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 		if !userExists || !tunnelExists {
 			rep.skip("forwards")
 			continue
+		}
+		// C-1/C-2：转发所属隧道过 nft 共用门（见上方 tunnelNftGateOf）。
+		// 混合行逐行跳过 + warning，不得静默写入；仓储错整单中止。
+		if err := tunnelNftGateOf(f.TunnelID); err != nil {
+			if errors.Is(err, ErrNftTunnelNotDirect) || errors.Is(err, ErrNftTunnelNotSingleEntry) {
+				rep.skip("forwards")
+				rep.warnf("备份恢复：转发 #%d（%q）所属隧道 #%d：%s，已跳过该行未恢复", f.ID, f.Name, f.TunnelID, err)
+				continue
+			}
+			return count, err
 		}
 		// R4-F4-02：策略合法集与写面共用 kernel.ForwardStrategyLegal
 		// 单点判（不得在此另立字面集）。空串是备份的未设形态，按

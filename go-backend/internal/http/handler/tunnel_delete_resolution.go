@@ -1084,10 +1084,24 @@ func (h *Handler) cleanupForwardsDataPlane(tunnelID int64, forwards []model.Forw
 			return nil, &forwardDeleteDisclosureError{msg: "nftables 转发缺少入口节点"}
 		}
 		// R35-FIX-F01：遗留/竞态混合态下拒绝级联删除而不是标记
-		// pending 后删库报成功（gost/realm 服务会残留监听）；隧道
-		// 删除失败、转发保留，管理员先编辑隧道去掉 nft/多余入口。
+		// pending 后删库报成功（gost/realm 服务会残留监听）。
+		// C-3：混合拒绝同时把本隧道全部转发记入待清理台账（重试
+		// 环收敛），再回已入队披露——隧道暂未删除，清理完成后可
+		// 重新删除；建行失败仍按原拒绝返回。
 		if err := h.rejectMixedNftForwardState(tunnelID, nftMode, entryNodeIDs); err != nil {
-			return nil, err
+			if !isMixedNftForwardRejection(err) {
+				return nil, err
+			}
+			for i := range forwards {
+				if markErr := h.markMixedNftForwardPendingDelete(forwards[i].ID, entryNodeIDs); markErr != nil {
+					log.Printf("tunnel delete: queue mixed forward failed tunnel_id=%d forward_id=%d err=%v", tunnelID, forwards[i].ID, markErr)
+					return nil, err
+				}
+			}
+			return nil, &forwardDeleteDisclosureError{
+				msg:   fmt.Sprintf("隧道内 %d 条转发处于混合态，已加入待清理队列，后台将自动重试；%s暂未删除，清理完成后可重新删除", len(forwards), scope),
+				cause: err,
+			}
 		}
 		nodeID := entryNodeIDs[0]
 		now := time.Now()

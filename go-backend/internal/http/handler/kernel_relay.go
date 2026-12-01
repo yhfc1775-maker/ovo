@@ -1281,6 +1281,15 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 	return 0, relayCreateErr(lastErr)
 }
 
+// mixedNftForwardQueuedError 是补偿路径的混合态已入队信号（C-3）：
+// 转发已记入待清理台账、由重试环收敛，调用方不得再走删库兜底
+// （删库会连台账行一并清掉，重试环永远扫不到它）。
+type mixedNftForwardQueuedError struct {
+	msg string
+}
+
+func (e *mixedNftForwardQueuedError) Error() string { return e.msg }
+
 // removeForwardWithServices mirrors forwardDelete for a forward the panel
 // manages on behalf of an inbound.
 func (h *Handler) removeForwardWithServices(forward *forwardRecord) error {
@@ -1290,7 +1299,16 @@ func (h *Handler) removeForwardWithServices(forward *forwardRecord) error {
 	} else if nftMode {
 		// R35-FIX-F01：遗留/竞态混合态下拒绝删除而不是只 reconcile
 		// 首节点后删库（gost/realm 服务会残留监听）。
+		// C-3：混合拒绝同时建待清理台账行，返回已入队信号——补偿
+		// 路径不得再删库兜底，否则台账行随行被清、规则永无重试。
 		if err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {
+			if isMixedNftForwardRejection(err) {
+				if markErr := h.markMixedNftForwardPendingDelete(forward.ID, entryNodeIDs); markErr == nil {
+					return &mixedNftForwardQueuedError{msg: mixedNftForwardQueuedMessage}
+				} else {
+					log.Printf("removeForwardWithServices: queue mixed forward failed forward_id=%d err=%v", forward.ID, markErr)
+				}
+			}
 			return err
 		}
 		if len(entryNodeIDs) > 0 {
@@ -1326,6 +1344,12 @@ func (h *Handler) compensateFailedForwardCreate(fwd *forwardRecord) error {
 	if err := h.removeForwardWithServices(fwd); err == nil {
 		return nil
 	} else {
+		// C-3：混合态转发已入待清理台账（见 removeForwardWithServices），
+		// 行由重试环收敛——不得再走下方删库兜底（删库会连台账行一并清掉）。
+		var queued *mixedNftForwardQueuedError
+		if errors.As(err, &queued) {
+			return err
+		}
 		firstErr := err
 		var sweepErrs []string
 		if ports, perr := h.listForwardPorts(fwd.ID); perr != nil {

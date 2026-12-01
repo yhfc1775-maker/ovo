@@ -152,6 +152,9 @@ func (h *Handler) enforceUserQuotaIfNeeded(userID int64, quota *model.UserQuotaV
 		}
 	}
 	pausedSet := make(map[int64]bool, len(candidates))
+	// C-5：本轮因混合态而未能暂停的转发——行保持 active、仍在转发
+	// 仍在计费；轮末汇总点名（logMixedNftPauseSkipped），不得只记逐条日志。
+	var mixedSkipped []int64
 	// A4-001：nft 转发没有 gost 服务可 PauseService——旧实现对 nft 转发
 	// 必然 not-found 后仅记日志 continue，规则不撤、流量与扣费继续，
 	// 且不进 pausedIDs。按 pauseForwardRecords（flow 策略路径，D1-002）
@@ -166,7 +169,9 @@ func (h *Handler) enforceUserQuotaIfNeeded(userID int64, quota *model.UserQuotaV
 			// R35-FIX-F01：遗留/竞态混合态下跳过、不进 pausedSet（gost/
 			// realm 服务不会被暂停）；行保持 active、恢复依据回写时
 			// 被剔除，下次上报重试，记日志不静默。
+			// C-5：跳过的行同时进 mixedSkipped，轮末汇总点名。
 			if err := h.rejectMixedNftForwardState(forward.TunnelID, nftMode, entryNodeIDs); err != nil {
+				mixedSkipped = append(mixedSkipped, forward.ID)
 				log.Printf("applyUserQuotaBlock: mixed nft state skipped forward_id=%d err=%v", forward.ID, err)
 				continue
 			}
@@ -228,6 +233,9 @@ func (h *Handler) enforceUserQuotaIfNeeded(userID int64, quota *model.UserQuotaV
 			log.Printf("applyUserQuotaBlock: trim paused list failed user_id=%d err=%v action=keep_candidate_superset", userID, err)
 		}
 	}
+	// C-5：混合态转发未被暂停、仍在转发——汇总点名（用户已禁用，
+	// 转发仍在跑）；下次上报/ backstop 执法重试。
+	logMixedNftPauseSkipped("quota_block", userID, 0, mixedSkipped)
 }
 
 // recordFlowStoppedForwards unions flow-stopped forward IDs into the user's
