@@ -264,10 +264,14 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(flowErr.Error()))
 		return
 	}
-	if _, hasFlow := req["flow"]; !hasFlow {
-		if _, hasFlowMiB := req["flowMiB"]; !hasFlowMiB {
-			flow, flowMiB = oldUser.Flow, oldUser.FlowMiB
-		}
+	// B1-1：只传 flowMiB=0（未传 flow）时视为「未提供限额」，保持现
+	// 值——parseTrafficLimit 会把缺省 GB（100）当作显式值返回，
+	// 原值会被静默改写成 100 GB；flowMiB>0 单独传仍按 MiB 换算 GB 生效。
+	_, hasFlow := req["flow"]
+	_, hasFlowMiB := req["flowMiB"]
+	flowLimitSupplied := hasFlow || (hasFlowMiB && flowMiB != 0)
+	if !flowLimitSupplied {
+		flow, flowMiB = oldUser.Flow, oldUser.FlowMiB
 	}
 	if _, supplied := req["flowMiB"]; !supplied {
 		if current, err := h.repo.GetUserByID(id); err == nil && current != nil && current.Flow == flow {
@@ -365,7 +369,9 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 	if _, ok := req["flow"]; ok {
 		prop.Flow = &flow
 	}
-	if _, ok := req["flowMiB"]; ok {
+	// B1-1：与上限同口径——裸 flowMiB=0 视为未提供，不向隧道行传播，
+	// 否则会把用户旧 flowMiB 覆写到各隧道行的 flowMiB 上。
+	if _, ok := req["flowMiB"]; ok && flowLimitSupplied {
 		prop.FlowMiB = &flowMiB
 	}
 	if _, ok := req["num"]; ok {
@@ -5856,7 +5862,12 @@ func (h *Handler) userTunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.ErrDefault(flowErr.Error()))
 			return
 		}
-		if !flowMiBSupplied && oldTunnel.Flow == flow {
+		// B1-1：只传 flowMiB=0（未传 flow）时视为「未提供限额」，
+		// 保持现值——parseTrafficLimit 会把缺省 GB（0=不限额）当作
+		// 显式值返回，等于静默解除该隧道授权的流量上限。
+		if !flowSupplied && flowMiB == 0 {
+			flow, flowMiB = oldTunnel.Flow, oldTunnel.FlowMiB
+		} else if !flowMiBSupplied && oldTunnel.Flow == flow {
 			flowMiB = oldTunnel.FlowMiB
 		}
 	}
@@ -11631,9 +11642,15 @@ func (h *Handler) upsertUserTunnelDB(tx *gorm.DB, req map[string]interface{}) (*
 	var reqFlowMiB int64
 	if _, hasFlowMiB := req["flowMiB"]; hasFlowMiB {
 		var flowErr error
-		reqFlow, reqFlowMiB, flowErr = parseTrafficLimit(req, 0)
+		parsedFlow, parsedFlowMiB, flowErr := parseTrafficLimit(req, 0)
 		if flowErr != nil {
 			return nil, flowErr
+		}
+		// B1-1：只传 flowMiB=0（未传 flow）时视为「未提供限额」，
+		// 保持 -1 哨兵——新建行走用户默认回填、已有行保持现值；
+		// 直接采用解析值会把 0（=不限额）当作显式值落库。
+		if _, hasFlow := req["flow"]; hasFlow || parsedFlowMiB != 0 {
+			reqFlow, reqFlowMiB = parsedFlow, parsedFlowMiB
 		}
 	}
 	reqNum := asInt(req["num"], -1)
