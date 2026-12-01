@@ -1077,6 +1077,18 @@ func isPauseServiceCommand(commandType string) bool {
 	return strings.EqualFold(strings.TrimSpace(commandType), "PauseService")
 }
 
+// isDeleteServiceCommand reports whether commandType is DeleteService
+// (same normalisation as isPauseServiceCommand; B-REALM-DEL).
+func isDeleteServiceCommand(commandType string) bool {
+	return strings.EqualFold(strings.TrimSpace(commandType), "DeleteService")
+}
+
+// isResumeServiceCommand reports whether commandType is ResumeService
+// (same normalisation as isPauseServiceCommand; B-REALM-RES).
+func isResumeServiceCommand(commandType string) bool {
+	return strings.EqualFold(strings.TrimSpace(commandType), "ResumeService")
+}
+
 // nodeSupportsPortProbe 判定节点 agent 是否含 CheckPortListening
 // （C-04 暂停验证的命令，随 2.1.13 出）。版本读不到/不可解析一律
 // 按不支持处理（走旧自愈过渡路径，不引入新失败形态）。

@@ -155,6 +155,18 @@ func (h *Handler) validateNftablesForwardRequest(tunnel *tunnelRecord, remoteAdd
 	return nil
 }
 
+// validateNftForwardBindIP 校验一条端口行的真实 BindIP（P2-1）：
+// 主机名 InIP（R18-C3-04）与 BindIP/目标族混用（R18-C3-03）与
+// 渲染层 ValidatePlan 同口径。空 BindIP 是通配形态、放行。由计
+// 划构建器逐端口调用——intake 只见了 ""，此处是遗留行与
+// gost→nft 翻转行进入渲染前的唯一逐条关口。
+func validateNftForwardBindIP(bindIP, targetHost string) error {
+	if err := runtimenft.ValidateBindIP(bindIP); err != nil {
+		return err
+	}
+	return runtimenft.ValidateBindIPTargetFamily(bindIP, targetHost)
+}
+
 // mixedNftForwardStateError 是 [0]-only 的 nft 分发点的 fail-closed
 // 守卫（R35-F-01）：nft 分支只对「单入口、非 realm、直连隧道」的转发合
 // 法——此时全部入口节点就是 entryNodeIDs[0]，取首元即全量。多入口含
@@ -470,8 +482,8 @@ func (h *Handler) buildNftablesNodePlanWithOverrides(nodeID int64, exclude map[i
 			continue
 		}
 		// R18-C3-03：此处 BindIP 按端口行才有（见下方 fp.InIP），
-		// 逐转发校验时无值可传，传 ""；混用族由渲染层 ValidatePlan
-		// 在 Reconcile 前整单拦截并点名转发。
+		// 逐转发校验时无值可传，传 ""；真实 BindIP 由下方端口循环
+		// 逐条校验（P2-1），ValidatePlan 只退回兜底。
 		if err := h.validateNftablesForwardRequest(tunnel, forward.RemoteAddr, entryNodeIDs, ""); err != nil {
 			// C-4：一条坏转发不毒化整节点计划——记入 skipped 并继
 			// 续渲染其余健康转发；同步成功后由 sync 侧记入待清理台账。
@@ -486,14 +498,38 @@ func (h *Handler) buildNftablesNodePlanWithOverrides(nodeID int64, exclude map[i
 		if err != nil {
 			return runtimenft.NodePlan{}, nil, err
 		}
+		target, err := runtimenft.ParseSingleTarget(forward.RemoteAddr)
+		if err != nil {
+			return runtimenft.NodePlan{}, nil, err
+		}
+		// P2-1：逐端口校验真实 BindIP——intake 只见了 ""，端口行
+		// InIP 原样入规则会使一条坏 BindIP 在渲染层整单拒收、毒
+		// 化整节点同步（遗留行与 gost→nft 翻转行同此）。先验全部
+		// 本节点端口行再渲染：任一端口坏则整条转发记入 Skipped
+		// （NeedsLedger，复用 reportSkippedNftForwards 收敛），
+		// 不渲染其任一端口；其余健康转发继续渲染。
+		var nodePorts []forwardPortRecord
 		for _, fp := range ports {
-			if fp.NodeID != nodeID {
-				continue
+			if fp.NodeID == nodeID {
+				nodePorts = append(nodePorts, fp)
 			}
-			target, err := runtimenft.ParseSingleTarget(forward.RemoteAddr)
-			if err != nil {
-				return runtimenft.NodePlan{}, nil, err
+		}
+		badBindIP := ""
+		for _, fp := range nodePorts {
+			if err := validateNftForwardBindIP(fp.InIP, target.Host); err != nil {
+				badBindIP = fmt.Sprintf("端口 %d 的监听IP无效：%s", fp.Port, err.Error())
+				break
 			}
+		}
+		if badBindIP != "" {
+			plan.Skipped = append(plan.Skipped, runtimenft.SkippedForward{
+				ForwardID:   forward.ID,
+				Reason:      badBindIP,
+				NeedsLedger: true,
+			})
+			continue
+		}
+		for _, fp := range nodePorts {
 			plan.Rules = append(plan.Rules, runtimenft.Rule{
 				ForwardID:  forward.ID,
 				InPort:     fp.Port,

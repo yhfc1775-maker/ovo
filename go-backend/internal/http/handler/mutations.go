@@ -9870,8 +9870,14 @@ func (h *Handler) handleTunnelRuntimeSkipped(state *tunnelCreateState) []string 
 
 // isNodeOfflineOrTimeoutError returns true when the error indicates a node
 // is unreachable (offline or timed out), matching the same patterns used by
-// shouldDeferTunnelRuntimeApplyError.
+// shouldDeferTunnelRuntimeApplyError. A typed *nodeOfflineError is offline
+// by construction (B-REALM-DEL: controlRealmForward now returns it for
+// Delete/Resume, and its "S-04: 节点离线…" text matches neither the
+// "节点不在线" nor the timeout substrings below).
 func isNodeOfflineOrTimeoutError(err error) bool {
+	if IsNodeOfflineError(err) {
+		return true
+	}
 	return shouldDeferTunnelRuntimeApplyError(err)
 }
 

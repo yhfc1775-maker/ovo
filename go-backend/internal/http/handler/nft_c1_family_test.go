@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	runtimenft "go-backend/internal/runtime/nftables"
 	"go-backend/internal/store/model"
 )
 
@@ -306,6 +307,110 @@ func TestC1TunnelCreateRejectsMixedNft(t *testing.T) {
 		// 允许后续阶段（SSH 能力 / 端口 / 运行时）失败，但不得是本门文案。
 		if strings.Contains(msg, "直连") || strings.Contains(msg, "单入口") {
 			t.Fatalf("Type 1 single nft entry must not be rejected by the entry gate, got %q", msg)
+		}
+	}
+}
+
+// P2-1：逐端口 BindIP 逃过逐条容错的残留——构建器内按端口逐条校验
+// 真实 BindIP：主机名 InIP 与 BindIP/目标族混用转发记入 Skipped
+// （NeedsLedger），其余健康转发继续渲染，且 ValidatePlan 不再整
+// 单拒收（修复前探针：三条转发全部被渲染，随后 ValidatePlan 整
+// 单拒绝点名转发 2，整节点同步毒化）。
+func TestP21PlanBuilderSkipsBadBindIP(t *testing.T) {
+	fixture := setupNftablesHandler(t)
+	h := fixture.handler
+	seedNftablesSSHConfig(t, h, fixture.nodeID)
+	tunnel := seedTunnelForNftables(t, h, "p21-healthy", fixture.nodeID)
+	healthy := seedForwardForNftables(t, h, tunnel, fixture.nodeID, "203.0.113.9:8080", 20010)
+	now := time.Now().UnixMilli()
+	hostID, err := h.repo.CreateForwardTx(1, "admin", "p21-host-bindip", tunnel, "203.0.113.9:8080", "fifo", now, 1, []int64{fixture.nodeID}, 20011, "example.com", nil, 0, 0, nil, 0, 0, 0)
+	if err != nil {
+		t.Fatalf("create hostname-bindip forward: %v", err)
+	}
+	v6ID, err := h.repo.CreateForwardTx(1, "admin", "p21-v6-bindip", tunnel, "203.0.113.9:8080", "fifo", now, 1, []int64{fixture.nodeID}, 20012, "2001:db8::1", nil, 0, 0, nil, 0, 0, 0)
+	if err != nil {
+		t.Fatalf("create v6-bindip forward: %v", err)
+	}
+	// 同条转发一好一坏两个端口：坏端口不得只跳端口、留好端口半截
+	// 渲染——整条转发跳过（其待清理收敛以转发为单位）。
+	partialID, err := h.repo.CreateForwardTx(1, "admin", "p21-partial-bindip", tunnel, "203.0.113.9:8080", "fifo", now, 1, []int64{fixture.nodeID}, 20013, "", nil, 0, 0, nil, 0, 0, 0)
+	if err != nil {
+		t.Fatalf("create partial-bindip forward: %v", err)
+	}
+	if err := h.repo.DB().Create(&model.ForwardPort{ForwardID: partialID, NodeID: fixture.nodeID, Port: 20014, InIP: sql.NullString{String: "example.com", Valid: true}}).Error; err != nil {
+		t.Fatalf("add bad second port: %v", err)
+	}
+
+	plan, _, err := h.buildNftablesNodePlan(fixture.nodeID)
+	if err != nil {
+		t.Fatalf("plan build must not fail on bad BindIP forwards, got %v", err)
+	}
+	rendered := make(map[int64]bool)
+	for _, r := range plan.Rules {
+		rendered[r.ForwardID] = true
+	}
+	if !rendered[healthy.ID] {
+		t.Fatalf("healthy forward must be rendered, rules=%v skipped=%v", plan.Rules, plan.Skipped)
+	}
+	for _, badID := range []int64{hostID, v6ID, partialID} {
+		if rendered[badID] {
+			t.Fatalf("bad-BindIP forward %d must not be rendered", badID)
+		}
+	}
+	skipped := make(map[int64]bool)
+	needsLedger := make(map[int64]bool)
+	for _, s := range plan.Skipped {
+		skipped[s.ForwardID] = true
+		needsLedger[s.ForwardID] = s.NeedsLedger
+	}
+	for _, badID := range []int64{hostID, v6ID, partialID} {
+		if !skipped[badID] || !needsLedger[badID] {
+			t.Fatalf("bad-BindIP forward %d must be skipped with NeedsLedger, skipped=%v", badID, plan.Skipped)
+		}
+	}
+	// 坏转发已逐条隔离：ValidatePlan 只作兜底，不得再整单拒收。
+	if err := runtimenft.ValidatePlan(plan); err != nil {
+		t.Fatalf("ValidatePlan must pass once bad BindIP forwards are skipped, got %v", err)
+	}
+}
+
+// P2-1（sync 级）：坏 BindIP 转发不得使整节点 sync 失败——健康
+// 转发规则照常下发，坏转发经 reportSkippedNftForwards 入待清理
+// 台账收敛。
+func TestP21SyncSkipsBadBindIPAndQueuesLedger(t *testing.T) {
+	fixture := setupNftablesHandler(t)
+	h := fixture.handler
+	manager := &fakeNftablesManager{}
+	h.nftablesManager = newSerializedNftManager(manager)
+	seedNftablesSSHConfig(t, h, fixture.nodeID)
+	tunnel := seedTunnelForNftables(t, h, "p21-sync", fixture.nodeID)
+	healthy := seedForwardForNftables(t, h, tunnel, fixture.nodeID, "203.0.113.9:8080", 20010)
+	now := time.Now().UnixMilli()
+	hostID, err := h.repo.CreateForwardTx(1, "admin", "p21-sync-host", tunnel, "203.0.113.9:8080", "fifo", now, 1, []int64{fixture.nodeID}, 20011, "example.com", nil, 0, 0, nil, 0, 0, 0)
+	if err != nil {
+		t.Fatalf("create hostname-bindip forward: %v", err)
+	}
+	v6ID, err := h.repo.CreateForwardTx(1, "admin", "p21-sync-v6", tunnel, "203.0.113.9:8080", "fifo", now, 1, []int64{fixture.nodeID}, 20012, "2001:db8::1", nil, 0, 0, nil, 0, 0, 0)
+	if err != nil {
+		t.Fatalf("create v6-bindip forward: %v", err)
+	}
+
+	if err := h.syncNftablesNode(fixture.nodeID); err != nil {
+		t.Fatalf("sync must succeed despite bad BindIP forwards, got %v", err)
+	}
+	rendered := make(map[int64]bool)
+	for _, r := range manager.lastPlan.Rules {
+		rendered[r.ForwardID] = true
+	}
+	if !rendered[healthy.ID] {
+		t.Fatalf("healthy forward must be applied, plan=%v", manager.lastPlan.Rules)
+	}
+	for _, badID := range []int64{hostID, v6ID} {
+		if rendered[badID] {
+			t.Fatalf("bad-BindIP forward %d must not be applied", badID)
+		}
+		if pending, err := h.repo.GetNftPendingDelete(badID); err != nil || pending == nil {
+			t.Fatalf("bad-BindIP forward %d must be queued for pending-delete, got %+v err=%v", badID, pending, err)
 		}
 	}
 }

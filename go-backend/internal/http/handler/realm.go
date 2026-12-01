@@ -442,15 +442,75 @@ func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string
 	// returns nil, so the caller would mark the forward paused while
 	// the agent keeps forwarding). A pause that was never delivered
 	// must fail loudly so the row stays active and the retry carriers
-	// can pick it up. Resume/delete keep their existing semantics.
+	// can pick it up.
 	if isPauseServiceCommand(commandType) {
 		for _, w := range warnings {
 			if strings.Contains(w, "不在线") {
 				return fmt.Errorf("节点不在线，realm 暂停未下发，转发保持运行状态")
 			}
 		}
+		return nil
+	}
+	// B-REALM-DEL / B-REALM-RES: the same swallow applied to
+	// DeleteService / ResumeService — an offline delete returned
+	// success while the agent kept forwarding (DB row gone, :1632
+	// still serving until the next reconnect re-render), and an
+	// offline resume marked the row Active while nothing was
+	// listening. Both now fail loudly with the same S-04 typed error
+	// the gost path returns, so every caller keeps the DB row
+	// (forwardDelete / forwardBatchDelete / forwardResume / batch
+	// pause-resume / quota release), the delete-user funnel
+	// hard-fails, and the tunnel-delete funnel takes its established
+	// X-P1-1 tolerant path (row deleted, residue cleaned by the
+	// reconnect re-render). UpdateService never reaches this function
+	// (syncForwardServicesWithWarnings renders realm tunnels
+	// directly), so the "edit rules while a node is down" tolerance
+	// is untouched.
+	if isDeleteServiceCommand(commandType) || isResumeServiceCommand(commandType) {
+		for _, w := range warnings {
+			if strings.Contains(w, "不在线") {
+				if offline := h.realmForwardOfflineNodeIDs(forward); len(offline) > 0 {
+					return &nodeOfflineError{nodeIDs: offline}
+				}
+				action, state := "删除", "转发保持运行状态"
+				if isResumeServiceCommand(commandType) {
+					action, state = "恢复", "转发保持暂停状态"
+				}
+				return fmt.Errorf("节点不在线，realm %s未下发，%s", action, state)
+			}
+		}
 	}
 	return nil
+}
+
+// realmForwardOfflineNodeIDs lists the forward's port nodes that have no
+// live agent connection right now (nil when the handler has no WS server
+// to ask, i.e. the offline set cannot be determined). It lets
+// controlRealmForward return the typed S-04 nodeOfflineError the gost
+// path returns instead of matching the warning text for node names.
+func (h *Handler) realmForwardOfflineNodeIDs(forward *forwardRecord) []int64 {
+	if h == nil || h.wsServer == nil || forward == nil {
+		return nil
+	}
+	ports, err := h.listForwardPorts(forward.ID)
+	if err != nil {
+		return nil
+	}
+	var offline []int64
+	seen := map[int64]struct{}{}
+	for _, fp := range ports {
+		if fp.NodeID <= 0 {
+			continue
+		}
+		if _, ok := seen[fp.NodeID]; ok {
+			continue
+		}
+		seen[fp.NodeID] = struct{}{}
+		if !h.wsServer.IsNodeOnline(fp.NodeID) {
+			offline = append(offline, fp.NodeID)
+		}
+	}
+	return offline
 }
 
 // switchTunnelEngine moves a tunnel's forwards between realm and the agent's

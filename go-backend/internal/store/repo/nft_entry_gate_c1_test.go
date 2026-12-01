@@ -164,3 +164,110 @@ func TestC2ImportForwardsRejectMixedTunnel(t *testing.T) {
 		t.Fatalf("legal forward row must land, got %d", n)
 	}
 }
+
+// P2-1：importNftBindIPError 与渲染层 ValidatePlan 同口径——主机名
+// InIP 与 BindIP/目标族混用拒绝；空（通配）与同族 IP 放行；多目标
+// /主机名目标无法判定族时只校验 BindIP 本身（族混用由构建器兜底）。
+// 入参为剥离后的 BindIP（stripIngressHostPort 已去 :port）。
+func TestP21ImportNftBindIPError(t *testing.T) {
+	for _, tc := range []struct {
+		bindIP string
+		target string
+		wantOK bool
+	}{
+		{"", "203.0.113.9:8080", true},
+		{"203.0.113.5", "203.0.113.9:8080", true},
+		{"example.com", "203.0.113.9:8080", false},
+		{"2001:db8::1", "203.0.113.9:8080", false},
+		{"203.0.113.5", "[2001:db8::9]:8080", false},
+		{"2001:db8::1", "[2001:db8::9]:8080", true},
+		{"[2001:db8::1]", "[2001:db8::9]:8080", true},
+		{"::", "203.0.113.9:8080", false},
+		{"example.com", "203.0.113.9:8080,203.0.113.10:8080", false},
+		{"2001:db8::1", "203.0.113.9:8080,203.0.113.10:8080", true},
+	} {
+		err := importNftBindIPError(tc.bindIP, tc.target)
+		if tc.wantOK && err != nil {
+			t.Errorf("importNftBindIPError(%q, %q) = %v, want nil", tc.bindIP, tc.target, err)
+		}
+		if !tc.wantOK && err == nil {
+			t.Errorf("importNftBindIPError(%q, %q) = nil, want error", tc.bindIP, tc.target)
+		}
+	}
+}
+
+// P2-1：importForwards 的端口行 InIP 在 nft 节点上改走 nft 口径——
+// 主机名 InIP / 族混用端口行逐行跳过 + warning，转发本体照常恢复；
+// gost 节点端口行保持原口径（主机名 InIP 照常落库）；同族 IP 与
+// 剥离后的 :port 形态照常落库。
+func TestP21ImportRejectsBadNftBindIP(t *testing.T) {
+	now := time.Now().UnixMilli()
+	dest := openBackupRepo(t, "p21-import-bindip.db")
+	seedC1ImportNodes(t, dest, now)
+	createRow(t, dest, &model.User{ID: 2, User: "u1", Pwd: "h", RoleID: 1, Status: 1, Flow: 100, CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	// 合法隧道：22 为 Type 1 + nft 单入口；23 为 Type 2 + agent 入口。
+	createRow(t, dest, &model.Tunnel{ID: 22, Name: "p21-nft-tun", Flow: 1, TrafficRatio: 1, Type: 1, Status: 1, CreatedTime: now, UpdatedTime: now})
+	createRow(t, dest, &model.ChainTunnel{ID: 202, TunnelID: 22, ChainType: "1", NodeID: 1, Inx: sql.NullInt64{Int64: 1, Valid: true}})
+	createRow(t, dest, &model.Tunnel{ID: 23, Name: "p21-agent-tun", Flow: 1, TrafficRatio: 1, Type: 2, Status: 1, CreatedTime: now, UpdatedTime: now})
+	createRow(t, dest, &model.ChainTunnel{ID: 203, TunnelID: 23, ChainType: "1", NodeID: 2, Inx: sql.NullInt64{Int64: 1, Valid: true}})
+	createRow(t, dest, &model.UserTunnel{UserID: 2, TunnelID: 22, Status: 1})
+	createRow(t, dest, &model.UserTunnel{UserID: 2, TunnelID: 23, Status: 1})
+	ports := func(nodeID int64, port int, inIP string) *[]model.ForwardPortBackup {
+		return &[]model.ForwardPortBackup{{NodeID: nodeID, Port: port, InIP: inIP}}
+	}
+	backup := &model.BackupData{
+		Version: "1.0",
+		Forwards: []model.ForwardBackup{
+			{ID: 41, UserID: 2, Name: "p21-imp-host", TunnelID: 22, RemoteAddr: "203.0.113.9:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(1, 21011, "example.com")},
+			{ID: 42, UserID: 2, Name: "p21-imp-v6", TunnelID: 22, RemoteAddr: "203.0.113.9:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(1, 21012, "2001:db8::1")},
+			{ID: 43, UserID: 2, Name: "p21-imp-ok", TunnelID: 22, RemoteAddr: "203.0.113.9:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(1, 21013, "203.0.113.5")},
+			{ID: 44, UserID: 2, Name: "p21-imp-gost-host", TunnelID: 23, RemoteAddr: "203.0.113.9:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(2, 21014, "example.com")},
+			{ID: 45, UserID: 2, Name: "p21-imp-v6ok", TunnelID: 22, RemoteAddr: "[2001:db8::9]:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(1, 21015, "2001:db8::1")},
+			{ID: 46, UserID: 2, Name: "p21-imp-strip", TunnelID: 22, RemoteAddr: "203.0.113.9:8080", Strategy: "fifo", Status: 1, CreatedTime: now, ForwardPorts: ports(1, 21016, "203.0.113.5:9999")},
+		},
+	}
+	result, err := dest.Import(backup, []string{"forwards"})
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	// 转发本体全部恢复——只跳端口行，不丢转发。
+	if result.ForwardsImported != 6 {
+		t.Fatalf("ForwardsImported = %d, want 6 (only port rows are skipped)", result.ForwardsImported)
+	}
+	if result.SkippedRows["forwardPorts"] != 2 {
+		t.Fatalf("SkippedRows[forwardPorts] = %d, want 2, got %v", result.SkippedRows["forwardPorts"], result.SkippedRows)
+	}
+	for _, want := range []string{"p21-imp-host", "p21-imp-v6"} {
+		found := false
+		for _, w := range result.ImportWarnings {
+			if strings.Contains(w, want) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("skipped port row %q must be named in warnings, got %v", want, result.ImportWarnings)
+		}
+	}
+	portRows := func(forwardID int64) int64 {
+		return countRaw(t, dest, `SELECT COUNT(1) FROM forward_port WHERE forward_id = ?`, forwardID)
+	}
+	if n := portRows(41); n != 0 {
+		t.Fatalf("hostname-InIP port on nft node must not land, got %d", n)
+	}
+	if n := portRows(42); n != 0 {
+		t.Fatalf("family-mismatched port on nft node must not land, got %d", n)
+	}
+	for _, okID := range []int64{43, 44, 45, 46} {
+		if n := portRows(okID); n != 1 {
+			t.Fatalf("legal port row for forward %d must land, got %d", okID, n)
+		}
+	}
+	// gost 节点主机名 InIP 原样保留；:port 形态剥离后落库。
+	if n := countRaw(t, dest, `SELECT COUNT(1) FROM forward_port WHERE forward_id = 44 AND in_ip = 'example.com'`); n != 1 {
+		t.Fatalf("hostname InIP on agent node must land unchanged, got %d", n)
+	}
+	if n := countRaw(t, dest, `SELECT COUNT(1) FROM forward_port WHERE forward_id = 46 AND in_ip = '203.0.113.5'`); n != 1 {
+		t.Fatalf("stripped InIP must land as bare IP, got %d", n)
+	}
+}

@@ -35,6 +35,7 @@ import (
 	"go-backend/internal/kernel"
 	"go-backend/internal/monitoring"
 	"go-backend/internal/netguard"
+	runtimenft "go-backend/internal/runtime/nftables"
 	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 )
@@ -4906,14 +4907,15 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 		portsSkippedBefore = rep.skipped["forwardPorts"]
 	}
 	// R4-F-01：端口行跳过分类计数——(a) 引用节点不存在、
-	// (b) InIP 格式非法、(c) 端口超出 1-65535（R7-H-01）、
-	// (d) 端口已被占用、(e) 端口不在节点允许范围（R1-03-M2）；
-	// 汇总 warning 按类披露条数与原因。各类仍共用
-	// rep.skipped["forwardPorts"] 合计数（回执 SkippedRows 口径
-	// 不变），分计数仅用于汇总文案归因。本函数内全部
+	// (b) InIP 格式非法、(b2) nft 节点端口行 InIP 与 nft 口径不符
+	// （P2-1：主机名 InIP 或与目标地址族混用）、(c) 端口超出
+	// 1-65535（R7-H-01）、(d) 端口已被占用、(e) 端口不在节点允许
+	// 范围（R1-03-M2）；汇总 warning 按类披露条数与原因。各类仍
+	// 共用 rep.skipped["forwardPorts"] 合计数（回执 SkippedRows
+	// 口径不变），分计数仅用于汇总文案归因。本函数内全部
 	// rep.skip("forwardPorts") 调用点都须同步累计对应分计数，
 	// 否则汇总条数与合计数对不上。
-	var portsSkippedMissingNode, portsSkippedBadInIP, portsSkippedBadPort int
+	var portsSkippedMissingNode, portsSkippedBadInIP, portsSkippedBadNftInIP, portsSkippedBadPort int
 	// R1-03-M2：端口行落库前四源占用＋节点端口范围复检的状态。
 	// 恢复前预检（precheckBackupPortConflicts）按整单排除集判重，
 	// 存在盲区：被本单跳过的转发（策略/零目标等门）与 ForwardPorts
@@ -4948,6 +4950,23 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 		}
 		nodeByIDCache[nodeID] = &node
 		return &node, nil
+	}
+	// P2-1：端口行所在节点是否 nftables 模式——nft 节点上的端口
+	// 行走 nft 口径（importNftBindIPError），gost 节点保持原口
+	// 径。节点段先于转发段在同一事务内恢复，同 tx 可见；按节点
+	// ID 缓存判定。仓储错原样返回（调用方整单中止）。
+	nftPortNodeCache := make(map[int64]bool)
+	portNodeIsNft := func(nodeID int64) (bool, error) {
+		if isNft, ok := nftPortNodeCache[nodeID]; ok {
+			return isNft, nil
+		}
+		mode, err := r.GetNodeForwardModeTx(tx, nodeID)
+		if err != nil {
+			return false, err
+		}
+		isNft := mode == "nftables"
+		nftPortNodeCache[nodeID] = isNft
+		return isNft, nil
 	}
 	// R4-F3-01：realm 策略门需要隧道引擎——隧道段先于转发段在同一
 	// 事务内恢复、目标库既有隧道同 tx 可见，按 ID 缓存查一次。
@@ -5219,6 +5238,31 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 						continue
 					}
 					inIP = stripped
+					// P2-1：nft 节点上的端口行改走 nft 口径——主机
+					// 名 InIP 与 BindIP/目标族混用会在渲染层整单
+					// 拒收、毒化整节点同步，须在导入时逐行跳过 +
+					// warning（只跳端口行，转发本体照常恢复）；gost
+					// 节点端口行不受此限（gost 侧容忍主机名绑定）。
+					// 族混用以本转发目标地址判定（单目标形态可判，
+					// 多目标/主机名目标时只校验 BindIP 本身）。
+					isNftNode, modeErr := portNodeIsNft(fp.NodeID)
+					if modeErr != nil {
+						return count, modeErr
+					}
+					if isNftNode {
+						if err := importNftBindIPError(inIP, f.RemoteAddr); err != nil {
+							rep.skip("forwardPorts")
+							portsSkippedBadNftInIP++
+							// warning 不含值原文（R3-H-01 同例，防大
+							// 值膨胀回执）：只定性是主机名还是族混用。
+							reason := "监听 IP 与目标地址族不一致"
+							if bindErr := runtimenft.ValidateBindIP(inIP); bindErr != nil {
+								reason = "主机名形式的监听 IP"
+							}
+							rep.warnf("备份恢复：转发 #%d（%q）的端口行（节点 #%d，端口 %d）的监听 IP 与 nftables 口径不符（%s），已跳过该端口行未恢复，请核对转发端口配置", f.ID, f.Name, fp.NodeID, fp.Port, reason)
+							continue
+						}
+					}
 				}
 				// R1-03-M2：落库前四源占用＋节点端口范围复检（预
 				// 检盲区收口，状态定义见函数前段）。占用走统一谓
@@ -5284,6 +5328,9 @@ func (r *Repository) importForwards(tx *gorm.DB, forwards []model.ForwardBackup,
 			}
 			if portsSkippedBadInIP > 0 {
 				reasons = append(reasons, fmt.Sprintf("监听 IP 格式非法 %d 条", portsSkippedBadInIP))
+			}
+			if portsSkippedBadNftInIP > 0 {
+				reasons = append(reasons, fmt.Sprintf("监听 IP 与 nftables 口径不符 %d 条", portsSkippedBadNftInIP))
 			}
 			if portsSkippedBadPort > 0 {
 				reasons = append(reasons, fmt.Sprintf("端口超出 1-65535 范围 %d 条", portsSkippedBadPort))
@@ -7034,6 +7081,25 @@ func stripListenAddrPort(value string) string {
 		return host
 	}
 	return value
+}
+
+// importNftBindIPError 校验导入端口行在 nft 节点上的 BindIP（P2-1）：
+// 与渲染层 ValidatePlan 同口径——主机名 InIP（R18-C3-04）与
+// BindIP/目标族混用（R18-C3-03）逐行拒绝。直接复用渲染层校验器
+// （runtime/nftables 是纯 stdlib 叶包，无导入环），不另立镜像
+// 口径。bindIP 为剥离后的值（stripIngressHostPort 已去 :port，
+// 空即通配、放行）；目标取 RemoteAddr 单目标形态——多目标/主机
+// 名目标无法判定族时只校验 BindIP 本身，族混用由计划构建器逐
+// 端口校验兜底（多目标行在构建器 intake 即被整条跳过）。
+func importNftBindIPError(bindIP, remoteAddr string) error {
+	if err := runtimenft.ValidateBindIP(bindIP); err != nil {
+		return err
+	}
+	target, err := runtimenft.ParseSingleTarget(remoteAddr)
+	if err != nil {
+		return nil
+	}
+	return runtimenft.ValidateBindIPTargetFamily(bindIP, target.Host)
 }
 
 // validImportNodeAddress is the repo-side mirror of handler
