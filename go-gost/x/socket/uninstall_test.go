@@ -401,10 +401,30 @@ func TestRunAgentUninstallContainerWipesAndExits(t *testing.T) {
 	}
 }
 
+// D-1：未识别的安装（scratch/手动形态，二进制名 gost）须在
+// validate-install 一步直接拒绝，且此前零破坏——调优恢复、
+// 宿主文件清理、Swap 清理、内核清理一步都不许跑。
+func TestRunAgentUninstallRejectsUnrecognizedBinaryFirst(t *testing.T) {
+	s := stubUninstallHooks(t, "/root/audit-d38/node-a/gost", false)
+	outcome := runAgentUninstallSteps()
+	if !outcome.failed() || outcome.failedStep != "validate-install" {
+		t.Fatalf("unrecognized install must fail at validate-install: %+v", outcome)
+	}
+	if len(s.order) != 0 {
+		t.Fatalf("no destructive step may run before validation, got order %v", s.order)
+	}
+	if outcome.pendingExit || outcome.handedOff {
+		t.Fatalf("rejected uninstall must not exit or hand off: %+v", outcome)
+	}
+	if len(outcome.steps) != 1 {
+		t.Fatalf("rejected uninstall must record exactly the validation step: %+v", outcome.steps)
+	}
+}
+
 // 容器形态但数据目录指纹不命中（工作目录不是 ovo_agent/
-// flux_agent）：拒绝清理、工作目录内容不动，仍以 0 退出——调优恢
-// 复与内核清理已先行完成，卸载语义不因目录异常回滚，但不许误删
-// 无法识别的目录。
+// flux_agent）：D-1 门禁在 validate-install 直接拒绝，调优恢复
+// 与内核清理都不跑、工作目录内容不动、进程不退出（终局 failed
+// 由面板收敛，agent 留守可查）。
 func TestRunAgentUninstallContainerRejectsForeignDataDir(t *testing.T) {
 	root := t.TempDir()
 	dataDir := filepath.Join(root, "srv", "other")
@@ -422,9 +442,15 @@ func TestRunAgentUninstallContainerRejectsForeignDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := stubUninstallHooksWithDataDir(t, binaryPath, dataDir, true)
-	runAgentUninstall()
-	if s.exit != 0 {
-		t.Fatalf("container flow must still exit 0, got %d", s.exit)
+	outcome := runAgentUninstallSteps()
+	if !outcome.failed() || outcome.failedStep != "validate-install" {
+		t.Fatalf("foreign data dir must fail at validate-install: %+v", outcome)
+	}
+	if len(s.order) != 0 {
+		t.Fatalf("no step may run before validation, got order %v", s.order)
+	}
+	if s.exit != -1 {
+		t.Fatalf("rejected container uninstall must not exit, got exit %d", s.exit)
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, "config.json")); err != nil {
 		t.Fatal("foreign data dir contents must not be touched")

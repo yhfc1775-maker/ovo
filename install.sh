@@ -489,6 +489,25 @@ ensure_small_host_swap() {
     return 1
   fi
 
+  # D-1 归属标记：本步新建的 swap 归本安装所有，落 sidecar
+  # （agent 侧 managed-swap.json 同口径）供日后卸载认领。只认
+  # 本步新建的文件（created_here）：复用在位 1G 文件或接管已启
+  # 用 swap 时不认领——那不是本步创建的，日后卸载保留并披露。
+  # 本步跑在装机最前面、安装目录尚未创建，先 mkdir -p（装机
+  # 后续同样会建，幂等）。写失败只告警、不阻断装机（swap 已生
+  # 效，最坏是日后卸载保留它、人工处理）。
+  if [[ -n "$created_here" ]]; then
+    local sidecar_path="$INSTALL_DIR/managed-swap.json"
+    if mkdir -p "$INSTALL_DIR" 2>/dev/null && printf '{"installName":"%s","swapFile":"%s","sizeGB":1,"createdAt":"%s"}\n' \
+        "$(json_escape "$(basename "$INSTALL_DIR")")" \
+        "$(json_escape "$swap_file")" \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$sidecar_path" 2>/dev/null; then
+      chmod 600 "$sidecar_path" 2>/dev/null || true
+    else
+      echo "⚠️ Swap 归属标记写入失败: $sidecar_path（swap 已生效；日后卸载将保留本 Swap，请人工处理）"
+    fi
+  fi
+
   echo "✅ 已建 1G swap 并启用: $swap_file（权限 600，已写入 $fstab_file 持久化）"
   echo "   自检: free -h 应见 Swap 约 1.0Gi; swapon --show 应见 $swap_file"
   return 0

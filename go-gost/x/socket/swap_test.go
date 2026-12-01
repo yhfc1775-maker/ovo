@@ -251,16 +251,36 @@ func newSwapSimEnv(t *testing.T, swapsContent string) (swapEnv, *swapSim) {
 		t.Fatal(err)
 	}
 	env := swapEnv{
-		procSwapsPath: sim.swapsPath,
-		meminfoPath:   meminfoPath,
-		fstabPath:     filepath.Join(dir, "fstab"),
-		filePath:      sim.filePath,
-		backupPath:    sim.filePath + swapBackupSuffix,
-		run:           sim.run,
-		diskFreeMB:    sim.diskFree,
-		inContainer:   sim.inCont,
+		procSwapsPath:    sim.swapsPath,
+		meminfoPath:      meminfoPath,
+		fstabPath:        filepath.Join(dir, "fstab"),
+		filePath:         sim.filePath,
+		backupPath:       sim.filePath + swapBackupSuffix,
+		ownerSidecarPath: filepath.Join(dir, "managed-swap.json"),
+		run:              sim.run,
+		diskFreeMB:       sim.diskFree,
+		inContainer:      sim.inCont,
 	}
 	return env, sim
+}
+
+// plantSwapOwnership 给清理测试布归属标记：标记指认 env 的 Swap
+// 文件为本 agent 创建（D-1），无它时清理一律按归属不明保留。
+func plantSwapOwnership(t *testing.T, env swapEnv) {
+	t.Helper()
+	own := managedSwapOwnership{
+		InstallName: "test-agent",
+		SwapFile:    env.filePath,
+		SizeGB:      1,
+		CreatedAt:   "2026-12-01T00:00:00Z",
+	}
+	b, err := json.Marshal(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(env.ownerSidecarPath, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestSwapInfoReply(t *testing.T) {

@@ -2,6 +2,7 @@ package socket
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -87,13 +88,14 @@ func TestCleanupManagedSwapDeletesActiveSafe(t *testing.T) {
 		canonicalSwapLine(sim),
 		"UUID=boot /boot vfat defaults 0 2",
 	)
+	plantSwapOwnership(t, env)
 
 	rep := env.cleanupManagedSwap(context.Background())
 	if len(rep.Failed) != 0 || len(rep.Skipped) != 0 {
 		t.Fatalf("report = %+v, want clean removal", rep)
 	}
-	if len(rep.Removed) != 2 {
-		t.Fatalf("removed = %v, want the fstab line and the file", rep.Removed)
+	if len(rep.Removed) != 3 {
+		t.Fatalf("removed = %v, want the fstab line, the file and the ownership sidecar", rep.Removed)
 	}
 	if strings.Join(sim.calls, ",") != "swapoff" {
 		t.Fatalf("only swapoff may run, got %v", sim.calls)
@@ -121,6 +123,7 @@ func TestCleanupManagedSwapSkipsUnsafe(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 
 	rep := env.cleanupManagedSwap(context.Background())
 	if len(rep.Failed) != 0 {
@@ -149,6 +152,7 @@ func TestCleanupManagedSwapSkipsUnknownMemAvail(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 
 	rep := env.cleanupManagedSwap(context.Background())
 	if len(rep.Failed) != 0 || len(rep.Skipped) != 1 {
@@ -199,6 +203,116 @@ func TestCleanupManagedSwapSkipsNonCanonical(t *testing.T) {
 	}
 }
 
+// D-1：托管行在、但无归属标记时，清理一律保留——fstab 规范行
+// 只能证明“某方创建”，不能证明是本 agent 创建；同一宿主多
+// agent 时，一个 agent 的卸载不得删另一个 agent 的 Swap。
+func TestCleanupManagedSwapSkipsUnownedManaged(t *testing.T) {
+	env, sim := newSwapSimEnv(t, swapsHeader)
+	setupActiveSwapFile(t, sim, 1024, 10240)
+	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	// 故意不布归属标记：标记引入之前建的 Swap、宿主自建的 Swap、
+	// 他方 agent 建的 Swap 都长这样。
+
+	rep := env.cleanupManagedSwap(context.Background())
+	if len(rep.Failed) != 0 || len(rep.Removed) != 0 || len(rep.Skipped) != 1 {
+		t.Fatalf("unowned managed swap must skip without touching anything: %+v", rep)
+	}
+	for _, want := range []string{"归属", "保留", "人工"} {
+		if !strings.Contains(rep.Skipped[0], want) {
+			t.Fatalf("skipped reason must carry %q: %+v", want, rep)
+		}
+	}
+	if len(sim.calls) != 0 {
+		t.Fatalf("no command may run on unowned retain, got %v", sim.calls)
+	}
+	if _, err := os.Stat(sim.filePath); err != nil {
+		t.Fatalf("swapfile must be retained: %v", err)
+	}
+	fstab, _ := os.ReadFile(env.fstabPath)
+	if !strings.Contains(string(fstab), canonicalSwapLine(sim)) {
+		t.Fatalf("fstab line must be retained:\n%s", fstab)
+	}
+}
+
+func TestCleanupManagedSwapSkipsForeignSidecar(t *testing.T) {
+	env, sim := newSwapSimEnv(t, swapsHeader)
+	setupActiveSwapFile(t, sim, 1024, 10240)
+	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	// 标记在、但指认他方文件（另一 agent 的 Swap）。
+	own := managedSwapOwnership{InstallName: "flmx_agent", SwapFile: "/swapfile-other", SizeGB: 2, CreatedAt: "2026-12-01T00:00:00Z"}
+	b, err := json.Marshal(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(env.ownerSidecarPath, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := env.cleanupManagedSwap(context.Background())
+	if len(rep.Failed) != 0 || len(rep.Removed) != 0 || len(rep.Skipped) != 1 {
+		t.Fatalf("foreign sidecar must skip without touching anything: %+v", rep)
+	}
+	if !strings.Contains(rep.Skipped[0], "flmx_agent") {
+		t.Fatalf("skipped reason must name the owning install: %+v", rep)
+	}
+	if len(sim.calls) != 0 {
+		t.Fatalf("no command may run, got %v", sim.calls)
+	}
+	if _, err := os.Stat(sim.filePath); err != nil {
+		t.Fatalf("swapfile must be retained: %v", err)
+	}
+}
+
+func TestCleanupManagedSwapSkipsCorruptSidecar(t *testing.T) {
+	env, sim := newSwapSimEnv(t, swapsHeader)
+	setupActiveSwapFile(t, sim, 1024, 10240)
+	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	if err := os.WriteFile(env.ownerSidecarPath, []byte("{不是 json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := env.cleanupManagedSwap(context.Background())
+	if len(rep.Failed) != 0 || len(rep.Removed) != 0 || len(rep.Skipped) != 1 {
+		t.Fatalf("corrupt sidecar must skip without touching anything: %+v", rep)
+	}
+	if !strings.Contains(rep.Skipped[0], "无法解析") {
+		t.Fatalf("skipped reason must name the corrupt marker: %+v", rep)
+	}
+	if _, err := os.Stat(sim.filePath); err != nil {
+		t.Fatalf("swapfile must be retained: %v", err)
+	}
+}
+
+// D-1：SwapSet 成功启用新 Swap 后须落归属标记，指认本次建的
+// 文件；标记写失败不推翻已生效的 Swap，只进回执警告。
+func TestSwapSetWritesOwnership(t *testing.T) {
+	env, _ := newSwapSimEnv(t, swapsHeader)
+	rep, err := env.set(context.Background(), 2)
+	if err != nil {
+		t.Fatalf("SwapSet must succeed: %v", err)
+	}
+	if len(rep.Warnings) != 0 {
+		t.Fatalf("warnings = %v, want none", rep.Warnings)
+	}
+	b, err := os.ReadFile(env.ownerSidecarPath)
+	if err != nil {
+		t.Fatalf("ownership sidecar must exist after SwapSet: %v", err)
+	}
+	var own managedSwapOwnership
+	if err := json.Unmarshal(b, &own); err != nil {
+		t.Fatalf("sidecar must be valid JSON: %v", err)
+	}
+	if own.SwapFile != env.filePath || own.SizeGB != 2 || own.CreatedAt == "" {
+		t.Fatalf("sidecar = %+v, want this swap file, 2 GB and a timestamp", own)
+	}
+	// 标记在位时清理须放行删除。
+	writeSwapUninstallFstab(t, env, env.filePath+" none swap sw 0 0")
+	clean := env.cleanupManagedSwap(context.Background())
+	if len(clean.Failed) != 0 || len(clean.Skipped) != 0 || len(clean.Removed) == 0 {
+		t.Fatalf("owned swap must be deletable on uninstall: %+v", clean)
+	}
+}
+
 func TestCleanupManagedSwapDeletesInactiveFile(t *testing.T) {
 	env, sim := newSwapSimEnv(t, swapsHeader)
 	// 在盘未启用：不须 swapoff，直接删文件＋行。
@@ -206,10 +320,14 @@ func TestCleanupManagedSwapDeletesInactiveFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 
 	rep := env.cleanupManagedSwap(context.Background())
 	if len(rep.Failed) != 0 || len(rep.Skipped) != 0 {
 		t.Fatalf("report = %+v, want clean removal", rep)
+	}
+	if _, err := os.Stat(env.ownerSidecarPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("ownership sidecar must be gone with the swap")
 	}
 	if len(sim.calls) != 0 {
 		t.Fatalf("inactive file needs no swapoff, got %v", sim.calls)
@@ -230,13 +348,14 @@ func TestCleanupManagedSwapRemovesStaleFstabLine(t *testing.T) {
 		"UUID=root / ext4 defaults 0 1",
 		canonicalSwapLine(sim),
 	)
+	plantSwapOwnership(t, env)
 
 	rep := env.cleanupManagedSwap(context.Background())
 	if len(rep.Failed) != 0 || len(rep.Skipped) != 0 {
 		t.Fatalf("report = %+v, want clean removal", rep)
 	}
-	if len(rep.Removed) != 1 || !strings.Contains(rep.Removed[0], "fstab") {
-		t.Fatalf("removed = %v, want only the fstab line", rep.Removed)
+	if len(rep.Removed) != 2 || !strings.Contains(rep.Removed[0], "fstab") {
+		t.Fatalf("removed = %v, want the fstab line and the ownership sidecar", rep.Removed)
 	}
 	if len(sim.calls) != 0 {
 		t.Fatalf("no command may run, got %v", sim.calls)
@@ -259,6 +378,7 @@ func TestCleanupManagedSwapSwapoffFailure(t *testing.T) {
 	env, sim := newSwapSimEnv(t, swapsHeader)
 	setupActiveSwapFile(t, sim, 1024, 10240)
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 	sim.failAt["swapoff"] = errors.New("swapoff: 模拟失败")
 
 	rep := env.cleanupManagedSwap(context.Background())
@@ -332,6 +452,7 @@ func TestCleanupManagedSwapRemovesStaleBackup(t *testing.T) {
 	env, sim := newSwapSimEnv(t, swapsHeader)
 	setupActiveSwapFile(t, sim, 1024, 10240)
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 	// SwapSet 崩溃残留的旧备份（从不启用，本产品自有后缀）。
 	if err := makeSparse(env.backupPath, 512*1024*1024); err != nil {
 		t.Fatal(err)
@@ -398,6 +519,7 @@ func TestAssessManagedSwapWarnings(t *testing.T) {
 	env, sim := newSwapSimEnv(t, swapsHeader)
 	setupActiveSwapFile(t, sim, 2048, 10240)
 	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
 	warnings := env.assessManagedSwap().warnings()
 	if len(warnings) != 1 {
 		t.Fatalf("managed safe must warn once, got %v", warnings)
@@ -415,6 +537,7 @@ func TestAssessManagedSwapWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSwapUninstallFstab(t, env2, canonicalSwapLine(sim2))
+	plantSwapOwnership(t, env2)
 	warnings = env2.assessManagedSwap().warnings()
 	if len(warnings) != 1 {
 		t.Fatalf("managed unsafe must warn once, got %v", warnings)
@@ -432,6 +555,15 @@ func TestAssessManagedSwapWarnings(t *testing.T) {
 	warnings = env3.assessManagedSwap().warnings()
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "保留") {
 		t.Fatalf("non-canonical active file must warn retention, got %v", warnings)
+	}
+
+	// 托管＋无归属标记：预告保留并点名归属原因。
+	env35, sim35 := newSwapSimEnv(t, swapsHeader)
+	setupActiveSwapFile(t, sim35, 1024, 10240)
+	writeSwapUninstallFstab(t, env35, canonicalSwapLine(sim35))
+	warnings = env35.assessManagedSwap().warnings()
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "保留") || !strings.Contains(warnings[0], "归属") {
+		t.Fatalf("unowned managed swap must warn retention with the ownership reason, got %v", warnings)
 	}
 
 	// 无 swap：静默。

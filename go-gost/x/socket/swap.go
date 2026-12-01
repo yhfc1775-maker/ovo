@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/shirou/gopsutil/v3/disk"
 )
@@ -87,22 +88,101 @@ type swapEnv struct {
 	fstabPath     string
 	filePath      string
 	backupPath    string
-	run           func(ctx context.Context, name string, args ...string) (string, error)
-	diskFreeMB    func(path string) (int64, error)
-	inContainer   func() bool
+	// ownerSidecarPath 是本 agent 安装目录下的 Swap 归属标记
+	// （managed-swap.json）路径：SwapSet 建 Swap 时写、卸载清
+	// Swap 时认。空表示未配置归属追踪（只在 os.Executable 不可
+	// 得时出现），此时清理一律按归属不明保留。
+	ownerSidecarPath string
+	run              func(ctx context.Context, name string, args ...string) (string, error)
+	diskFreeMB       func(path string) (int64, error)
+	inContainer      func() bool
+}
+
+// managedSwapSidecarName 是 Swap 归属标记的文件名，落在创建方
+// agent 的安装目录里（D-1）：fstab 规范行只能证明“某方创建”，
+// 归属标记才证明“本 agent 创建”。
+const managedSwapSidecarName = "managed-swap.json"
+
+// managedSwapOwnership 是归属标记的内容：创建者安装名＋Swap
+// 文件路径＋大小＋创建时间。卸载认领只比对 SwapFile（标记落在
+// 本安装目录里本身就是归属证明）；InstallName 供披露与排障。
+type managedSwapOwnership struct {
+	InstallName string `json:"installName"`
+	SwapFile    string `json:"swapFile"`
+	SizeGB      int    `json:"sizeGB,omitempty"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// swapOwnerSidecarPath 由当前 agent 二进制所在目录派生归属标记
+// 路径（脚本形态 /etc/<name>/<name> → /etc/<name>/managed-swap.json）。
+// 二进制定位失败时返回 ""，调用方按归属不明处理。
+func swapOwnerSidecarPath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exe), managedSwapSidecarName)
 }
 
 func realSwapEnv() swapEnv {
 	return swapEnv{
-		procSwapsPath: swapProcSwapsPath,
-		meminfoPath:   tuneMeminfoPath,
-		fstabPath:     swapFstabPath,
-		filePath:      swapFilePath,
-		backupPath:    swapFilePath + swapBackupSuffix,
-		run:           runTuneCommand,
-		diskFreeMB:    swapDiskFreeMB,
-		inContainer:   InContainer,
+		procSwapsPath:    swapProcSwapsPath,
+		meminfoPath:      tuneMeminfoPath,
+		fstabPath:        swapFstabPath,
+		filePath:         swapFilePath,
+		backupPath:       swapFilePath + swapBackupSuffix,
+		ownerSidecarPath: swapOwnerSidecarPath(),
+		run:              runTuneCommand,
+		diskFreeMB:       swapDiskFreeMB,
+		inContainer:      InContainer,
 	}
+}
+
+// readOwnership 读本安装的归属标记，报告本 Swap 是否归本 agent
+// 所有。无标记、标记损坏、标记指向他方文件时一律不认（false＋
+// 原因），调用方按保留处理，绝不在归属不明时删除。
+func (e swapEnv) readOwnership() (bool, string) {
+	if e.ownerSidecarPath == "" {
+		return false, "未配置归属标记路径"
+	}
+	b, err := os.ReadFile(e.ownerSidecarPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, "无归属标记（非本 agent 创建，或创建于归属标记引入之前）"
+		}
+		return false, fmt.Sprintf("归属标记读取失败（%v）", err)
+	}
+	var own managedSwapOwnership
+	if err := json.Unmarshal(b, &own); err != nil {
+		return false, "归属标记无法解析"
+	}
+	if own.SwapFile == "" || own.SwapFile != e.filePath {
+		if own.InstallName != "" {
+			return false, fmt.Sprintf("归属标记指向他方 Swap 文件（创建者 %s）", own.InstallName)
+		}
+		return false, "归属标记指向他方 Swap 文件"
+	}
+	return true, ""
+}
+
+// writeOwnership 在 SwapSet 成功启用新 Swap 后写归属标记（尽力
+// 而为）：写失败不推翻已生效的 Swap，调用方须把失败写进回执
+// 警告——无标记的 Swap 日后卸载时会被保留，需人工处理。
+func (e swapEnv) writeOwnership(sizeGB int) error {
+	if e.ownerSidecarPath == "" {
+		return fmt.Errorf("无法确定归属标记路径")
+	}
+	own := managedSwapOwnership{
+		InstallName: filepath.Base(filepath.Dir(e.ownerSidecarPath)),
+		SwapFile:    e.filePath,
+		SizeGB:      sizeGB,
+		CreatedAt:   time.Now().UTC().Format(time.RFC3339),
+	}
+	b, err := json.Marshal(own)
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(e.ownerSidecarPath, b, 0o600)
 }
 
 // swapDiskFreeMB 返回 path 所在文件系统的可用空间（MB）。
@@ -384,10 +464,17 @@ func (e swapEnv) set(ctx context.Context, sizeGB int) (swapSetReply, error) {
 		return restore("启用 Swap（swapon）", err)
 	}
 
+	// 新 Swap 已生效，先落归属标记（D-1）：此后卸载凭它认领。
+	// 写失败不推翻已生效的 Swap，只告警——无标记的 Swap 日后
+	// 卸载时会被保留，需人工处理。
+	var warnings []string
+	if err := e.writeOwnership(sizeGB); err != nil {
+		warnings = append(warnings, fmt.Sprintf("Swap 归属标记写入失败（%v），卸载时将保留本 Swap，请人工处理", err))
+	}
+
 	// 新 Swap 已生效：旧备份内容（换出页已在 swapoff 时回内存）
 	// 不再有恢复价值，先清备份；再收敛 fstab——这一步失败不回滚
 	// 已生效的 Swap，但错误里必须明示实际状态与人工补法。
-	var warnings []string
 	if backedUp {
 		if err := os.Remove(e.backupPath); err != nil {
 			warnings = append(warnings, fmt.Sprintf("旧 Swap 备份文件 %s 删除失败，可人工删除: %v", e.backupPath, err))
@@ -562,6 +649,8 @@ func (e swapEnv) removeManagedFstabLine() error {
 type swapUninstallAssessment struct {
 	InContainer   bool
 	Managed       bool // fstab 含规范托管行
+	Owned         bool // 本安装的归属标记指认本 Swap 文件
+	OwnershipNote string
 	FilePresent   bool
 	Active        bool
 	FileSizeMB    int64
@@ -602,6 +691,9 @@ func (e swapEnv) assessManagedSwap() swapUninstallAssessment {
 		return a
 	}
 	a.Managed = managed
+	if managed {
+		a.Owned, a.OwnershipNote = e.readOwnership()
+	}
 	return a
 }
 
@@ -621,6 +713,10 @@ func (a swapUninstallAssessment) warnings() []string {
 		}
 		return []string{fmt.Sprintf("检测到 /swapfile 在用或在盘（在盘约 %d MB），但 /etc/fstab 无面板托管行（/swapfile none swap sw 0 0），疑似人工或他方创建，卸载将保留，请人工处理", a.FileSizeMB)}
 	}
+	// D-1：托管行在、但归属标记不指认本 Swap 时，卸载只保留、不删除。
+	if !a.Owned {
+		return []string{fmt.Sprintf("检测到托管 Swap /swapfile（在盘约 %d MB），但归属无法确认归本 agent（%s），卸载将保留 /swapfile 与 fstab 行，请人工处理", a.FileSizeMB, a.OwnershipNote)}
+	}
 	if a.Active && a.UsedMB > 0 {
 		if !a.MemAvailOK {
 			return []string{fmt.Sprintf("托管 Swap /swapfile 已用 %d MB，但无法读取当前可用内存（MemAvailable 缺失），不能确认 swapoff 是否安全，卸载将保留 /swapfile 与 fstab 行，请人工处理", a.UsedMB)}
@@ -636,10 +732,11 @@ func (a swapUninstallAssessment) warnings() []string {
 }
 
 // cleanupManagedSwap 执行托管 Swap 清理（卸载步骤用）。顺序：
-// 先断持久化（删 fstab 规范行）→ 删陈旧备份 → swapoff（如在
-// 用）→ 删文件。任一步失败即停，失败条目写明当前实际状态与人
-// 工补法；归属不明或 swapoff 不安全时保留并进 Skipped（步骤判
-// 成功，不阻塞卸载）。
+// 先认归属（本安装的归属标记须指认本文件，否则保留）→ 断持久
+// 化（删 fstab 规范行）→ 删陈旧备份 → swapoff（如在用）→ 删
+// 文件 → 清归属标记。任一步失败即停，失败条目写明当前实际状
+// 态与人工补法；归属不明或 swapoff 不安全时保留并进 Skipped
+// （步骤判成功，不阻塞卸载）。
 func (e swapEnv) cleanupManagedSwap(ctx context.Context) swapCleanupReport {
 	var rep swapCleanupReport
 	if e.inContainer() {
@@ -664,6 +761,16 @@ func (e swapEnv) cleanupManagedSwap(ctx context.Context) swapCleanupReport {
 			}
 			rep.Skipped = append(rep.Skipped, fmt.Sprintf("/swapfile %s（在盘约 %d MB），但 /etc/fstab 无面板托管行（%s none swap sw 0 0），疑似人工或他方创建，卸载保留，请人工处理", state, st.fileSizeMB, e.filePath))
 		}
+		return rep
+	}
+	// 托管形态：先过归属门（D-1）——只有本安装目录下的归属
+	// 标记指认本文件时才删；无标记、标记损坏、标记指向他方文
+	// 件时一律保留并披露（Skipped，步骤判成功），不碰文件与
+	// fstab 行。fstab 规范行只能证明“某方创建”，不能证明是本
+	// agent 创建：同一宿主多 agent 时，一个 agent 的卸载不得删
+	// 另一个 agent 或宿主本身的 Swap。
+	if owned, note := e.readOwnership(); !owned {
+		rep.Skipped = append(rep.Skipped, fmt.Sprintf("托管 Swap /swapfile 的归属无法确认归本 agent（%s），卸载保留 /swapfile（如在盘）与 fstab 托管行，请人工处理", note))
 		return rep
 	}
 	// 托管形态：swapoff 安全校验（与 SwapSet 同口径）。
@@ -706,6 +813,13 @@ func (e swapEnv) cleanupManagedSwap(ctx context.Context) swapCleanupReport {
 			return rep
 		}
 		rep.Removed = append(rep.Removed, e.filePath)
+	}
+	// 5) Swap 已删，归属标记随之失效：尽力清理，失败只记日志
+	// （标记指向已不存在的文件，残留无害，不判失败）。
+	if e.ownerSidecarPath != "" {
+		if err := os.Remove(e.ownerSidecarPath); err == nil {
+			rep.Removed = append(rep.Removed, e.ownerSidecarPath)
+		}
 	}
 	return rep
 }

@@ -419,15 +419,16 @@ func TestRollbackRemovesWholeFootprint(t *testing.T) {
 	warnings := rollbackTuning(context.Background())
 	// No snapshot was captured in this scenario (footprint planted
 	// by hand), so exactly two fail-safe warnings must name the
-	// unrestored keys (TL-02) and the queues whose RPS masks fell
-	// back to the historical clear-to-0 (R18-D2-05) — silence here
-	// would be the defect.
+	// unrestored keys (TL-02) and the queues whose RPS masks were
+	// preserved live for lack of a pre-tune record (D-1) — silence
+	// here would be the defect.
 	if len(warnings) != 2 || !strings.Contains(warnings[0], "未能回退") ||
 		!strings.Contains(warnings[0], "net.core.somaxconn") ||
 		!strings.Contains(warnings[0], "net.ipv4.tcp_fastopen") ||
 		!strings.Contains(warnings[1], "RPS") ||
-		!strings.Contains(warnings[1], "eth0/rx-0") {
-		t.Fatalf("rollback warnings = %v, want the fail-safe naming unrestored keys plus the RPS fallback naming eth0/rx-0", warnings)
+		!strings.Contains(warnings[1], "eth0/rx-0") ||
+		!strings.Contains(warnings[1], "保留") {
+		t.Fatalf("rollback warnings = %v, want the fail-safe naming unrestored keys plus the RPS preserve naming eth0/rx-0", warnings)
 	}
 	for _, f := range files {
 		if _, err := os.Stat(f); !os.IsNotExist(err) {
@@ -443,12 +444,14 @@ func TestRollbackRemovesWholeFootprint(t *testing.T) {
 	if v, _ := readSysctl("net.core.rps_sock_flow_entries"); v != "0" {
 		t.Fatalf("rps entries after rollback = %q", v)
 	}
-	if b, _ := os.ReadFile(filepath.Join(q, "rps_cpus")); strings.TrimSpace(string(b)) != "0" {
-		t.Fatalf("rps_cpus after rollback = %q", b)
+	// D-1: no snapshot record for this queue — the live steering
+	// mask is the operator's, not this agent's to clear. Rollback
+	// preserves it (never the historical clear-to-0).
+	if b, _ := os.ReadFile(filepath.Join(q, "rps_cpus")); strings.TrimSpace(string(b)) != "1" {
+		t.Fatalf("rps_cpus after rollback = %q, want operator mask 1 preserved", b)
 	}
-	// TL-03: the flow count is cleared together with the cpu mask.
-	if b, _ := os.ReadFile(filepath.Join(q, "rps_flow_cnt")); strings.TrimSpace(string(b)) != "0" {
-		t.Fatalf("rps_flow_cnt after rollback = %q, want 0 (TL-03)", b)
+	if b, _ := os.ReadFile(filepath.Join(q, "rps_flow_cnt")); strings.TrimSpace(string(b)) != "4096" {
+		t.Fatalf("rps_flow_cnt after rollback = %q, want operator value 4096 preserved", b)
 	}
 }
 

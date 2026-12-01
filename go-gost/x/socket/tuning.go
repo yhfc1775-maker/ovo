@@ -796,12 +796,12 @@ type tuneKernelSnapshot struct {
 	// RPS holds the pre-apply rps_cpus / rps_flow_cnt values per
 	// receive queue, keyed "iface/rx-N". Like Rings it postdates
 	// the first snapshot format: a nil RPS means the snapshot
-	// predates recording (or capture failed) and rollback falls
-	// back to the historical clear-to-0, named loudly (R18-D2-05);
-	// a non-nil RPS — even an empty map — is a complete record.
-	// A queue recorded with an empty field means that file was
-	// unreadable at capture, so that field too falls back to 0
-	// with a warning.
+	// predates recording (or capture failed) and rollback leaves
+	// the live values as they are (D-1 — preserving, never the
+	// historical clear-to-0); a non-nil RPS — even an empty map —
+	// is a complete record. A queue recorded with an empty field
+	// means that file was unreadable at capture, so that field
+	// too is preserved with a warning.
 	RPS map[string]tuneRPSQueueSnapshot `json:"rps,omitempty"`
 }
 
@@ -929,7 +929,7 @@ func captureNICRings(ctx context.Context) (map[string]tuneRingSnapshot, []string
 func captureRPS() (map[string]tuneRPSQueueSnapshot, []string) {
 	ifaces, err := listTuneInterfaces()
 	if err != nil {
-		return nil, []string{fmt.Sprintf("枚举网卡失败，未留存 RPS 快照（回滚将把 rps_cpus/flow_cnt 清零）: %v", err)}
+		return nil, []string{fmt.Sprintf("枚举网卡失败，未留存 RPS 快照（回滚将保留当前值）: %v", err)}
 	}
 	rps := make(map[string]tuneRPSQueueSnapshot, len(ifaces))
 	var warnings []string
@@ -1090,10 +1090,12 @@ func restoreNICRings(ctx context.Context, snap *tuneKernelSnapshot) ([]string, b
 // (R18-D2-05 — the operator's mask survives the round trip).
 // Without a usable record — a snapshot that predates RPS
 // recording, a capture failure, or a queue whose file was
-// unreadable at capture — the queue keeps the historical
-// clear-to-0 (TL-03) and is named in one consolidated warning,
-// so the fallback stays loud instead of silent. A queue that no
-// longer exists is skipped: there is nothing to write.
+// unreadable at capture — the queue is left exactly as it is
+// (D-1): this agent never recorded the pre-tune mask, so writing
+// 0 would destroy the operator's live steering. The preserved
+// live values are read first and named in one consolidated
+// warning, so the fallback stays loud instead of silent. A queue
+// that no longer exists is skipped: there is nothing to write.
 // The second return reports whether every queue was fully
 // restored; a write failure keeps the snapshot alive for a retry,
 // same as the sysctl and ring legs (R18-R2-D2-01 — the RPS leg
@@ -1110,13 +1112,23 @@ func restoreRPS(snap *tuneKernelSnapshot) ([]string, bool) {
 		return []string{fmt.Sprintf("枚举网卡失败，RPS 未能恢复: %v", err)}, false
 	}
 	var warnings []string
-	var fallback []string
+	var preserved []string
 	ok := true
 	write := func(path, value string) {
 		if err := tuneWriteSysFile(path, value); err != nil {
 			warnings = append(warnings, fmt.Sprintf("回退 %s 失败: %v", path, err))
 			ok = false
 		}
+	}
+	// current reads a live steering value for the warning; a
+	// read failure still preserves (nothing is written either
+	// way) and is shown as "?".
+	current := func(path string) string {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return "?"
+		}
+		return strings.TrimSpace(string(b))
 	}
 	for _, iface := range ifaces {
 		queues, _ := filepath.Glob(filepath.Join(tuneNetDir, iface, "queues", "rx-*"))
@@ -1129,26 +1141,24 @@ func restoreRPS(snap *tuneKernelSnapshot) ([]string, bool) {
 					if rec.CPUs != "" {
 						write(cpusPath, rec.CPUs)
 					} else {
-						write(cpusPath, "0")
-						fallback = append(fallback, key+"/rps_cpus")
+						preserved = append(preserved, key+"/rps_cpus（已保留当前值 "+current(cpusPath)+"）")
 					}
 					if rec.FlowCnt != "" {
 						write(flowPath, rec.FlowCnt)
 					} else {
-						write(flowPath, "0")
-						fallback = append(fallback, key+"/rps_flow_cnt")
+						preserved = append(preserved, key+"/rps_flow_cnt（已保留当前值 "+current(flowPath)+"）")
 					}
 					continue
 				}
 			}
-			// No record for this queue: historical clear-to-0.
-			write(cpusPath, "0")
-			write(flowPath, "0")
-			fallback = append(fallback, key)
+			// No record for this queue: preserve the live values,
+			// never write 0 (D-1 — the old clear-to-0 destroyed
+			// the operator's mask on hosts this agent never tuned).
+			preserved = append(preserved, key+"（rps_cpus="+current(cpusPath)+", rps_flow_cnt="+current(flowPath)+"）")
 		}
 	}
-	if len(fallback) > 0 {
-		warnings = append(warnings, fmt.Sprintf("以下队列无调优前 RPS 记录，已清零（运维掩码未恢复）: %s", strings.Join(fallback, ", ")))
+	if len(preserved) > 0 {
+		warnings = append(warnings, fmt.Sprintf("以下队列无调优前 RPS 记录，已保留当前值（运维掩码未改动）: %s", strings.Join(preserved, ", ")))
 	}
 	return warnings, ok
 }
@@ -1235,8 +1245,8 @@ func rollbackTuning(ctx context.Context) []string {
 	warnings = append(warnings, ringWarnings...)
 	// 6. Per-queue steering off: rps_cpus and rps_flow_cnt are a
 	// pair — apply sets both, rollback restores both from the
-	// snapshot when recorded, else clears both (TL-03). This leg
-	// runs BEFORE the snapshot is consumed (R18-R2-D2-01): it used
+	// snapshot when recorded, else preserves the live values
+	// (D-1, never clear-to-0). This leg runs BEFORE the snapshot
 	// to run after consumption, so an RPS write failure lost the
 	// operator mask on retry. The snapshot is deleted only when
 	// all three restores fully succeeded (R18-D2-04); a partial

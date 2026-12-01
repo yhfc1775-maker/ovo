@@ -717,8 +717,50 @@ func runAgentUninstall() {
 	}
 }
 
+// validateUninstallIdentity 是卸载的零破坏门禁（D-1）：在任何
+// 破坏性清理之前锚定安装身份。脚本形态认二进制名＋目录布局
+// （与 buildAgentUninstallScript 同口径）；容器形态的二进制在
+// 共享目录里，认数据目录名（与 wipeDirForUninstall 同口径）。
+// 未识别的安装（scratch/手动形态）直接拒绝，调用方不得再执行
+// 任何清理步骤。
+func validateUninstallIdentity() (string, error) {
+	binaryPath, err := uninstallBinaryPath()
+	if err != nil {
+		return "", fmt.Errorf("无法定位 agent 二进制: %v", err)
+	}
+	if uninstallInContainer() {
+		dir, err := agentDataDir()
+		if err != nil {
+			return "", fmt.Errorf("无法定位数据目录: %v", err)
+		}
+		if base := filepath.Base(dir); base != agentDataDirName && !isAgentInstallName(base) {
+			return "", fmt.Errorf("无法识别的 agent 安装：%s", dir)
+		}
+		return binaryPath, nil
+	}
+	name := filepath.Base(binaryPath)
+	if !isAgentInstallName(name) {
+		return "", fmt.Errorf("无法识别的 agent 安装：%s", binaryPath)
+	}
+	dir := filepath.Dir(binaryPath)
+	if !filepath.IsAbs(dir) || filepath.Base(dir) != name {
+		return "", fmt.Errorf("拒绝删除无法识别的目录：%s", dir)
+	}
+	return binaryPath, nil
+}
+
 func runAgentUninstallSteps() (outcome uninstallOutcome) {
 	fmt.Println("🗑️ 面板已删除此服务器，开始卸载 agent...")
+	// D-1：先校验安装名，再做任何破坏性清理。未识别的安装在
+	// 这里直接拒绝、零破坏返回；旧顺序先跑调优回退/Swap 清理/
+	// 内核清理、最后才在定位二进制时校验，曾删掉宿主 /swapfile
+	// 与 fstab 行、清零 RPS 后才报“无法识别的 agent 安装”。
+	binaryPath, err := validateUninstallIdentity()
+	outcome.addStep("validate-install", err)
+	if err != nil {
+		fmt.Printf("❌ 卸载失败: %v\n", err)
+		return outcome
+	}
 	restoreErr := uninstallRestoreTuning()
 	outcome.addStep("restore-tuning", restoreErr)
 	if restoreErr != nil {
@@ -775,12 +817,10 @@ func runAgentUninstallSteps() (outcome uninstallOutcome) {
 	if kernelsErr != nil {
 		fmt.Printf("⚠️ 清理内核和 nftables 规则失败: %v\n", kernelsErr)
 	}
-	binaryPath, err := uninstallBinaryPath()
-	outcome.addStep("locate-binary", err)
-	if err != nil {
-		fmt.Printf("❌ 卸载失败：无法定位 agent 二进制: %v\n", err)
-		return outcome
-	}
+	// binaryPath 已由开头的 validate-install 校验并锚定（安装名
+	// ＋目录布局），此处不再重复定位；该步在终局步骤里保留为
+	// 已通过的定位记录。
+	outcome.addStep("locate-binary", nil)
 	if uninstallInContainer() {
 		wipeErr := wipeContainerDataDir(binaryPath)
 		outcome.addStep("wipe-data-dir", wipeErr)
