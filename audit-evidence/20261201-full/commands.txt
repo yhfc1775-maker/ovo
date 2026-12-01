@@ -17,3 +17,7 @@ go-gost: go test ./...: PASS
 go-gost/x: go test ./...: PASS
 command contract: TestD1CommandSetContract PASS; 39 names including 3 reject-only, 36 sendable; panel/agent set difference 0
 cancelled-feature identifier scan: 0 exact identifier matches; named feature symbols occur in 31 files and generic mux state in 3 more
+
+go test ./...: package handler exceeded the default 10-minute test timeout; confirmed suite-specific timeout cause, not an assertion failure
+go test ./... -timeout=30m: rerun in progress after CA-generation renewal fix
+go test ./... -timeout=30m: PASS; handler 882.915s, repository 263.647s; all backend packages passed
