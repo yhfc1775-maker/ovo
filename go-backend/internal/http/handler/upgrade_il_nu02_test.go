@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
 )
 
@@ -137,10 +138,17 @@ func TestILNU02RollbackRefusedWhilePanelUpgrading(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = r.Close() })
 	h := New(r, "test-secret")
+	// B1-2：布局门在互斥登记之前——夹具节点必须先过门（ovo 布局
+	// 任意版本放行），测试才能走到“面板正在升级”的拒绝；用不存
+	// 在的节点 id 会先被门禁 fail-closed 拦截，测不到本项。
+	if err := r.DB().Exec(`INSERT INTO node(name, secret, server_ip, port, created_time, status, version, agent_layout) VALUES('il-nu02-rollback', 'snu02', '198.51.100.62', '1000-2000', ?, 1, '2.1.35', ?)`, time.Now().UnixMilli(), model.AgentLayoutOvo).Error; err != nil {
+		t.Fatal(err)
+	}
+	id := mustLastInsertID(t, r, "node")
 	h.armSystemUpgrade()
 	defer h.disarmSystemUpgrade()
 
-	env := ilCallNodeOp(t, h.nodeRollback, map[string]interface{}{"id": 7})
+	env := ilCallNodeOp(t, h.nodeRollback, map[string]interface{}{"id": id})
 	if env.Code == 0 || !strings.Contains(env.Msg, "面板正在升级") {
 		t.Fatalf("rollback must be refused while the panel is upgrading, got %+v", env)
 	}
