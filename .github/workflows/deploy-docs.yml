@@ -1,27 +1,18 @@
 name: Deploy Docs
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'doc/**'
-      - 'vite-frontend/**'
-      - '.github/workflows/deploy-docs.yml'
-  # R3-C4-01: re-run after every successful release build so the demo
-  # version (read from releases/latest at build time, see Build demo)
-  # aligns with the release that just landed instead of lagging one
-  # version until someone dispatches this workflow by hand. This must
-  # NOT be a `release: published` trigger: docker-build creates the
-  # Release with GITHUB_TOKEN, and events fired by GITHUB_TOKEN never
-  # start new workflow runs, so such a trigger would silently never
-  # fire. workflow_run is the supported chain: it fires when the whole
-  # "Build and Push Images" run completes, and create-release (its
-  # final job) has by then already published the Release, so
-  # releases/latest already names the new version when the demo is
-  # rebuilt. The job below gates on conclusion == 'success', so a
-  # release blocked by verify never triggers a redeploy either.
+  # R-2 (2.1.39): docs/demo deploy is gated on CI. The old push trigger
+  # deployed straight from main with no CI dependency: on 2026-11-30
+  # ci-build failed on 47d9699 (Build Frontend + Gate Mutation Selftests)
+  # while this workflow succeeded and published the docs/demo from that
+  # red commit. Now this workflow only runs after "CI Build Check"
+  # completes, and the gate job below deploys only when CI succeeded on
+  # main AND the commit touched docs/demo paths. The release chain
+  # (R3-C4-01) is unchanged: a successful release build still realigns
+  # the demo version. workflow_dispatch stays for a deliberate manual
+  # redeploy (the demo check step below still runs).
   workflow_run:
     workflows:
+      - CI Build Check
       - Build and Push Images
     types:
       - completed
@@ -37,11 +28,73 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    # R3-C4-01: workflow_run fires for failed and cancelled release
-    # builds too; only a successful one means a Release landed and the
-    # demo version needs realigning.
+  gate:
+    # R-2 (2.1.39): CI gate for docs/demo deploys. workflow_run fires for
+    # failed and cancelled runs too, so a red or cancelled CI/release run
+    # must never reach the deploy job. Decides in `deploy` output:
+    # - workflow_dispatch: always deploy (deliberate manual redeploy).
+    # - "Build and Push Images" (release): always deploy on success, so
+    #   the demo version realigns with the release that just landed
+    #   (R3-C4-01). This must NOT be a `release: published` trigger:
+    #   docker-build creates the Release with GITHUB_TOKEN, and events
+    #   fired by GITHUB_TOKEN never start new workflow runs, so such a
+    #   trigger would silently never fire. workflow_run is the supported
+    #   chain: it fires when the whole run completes, and create-release
+    #   (its final job) has by then already published the Release, so
+    #   releases/latest already names the new version when the demo is
+    #   rebuilt.
+    # - "CI Build Check": deploy only for main-branch runs whose head
+    #   commit touched docs/demo paths (doc/**, vite-frontend/**, or
+    #   this workflow file) — the path filter the old push trigger had.
+    #   PR runs (head_branch != main) never deploy.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # the path diff below reads git history
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: decide
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "manual dispatch: deploying"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TRIGGER="${{ github.event.workflow_run.name }}"
+          if [ "$TRIGGER" = "Build and Push Images" ]; then
+            echo "release build succeeded: deploying to realign demo version"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # CI Build Check: only main-branch runs can deploy, and only
+          # when the commit touched docs/demo paths.
+          if [ "${{ github.event.workflow_run.head_branch }}" != "main" ]; then
+            echo "CI run was not on main (branch: ${{ github.event.workflow_run.head_branch }}): skipping"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          if git rev-parse --verify -q "${SHA}^1" >/dev/null; then
+            CHANGED="$(git diff --name-only "${SHA}^1" "$SHA" || true)"
+          else
+            CHANGED="$(git show --name-only --pretty=format: "$SHA" || true)"
+          fi
+          if printf '%s\n' "$CHANGED" | grep -qE '^(doc/|vite-frontend/|\.github/workflows/deploy-docs\.yml)'; then
+            echo "CI green on main and docs/demo paths changed: deploying"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "CI green on main but no docs/demo paths changed: skipping"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     # Pinned (not ubuntu-latest), same reason as ci-build's frontend
     # job: the demo check below installs the Chromium pinned by
     # playwright-core 1.55.0, whose newest supported Ubuntu is 24.04;
@@ -58,9 +111,9 @@ jobs:
           # R3-C4-01: pin the tree explicitly. On workflow_run the
           # default checkout would be the default branch's current
           # HEAD, which may have advanced past the release; build the
-          # docs/demo from the exact commit the release build released
-          # (the tag commit). Other events fall back to their own sha
-          # (main tip for push/dispatch — the pre-existing behavior).
+          # docs/demo from the exact commit the triggering run ran on.
+          # Other events fall back to their own sha (manual dispatch —
+          # the pre-existing behavior).
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -101,12 +154,12 @@ jobs:
             pnpm exec vite build --outDir ../doc/.vitepress/dist/demo --emptyOutDir
 
       # R2-C4-03: gate the publish on the same demo check ci-build
-      # runs. Previously the check existed only in ci-build, which
-      # runs parallel to this workflow with no dependency — a broken
-      # demo (page errors, unrecorded API calls) could reach the
-      # public site on a direct push to main while ci-build was red.
-      # Same pinned browser and same check entry as ci-build's
-      # frontend job; a failure here skips the Deploy step.
+      # runs. The check is repeated here (not relied on from ci-build
+      # alone) so a broken demo (page errors, unrecorded API calls)
+      # can never reach the public site even if the CI gate is
+      # bypassed or misconfigured. Same pinned browser and same check
+      # entry as ci-build's frontend job; a failure here skips the
+      # Deploy step.
       - name: Install pinned Chromium for demo check
         working-directory: vite-frontend
         run: pnpm exec playwright-core install --with-deps chromium
@@ -137,10 +190,10 @@ jobs:
       # deploy chain itself was green). Poll the live demo bundle
       # until it contains the release tag, or fail the run after
       # ~15 minutes, so a stale or half-propagated demo can never
-      # pass silently. Runs after every successful deploy (push,
-      # workflow_run chain, or manual dispatch — the demo version is
-      # always baked from releases/latest at build time, so the
-      # expectation holds for all triggers).
+      # pass silently. Runs after every successful deploy (CI-gated
+      # workflow_run, release workflow_run chain, or manual dispatch —
+      # the demo version is always baked from releases/latest at build
+      # time, so the expectation holds for all triggers).
       - name: Assert live demo version matches release
         env:
           GH_TOKEN: ${{ github.token }}
