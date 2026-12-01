@@ -99,6 +99,9 @@ func TestFix3C601NftBatchDeleteDuplicateID(t *testing.T) {
 }
 
 // 批量暂停 gost：重复 id 只处理一次，成功数不得大于实体数。
+// F-3：夹具节点从未上线，PauseService 无法下发。旧实现吞掉离线
+// 错、虚报成功并把行标暂停；修复后批量回执如实记一条失败（去重
+// 仍成立：重复 id 只产生一条失败，不多计），行保持 Active。
 func TestFix3C601ForwardBatchPauseDuplicateID(t *testing.T) {
 	fx := setupFix3ForwardPorts(t)
 	nodeA := fx.addNode(t, "c601p-a", "198.51.100.82", "10000-20000")
@@ -108,15 +111,18 @@ func TestFix3C601ForwardBatchPauseDuplicateID(t *testing.T) {
 	res := httptest.NewRecorder()
 	fx.h.forwardBatchPause(res, newAuthenticatedJSONRequest(t, map[string]interface{}{"ids": []int64{id, id}}))
 	out := decodeFix3BatchResult(t, res)
-	if out.Code != 0 || out.Data.SuccessCount != 1 || out.Data.FailCount != 0 {
-		t.Fatalf("batch pause duplicated id = %+v body=%s, want success 1 / fail 0", out.Data, res.Body.String())
+	if out.Code != 0 || out.Data.SuccessCount != 0 || out.Data.FailCount != 1 || len(out.Data.Failures) != 1 {
+		t.Fatalf("batch pause duplicated id = %+v body=%s, want success 0 / fail 1 / exactly one failure (deduped)", out.Data, res.Body.String())
+	}
+	if out.Data.Failures[0].ID != id || !strings.Contains(out.Data.Failures[0].Reason, "离线") {
+		t.Fatalf("batch pause failure = %+v, want the single failure to name the offline node for forward %d", out.Data.Failures[0], id)
 	}
 	fwd, err := fx.h.getForwardRecord(id)
 	if err != nil {
 		t.Fatalf("get forward: %v", err)
 	}
-	if fwd.Status != model.ForwardStatusPaused {
-		t.Fatalf("forward status = %d, want paused (%d)", fwd.Status, model.ForwardStatusPaused)
+	if fwd.Status != model.ForwardStatusActive {
+		t.Fatalf("forward status = %d, want active (%d): the pause was never delivered", fwd.Status, model.ForwardStatusActive)
 	}
 }
 

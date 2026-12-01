@@ -61,8 +61,19 @@ func TestFlowUploadAggregatesRepeatedItemsAndDisablesQuotaImmediately(t *testing
 	if res.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d", res.Code)
 	}
-	if got := mustQueryInt(t, repo, `SELECT status FROM forward WHERE id = 20`); got != 0 {
-		t.Fatalf("expected forward paused immediately, got status=%d", got)
+	// F-3: the node never connected, so the PauseService command cannot
+	// be delivered. The quota block is recorded (disabled_by_quota=1)
+	// but the forward must NOT be marked paused: the old code swallowed
+	// the offline error in controlForwardServices and marked it paused
+	// while nothing stopped the traffic. The forward stays Active and
+	// out of the recovery list; the next flow report re-triggers the
+	// incremental enforcement in enforceUserQuotaIfNeeded (V2-01), so
+	// the pause lands once the node is back online.
+	if got := mustQueryInt(t, repo, `SELECT status FROM forward WHERE id = 20`); got != 1 {
+		t.Fatalf("F-3: expected forward to stay Active when its node is offline (pause not delivered), got status=%d", got)
+	}
+	if got := mustQueryString(t, repo, `SELECT paused_forward_ids FROM user_quota WHERE user_id = 2`); got != "" {
+		t.Fatalf("F-3: expected paused_forward_ids empty (nothing actually paused), got %q", got)
 	}
 	if got := mustQueryInt(t, repo, `SELECT disabled_by_quota FROM user_quota WHERE user_id = 2`); got != 1 {
 		t.Fatalf("expected quota disabled flag=1, got %d", got)

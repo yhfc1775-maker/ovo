@@ -487,6 +487,35 @@ func (h *Handler) disableExpiredUsers(nowMs int64) {
 			log.Printf("expired user disable failed op=disable user_id=%d err=%v", userID, err)
 		}
 	}
+	// F-3: retry pauses for users already disabled by an earlier tick
+	// whose pause failed (e.g. node offline). DisableUser above removes
+	// the user from ListExpiredActiveUserIDs, so without this retry a
+	// failed pause would never be attempted again and the forward would
+	// keep running while the panel claims the user disabled.
+	h.retryExpiredDisabledUserPauses(nowMs)
+}
+
+// retryExpiredDisabledUserPauses re-attempts the data-plane pause for
+// already-disabled expired users that still have active forwards. Runs
+// every minute with the expiry job; a user with no active forwards is a
+// no-op. Pause failures are logged per forward by pauseForwardRecords
+// and retried on the next tick; once the node is back online the pause
+// lands and the row flips to paused.
+func (h *Handler) retryExpiredDisabledUserPauses(nowMs int64) {
+	userIDs, err := h.repo.ListExpiredDisabledUserIDs(nowMs)
+	if err != nil {
+		log.Printf("expired user pause retry failed op=list err=%v", err)
+		return
+	}
+	for _, userID := range userIDs {
+		forwards, err := h.listActiveForwardsByUser(userID)
+		if err != nil || len(forwards) == 0 {
+			continue
+		}
+		// C-5：混合态转发未被暂停、仍在转发——汇总点名。
+		_, mixed := h.pauseForwardRecords(forwards, nowMs)
+		logMixedNftPauseSkipped("expired_user", userID, 0, mixed)
+	}
 }
 
 func (h *Handler) disableExpiredUserTunnels(nowMs int64) {
@@ -506,6 +535,29 @@ func (h *Handler) disableExpiredUserTunnels(nowMs int64) {
 		if err := h.repo.DisableUserTunnel(item.ID); err != nil {
 			log.Printf("expired user tunnel disable failed op=disable id=%d err=%v", item.ID, err)
 		}
+	}
+	// F-3: same retry carrier as disableExpiredUsers, for expired
+	// user-tunnel grants (see retryExpiredDisabledUserPauses).
+	h.retryExpiredDisabledUserTunnelPauses(nowMs)
+}
+
+// retryExpiredDisabledUserTunnelPauses re-attempts the data-plane pause
+// for already-disabled expired user-tunnel grants that still have active
+// forwards. Same shape and cadence as retryExpiredDisabledUserPauses.
+func (h *Handler) retryExpiredDisabledUserTunnelPauses(nowMs int64) {
+	items, err := h.repo.ListExpiredDisabledUserTunnels(nowMs)
+	if err != nil {
+		log.Printf("expired user tunnel pause retry failed op=list err=%v", err)
+		return
+	}
+	for _, item := range items {
+		forwards, err := h.listActiveForwardsByUserTunnel(item.UserID, item.TunnelID)
+		if err != nil || len(forwards) == 0 {
+			continue
+		}
+		// C-5：混合态转发未被暂停、仍在转发——汇总点名。
+		_, mixed := h.pauseForwardRecords(forwards, nowMs)
+		logMixedNftPauseSkipped("expired_user_tunnel", item.UserID, item.TunnelID, mixed)
 	}
 }
 

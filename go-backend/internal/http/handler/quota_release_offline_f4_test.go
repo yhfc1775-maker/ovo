@@ -4,18 +4,20 @@
 // controlForwardServices 非删除分支：离线/超时错对全部命令一律 continue
 // 吞掉、返回 nil，调用方随即 ActivateForwardIfNotPending 标 Active，
 // C-05 的 Resumed 清单又把它从 PausedForwardIDs 摘除——无重试载体。
-// 根治：离线/超时只许 PauseService 吞（数据面已停、DB 暂停态即权威态）；
-// ResumeService 必须明错返回，释放路径记 Failed（reason=node_offline）、
-// 行保持暂停、留在待恢复清单，backstop 在节点上线后重试（ResumeService
-// 幂等，未暂停即跳过，重试收敛）。
-// 同机制全集：ResumeService 调用方共三处，均在控制函数返回值上推进 DB
-// 状态——user_quota.go 释放、mutations.go 手动恢复、mutations.go 批量
-// 恢复——本修复在控制函数一处堵住，三路同得；PauseService 四处调用方
-// （含 syncForwardServicesWithWarnings 尾部保暂停）行为不变。
+// 根治（F4 当时）：离线/超时只许 PauseService 吞（数据面已停、DB 暂停态即
+// 权威态）；ResumeService 必须明错返回，释放路径记 Failed（reason=
+// node_offline）、行保持暂停、留在待恢复清单，backstop 在节点上线后重试
+// （ResumeService 幂等，未暂停即跳过，重试收敛）。
+// F-3 修正：F4 的 PauseService 吞错前提已被真机证伪——agent 进程活着、只是
+// 与面板断连时，数据面并未停，吞错即面板谎报已暂停、过期流量继续跑
+// （2026-12-01 真机复现）。PauseService 离线同样必须明错返回
+// （nodeOfflineError），调用方保持行 Active 并重试；ResumeService 行为
+// 不变。PauseService 调用方全家见 pause_offline_f3_test.go。
 
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -52,9 +54,9 @@ func f4SeedForwardOnNode(t *testing.T, a *nodeSwapFakeAgent, nodeID int64) *forw
 	return &forwardRecord{ID: fwdID, UserID: userID, TunnelID: 41, Status: 1}
 }
 
-// 控制层：离线节点上的 ResumeService 必须明错、且 agent 收不到命令；
-// 同节点上的 PauseService 仍返回 nil（吞掉是正确语义，见文件头注释）。
-func TestF4ResumeOfflineNodeFailsLoudPauseStillSwallows(t *testing.T) {
+// 控制层：离线节点上的 ResumeService 与 PauseService 都必须明错、且 agent
+// 收不到命令（F-3：旧断言“PauseService 吞掉是正确语义”已被真机证伪）。
+func TestF4ResumeOfflineNodeFailsLoudPauseFailsLoud(t *testing.T) {
 	a := newNodeSwapFakeAgent(t)
 	forward := f4SeedForwardOnNode(t, a, 2)
 
@@ -69,8 +71,19 @@ func TestF4ResumeOfflineNodeFailsLoudPauseStillSwallows(t *testing.T) {
 		t.Fatalf("F4: offline node must receive no ResumeService command, got %+v", got)
 	}
 
-	if err := a.h.controlForwardServices(forward, "PauseService", false); err != nil {
-		t.Fatalf("F4: PauseService on an offline node must still swallow the offline error, got %v", err)
+	err = a.h.controlForwardServices(forward, "PauseService", false)
+	if err == nil {
+		t.Fatalf("F4/F-3: PauseService on an offline node must fail, got nil (row would be marked paused while the agent keeps forwarding)")
+	}
+	var offErr *nodeOfflineError
+	if !errors.As(err, &offErr) {
+		t.Fatalf("F4/F-3: offline pause error must be a nodeOfflineError, got %T: %v", err, err)
+	}
+	if len(offErr.nodeIDs) != 1 || offErr.nodeIDs[0] != 2 {
+		t.Fatalf("F4/F-3: offline pause must name node 2, got %v", offErr.nodeIDs)
+	}
+	if got := a.commandsOfType("PauseService"); len(got) != 0 {
+		t.Fatalf("F4/F-3: offline node must receive no PauseService command, got %+v", got)
 	}
 }
 

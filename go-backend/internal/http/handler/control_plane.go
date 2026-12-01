@@ -640,6 +640,22 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	// always restarts services.
 	if forward.Status != 1 {
 		if err := h.controlForwardServices(forward, "PauseService", false); err != nil {
+			// F-3: an offline node never received the UpdateService
+			// restart above, so there is nothing to re-pause on it.
+			// An offline-only pause failure degrades to the same
+			// offline-skip warning the push loop already emits for
+			// that node, instead of failing the whole sync (users must
+			// stay able to modify forward rules while entry nodes are
+			// down). Any other pause error still fails the sync: the
+			// data plane may have restarted services without
+			// re-pausing them, which must not be reported as success.
+			var offErr *nodeOfflineError
+			if errors.As(err, &offErr) {
+				for _, nodeID := range offErr.nodeIDs {
+					warnings = append(warnings, fmt.Sprintf("节点 %s %s", h.nodeLabel(nodeID), offlineSkipWarningMarker))
+				}
+				return warnings, nil
+			}
 			return warnings, err
 		}
 	}
@@ -885,6 +901,10 @@ func (h *Handler) controlForwardServices(forward *forwardRecord, commandType str
 	}
 	seen := map[int64]struct{}{}
 	healed := false
+	// F-3: offline nodes hit by PauseService are collected here (S-04
+	// style) instead of being silently skipped — see the error branch
+	// below.
+	offlineNodes := make([]int64, 0)
 	for _, fp := range ports {
 		if _, ok := seen[fp.NodeID]; ok {
 			continue
@@ -893,14 +913,22 @@ func (h *Handler) controlForwardServices(forward *forwardRecord, commandType str
 
 		nodeHandled, lastNotFoundErr, err := h.controlForwardServicesOnNode(fp.NodeID, bases, commandType)
 		if err != nil {
-			// F4/C-05：离线/超时只许 PauseService 吞掉——数据面
-			// 已停、无流量可漏，DB 暂停态即权威态（暂停行不重推，
-			// 重连亦不复活）。ResumeService 吞掉即谎报成功：转发
-			// 被标 Active、从 PausedForwardIDs 摘除、agent 从未收
-			// 到 resume，且无重试载体（节点 14 全程离线时转发 29
-			// 0→1 即此例）。本循环除删除分支外只到 Pause/Resume，
-			// 故以 isPauseServiceCommand 划界即全集。
+			// F-3: offline/timeout must NOT be swallowed for
+			// PauseService. The F4/C-05 premise ("data plane already
+			// stopped, DB paused state is authoritative") only holds
+			// when the agent process is dead; a live-but-disconnected
+			// agent keeps forwarding with its old config, so a
+			// swallowed pause lets an expired user's traffic keep
+			// flowing while the panel claims paused (true-machine
+			// reproduced 2026-12-01). Collect offline nodes S-04
+			// style and keep pausing the remaining nodes; the caller
+			// decides (manual pause fails visibly, expiry/quota
+			// keeps the row active and retries, batch records a
+			// per-forward failure). ResumeService keeps its existing
+			// fail-closed behaviour (F4): its offline error is
+			// returned immediately, unchanged.
 			if isNodeOfflineOrTimeoutError(err) && isPauseServiceCommand(commandType) {
+				offlineNodes = append(offlineNodes, fp.NodeID)
 				continue
 			}
 			return err
@@ -966,6 +994,14 @@ func (h *Handler) controlForwardServices(forward *forwardRecord, commandType str
 			return lastNotFoundErr
 		}
 		return errors.New("service control failed")
+	}
+	// F-3: PauseService reached one or more offline nodes — the pause
+	// was not delivered there, so the caller must not record success.
+	// The structured error names the nodes (same carrier as
+	// DeleteService, S-04); online nodes of the same forward were
+	// already paused by the loop above.
+	if len(offlineNodes) > 0 {
+		return &nodeOfflineError{nodeIDs: offlineNodes}
 	}
 	return nil
 }

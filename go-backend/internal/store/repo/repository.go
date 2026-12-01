@@ -6192,6 +6192,24 @@ func (r *Repository) ListExpiredActiveUserIDs(nowMs int64) ([]int64, error) {
 	return ids, nil
 }
 
+// ListExpiredDisabledUserIDs returns already-disabled expired users
+// (F-3 retry carrier). The expiry job disables a user even when that
+// tick's pause failed, so the user leaves ListExpiredActiveUserIDs; this
+// list is what lets the next tick retry the pause instead of dropping it.
+func (r *Repository) ListExpiredDisabledUserIDs(nowMs int64) ([]int64, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var ids []int64
+	err := r.db.Model(&model.User{}).
+		Where("role_id != 0 AND status = 0 AND exp_time > 0 AND exp_time < ?", nowMs).
+		Pluck("id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
 func (r *Repository) DisableUser(userID int64, nowMs int64) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
@@ -6211,6 +6229,25 @@ func (r *Repository) ListExpiredActiveUserTunnels(nowMs int64) ([]model.ExpiredU
 	}
 	var uts []model.UserTunnel
 	err := r.db.Where("status = 1 AND exp_time > 0 AND exp_time < ?", nowMs).Find(&uts).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ExpiredUserTunnel, len(uts))
+	for i, ut := range uts {
+		out[i] = model.ExpiredUserTunnel{ID: ut.ID, UserID: ut.UserID, TunnelID: ut.TunnelID}
+	}
+	return out, nil
+}
+
+// ListExpiredDisabledUserTunnels returns already-disabled expired
+// user-tunnel grants (F-3 retry carrier, tunnel-grant analogue of
+// ListExpiredDisabledUserIDs).
+func (r *Repository) ListExpiredDisabledUserTunnels(nowMs int64) ([]model.ExpiredUserTunnel, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var uts []model.UserTunnel
+	err := r.db.Where("status = 0 AND exp_time > 0 AND exp_time < ?", nowMs).Find(&uts).Error
 	if err != nil {
 		return nil, err
 	}

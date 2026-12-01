@@ -433,8 +433,24 @@ func (h *Handler) forwardHasIneffectiveLimits(forward *forwardRecord) (bool, err
 // controlRealmForward pauses, resumes or removes a realm forward.
 func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string) error {
 	run := strings.EqualFold(strings.TrimSpace(commandType), "ResumeService")
-	_, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
-	return err
+	warnings, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
+	if err != nil {
+		return err
+	}
+	// F-3: a realm pause swallows offline the same way the gost path
+	// did (syncRealmNodes turns an offline node into a warning and
+	// returns nil, so the caller would mark the forward paused while
+	// the agent keeps forwarding). A pause that was never delivered
+	// must fail loudly so the row stays active and the retry carriers
+	// can pick it up. Resume/delete keep their existing semantics.
+	if isPauseServiceCommand(commandType) {
+		for _, w := range warnings {
+			if strings.Contains(w, "不在线") {
+				return fmt.Errorf("节点不在线，realm 暂停未下发，转发保持运行状态")
+			}
+		}
+	}
+	return nil
 }
 
 // switchTunnelEngine moves a tunnel's forwards between realm and the agent's
