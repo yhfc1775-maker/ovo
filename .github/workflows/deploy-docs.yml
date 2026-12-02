@@ -6,7 +6,8 @@ on:
   # while this workflow succeeded and published the docs/demo from that
   # red commit. Now this workflow only runs after "CI Build Check"
   # completes, and the gate job below deploys only when CI succeeded on
-  # main AND the commit touched docs/demo paths. The release chain
+  # main AND the commits since the last successful deploy touched
+  # docs/demo paths. The release chain
   # (R3-C4-01) is unchanged: a successful release build still realigns
   # the demo version. workflow_dispatch stays for a deliberate manual
   # redeploy (the demo check step below still runs).
@@ -43,9 +44,17 @@ jobs:
     #   (its final job) has by then already published the Release, so
     #   releases/latest already names the new version when the demo is
     #   rebuilt.
-    # - "CI Build Check": deploy only for main-branch runs whose head
-    #   commit touched docs/demo paths (doc/**, vite-frontend/**, or
-    #   this workflow file) — the path filter the old push trigger had.
+    # - "CI Build Check": deploy only for main-branch runs where the
+    #   commits since the last successful deploy touched docs/demo
+    #   paths (doc/**, vite-frontend/**, or this workflow file) —
+    #   the path filter the old push trigger had. A-39-01: the old
+    #   gate diffed only head_sha against its first parent, so a
+    #   multi-commit direct push (this repo's norm) with the docs
+    #   change in a non-tip commit silently skipped. The decide logic
+    #   lives in scripts/deploy-docs-gate.sh (with a fixture selftest
+    #   in scripts/deploy-docs-gate-selftest.sh); it diffs against
+    #   the last successful deploy-docs run's head sha and deploys
+    #   conservatively when that baseline cannot be found.
     #   PR runs (head_branch != main) never deploy.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
@@ -54,43 +63,22 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0 # the path diff below reads git history
+          fetch-depth: 0 # the gate script below reads git history
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      # A-39-01/A-39-02: decide lives in scripts/deploy-docs-gate.sh
+      # (args: event / trigger workflow / head branch / head sha).
+      # The script writes deploy=true|false to GITHUB_OUTPUT and
+      # always exits 0; a missing baseline deploys conservatively.
       - id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -eu
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "manual dispatch: deploying"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          TRIGGER="${{ github.event.workflow_run.name }}"
-          if [ "$TRIGGER" = "Build and Push Images" ]; then
-            echo "release build succeeded: deploying to realign demo version"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # CI Build Check: only main-branch runs can deploy, and only
-          # when the commit touched docs/demo paths.
-          if [ "${{ github.event.workflow_run.head_branch }}" != "main" ]; then
-            echo "CI run was not on main (branch: ${{ github.event.workflow_run.head_branch }}): skipping"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          SHA="${{ github.event.workflow_run.head_sha }}"
-          if git rev-parse --verify -q "${SHA}^1" >/dev/null; then
-            CHANGED="$(git diff --name-only "${SHA}^1" "$SHA" || true)"
-          else
-            CHANGED="$(git show --name-only --pretty=format: "$SHA" || true)"
-          fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(doc/|vite-frontend/|\.github/workflows/deploy-docs\.yml)'; then
-            echo "CI green on main and docs/demo paths changed: deploying"
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "CI green on main but no docs/demo paths changed: skipping"
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
+          bash scripts/deploy-docs-gate.sh \
+            "${{ github.event_name }}" \
+            "${{ github.event.workflow_run.name }}" \
+            "${{ github.event.workflow_run.head_branch }}" \
+            "${{ github.event.workflow_run.head_sha || github.sha }}"
 
   deploy:
     needs: gate

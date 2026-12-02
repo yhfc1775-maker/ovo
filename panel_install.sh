@@ -24,6 +24,14 @@ unset legacy_key current_key
 OVO_SWAP_FILE="${OVO_SWAP_FILE:-/swapfile}"
 OVO_FSTAB_FILE="${OVO_FSTAB_FILE:-/etc/fstab}"
 OVO_MEMINFO_FILE="${OVO_MEMINFO_FILE:-/proc/meminfo}"
+# A-1/A-39-03：托管 Swap 清理的读面与面板归属标记路径（与上三者
+# 同模式，仅为测试夹具改指临时路径/伪造状态；生产缺省值即注释
+# 所列）。面板标记落固定路径 /etc/ovo-panel/managed-swap.json，
+# 不在部署目录内，卸载删配置时不会先删标记。
+OVO_PROC_SWAPS_FILE="${OVO_PROC_SWAPS_FILE:-/proc/swaps}"
+OVO_CONTAINER_MARKER_FILE="${OVO_CONTAINER_MARKER_FILE:-/.dockerenv}"
+OVO_CGROUP_FILE="${OVO_CGROUP_FILE:-/proc/1/cgroup}"
+OVO_PANEL_SWAP_SIDECAR="${OVO_PANEL_SWAP_SIDECAR:-/etc/ovo-panel/managed-swap.json}"
 
 # GitHub repo used for release downloads
 REPO="yhfc1775-maker/ovo"
@@ -134,7 +142,7 @@ github_download_failure_hint() {
 
 # 脚本版本号：每次修改脚本后递增，确保用户拉到最新版
 # 自更新检查会比对仓库中的最新版本，不一致时自动重拉
-SCRIPT_VERSION="20261130.01"
+SCRIPT_VERSION="20261202.01"
 
 # --- 自更新检查 ---
 # F-006：旧实现从 main 分支 raw 拉脚本、仅比对 SCRIPT_VERSION 字符串就
@@ -466,8 +474,256 @@ ensure_small_host_swap() {
     return 1
   fi
 
+  # A-39-03 归属标记：本步新建的 swap 归本面板安装所有，落 sidecar
+  # （install.sh 侧 $INSTALL_DIR/managed-swap.json 同口径：四字段
+  # installName / swapFile / sizeGB / createdAt）供日后卸载认领。
+  # 只认本步新建的文件（created_here）：复用在位 1G 文件或接管已启
+  # 用 swap 时不认领——那不是本步创建的，日后卸载保留并披露。
+  # 标记落固定路径 $OVO_PANEL_SWAP_SIDECAR（缺省 /etc/ovo-panel/
+  # managed-swap.json）：不在部署目录内，卸载删配置时不会先删标
+  # 记。写失败只告警、不阻断安装（swap 已生效，最坏是日后卸载
+  # 保留它、人工处理）。本脚本无 json_escape，值域只含固定名与
+  # 文件路径，行内转义反斜杠与引号即够用。
+  if [[ -n "$created_here" ]]; then
+    local sidecar_path="$OVO_PANEL_SWAP_SIDECAR"
+    local sidecar_swap="${swap_file//\\/\\\\}"
+    sidecar_swap="${sidecar_swap//\"/\\\"}"
+    if mkdir -p "$(dirname "$sidecar_path")" 2>/dev/null && printf '{"installName":"ovo-panel","swapFile":"%s","sizeGB":1,"createdAt":"%s"}\n' \
+        "$sidecar_swap" \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$sidecar_path" 2>/dev/null; then
+      chmod 600 "$sidecar_path" 2>/dev/null || true
+    else
+      echo "⚠️ Swap 归属标记写入失败: $sidecar_path（swap 已生效；日后卸载将保留本 Swap，请人工处理）"
+    fi
+  fi
+
   echo "✅ 已建 1G swap 并启用: $swap_file（权限 600，已写入 $fstab_file 持久化）"
   echo "   自检: free -h 应见 Swap 约 1.0Gi; swapon --show 应见 $swap_file"
+  return 0
+}
+
+# A-1 / A-39-03：托管 Swap 清理（与 agent 侧 cleanupManagedSwap
+# 同口径，见 go-gost/x/socket/swap.go 的 cleanupManagedSwap；
+# 卸载认领只认本安装创建的 swap）。
+#   - 托管认定：/etc/fstab 须含规范行「<swapfile> none swap sw 0 0」
+#     （六字段逐字相等，agent 侧 isCanonicalManagedFstabLine 同口径）；
+#     无规范行但在用/在盘的 swapfile 疑似人工或他方创建，一律保留。
+#   - 归属认定：任一归属标记 managed-swap.json 须指认本 swap 文件
+#     （标记落在创建方的安装目录里本身就是归属证明；agent 侧
+#     readOwnership 只比对 SwapFile，同口径）。无标记、标记损坏、
+#     标记指向他方文件时一律保留并披露。
+#   - 安全校验：swapoff 前比照 agent 侧 swapoffUnsafe——已用量大于
+#     当前可用内存（MemAvailable 缺失时同样）不 swapoff，保留。
+#   - 顺序：断持久化（删 fstab 规范行）→ 删陈旧备份（.ovo-bak，SwapSet
+#     崩溃残留）→ swapoff（如在用）→ 删文件 → 删归属标记。任一步
+#     失败即停，失败文案写明当前实际状态与人工补法。
+#   - 容器形态不管理宿主机 Swap（agent 侧同口径），直接跳过。
+#   - 调用顺序：必须在 rm -rf 安装目录之前调用——标记在安装目录
+#     里，目录先删就认领不到（install.sh 侧；panel 侧标记在 /etc，
+#     不在部署目录内，仍放删配置之前）。
+# 入参：归属标记路径（可多个，按序认领；install.sh 侧传现行与两代
+# 存量安装目录的标记，panel 侧传面板固定标记）。环境覆盖见文件头
+# OVO_PROC_SWAPS_FILE / OVO_CONTAINER_MARKER_FILE / OVO_CGROUP_FILE
+# （仅为测试夹具改指临时路径/伪造状态）。
+# 出口：MANAGED_SWAP_RETAINED（保留原因，空＝未保留）、MANAGED_SWAP_REMOVED
+# （"1"＝本次删了托管 swap）。返回 0＝已删 / 无托管 swap / 已保留
+# （保留不阻塞卸载，agent 侧 Skipped 同口径）；返回 1＝已动手但某
+# 步失败，残留由调用方的卸载复核清单捕获。
+MANAGED_SWAP_RETAINED=""
+MANAGED_SWAP_REMOVED=""
+
+# managed_swap_fstab_line_present：fstab 是否含本 swapfile 的规范托管行。
+managed_swap_fstab_line_present() {
+  local fstab_file="$OVO_FSTAB_FILE" swap_file="$OVO_SWAP_FILE"
+  [[ -f "$fstab_file" ]] || return 1
+  awk -v f="$swap_file" '$1 == f && $2 == "none" && $3 == "swap" && $4 == "sw" && $5 == "0" && $6 == "0" {found=1} END {exit !found}' "$fstab_file" 2>/dev/null
+}
+
+# managed_swap_sidecar_claims <标记路径>：该标记是否指认本 swap 文件。
+managed_swap_sidecar_claims() {
+  local sidecar="$1" swap_file="$OVO_SWAP_FILE" claimed=""
+  [[ -f "$sidecar" ]] || return 1
+  claimed=$(sed -n 's/.*"swapFile"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$sidecar" 2>/dev/null | head -n 1 || true)
+  [[ -n "$claimed" && "$claimed" == "$swap_file" ]]
+}
+
+# managed_swap_owned_present <标记路径...>：规范托管行在位且任一标记
+# 指认本文件（卸载确认提示用，只读、无输出）。
+managed_swap_owned_present() {
+  local sidecar=""
+  managed_swap_fstab_line_present || return 1
+  for sidecar in "$@"; do
+    if managed_swap_sidecar_claims "$sidecar"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# host_is_container：容器形态判定（/.dockerenv 或 cgroup 含容器标记）。
+host_is_container() {
+  local marker="${OVO_CONTAINER_MARKER_FILE:-/.dockerenv}"
+  local cgroup="${OVO_CGROUP_FILE:-/proc/1/cgroup}"
+  if [[ -e "$marker" ]]; then
+    return 0
+  fi
+  if [[ -f "$cgroup" ]]; then
+    grep -qE 'docker|kubepods|lxc' "$cgroup" 2>/dev/null
+  else
+    return 1
+  fi
+}
+
+# cleanup_managed_swap <标记路径...>：见本节头注。
+cleanup_managed_swap() {
+  local swap_file="$OVO_SWAP_FILE" fstab_file="$OVO_FSTAB_FILE"
+  local meminfo_file="$OVO_MEMINFO_FILE" swaps_file="${OVO_PROC_SWAPS_FILE:-/proc/swaps}"
+  local backup_file="${swap_file}.ovo-bak"
+  MANAGED_SWAP_RETAINED=""
+  MANAGED_SWAP_REMOVED=""
+  local manual_file="人工清理：swapoff $swap_file（如在用）; rm -f $swap_file"
+  local manual_managed="人工清理：swapoff $swap_file（如在用）; rm -f $swap_file; 并从 $fstab_file 删除「$swap_file none swap sw 0 0」行"
+  # 容器形态不管理宿主机 Swap。
+  if host_is_container; then
+    echo "ℹ️ 容器形态不管理宿主机 Swap，$swap_file 与 fstab 行保留"
+    MANAGED_SWAP_RETAINED="容器形态不管理宿主机 Swap"
+    return 0
+  fi
+  # 现状实读：/proc/swaps（在用与否、已用量）、fstab 规范行、文件在盘。
+  local swaps_readable=""
+  [[ -r "$swaps_file" ]] && swaps_readable="1"
+  local swaps_used_kb="" active="" used_mb=0
+  if [[ -n "$swaps_readable" ]]; then
+    swaps_used_kb=$(awk -v f="$swap_file" '$1 == f {print $4; found=1} END {if (!found) exit 1}' "$swaps_file" 2>/dev/null || true)
+    case "$swaps_used_kb" in
+      ''|*[!0-9]*) swaps_used_kb="" ;;
+      *) active="1"; used_mb=$(( swaps_used_kb / 1024 )) ;;
+    esac
+  fi
+  local file_present=""
+  [[ -f "$swap_file" ]] && file_present="1"
+  local file_mb=""
+  if [[ -n "$file_present" ]]; then
+    local file_bytes=""
+    file_bytes=$(stat -c %s "$swap_file" 2>/dev/null || true)
+    case "$file_bytes" in
+      ''|*[!0-9]*) ;;
+      *) file_mb=$(( file_bytes / 1048576 )) ;;
+    esac
+  fi
+  # 无规范托管行：疑似人工或他方创建，一律保留并披露。
+  if ! managed_swap_fstab_line_present; then
+    if [[ -n "$active" || -n "$file_present" ]]; then
+      echo "⚠️ 检测到 $swap_file 在用或在盘（在盘约 ${file_mb:-未知} MB），但 $fstab_file 无托管行（$swap_file none swap sw 0 0），疑似人工或他方创建，卸载将保留，请人工处理"
+      echo "   $manual_file"
+      MANAGED_SWAP_RETAINED="无托管 fstab 行，疑似人工或他方创建"
+    fi
+    return 0
+  fi
+  # 有托管行但 Swap 状态读不到：不能确认 swapoff 安全，保留。
+  if [[ -z "$swaps_readable" ]]; then
+    echo "⚠️ 无法读取 $swaps_file，不能确认 swapoff 是否安全，托管 Swap 与 fstab 行保留，请人工处理"
+    echo "   $manual_managed"
+    MANAGED_SWAP_RETAINED="无法读取 Swap 状态，不能确认 swapoff 安全"
+    return 0
+  fi
+  # 归属门：任一标记指认本文件才删。
+  local owned="" sidecar="" claim_note="无归属标记（非本安装创建，或创建于归属标记引入之前）"
+  for sidecar in "$@"; do
+    [[ -f "$sidecar" ]] || continue
+    if managed_swap_sidecar_claims "$sidecar"; then
+      owned="1"
+      break
+    fi
+    local claimed_other=""
+    claimed_other=$(sed -n 's/.*"swapFile"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$sidecar" 2>/dev/null | head -n 1 || true)
+    if [[ -z "$claimed_other" ]]; then
+      claim_note="归属标记无法解析: $sidecar"
+    else
+      claim_note="归属标记指向他方 Swap 文件（$claimed_other）: $sidecar"
+    fi
+  done
+  if [[ -z "$owned" ]]; then
+    echo "⚠️ 检测到托管 Swap $swap_file（在盘约 ${file_mb:-未知} MB），但归属无法确认归本安装（$claim_note），卸载将保留 $swap_file（如在盘）与 fstab 托管行，请人工处理"
+    echo "   $manual_managed"
+    MANAGED_SWAP_RETAINED="归属无法确认归本安装（$claim_note）"
+    return 0
+  fi
+  # swapoff 安全校验（agent 侧 swapoffUnsafe 同口径）。
+  if [[ -n "$active" && "$used_mb" -gt 0 ]]; then
+    local mem_avail_kb=""
+    mem_avail_kb=$(awk '/^MemAvailable:/ {print $2}' "$meminfo_file" 2>/dev/null || true)
+    case "$mem_avail_kb" in
+      ''|*[!0-9]*)
+        echo "⚠️ 托管 Swap $swap_file 已用 ${used_mb} MB，但无法读取当前可用内存（MemAvailable 缺失），不能确认 swapoff 是否安全，卸载将保留 $swap_file 与 fstab 行，请人工处理"
+        echo "   $manual_managed"
+        MANAGED_SWAP_RETAINED="无法读取可用内存，不能确认 swapoff 安全"
+        return 0
+        ;;
+    esac
+    local mem_avail_mb=$(( mem_avail_kb / 1024 ))
+    if [[ "$used_mb" -gt "$mem_avail_mb" ]]; then
+      echo "⚠️ 托管 Swap $swap_file 已用 ${used_mb} MB，超过当前可用内存 ${mem_avail_mb} MB，此时 swapoff 会把换出页压回内存，卸载将保留 $swap_file 与 fstab 行，请先降低内存占用或在低峰期重试"
+      echo "   $manual_managed"
+      MANAGED_SWAP_RETAINED="swapoff 不安全（已用 ${used_mb} MB > 可用 ${mem_avail_mb} MB）"
+      return 0
+    fi
+  fi
+  # 1) 先断持久化：删 fstab 规范行，其他行逐字保留。失败即停，
+  # 文件与在用状态一字未动。经临时文件原子替换，并保持原文件权限。
+  local fstab_mode="644"
+  fstab_mode=$(stat -c %a "$fstab_file" 2>/dev/null || true)
+  case "$fstab_mode" in
+    ''|*[!0-9]*) fstab_mode="644" ;;
+  esac
+  local fstab_tmp=""
+  fstab_tmp=$(mktemp "${fstab_file}.ovo-uninstall.XXXXXX" 2>/dev/null || true)
+  if [[ -z "$fstab_tmp" ]] || ! awk -v f="$swap_file" '!($1 == f && $2 == "none" && $3 == "swap" && $4 == "sw" && $5 == "0" && $6 == "0")' "$fstab_file" > "$fstab_tmp" 2>/dev/null; then
+    rm -f "$fstab_tmp" 2>/dev/null || true
+    echo "⚠️ 删除 $fstab_file 托管行失败；$swap_file 未动，机器状态未改变，请人工处理"
+    return 1
+  fi
+  if ! mv "$fstab_tmp" "$fstab_file" 2>/dev/null; then
+    rm -f "$fstab_tmp" 2>/dev/null || true
+    echo "⚠️ 删除 $fstab_file 托管行失败；$swap_file 未动，机器状态未改变，请人工处理"
+    return 1
+  fi
+  chmod "$fstab_mode" "$fstab_file" 2>/dev/null || true
+  echo "🧹 已删除 $fstab_file 中的托管 Swap 行（$swap_file none swap sw 0 0）"
+  # 2) 陈旧备份（SwapSet 崩溃残留，从不启用）：一并清理。
+  if [[ -e "$backup_file" ]]; then
+    if ! rm -f "$backup_file" 2>/dev/null; then
+      echo "⚠️ 删除旧 Swap 备份 $backup_file 失败；fstab 托管行已删，Swap 仍在用、文件仍在盘，请人工处理"
+      return 1
+    fi
+    echo "🧹 已删除旧 Swap 备份: $backup_file"
+  fi
+  # 3) 在用则 swapoff：失败即停，文件不动（删启用中的文件是未定
+  # 义行为，绝不能越过失败继续）。
+  if [[ -n "$active" ]]; then
+    if ! swapoff "$swap_file" 2>/dev/null; then
+      echo "⚠️ 关闭 Swap 失败；fstab 托管行已删，$swap_file 仍在启用中且文件仍在盘，请人工执行 swapoff $swap_file 后删除文件"
+      return 1
+    fi
+  fi
+  # 4) 删文件。
+  if [[ -f "$swap_file" ]]; then
+    if ! rm -f "$swap_file" 2>/dev/null; then
+      echo "⚠️ 删除 Swap 文件 $swap_file 失败；Swap 已关闭、fstab 托管行已删，请人工删除该文件"
+      return 1
+    fi
+    echo "🧹 已删除托管 Swap 文件: $swap_file"
+  fi
+  # 5) 归属标记随之失效：尽力清理，失败只记日志（标记指向已不存
+  # 在的文件，残留无害，不判失败；agent 侧同口径）。
+  for sidecar in "$@"; do
+    if [[ -f "$sidecar" ]] && managed_swap_sidecar_claims "$sidecar"; then
+      if rm -f "$sidecar" 2>/dev/null; then
+        echo "🧹 已删除 Swap 归属标记: $sidecar"
+      fi
+    fi
+  done
+  MANAGED_SWAP_REMOVED="1"
   return 0
 }
 
@@ -6818,6 +7074,12 @@ uninstall_panel() {
     for nodocker_item in "${nodocker_residuals[@]}"; do
       echo "  - $nodocker_item"
     done
+    # A-1/A-39-03：本次卸载还将删除本次安装所建的 swap（归属已确认
+    # 时），先行点名——下方确认即覆盖该项（无 Docker 分支的两次
+    # 确认都在此之后）。
+    if managed_swap_owned_present "$OVO_PANEL_SWAP_SIDECAR"; then
+      echo "ℹ️ 本次卸载还将删除本次面板安装所建的 swap（$OVO_SWAP_FILE）"
+    fi
     if is_foreign_panel_deploy_dir .; then
       echo "❌ 上述文件明确属于另一套面板的部署（Compose 的 image 行未引用本面板镜像，或 .env 声明的后端名不属于本面板），本脚本不删除他人文件，未做任何修改。"
       return 1
@@ -6865,7 +7127,25 @@ uninstall_panel() {
       echo "❌ 清理未完全完成，以下残留未能删除：$nodocker_leftovers（其余各项已删除），请人工处理"
       return 1
     fi
+    # A-1/A-39-03：托管 Swap 清理（标记在 /etc，不在当前目录残留
+    # 集内；残留文件已删完才动 swap）。清理失败或清理后仍有残留
+    # 即报未完成，不印 ✅。
+    MANAGED_SWAP_RETAINED=""
+    MANAGED_SWAP_REMOVED=""
+    if ! cleanup_managed_swap "$OVO_PANEL_SWAP_SIDECAR"; then
+      echo "❌ 托管 Swap 清理未完成（见上 ⚠️ 行），请人工处理"
+      return 1
+    fi
+    if [[ -z "$MANAGED_SWAP_RETAINED" ]]; then
+      if [[ -e "$OVO_SWAP_FILE" ]] || [[ -e "${OVO_SWAP_FILE}.ovo-bak" ]] || managed_swap_fstab_line_present; then
+        echo "❌ 托管 Swap 清理后仍有残留（$OVO_SWAP_FILE、其 fstab 托管行或陈旧备份），请人工处理"
+        return 1
+      fi
+    fi
     echo "✅ 清理完成（已删除：${nodocker_residuals[*]}）"
+    if [[ -n "$MANAGED_SWAP_RETAINED" ]]; then
+      echo "ℹ️ 托管 Swap 已保留未删：$MANAGED_SWAP_RETAINED"
+    fi
     # R2-P2-05：菜单 5/6 的 Caddy 站点块与 Docker 分支同口径回收。
     uninstall_caddy_panel_blocks "$nodocker_caddy_port"
     return 0
@@ -6895,7 +7175,12 @@ uninstall_panel() {
   fi
 
   echo "🎯 本次卸载目标：部署目录：$PANEL_DEPLOY_DIR，后端容器：${PANEL_BACKEND_CONTAINER:-未知}"
-  read -p "确认卸载面板（部署目录：$PANEL_DEPLOY_DIR，后端容器：${PANEL_BACKEND_CONTAINER:-未知}）吗？此操作将停止并删除该部署的所有容器和数据 (y/N): " confirm
+  # A-1/A-39-03：确认提示须写明将删除本次安装所建的 swap（归属已确认时）。
+  local uninstall_swap_note=""
+  if managed_swap_owned_present "$OVO_PANEL_SWAP_SIDECAR"; then
+    uninstall_swap_note="，并删除本次安装所建的 swap（$OVO_SWAP_FILE）"
+  fi
+  read -p "确认卸载面板（部署目录：$PANEL_DEPLOY_DIR，后端容器：${PANEL_BACKEND_CONTAINER:-未知}）吗？此操作将停止并删除该部署的所有容器和数据${uninstall_swap_note} (y/N): " confirm
   if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
     echo "❌ 取消卸载"
     # 用户取消（C4-F04）：置标志，main 见标志不自删、退出 0；
@@ -6915,6 +7200,15 @@ uninstall_panel() {
     echo "❌ 停止并删除容器失败，卸载未完成（配置文件与备份均未动）"
     return 1
   fi
+  # A-1/A-39-03：托管 Swap 清理（与 agent 侧 cleanupManagedSwap
+  # 同口径，见 cleanup_managed_swap 函数头注）。归属标记在 /etc/
+  # ovo-panel，不在部署目录内，删配置不会先删标记；仍放在删配置
+  # 之前，先断持久化、后删文件。失败不立即 return：残留由下方复
+  # 核清单统一捕获、与配置残留同口径报未完成。
+  MANAGED_SWAP_RETAINED=""
+  MANAGED_SWAP_REMOVED=""
+  local panel_swap_cleanup_failed=0
+  cleanup_managed_swap "$OVO_PANEL_SWAP_SIDECAR" || panel_swap_cleanup_failed=1
   echo "🧹 删除配置文件与备份产物..."
   rm -f docker-compose.yml .env
   # L2-14（R5-FD）：「删除所有数据」的承诺须闭合——更新备份目录
@@ -6952,11 +7246,31 @@ uninstall_panel() {
     uninstall_leftovers="$uninstall_leftovers $uninstall_match"
   done
   shopt -u nullglob
+  # A-1：托管 Swap 残留复核——已删的 swapfile、规范 fstab 行与陈旧
+  # 备份须已不在位；清理时明确保留的不在此列（见下方回执）。清理
+  # 步骤本身失败时同样进未完成清单（残留路径上行已捕获其一）。
+  if [[ -z "$MANAGED_SWAP_RETAINED" ]]; then
+    if [[ -e "$OVO_SWAP_FILE" ]]; then
+      uninstall_leftovers="$uninstall_leftovers $OVO_SWAP_FILE"
+    fi
+    if [[ -e "${OVO_SWAP_FILE}.ovo-bak" ]]; then
+      uninstall_leftovers="$uninstall_leftovers ${OVO_SWAP_FILE}.ovo-bak"
+    fi
+    if managed_swap_fstab_line_present; then
+      uninstall_leftovers="$uninstall_leftovers $OVO_FSTAB_FILE(托管 Swap 行）"
+    fi
+  fi
+  if [[ "$panel_swap_cleanup_failed" -eq 1 ]]; then
+    uninstall_leftovers="$uninstall_leftovers （托管 Swap 清理失败，见上 ⚠️ 行）"
+  fi
   if [[ -n "$uninstall_leftovers" ]]; then
     echo "❌ 卸载未完全完成，以下项目未能删除：$uninstall_leftovers，请人工处理（容器与数据卷已随 down 删除的部分不受影响）"
     return 1
   fi
   echo "✅ 卸载完成"
+  if [[ -n "$MANAGED_SWAP_RETAINED" ]]; then
+    echo "ℹ️ 托管 Swap 已保留未删：$MANAGED_SWAP_RETAINED"
+  fi
 }
 
 # A2-07：进程锁——装/升/卸/迁移共用同一部署目录与 .env，两个
