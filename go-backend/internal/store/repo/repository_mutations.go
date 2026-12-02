@@ -2848,6 +2848,14 @@ func (r *Repository) AdvanceNodeRenewalCycles(now int64) (int, error) {
 		}
 
 		baseAnchor := node.ExpiryTime.Int64
+		// EF-N1: only advance anchors that are already due. Without
+		// this guard every node with a renewal cycle is pushed one
+		// period per job run even when its expiry is still in the
+		// future: anchorTime starts at baseAnchor + one cycle, so it
+		// can never equal baseAnchor and the skip below never fires.
+		if baseAnchor > now {
+			continue
+		}
 		periods := int64(1)
 		anchorTime := advanceByMonths(baseAnchor, cycleMonths)
 		for anchorTime <= now {

@@ -1910,7 +1910,11 @@ func (h *Handler) openSubscription(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		if user == nil || user.Status != 1 {
+		// B1-2026-F1（族扫补口）：scoped-token 分支此前只复核
+		// Status，过期用户仍可凭 scoped 链接拉取节点；与下方
+		// ?user= 分支、ensureUserTunnelForwardAllowed 同口径一并
+		// 拦过期（ExpTime > 0 且已到期的毫秒时间戳）。
+		if user == nil || user.Status != 1 || (user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli()) {
 			userAssignments = nil
 		}
 		rows = filterInboundRowsByUserAssignments(rows, userAssignments)
@@ -1920,6 +1924,25 @@ func (h *Handler) openSubscription(w http.ResponseWriter, r *http.Request) {
 			if !h.verifySubURLSigForToken(token, userID, r.URL.Query().Get("sig")) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
+			}
+			// B1-2026-F1：验签通过后、过滤前复核用户行——此前只验
+			// 签名、不读用户行，停用／过期／已删用户凭个人链接仍可
+			// 拉取节点，管理员“停用”断不了人。口径与相邻
+			// scoped-token 分支、ensureUserTunnelForwardAllowed
+			// 一致：不存在或 Status != 1 或已过期（ExpTime > 0
+			// 且 <= now，毫秒）一律不得出节点。读库失败 fail-closed
+			// 回 500，不装“未分配”继续。行集清空后下方不过滤也
+			// 出不了节点（含已分配本订阅直接放行全量的路径），后
+			// 续按 A-02 同口径正常渲染为 200 空节点列表；只拦本
+			// 次拉取，已下发配置里的共享凭据不断连。
+			user, userErr := h.repo.GetUserByID(userID)
+			if userErr != nil {
+				log.Printf("open subscription: get user failed user_id=%d err=%v", userID, userErr)
+				http.Error(w, "internal error", http.StatusInternalServerError)
+				return
+			}
+			if user == nil || user.Status != 1 || (user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli()) {
+				rows = nil
 			}
 			assignments, assignErr := h.repo.ListUserInboundAssignments(userID)
 			if assignErr != nil {
