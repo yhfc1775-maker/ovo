@@ -516,6 +516,18 @@ type UserSubscription struct {
 	UserID         int64 `gorm:"column:user_id;not null;uniqueIndex:idx_user_subscription_unique"`
 	SubscriptionID int64 `gorm:"column:subscription_id;not null;uniqueIndex:idx_user_subscription_unique"`
 	CreatedTime    int64 `gorm:"column:created_time;not null"`
+	// Paused (P2-1): the assignment is suspended while its user is
+	// disabled or expired, so "我的订阅" no longer shows the link and
+	// the user cannot fetch a fresh token from the panel. Re-enabling
+	// the user clears it; the subscription token itself is rotated at
+	// pause time (see TokenRotatedAt), so the user fetches the new
+	// token after re-enable.
+	Paused int `gorm:"column:paused;not null;default:0"`
+	// TokenRotatedAt is when the assigned subscription's token was
+	// last rotated for this paused assignment (unix ms; 0 = rotation
+	// still pending, e.g. the rotation failed and the minutely expiry
+	// sweep must retry it). Additive column, no backfill needed.
+	TokenRotatedAt int64 `gorm:"column:token_rotated_at;not null;default:0"`
 }
 
 func (UserSubscription) TableName() string { return "user_subscription" }
@@ -587,6 +599,21 @@ type BackupData struct {
 	// 静默不可用；备份文件因此与节点 secret/订阅 token 同敏感级，
 	// 文档与导出提示须明示。
 	NodeSSHConfigs []NodeSSHConfigBackup `json:"nodeSSHConfigs,omitempty"`
+	// P2-2：节点 SSH 凭据的静态加密密钥原文（ssh_credential_key 文件
+	// 内容）。只有备份确实含 enc:v1: 加密凭据、且本面板持有密钥原文
+	// 时才填充——密钥必须随密文一起走，备份才是自洽可恢复的；只拷
+	// 库文件/只拿旧备份（无此字段）迁面板，加密凭据仍无法解密，须
+	// 随附密钥文件或逐节点重新录入。备份文件因此与密钥文件同敏感
+	// 级：拿到它即能解密全部节点 SSH 凭据，绝不得外发、不得进公开
+	// 渠道。导入侧见 Import：仅当备份密钥能解开备份里的密文、而当
+	// 前密钥解不开时才采纳（落盘 + 换加密器），否则原样忽略。
+	SSHCredentialKey string `json:"sshCredentialKey,omitempty"`
+	// P2-2 / P3-5：导出时与节点 SSH 凭据有关的警告，随备份文件本
+	// 身下发（备份导出是文件下载、无 JSON 回执信封可挂警告，此字
+	// 段即导出回执）。例如降级模式（无密钥）下凭据被脱敏丢弃、或
+	// 备份含加密凭据但本面板未持有密钥原文（导出的备份不可独立恢
+	// 复）。无警告时省略。
+	SSHCredentialWarnings []string `json:"sshCredentialWarnings,omitempty"`
 	// PeerShares 仅作导入兼容壳保留（面板共享/联邦功能已随 2.1.0
 	// 整删）：旧备份解码时承接数据，导入侧只计数并在
 	// ImportWarnings 中点名披露已忽略，不再落库；导出侧永不填充。
@@ -920,6 +947,11 @@ type UserSubscriptionBackup struct {
 	UserID         int64 `json:"userId"`
 	SubscriptionID int64 `json:"subscriptionId"`
 	CreatedTime    int64 `json:"createdTime"`
+	// P2-1: paused state and rotation stamp round-trip with the
+	// assignment so a restore does not silently unpause a disabled
+	// user's subscription (or lose a pending rotation).
+	Paused         int   `json:"paused,omitempty"`
+	TokenRotatedAt int64 `json:"tokenRotatedAt,omitempty"`
 }
 
 // ServiceMonitorBackup 是 B4/F-030 补齐的监控定义备份结构
@@ -1249,6 +1281,11 @@ type ImportResult struct {
 	// 标记），不再静默降级。
 	NodeSSHConfigsImported int     `json:"nodeSSHConfigsImported"`
 	RestoredSSHNodeIDs     []int64 `json:"restoredSSHNodeIds,omitempty"`
+	// P2-2：本次导入是否采纳了备份携带的 SSH 凭据密钥（落盘
+	// ssh_credential_key 文件 + 换加密器）。为 true 时，本次恢复
+	// 的加密凭据可直接解密使用；为 false 且备份含加密凭据时，以
+	// ImportWarnings 中的点名警告为准（须重新录入或随附密钥文件）。
+	SSHCredentialKeyRestored bool `json:"sshCredentialKeyRestored,omitempty"`
 	// FIX132-C（D4-03）：各段因引用不存在被跳过的行数（键为备份段
 	// 名），与 ImportWarnings 一起构成恢复回执的完整披露；订阅段的
 	// 跳过仍走上方 UserSubscriptionsSkipped 既有字段。

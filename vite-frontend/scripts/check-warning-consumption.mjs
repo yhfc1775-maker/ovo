@@ -298,7 +298,7 @@ const REGISTRY = [
     producer: "go-backend/internal/http/handler/mutations.go",
     endpoint: "/user/delete",
     apiFn: "deleteUser",
-    calls: 1,
+    calls: 2,
     consumers: ["src/pages/user.tsx"],
   },
   {

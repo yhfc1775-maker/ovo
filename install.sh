@@ -530,9 +530,14 @@ ensure_small_host_swap() {
 #     标记指向他方文件时一律保留并披露。
 #   - 安全校验：swapoff 前比照 agent 侧 swapoffUnsafe——已用量大于
 #     当前可用内存（MemAvailable 缺失时同样）不 swapoff，保留。
-#   - 顺序：断持久化（删 fstab 规范行）→ 删陈旧备份（.ovo-bak，SwapSet
-#     崩溃残留）→ swapoff（如在用）→ 删文件 → 删归属标记。任一步
-#     失败即停，失败文案写明当前实际状态与人工补法。
+#   - 顺序：swapoff（如在用）→ 删陈旧备份（.ovo-bak，SwapSet
+#     崩溃残留）→ 断持久化（删 fstab 规范行）→ 删文件 → 删归属标
+#     记。任一步失败即停，失败文案写明当前实际状态与人工补法。
+#     swapoff 必须在删 fstab 行之前（P2-4）：swapoff 失败时 fstab
+#     行还在，重跑可重试；反过来先删行、swapoff 再失败，重跑就
+#     因无托管行判“疑似人工创建”永久保留。swapoff 成功后删行失
+#     败时，重启会重新启用 swap（可重试态），比“行没了、swap 还
+#     在跑、谁也不认”的死态好。
 #   - 容器形态不管理宿主机 Swap（agent 侧同口径），直接跳过。
 #   - 调用顺序：必须在 rm -rf 安装目录之前调用——标记在安装目录
 #     里，目录先删就认领不到（install.sh 侧；panel 侧标记在 /etc，
@@ -685,8 +690,26 @@ cleanup_managed_swap() {
       return 0
     fi
   fi
-  # 1) 先断持久化：删 fstab 规范行，其他行逐字保留。失败即停，
-  # 文件与在用状态一字未动。经临时文件原子替换，并保持原文件权限。
+  # 1) 在用则先 swapoff（P2-4：必须在删 fstab 行之前）：失败即
+  # 停，fstab 行与文件一字未动，重跑可重试；文件不动（删启用中
+  # 的文件是未定义行为，绝不能越过失败继续）。
+  if [[ -n "$active" ]]; then
+    if ! swapoff "$swap_file" 2>/dev/null; then
+      echo "⚠️ 关闭 Swap 失败；fstab 托管行与 $swap_file 均保留（仍在启用中），请人工执行 swapoff $swap_file 后重试卸载"
+      return 1
+    fi
+  fi
+  # 2) 陈旧备份（SwapSet 崩溃残留，从不启用）：一并清理。
+  if [[ -e "$backup_file" ]]; then
+    if ! rm -f "$backup_file" 2>/dev/null; then
+      echo "⚠️ 删除旧 Swap 备份 $backup_file 失败；Swap 已关闭（如之前在用）、fstab 托管行与文件仍在盘，请人工处理"
+      return 1
+    fi
+    echo "🧹 已删除旧 Swap 备份: $backup_file"
+  fi
+  # 3) 再断持久化：删 fstab 规范行，其他行逐字保留。失败即停，
+  # Swap 已关闭（如之前在用）、文件仍在盘，重启会重新启用 swap，
+  # 重跑可重试。经临时文件原子替换，并保持原文件权限。
   local fstab_mode="644"
   fstab_mode=$(stat -c %a "$fstab_file" 2>/dev/null || true)
   case "$fstab_mode" in
@@ -696,32 +719,16 @@ cleanup_managed_swap() {
   fstab_tmp=$(mktemp "${fstab_file}.ovo-uninstall.XXXXXX" 2>/dev/null || true)
   if [[ -z "$fstab_tmp" ]] || ! awk -v f="$swap_file" '!($1 == f && $2 == "none" && $3 == "swap" && $4 == "sw" && $5 == "0" && $6 == "0")' "$fstab_file" > "$fstab_tmp" 2>/dev/null; then
     rm -f "$fstab_tmp" 2>/dev/null || true
-    echo "⚠️ 删除 $fstab_file 托管行失败；$swap_file 未动，机器状态未改变，请人工处理"
+    echo "⚠️ 删除 $fstab_file 托管行失败；Swap 已关闭（如之前在用）、$swap_file 文件仍在盘，重启会重新启用，请人工删除该行后重试卸载"
     return 1
   fi
   if ! mv "$fstab_tmp" "$fstab_file" 2>/dev/null; then
     rm -f "$fstab_tmp" 2>/dev/null || true
-    echo "⚠️ 删除 $fstab_file 托管行失败；$swap_file 未动，机器状态未改变，请人工处理"
+    echo "⚠️ 删除 $fstab_file 托管行失败；Swap 已关闭（如之前在用）、$swap_file 文件仍在盘，重启会重新启用，请人工删除该行后重试卸载"
     return 1
   fi
   chmod "$fstab_mode" "$fstab_file" 2>/dev/null || true
   echo "🧹 已删除 $fstab_file 中的托管 Swap 行（$swap_file none swap sw 0 0）"
-  # 2) 陈旧备份（SwapSet 崩溃残留，从不启用）：一并清理。
-  if [[ -e "$backup_file" ]]; then
-    if ! rm -f "$backup_file" 2>/dev/null; then
-      echo "⚠️ 删除旧 Swap 备份 $backup_file 失败；fstab 托管行已删，Swap 仍在用、文件仍在盘，请人工处理"
-      return 1
-    fi
-    echo "🧹 已删除旧 Swap 备份: $backup_file"
-  fi
-  # 3) 在用则 swapoff：失败即停，文件不动（删启用中的文件是未定
-  # 义行为，绝不能越过失败继续）。
-  if [[ -n "$active" ]]; then
-    if ! swapoff "$swap_file" 2>/dev/null; then
-      echo "⚠️ 关闭 Swap 失败；fstab 托管行已删，$swap_file 仍在启用中且文件仍在盘，请人工执行 swapoff $swap_file 后删除文件"
-      return 1
-    fi
-  fi
   # 4) 删文件。
   if [[ -f "$swap_file" ]]; then
     if ! rm -f "$swap_file" 2>/dev/null; then

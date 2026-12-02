@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"go-backend/internal/http/response"
+	"go-backend/internal/store/repo"
 )
 
 // X-P2-17（L-11-1，BC-13，裁定 V-07）+ R2 批 2 幂等族收口
@@ -53,6 +55,16 @@ import (
 // 入口是合法用法（三元组拒绝会误伤），防重只针对同一次提交的重试/
 // 双击。仅缓存 code==0 的成功信封：校验/瞬时错误不落缓存，修正后
 // 同键重试仍可真正执行。
+//
+// P2-5（2.1.39 终审重审）：completed 回执除内存外还落库
+// （repo.IdempotencyReceipt，idempotency_receipt 表；in-flight
+// 占位仍只放内存）。面板进程重启后内存为空，idemBegin 先查表，
+// 未过期的 completed 回执直接回放、不再执行——创建类不再多建
+// 一条，轮换类不再二次轮换。h.repo 为空时（如直接构造的
+// &Handler{} 单测）退化为纯内存态，不阻塞。落库失败只记日志、
+// 不阻塞本次请求（finish 时回执已发给客户端，无法再“拒绝执行”；
+// 失败的后果收窄为“本次进程内仍可回放、重启后同键可能重执行”，
+// 与写库失败本身同级的 DB 故障面）。
 //
 // R2X-003 在途预留状态机（absent → in-flight → completed）：
 // - idemBegin 原子占位：首请求成为 owner（ownerToken + done chan +
@@ -112,15 +124,57 @@ func newIdemOwnerToken() string {
 		strconv.FormatInt(time.Now().UnixNano(), 36)
 }
 
-func idemCacheKey(userID int64, scope string, r *http.Request, key string) string {
-	method, path := "", ""
-	if r != nil {
-		method = r.Method
-		if r.URL != nil {
-			path = r.URL.Path
-		}
+func idemMethodPath(r *http.Request) (method, path string) {
+	if r == nil {
+		return "", ""
 	}
+	method = r.Method
+	if r.URL != nil {
+		path = r.URL.Path
+	}
+	return method, path
+}
+
+func idemCacheKey(userID int64, scope, method, path, key string) string {
 	return strconv.FormatInt(userID, 10) + "\x00" + scope + "\x00" + method + "\x00" + path + "\x00" + strings.TrimSpace(key)
+}
+
+// idemLoadReceipt 从库里取未过期的 completed 回执（P2-5：重启后
+// 回放的唯一来源）。h.repo 为空时返回 false（纯内存态）；查库
+// 失败时只记日志、按无回执处理（不阻塞请求本身）。
+func (h *Handler) idemLoadReceipt(userID int64, scope, method, path, key string) ([]byte, bool) {
+	if h == nil || h.repo == nil {
+		return nil, false
+	}
+	rec, err := h.repo.GetIdempotencyReceipt(userID, scope, method, path, key, time.Now().UnixMilli())
+	if err != nil {
+		log.Printf("idempotency receipt load failed user_id=%d scope=%s err=%v", userID, scope, err)
+		return nil, false
+	}
+	if rec == nil {
+		return nil, false
+	}
+	return []byte(rec.Body), true
+}
+
+// idemSaveReceipt 把 completed 回执写库（P2-5）。h.repo 为空时
+// no-op；写库失败只记日志（见文件头语义段的失败口径）。
+func (h *Handler) idemSaveReceipt(userID int64, scope, method, path, key string, body []byte, expires time.Time) {
+	if h == nil || h.repo == nil {
+		return
+	}
+	err := h.repo.PutIdempotencyReceipt(&repo.IdempotencyReceipt{
+		UserID:  userID,
+		Scope:   scope,
+		Method:  method,
+		Path:    path,
+		Key:     key,
+		Body:    string(body),
+		Expires: expires.UnixMilli(),
+	})
+	if err != nil {
+		log.Printf("idempotency receipt save failed user_id=%d scope=%s err=%v", userID, scope, err)
+	}
 }
 
 // closeIdemDoneLocked 唤醒等待者；同一 entry 只关一次。调用方持锁。
@@ -173,7 +227,8 @@ func (h *Handler) idemBegin(w http.ResponseWriter, r *http.Request, userID int64
 	if key == "" {
 		return w, func() {}, false
 	}
-	ck := idemCacheKey(userID, scope, r, key)
+	method, path := idemMethodPath(r)
+	ck := idemCacheKey(userID, scope, method, path, key)
 	owner := newIdemOwnerToken()
 	waitDeadline := time.Now().Add(idemWaitTimeout)
 
@@ -203,6 +258,17 @@ func (h *Handler) idemBegin(w http.ResponseWriter, r *http.Request, userID int64
 			return w, func() {}, true
 		}
 		if !ok {
+			// P2-5：内存未命中时先查库——重启后的新进程内存为空，
+			// 同键重试在此回放首次成功结果，不再执行。查库失败按
+			// 无回执处理（idemLoadReceipt 内已记日志），继续占位
+			// 执行，不阻塞请求。
+			if body, found := h.idemLoadReceipt(userID, scope, method, path, key); found {
+				idemStore.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Cache-Control", "no-store")
+				_, _ = w.Write(body)
+				return w, func() {}, true
+			}
 			// 原子占位：成为 owner。
 			if len(idemStore.entries) > 4096 {
 				sweepIdemLocked(now)
@@ -232,9 +298,13 @@ func (h *Handler) idemBegin(w http.ResponseWriter, r *http.Request, userID int64
 					return
 				}
 				if success {
+					// P2-5：内存与落库用同一过期时刻；先写库、再唤
+					// 醒等待者（等待者随后从内存回放，库里已有行）。
+					expires := time.Now().Add(idempotencyTTL)
 					cur.state = idemCompleted
 					cur.body = body
-					cur.expires = time.Now().Add(idempotencyTTL)
+					cur.expires = expires
+					h.idemSaveReceipt(userID, scope, method, path, key, body, expires)
 				} else {
 					// 失败不落缓存：释放占位，修正后同键重试可真正执行。
 					delete(idemStore.entries, ck)

@@ -4,8 +4,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+	"path/filepath"
 	"strings"
 
+	"go-backend/internal/config"
 	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 )
@@ -16,6 +19,13 @@ import (
 // 密）；空值恒为 NULL。版本段 v1 为将来换算法留的余地。
 const sshCredentialCipherPrefix = "enc:v1:"
 
+// ErrSSHCredentialUndecryptable 是节点 SSH 凭据解密失败的定型错误
+// （P2-2）：落库的 enc:v1: 密文无法用当前密钥解开——密钥已更换或丢
+// 失。调用方以 errors.Is 分流：回执必须点名是密钥问题（“凭据无法用
+// 当前密钥解密（密钥可能已更换/丢失），请重新录入”），不得再泛化
+// 成通用“系统错误”；节点更新时凭此错误放行重录新凭据，而非整单拒绝。
+var ErrSSHCredentialUndecryptable = errors.New("node SSH credential cannot be decrypted with the current key")
+
 // SetSSHCredentialCrypto 注入节点 SSH 凭据的静态加密器（B1-2026-F2）。
 // 仅 app.New 在生产路径调用；未注入时仓储保持明文兼容（直接构造
 // 的测试仓储与密钥缺失的降级模式），但备份导出仍脱敏、绝不出明文。
@@ -24,6 +34,27 @@ func (r *Repository) SetSSHCredentialCrypto(c *security.AESCrypto) {
 		return
 	}
 	r.sshCrypto = c
+}
+
+// SetSSHCredentialKeySecret 注入节点 SSH 凭据静态加密密钥的原文
+// （P2-2），仅 app.New 在生产路径调用。备份导出含 enc:v1: 凭据时，
+// 原文随备份写出（BackupData.SSHCredentialKey），备份才是自洽可恢
+// 复的；无原文时导出只出密文，并在备份内警告不可独立恢复。
+func (r *Repository) SetSSHCredentialKeySecret(secret string) {
+	if r == nil {
+		return
+	}
+	r.sshCredentialKeySecret = secret
+}
+
+// SetSSHCredentialKeyDir 注入 ssh_credential_key 文件所在目录
+// （P2-2），仅 app.New 在生产路径调用（<DBPath 同级>）。备份导入
+// 采纳备份密钥时落盘到此目录；未注入时回退 dbPath 同级目录。
+func (r *Repository) SetSSHCredentialKeyDir(dir string) {
+	if r == nil {
+		return
+	}
+	r.sshKeyDir = dir
 }
 
 // encryptSSHSecretValue 加密单个凭据值：空串落 NULL（不过加密器，
@@ -47,8 +78,9 @@ func (r *Repository) encryptSSHSecretValue(plain string) (sql.NullString, error)
 }
 
 // decryptSSHSecretValue 解密单个落库值：空/NULL 原样；无前缀的存量
-// 明文原样返回（迁移前兼容）；有前缀时解密，失败即报错——密钥轮换
-// /丢失导致的坏密文绝不静默当成错误密码去拨号。
+// 明文原样返回（迁移前兼容）；有前缀时解密，失败即以
+// ErrSSHCredentialUndecryptable 定型报错——密钥轮换/丢失导致的坏密
+// 文绝不静默当成错误密码去拨号，也不得再泛化成通用系统错误。
 func (r *Repository) decryptSSHSecretValue(stored sql.NullString) (sql.NullString, error) {
 	if !stored.Valid || stored.String == "" {
 		return stored, nil
@@ -57,11 +89,11 @@ func (r *Repository) decryptSSHSecretValue(stored sql.NullString) (sql.NullStrin
 		return stored, nil
 	}
 	if r.sshCrypto == nil {
-		return sql.NullString{}, errors.New("node SSH credential is encrypted but no decryption key is configured")
+		return sql.NullString{}, fmt.Errorf("decrypt node SSH credential: %w", ErrSSHCredentialUndecryptable)
 	}
 	plain, err := r.sshCrypto.Decrypt(strings.TrimPrefix(stored.String, sshCredentialCipherPrefix))
 	if err != nil {
-		return sql.NullString{}, fmt.Errorf("decrypt node SSH credential: %w", err)
+		return sql.NullString{}, fmt.Errorf("decrypt node SSH credential: %w", ErrSSHCredentialUndecryptable)
 	}
 	return sql.NullString{String: string(plain), Valid: true}, nil
 }
@@ -166,4 +198,230 @@ func (r *Repository) MigrateNodeSSHCredentials() (int, error) {
 		migrated++
 	}
 	return migrated, nil
+}
+
+// ─── P2-2：密钥丢失兜底 ──────────────────────────────────────────────
+
+// GetNodeSSHConfigRaw 读出节点的 SSH 配置行但不解密三凭据字段
+// （P2-2）：密钥丢失导致 GetNodeSSHConfig 解密失败时，节点更新仍须
+// 从该行取回 host/port/username 等明文字段，让管理员只重录凭据即
+// 可自救——整行读不到会把“重录凭据”也堵死。调用方绝不得把返回的密
+// 文值当成明文使用（拨号、回显、再落库原文均禁止；Upsert 面见
+// encryptSSHSecretValue 的 enc:v1: 原样口径，只用于“未改动的密文
+// 原样保留”，且重录路径须跳过此保留）。
+func (r *Repository) GetNodeSSHConfigRaw(nodeID int64) (*model.NodeSSHConfig, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var cfg model.NodeSSHConfig
+	if err := r.db.Where("node_id = ?", nodeID).First(&cfg).Error; err != nil {
+		return nil, normalizeNotFoundErr(err)
+	}
+	return &cfg, nil
+}
+
+// DeleteNodeSSHConfig 清空本节点的 SSH 凭据配置行（P2-2：此前全仓
+// 无删除入口，密钥丢失后唯一出路是删节点重建或直接动数据库）。行不
+// 存在时返回 sql.ErrNoRows。删除后该节点脱离 SSH 采集集，须在节点
+// 设置中重新录入凭据才能恢复采集。
+func (r *Repository) DeleteNodeSSHConfig(nodeID int64) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	if nodeID <= 0 {
+		return errors.New("node id is required")
+	}
+	res := r.db.Where("node_id = ?", nodeID).Delete(&model.NodeSSHConfig{})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// HasEncryptedNodeSSHCredentials 报告库里是否存在 enc:v1: 加密凭据行
+// （P2-2 启动告警的输入）：密钥刚生成、但库里已有加密行，即密钥文
+// 件丢失/未随库文件迁移的铁证。LIKE 在 SQLite 与 PG 下均可用。
+func (r *Repository) HasEncryptedNodeSSHCredentials() (bool, error) {
+	if r == nil || r.db == nil {
+		return false, errors.New("repository not initialized")
+	}
+	var count int64
+	pattern := sshCredentialCipherPrefix + "%"
+	if err := r.db.Model(&model.NodeSSHConfig{}).
+		Where("password LIKE ? OR private_key LIKE ? OR passphrase LIKE ?", pattern, pattern, pattern).
+		Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// SSHCredentialKeyStatus 是节点 SSH 凭据密钥的健康状态（P2-2）：
+// EncryptedRows 为库里含 enc:v1: 凭据的行数，UndecryptableRows 为
+// 其中至少一个凭据值无法用当前密钥解开的行数，KeyConfigured 为当
+// 前是否注入了加密器。UndecryptableRows > 0 即密钥已更换/丢失，须
+// 在启动日志大声告警并经 /api/v1/system/version 向管理员披露。
+type SSHCredentialKeyStatus struct {
+	EncryptedRows     int  `json:"encryptedRows"`
+	UndecryptableRows int  `json:"undecryptableRows"`
+	KeyConfigured     bool `json:"keyConfigured"`
+}
+
+// SSHCredentialKeyStatus 逐行试解密库里的加密凭据，统计健康状态
+// （P2-2）。无密钥时全部加密行都算不可解密；存量明文行不计入。
+func (r *Repository) SSHCredentialKeyStatus() (SSHCredentialKeyStatus, error) {
+	st := SSHCredentialKeyStatus{KeyConfigured: r != nil && r.sshCrypto != nil}
+	if r == nil || r.db == nil {
+		return st, errors.New("repository not initialized")
+	}
+	var rows []model.NodeSSHConfig
+	if err := r.db.Find(&rows).Error; err != nil {
+		return st, err
+	}
+	for _, c := range rows {
+		encrypted := false
+		undecryptable := false
+		for _, v := range []sql.NullString{c.Password, c.PrivateKey, c.Passphrase} {
+			if !v.Valid || !strings.HasPrefix(v.String, sshCredentialCipherPrefix) {
+				continue
+			}
+			encrypted = true
+			if _, err := r.decryptSSHSecretValue(v); err != nil {
+				undecryptable = true
+			}
+		}
+		if encrypted {
+			st.EncryptedRows++
+		}
+		if undecryptable {
+			st.UndecryptableRows++
+		}
+	}
+	return st, nil
+}
+
+// attachSSHCredentialBackupMeta 给备份打上节点 SSH 凭据的密钥元数据
+// （P2-2 修复②）：备份含 enc:v1: 凭据且本面板持有密钥原文时，把原
+// 文写进备份（BackupData.SSHCredentialKey），备份自洽可恢复；含加
+// 密凭据但无原文时、在降级模式下丢了凭据时，均在备份内留警告（备
+// 份导出是文件下载、无 JSON 回执信封可挂警告，此字段即导出回执），
+// 并在服务端日志点名。警告与日志只含计数与处置，绝不含密钥本体。
+func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, rows []model.NodeSSHConfigBackup, dropped int) {
+	if backup == nil {
+		return
+	}
+	hasEncrypted := false
+	for _, c := range rows {
+		for _, v := range []string{c.Password, c.PrivateKey, c.Passphrase} {
+			if strings.HasPrefix(v, sshCredentialCipherPrefix) {
+				hasEncrypted = true
+				break
+			}
+		}
+		if hasEncrypted {
+			break
+		}
+	}
+	if dropped > 0 {
+		msg := fmt.Sprintf("备份导出：节点 SSH 凭据因当前面板未配置加密密钥，已有 %d 个凭据值被脱敏丢弃（备份中无此凭据），恢复后须在节点设置中重新录入", dropped)
+		log.Printf("WARN SSH_CREDENTIAL_EXPORT_DEGRADED: %s", msg)
+		backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
+	}
+	if hasEncrypted {
+		if strings.TrimSpace(r.sshCredentialKeySecret) != "" {
+			backup.SSHCredentialKey = r.sshCredentialKeySecret
+		} else {
+			msg := "备份导出：备份含已加密的节点 SSH 凭据，但当前面板未持有密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
+			log.Printf("WARN SSH_CREDENTIAL_EXPORT_NO_KEY: %s", msg)
+			backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
+		}
+	}
+}
+
+// backupSSHCredentialKeyAdoptable 判断备份携带的 SSH 凭据密钥是否应
+// 被采纳（P2-2 修复②导入侧）：备份含密钥原文、且 nodes 段里至少一
+// 个 enc:v1: 值能被备份密钥解开、而当前密钥解不开（或当前无密钥），
+// 才采纳。当前密钥已能解开全部备份密文时不采纳（不碰现行密钥）；备
+// 份密钥本身也解不开时不采纳（导入侧按行警告、须重录）。纯计算，
+// 不改任何状态。
+func (r *Repository) backupSSHCredentialKeyAdoptable(backup *model.BackupData) (*security.AESCrypto, bool) {
+	if backup == nil || strings.TrimSpace(backup.SSHCredentialKey) == "" || len(backup.NodeSSHConfigs) == 0 {
+		return nil, false
+	}
+	backupCrypto, err := security.NewAESCrypto(strings.TrimSpace(backup.SSHCredentialKey))
+	if err != nil {
+		return nil, false
+	}
+	adopt := false
+	for _, c := range backup.NodeSSHConfigs {
+		for _, v := range []string{c.Password, c.PrivateKey, c.Passphrase} {
+			if !strings.HasPrefix(v, sshCredentialCipherPrefix) {
+				continue
+			}
+			ct := strings.TrimPrefix(v, sshCredentialCipherPrefix)
+			if _, err := backupCrypto.Decrypt(ct); err != nil {
+				continue
+			}
+			if r.sshCrypto == nil {
+				adopt = true
+			} else if _, err := r.sshCrypto.Decrypt(ct); err != nil {
+				adopt = true
+			}
+		}
+	}
+	if !adopt {
+		return nil, false
+	}
+	return backupCrypto, true
+}
+
+// sshCredentialKeyFileDir 返回 ssh_credential_key 文件的落盘目录
+// （P2-2）：优先 app.New 注入的目录，其次 dbPath 同级目录（SQLite）；
+// 两者皆无时返回 ""，调用方只换内存加密器、不落盘，并在回执点名。
+func (r *Repository) sshCredentialKeyFileDir() string {
+	if r == nil {
+		return ""
+	}
+	if strings.TrimSpace(r.sshKeyDir) != "" {
+		return r.sshKeyDir
+	}
+	if strings.TrimSpace(r.dbPath) != "" && r.dbPath != ":memory:" {
+		return filepath.Dir(r.dbPath)
+	}
+	return ""
+}
+
+// persistAdoptedSSHCredentialKey 把采纳的备份密钥原文落盘为
+// ssh_credential_key 文件（0600 原子写，与生成路径同一口径），使下
+// 次重启仍能解密本次恢复的凭据。失败时返回错误，调用方在回执中点
+// 名——此时内存加密器已换，本次恢复的凭据当下可用，但重启后失效。
+func (r *Repository) persistAdoptedSSHCredentialKey(secret string) error {
+	dir := r.sshCredentialKeyFileDir()
+	if dir == "" {
+		return errors.New("密钥文件落盘位置未知（未配置数据目录）")
+	}
+	return config.WriteSSHCredentialKeyFile(dir, secret)
+}
+
+// AdoptSSHCredentialKey 把备份携带的 SSH 凭据密钥换到本仓储的内存加
+// 密器上（P2-2）：供 handler.backupImport 在 ImportContext 成功后对
+// live repo 补换——Import 在 withContext 克隆上执行，其换加密器落不
+// 到 live repo。仅当备份密钥能解开备份密文、而当前密钥解不开时才换；
+// 否则返回 false、不碰现行密钥。密钥文件落盘由 Import 内完成，此处
+// 只换内存。P2-2×P2-3：inboundCrypto 与 sshCrypto 共用同一把密钥，
+// 一并换，否则恢复的入站行在本进程内仍解不开（要等重启才恢复）。
+func (r *Repository) AdoptSSHCredentialKey(backup *model.BackupData) bool {
+	if r == nil {
+		return false
+	}
+	crypto, adopt := r.backupSSHCredentialKeyAdoptable(backup)
+	if !adopt {
+		return false
+	}
+	r.sshCrypto = crypto
+	r.sshCredentialKeySecret = strings.TrimSpace(backup.SSHCredentialKey)
+	r.inboundCrypto = crypto
+	return true
 }

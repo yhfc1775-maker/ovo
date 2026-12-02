@@ -2401,8 +2401,11 @@ func (h *Handler) inboundSubInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 // canReadDefaultSubscription grants the shared bare token only for a whole-subscription assignment.
+// P2-1: a paused assignment (user disabled/expired) grants nothing —
+// the bare token must not be handed back to a user whose token was
+// just rotated away.
 func (h *Handler) canReadDefaultSubscription(userID int64, s *model.Subscription) (bool, error) {
-	ids, err := h.repo.ListUserSubscriptionIDs(userID)
+	ids, err := h.repo.ListUnpausedUserSubscriptionIDs(userID)
 	if err != nil {
 		return false, err
 	}

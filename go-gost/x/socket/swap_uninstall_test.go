@@ -390,11 +390,12 @@ func TestCleanupManagedSwapSwapoffFailure(t *testing.T) {
 			t.Fatalf("failure must carry %q: %+v", want, rep)
 		}
 	}
-	// 失败序是先断持久化、再 swapoff：行已删、文件与在用条目
-	// 都在，失败文案须与该实况一致。
+	// P2-4：失败序是先 swapoff、后断持久化：swapoff 失败时行
+	// 还在、文件与在用条目都在，重跑可重试，失败文案须与该实
+	// 况一致。
 	fstab, _ := os.ReadFile(env.fstabPath)
-	if strings.Contains(string(fstab), sim.filePath) {
-		t.Fatalf("fstab line is removed before swapoff:\n%s", fstab)
+	if !strings.Contains(string(fstab), sim.filePath) {
+		t.Fatalf("fstab line must survive a swapoff failure for retry:\n%s", fstab)
 	}
 	if _, err := os.Stat(sim.filePath); err != nil {
 		t.Fatalf("swapfile must be retained after swapoff failure: %v", err)
@@ -402,6 +403,63 @@ func TestCleanupManagedSwapSwapoffFailure(t *testing.T) {
 	raw, _ := os.ReadFile(sim.swapsPath)
 	if !strings.Contains(string(raw), sim.filePath) {
 		t.Fatalf("entry must stay active after swapoff failure:\n%s", raw)
+	}
+}
+
+// P2-4：swapoff 第一次失败、第二次成功，两次跑完 swap 必须干
+// 净——第一次失败不得先删 fstab 行，否则第二次重跑会因无托管
+// 行判“疑似人工创建”永久保留（原案死态）。
+func TestCleanupManagedSwapSwapoffFailsOnceThenSucceedsOnRetry(t *testing.T) {
+	env, sim := newSwapSimEnv(t, swapsHeader)
+	setupActiveSwapFile(t, sim, 1024, 10240)
+	writeSwapUninstallFstab(t, env, canonicalSwapLine(sim))
+	plantSwapOwnership(t, env)
+	sim.failOnce["swapoff"] = errors.New("swapoff: 模拟首次失败")
+
+	rep := env.cleanupManagedSwap(context.Background())
+	if len(rep.Failed) != 1 {
+		t.Fatalf("first run must fail on swapoff: %+v", rep)
+	}
+	// 第一次失败后 fstab 行、文件、在用条目、归属标记都在。
+	fstab, _ := os.ReadFile(env.fstabPath)
+	if !strings.Contains(string(fstab), sim.filePath) {
+		t.Fatalf("fstab line must survive the first failure for retry:\n%s", fstab)
+	}
+	if _, err := os.Stat(sim.filePath); err != nil {
+		t.Fatalf("swapfile must be retained after first failure: %v", err)
+	}
+	if _, err := os.Stat(env.ownerSidecarPath); err != nil {
+		t.Fatalf("ownership sidecar must be retained after first failure: %v", err)
+	}
+	raw, _ := os.ReadFile(sim.swapsPath)
+	if !strings.Contains(string(raw), sim.filePath) {
+		t.Fatalf("entry must stay active after first failure:\n%s", raw)
+	}
+
+	// 第二次重跑：swapoff 成功，swap 必须干净。
+	rep = env.cleanupManagedSwap(context.Background())
+	if len(rep.Failed) != 0 || len(rep.Skipped) != 0 {
+		t.Fatalf("second run must clean up: %+v", rep)
+	}
+	if len(rep.Removed) != 3 {
+		t.Fatalf("removed = %v, want the fstab line, the file and the ownership sidecar", rep.Removed)
+	}
+	if strings.Join(sim.calls, ",") != "swapoff,swapoff" {
+		t.Fatalf("swapoff must run once per attempt, got %v", sim.calls)
+	}
+	if _, err := os.Stat(sim.filePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("swapfile must be gone after retry")
+	}
+	fstab, _ = os.ReadFile(env.fstabPath)
+	if strings.Contains(string(fstab), sim.filePath) {
+		t.Fatalf("fstab line must be gone after retry:\n%s", fstab)
+	}
+	if _, err := os.Stat(env.ownerSidecarPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("ownership sidecar must be gone after retry")
+	}
+	raw, _ = os.ReadFile(sim.swapsPath)
+	if strings.Contains(string(raw), sim.filePath) {
+		t.Fatalf("entry must be gone after retry:\n%s", raw)
 	}
 }
 

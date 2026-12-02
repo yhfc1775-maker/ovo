@@ -90,6 +90,8 @@ export interface InboundForm {
   encryptionAuth: string;
   encryptionMode: string;
   encryptionSecret: string;
+  /** True when the server stores an ENC secret (value itself is never returned). */
+  encryptionSecretSet: boolean;
   password: string;
   method: string;
   masquerade: string;
@@ -113,6 +115,8 @@ export interface InboundForm {
   keyFile: string;
   realityDest: string;
   realityPrivateKey: string;
+  /** True when the server stores a Reality private key (value itself is never returned). */
+  realityPrivateKeySet: boolean;
   realityShortIds: string;
   realityMinClientVer: string;
   shadowTlsPassword: string;
@@ -316,6 +320,7 @@ export function emptyForm(
     encryptionAuth: "x25519",
     encryptionMode: "native",
     encryptionSecret: "",
+    encryptionSecretSet: false,
     password: "",
     method: caps?.defaults.ssMethod ?? "2022-blake3-aes-128-gcm",
     masquerade: "",
@@ -339,6 +344,7 @@ export function emptyForm(
     keyFile: "",
     realityDest: "",
     realityPrivateKey: "",
+    realityPrivateKeySet: false,
     realityShortIds: "",
     realityMinClientVer: "",
     shadowTlsPassword: "",
@@ -495,18 +501,29 @@ export function generateEncryptionSecret(auth: string): string {
  * cannot rescue a length-mismatched secret — the form must carry a valid
  * new secret itself (IRL-4). `rotated` tells the caller a new secret was
  * minted, so the UI can warn that distributed clients must re-import.
+ * P2-3: the stored secret is no longer echoed to the browser, so on edit
+ * `current` is empty while `storedSet` says one exists; `storedAuth` is
+ * the stored secret's auth (the form's current auth). A stored secret
+ * matching the target auth is kept by leaving the field empty (backend
+ * backfill, no rotation); otherwise a fresh secret is minted and
+ * `rotated` is set when it replaces any secret (typed or stored).
  */
 export function secretForAuth(
   auth: string,
   current: string,
+  storedSet = false,
+  storedAuth = "",
 ): { secret: string; rotated: boolean } {
   if (current && encryptionSecretMatchesAuth(auth, current)) {
     return { secret: current, rotated: false };
   }
+  if (!current && storedSet && storedAuth === auth) {
+    return { secret: "", rotated: false };
+  }
 
   return {
     secret: generateEncryptionSecret(auth),
-    rotated: Boolean(current),
+    rotated: Boolean(current) || storedSet,
   };
 }
 
@@ -523,7 +540,11 @@ export function formFromItem(item: InboundApiItem): InboundForm {  return {
     encryptionEnabled: Boolean(item.settings.encryptionAuth),
     encryptionAuth: item.settings.encryptionAuth ?? "x25519",
     encryptionMode: item.settings.encryptionMode ?? "native",
-    encryptionSecret: item.settings.encryptionSecret ?? "",
+    encryptionSecret: "",
+    // P2-3：服务端密钥不再回显到浏览器（与 ACME 密钥同口径）——表单
+    // 里恒为空，存量与否只看 encryptionSecretSet；留空保存时后端回
+    // 填旧密钥，显式填值或点「重新生成」才轮换。
+    encryptionSecretSet: Boolean(item.settings.encryptionSecretSet),
     password: item.settings.password ?? "",
     method: item.settings.method ?? "",
     masquerade: item.settings.masquerade ?? "",
@@ -546,7 +567,10 @@ export function formFromItem(item: InboundApiItem): InboundForm {  return {
     certFile: item.security.certFile ?? "",
     keyFile: item.security.keyFile ?? "",
     realityDest: item.security.realityDest ?? "",
-    realityPrivateKey: item.security.realityPrivateKey ?? "",
+    realityPrivateKey: "",
+    // P2-3：同 encryptionSecret，服务端私钥不再回显；留空保存时后端
+    // 回填旧密钥。
+    realityPrivateKeySet: Boolean(item.security.realityPrivateKeySet),
     realityShortIds: (item.security.realityShortIds ?? []).join(","),
     realityMinClientVer: item.security.realityMinClientVer ?? "",
     shadowTlsPassword: item.security.shadowTlsPassword ?? "",

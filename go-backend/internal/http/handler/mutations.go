@@ -405,8 +405,34 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// P2-1：用户从可用变为停用/过期时，同步断掉他手里已复制出去
+	// 的整订阅裸 token——暂停其订阅分配并轮换各分配订阅的 token
+	// （旧 token 立即失效，含已复制出去的链接；共用订阅的其他用户
+	// 从“我的订阅”页取新链接）。只在状态跃迁时做一次：重复保存
+	// 已停用的用户不再轮换。反向跃迁（重新启用且未过期）则恢复
+	// 分配，token 已是轮换后的新值，用户自取新链接、无须管理员干预。
+	// 轮换失败不回滚用户改动（停用本身已生效、?user= 侧已拦），失败
+	// 的订阅留给每分钟的轮换重试扫一遍，并进回执提醒管理员。
+	wasActive := userSubscriptionAccessActive(oldUser, now)
+	nowActive := userSubscriptionAccessActive(&model.User{Status: status, ExpTime: expTime}, now)
+	var revokeWarnings []string
+	if wasActive && !nowActive {
+		rotated, failed := h.revokeUserSubscriptionAccess(id, now)
+		if len(rotated) > 0 {
+			revokeWarnings = append(revokeWarnings, fmt.Sprintf("该用户被停用/过期，其订阅链接已轮换失效：%s；共用这些订阅的其他用户请从“我的订阅”页取新链接", strings.Join(rotated, "、")))
+		}
+		if len(failed) > 0 {
+			revokeWarnings = append(revokeWarnings, fmt.Sprintf("订阅 %s 的链接轮换失败，旧链接仍有效，后台将自动重试，请留意日志", strings.Join(failed, "、")))
+		}
+	} else if !wasActive && nowActive {
+		if err := h.restoreUserSubscriptionAccess(id); err != nil {
+			revokeWarnings = append(revokeWarnings, "恢复订阅分配失败，请检查后手动处理")
+		}
+	}
+
 	if _, maxConnSupplied := req["maxConn"]; maxConnSupplied {
 		warnings, syncErr := h.syncUserMaxConnForwards(id)
+		warnings = append(revokeWarnings, warnings...)
 		if syncErr != nil {
 			// R3-GEN-02③：恢复基线定型前缀——前缀已由
 			// syncUserMaxConnForwards 在源头拼入 maxConnSyncError，
@@ -439,6 +465,10 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if len(revokeWarnings) > 0 {
+		response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": revokeWarnings}))
+		return
+	}
 	response.WriteJSON(w, response.OKEmpty())
 }
 
@@ -510,6 +540,15 @@ func (h *Handler) userDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// P2-1：删用户前先记下他被分配的订阅——级联删除会清掉分配行，
+	// 但他手里已复制出去的整订阅裸 token 不会因此失效（token 是
+	// 共享凭据）。删成功后轮换这些订阅的 token，从根上废掉旧链接。
+	assignedSubIDs, assignedSubErr := h.repo.ListUserSubscriptionIDs(id)
+	if assignedSubErr != nil {
+		log.Printf("p2-1 subscription revoke: list user subscriptions failed user_id=%d err=%v", id, assignedSubErr)
+		assignedSubIDs = nil
+	}
+
 	if err := h.repo.DeleteUserCascade(id); err != nil {
 		// R5X-004(b)：同上——全部转发已删、级联删用户失败时同样补刷。
 		// T-001：补偿刷新失败时回执须点名（否则已删转发的拨号地址
@@ -521,10 +560,24 @@ func (h *Handler) userDelete(w http.ResponseWriter, r *http.Request) {
 		respondInternalErrorWithNote(w, "userDelete: DeleteUserCascade failed", err, refreshNote)
 		return
 	}
+	// 用户已删：轮换他曾被分配的订阅 token。轮换失败无重试载体
+	// （用户行已不存在），回执须点名、请管理员手动重置。
+	var deleteWarnings []string
+	if _, failed := h.revokeDeletedUserSubscriptionAccess(id, assignedSubIDs, time.Now().UnixMilli()); len(failed) > 0 {
+		deleteWarnings = append(deleteWarnings, fmt.Sprintf("用户已删除，但订阅 %s 的链接轮换失败，已复制出去的旧链接仍有效，请手动重置这些订阅", strings.Join(failed, "、")))
+	}
 	// T-001：刷新失败进回执 warning——删除本身已落库成功，但内核
 	// 仍按旧名单放行。
 	if failed, pending := h.refreshInboundWhitelists(affectedInboundIDs); len(failed) > 0 || len(pending) > 0 {
-		response.WriteJSON(w, response.OKWithWarning(nil, whitelistRefreshWarning(failed, pending)))
+		warning := whitelistRefreshWarning(failed, pending)
+		if len(deleteWarnings) > 0 {
+			warning += "；" + strings.Join(deleteWarnings, "；")
+		}
+		response.WriteJSON(w, response.OKWithWarning(nil, warning))
+		return
+	}
+	if len(deleteWarnings) > 0 {
+		response.WriteJSON(w, response.OKWithWarning(nil, strings.Join(deleteWarnings, "；")))
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -1803,13 +1856,24 @@ type nodeSSHConfigError struct {
 
 func (e *nodeSSHConfigError) Error() string { return e.msg }
 
+// sshCredentialUndecryptableMsg 是节点 SSH 凭据解密失败的定型回执
+// （P2-2）：密钥已更换/丢失时，管理员看到的不再是通用“系统错误”，
+// 而是直接点名密钥问题与唯一自救动作（重新录入）。
+const sshCredentialUndecryptableMsg = "凭据无法用当前密钥解密（密钥可能已更换/丢失），请重新录入"
+
 // respondNodeSSHConfigError 是 SSH 配置校验的调用点分流：定型
 // 校验失败原样回执、仓储故障走通用文案。门禁口径：msg 字段访问
 // 天然沉默，与 kernelVersionGateError 的 errors.As 分流同形。
+// P2-2：解密失败（ErrSSHCredentialUndecryptable）单独分流——点名
+// 是密钥问题并请重新录入，不走通用“系统错误”。
 func respondNodeSSHConfigError(w http.ResponseWriter, op string, err error) {
 	var nse *nodeSSHConfigError
 	if errors.As(err, &nse) {
 		response.WriteJSON(w, response.ErrDefault(nse.msg))
+		return
+	}
+	if errors.Is(err, repo.ErrSSHCredentialUndecryptable) {
+		response.WriteJSON(w, response.ErrDefault(sshCredentialUndecryptableMsg))
 		return
 	}
 	respondInternalError(w, op, err)
@@ -1872,11 +1936,26 @@ func (h *Handler) resolveNodeSSHConfig(nodeID int64, req map[string]interface{},
 	passphrase := asString(cfgMap["passphrase"])
 	sudoMode := strings.TrimSpace(asString(cfgMap["sudoMode"]))
 
+	// P2-2：旧凭据解密失败（密钥已更换/丢失）时不再整单拒绝——先以
+	// 原始行取回 host/port/username 等明文字段，再要求请求自带新凭
+	// 据重录；新凭据随本次更新落库覆盖坏密文，节点即自救，无须删节
+	// 点重建或动数据库。请求未带够新凭据时，返回点名密钥问题的定
+	// 型错误（见下方 authType 校验分支）。
+	secretsUndecryptable := false
 	if preserveSecrets {
 		existing, err := h.repo.GetNodeSSHConfig(nodeID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			// R2-F4-01：仓储直通，标记后由调用方守卫泛化。
-			return nil, markRepoError(err)
+			if errors.Is(err, repo.ErrSSHCredentialUndecryptable) {
+				secretsUndecryptable = true
+				if raw, rawErr := h.repo.GetNodeSSHConfigRaw(nodeID); rawErr == nil && raw != nil {
+					existing = raw
+				} else {
+					existing = nil
+				}
+			} else {
+				// R2-F4-01：仓储直通，标记后由调用方守卫泛化。
+				return nil, markRepoError(err)
+			}
 		}
 		if existing != nil {
 			if host == "" {
@@ -1891,14 +1970,19 @@ func (h *Handler) resolveNodeSSHConfig(nodeID int64, req map[string]interface{},
 			if authType == "" {
 				authType = strings.TrimSpace(existing.AuthType)
 			}
-			if strings.TrimSpace(password) == "" && existing.Password.Valid {
-				password = existing.Password.String
-			}
-			if strings.TrimSpace(privateKey) == "" && existing.PrivateKey.Valid {
-				privateKey = existing.PrivateKey.String
-			}
-			if strings.TrimSpace(passphrase) == "" && existing.Passphrase.Valid {
-				passphrase = existing.Passphrase.String
+			// 解密失败时既存凭据是打不开的密文，绝不得回填进计划
+			// （回填即把坏密文原样保留，用户还以为已修好）；只
+			// 有能解密的既存凭据才参与保值。
+			if !secretsUndecryptable {
+				if strings.TrimSpace(password) == "" && existing.Password.Valid {
+					password = existing.Password.String
+				}
+				if strings.TrimSpace(privateKey) == "" && existing.PrivateKey.Valid {
+					privateKey = existing.PrivateKey.String
+				}
+				if strings.TrimSpace(passphrase) == "" && existing.Passphrase.Valid {
+					passphrase = existing.Passphrase.String
+				}
 			}
 			if sudoMode == "" {
 				sudoMode = strings.TrimSpace(existing.SudoMode)
@@ -1924,12 +2008,20 @@ func (h *Handler) resolveNodeSSHConfig(nodeID int64, req map[string]interface{},
 	switch authType {
 	case "password":
 		if strings.TrimSpace(password) == "" {
+			// P2-2：旧凭据解不开、请求又没带新口令时，缺的不是“口
+			// 令未填”而是“旧凭据已无法解密”——点名密钥问题，请重录。
+			if secretsUndecryptable {
+				return nil, &nodeSSHConfigError{msg: sshCredentialUndecryptableMsg}
+			}
 			return nil, &nodeSSHConfigError{msg: "nftables 节点 SSH 密码不能为空"}
 		}
 		privateKey = ""
 	case "private_key", "":
 		authType = "private_key"
 		if strings.TrimSpace(privateKey) == "" {
+			if secretsUndecryptable {
+				return nil, &nodeSSHConfigError{msg: sshCredentialUndecryptableMsg}
+			}
 			return nil, &nodeSSHConfigError{msg: "nftables 节点 SSH 私钥不能为空"}
 		}
 		password = ""

@@ -181,7 +181,9 @@ func (h *Handler) userSubscriptionMine(w http.ResponseWriter, r *http.Request) {
 		Format string `json:"format"`
 	}
 	_ = decodeJSON(r.Body, &mineReq)
-	subs, err := h.repo.ListUserSubscriptions(userID)
+	// P2-1：只返回未暂停的分配——被停用/过期的用户在“我的订阅”页
+	// 不再看到可用链接（取不到轮换后的新 token，旧 token 已失效）。
+	subs, err := h.repo.ListActiveUserSubscriptions(userID)
 	if err != nil {
 		respondInternalError(w, "userSubscriptionMine: ListUserSubscriptions failed", err)
 		return

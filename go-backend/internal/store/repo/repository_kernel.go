@@ -166,6 +166,10 @@ func (r *Repository) ListNodePortMuxBindings() ([]model.NodeKernel, []model.Node
 	if err := r.db.Where("node_id IN (?)", nodes).Order("inx, id").Find(&inbounds).Error; err != nil {
 		return nil, nil, err
 	}
+	// P2-3：读面解密服务端密钥字段（mux 视图与下发渲染消费明文）。
+	if err := r.decryptInboundRows(inbounds); err != nil {
+		return nil, nil, err
+	}
 	return kernels, inbounds, nil
 }
 
@@ -408,7 +412,14 @@ func (r *Repository) ListNodeInbounds(page ...int) ([]model.NodeInbound, error) 
 		// Hidden companion rows must not consume a visible page slot.
 		q = q.Where("companion_of <= 0 OR companion_of IS NULL")
 	}
-	return rows, applyListPage(q, page).Find(&rows).Error
+	if err := applyListPage(q, page).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRows(rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 // ListNodeInboundIDs returns the ids of all non-companion inbounds,
@@ -443,6 +454,10 @@ func (r *Repository) ListNodeInboundsBySourceIDs(sourceIDs []int64) ([]model.Nod
 		}
 		out = append(out, rows...)
 	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRows(out); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -472,6 +487,10 @@ func (r *Repository) ListNodeInboundsByIDs(ids []int64) (map[int64]*model.NodeIn
 			out[rows[i].ID] = &rows[i]
 		}
 	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRowMap(out); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -500,7 +519,14 @@ func (r *Repository) ListNodeInboundsByKernel(kernelID int64) ([]model.NodeInbou
 		return nil, errors.New("repository not initialized")
 	}
 	var rows []model.NodeInbound
-	return rows, r.db.Where("kernel_id = ?", kernelID).Order("id ASC").Find(&rows).Error
+	if err := r.db.Where("kernel_id = ?", kernelID).Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRows(rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *Repository) GetNodeInbound(id int64) (*model.NodeInbound, error) {
@@ -512,7 +538,14 @@ func (r *Repository) GetNodeInbound(id int64) (*model.NodeInbound, error) {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &in, err
+	if err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRow(&in); err != nil {
+		return nil, err
+	}
+	return &in, nil
 }
 
 // GetCompanionInbound returns the SS metering companion row derived
@@ -526,7 +559,14 @@ func (r *Repository) GetCompanionInbound(originID int64) (*model.NodeInbound, er
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
-	return &in, err
+	if err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRow(&in); err != nil {
+		return nil, err
+	}
+	return &in, nil
 }
 
 // ListCompanionInbounds returns every SS metering companion row
@@ -536,7 +576,14 @@ func (r *Repository) ListCompanionInbounds() ([]model.NodeInbound, error) {
 		return nil, errors.New("repository not initialized")
 	}
 	var rows []model.NodeInbound
-	return rows, r.db.Where("companion_of > 0").Order("companion_of ASC, id ASC").Find(&rows).Error
+	if err := r.db.Where("companion_of > 0").Order("companion_of ASC, id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRows(rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *Repository) CreateNodeInbound(in *model.NodeInbound) error {
@@ -553,21 +600,33 @@ func (r *Repository) CreateNodeInbound(in *model.NodeInbound) error {
 	// 必是显式禁用。改模型标签去掉 default 会触发存量库 AutoMigrate 的
 	// 列变更（SQLite 需重建表），故在仓库层收口。
 	wantEnabled := in.Enabled
+	// P2-3：写面加密服务端密钥字段（加密失败返回错误不落库）；以加
+	// 密副本写库，调用方行内仍持明文（与落库前形态一致），只取回
+	// 新行 ID 与 enabled 写回意图。
+	stored := *in
+	if err := r.encryptInboundRow(&stored); err != nil {
+		return err
+	}
 	// FIX132-C（A3-06）：建行与 enabled 写回包进同一事务。旧实现
 	// 两步非原子，写回失败时行已落库且 enabled=1（与调用方显式
 	// 禁用意图相反）并已上线。
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(in).Error; err != nil {
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&stored).Error; err != nil {
 			return err
 		}
 		if wantEnabled == 0 {
-			if err := tx.Model(&model.NodeInbound{}).Where("id = ?", in.ID).Update("enabled", 0).Error; err != nil {
+			if err := tx.Model(&model.NodeInbound{}).Where("id = ?", stored.ID).Update("enabled", 0).Error; err != nil {
 				return err
 			}
-			in.Enabled = 0
+			stored.Enabled = 0
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	in.ID = stored.ID
+	in.Enabled = stored.Enabled
+	return nil
 }
 
 // SaveNodeInbound writes the editable columns; traffic is left untouched so a
@@ -576,39 +635,45 @@ func (r *Repository) SaveNodeInbound(in *model.NodeInbound) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")
 	}
-	return r.db.Model(&model.NodeInbound{}).Where("id = ?", in.ID).Updates(map[string]interface{}{
-		"name":                  in.Name,
-		"protocol":              in.Protocol,
-		"listen":                in.Listen,
-		"port":                  in.Port,
-		"mux_port":              in.MuxPort,
-		"transport":             in.Transport,
-		"security":              in.Security,
-		"settings":              in.Settings,
-		"extra":                 in.Extra,
-		"share_host":            in.ShareHost,
-		"share_address_mode":    in.ShareAddressMode,
-		"remark":                in.Remark,
-		"relay_only":            in.RelayOnly,
-		"accept_proxy_protocol": in.AcceptProxyProtocol,
-		"relay_whitelist":       in.RelayWhitelist,
-		"whitelist_extra":       in.WhitelistExtra,
+	// P2-3：写面加密服务端密钥字段（加密失败返回错误不落库）；以加
+	// 密副本写库，调用方行内仍持明文。
+	stored := *in
+	if err := r.encryptInboundRow(&stored); err != nil {
+		return err
+	}
+	return r.db.Model(&model.NodeInbound{}).Where("id = ?", stored.ID).Updates(map[string]interface{}{
+		"name":                  stored.Name,
+		"protocol":              stored.Protocol,
+		"listen":                stored.Listen,
+		"port":                  stored.Port,
+		"mux_port":              stored.MuxPort,
+		"transport":             stored.Transport,
+		"security":              stored.Security,
+		"settings":              stored.Settings,
+		"extra":                 stored.Extra,
+		"share_host":            stored.ShareHost,
+		"share_address_mode":    stored.ShareAddressMode,
+		"remark":                stored.Remark,
+		"relay_only":            stored.RelayOnly,
+		"accept_proxy_protocol": stored.AcceptProxyProtocol,
+		"relay_whitelist":       stored.RelayWhitelist,
+		"whitelist_extra":       stored.WhitelistExtra,
 		// F8 (historical): the companion sync used to mirror the
 		// origin's inx onto companions; without the column here that
 		// assignment was silently dropped (same BUG-A2-1 lesson).
 		// Every other caller loads the row first, so this writes back
 		// the stored value unchanged.
-		"inx":         in.Inx,
-		"enabled":     in.Enabled,
-		"outbound_id": in.OutboundID,
-		"split_rules": in.SplitRules,
+		"inx":         stored.Inx,
+		"enabled":     stored.Enabled,
+		"outbound_id": stored.OutboundID,
+		"split_rules": stored.SplitRules,
 		// BUG-A2-1: 此列曾漏在白名单外——inboundSave 与 inboundSplitSave
 		// 都赋值 row.OutboundIPStrategy，落库时被静默丢弃，编辑策略永不生效。
-		"outbound_ip_strategy": in.OutboundIPStrategy,
+		"outbound_ip_strategy": stored.OutboundIPStrategy,
 		// R20-X-02 (F-02): 同类复发——inboundSave 经 applyInboundToModel
 		// 赋值 row.ConnIdleSeconds，落库时被静默丢弃，编辑空闲超时报
 		// code 0 却不生效（list 与渲染 policy 均显旧值）。
-		"conn_idle_seconds": in.ConnIdleSeconds,
+		"conn_idle_seconds": stored.ConnIdleSeconds,
 		// SS 计量伴生标记与开关列（历史：伴生行由 reconcile 维护，
 		// 原入站开关由 inboundSave 写；伴生已下线，两列只停写不
 		// 删列，同 BUG-A2-1 教训，赋值必须与白名单同步）。
@@ -618,13 +683,13 @@ func (r *Repository) SaveNodeInbound(in *model.NodeInbound) error {
 		// 成功、伴生仍留在主内核上（测试
 		// TestC03EnsureCompanionKernelSplitsOnNewAgent 当场抓获）。
 		// 其余调用方先读行再写回，此处写回的即存量值，不变。
-		"kernel_id":        in.KernelID,
-		"companion_of":     in.CompanionOf,
-		"metering_enabled": in.MeteringEnabled,
+		"kernel_id":        stored.KernelID,
+		"companion_of":     stored.CompanionOf,
+		"metering_enabled": stored.MeteringEnabled,
 		// In-place SS metering switch (same BUG-A2-1 lesson as above:
 		// without the column here the save is silently dropped).
-		"ss_subscription_users": in.SSSubscriptionUsers,
-		"updated_time":          in.UpdatedTime,
+		"ss_subscription_users": stored.SSSubscriptionUsers,
+		"updated_time":          stored.UpdatedTime,
 	}).Error
 }
 
@@ -693,7 +758,14 @@ func (r *Repository) ListNodeInboundsByNode(nodeID int64) ([]model.NodeInbound, 
 		return nil, errors.New("repository not initialized")
 	}
 	var rows []model.NodeInbound
-	return rows, r.db.Where("node_id = ?", nodeID).Order("id ASC").Find(&rows).Error
+	if err := r.db.Where("node_id = ?", nodeID).Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	// P2-3：读面解密服务端密钥字段。
+	if err := r.decryptInboundRows(rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 // NodePortRangeOccupant reports what listens on any port in [lo, hi] of a

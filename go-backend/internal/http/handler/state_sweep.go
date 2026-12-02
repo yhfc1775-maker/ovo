@@ -18,6 +18,9 @@ import (
 //      （repo.DeleteStaleFlowLegacyBatchDedupe；FIX-CASCADE /
 //      R2-E3-F01——删节点级联已补按 node_id 删除，本项覆盖节点
 //      升级为带 seq 上报后 legacy 领取永不再触发的残留）。
+//   ④ idempotency_receipt 过期回执按 10 分钟 TTL 全局删除
+//      （repo.DeleteExpiredIdempotencyReceipts；P2-5——查时命中
+//      过期行已顺带删除，本项覆盖再无同键请求到达的残留行）。
 //
 // 与 R2-019 的口径区别（同为错误处理、方向相反且都正确）：入账
 // 面的 fail-soft 会把 DB 错误转成「已确认的空入账」、静默丢数，
@@ -51,6 +54,7 @@ func (h *Handler) sweepEventStates(now time.Time) {
 
 	h.sweepStaleTrafficStreamCursors(now)
 	h.sweepStaleFlowLegacyBatchDedupe(now)
+	h.sweepExpiredIdempotencyReceipts(now)
 	h.sweepOrphanedBlockedPorts()
 }
 
@@ -63,6 +67,21 @@ func (h *Handler) sweepStaleTrafficStreamCursors(now time.Time) {
 	}
 	if deleted > 0 {
 		log.Printf("traffic stream cursor sweep deleted=%d cutoff_ms=%d", deleted, cutoffMs)
+	}
+}
+
+// sweepExpiredIdempotencyReceipts 全局清扫 TTL 窗口外的幂等回执
+// （P2-5）：判据与 GetIdempotencyReceipt 的查时清理同一口径
+// （expires_at <= now）；窗口内行不动（仍是重启后回放的判据）。
+// 清扫是卫生面：失败只记日志、下轮再清，不阻塞维护轮其余环节。
+func (h *Handler) sweepExpiredIdempotencyReceipts(now time.Time) {
+	deleted, err := h.repo.DeleteExpiredIdempotencyReceipts(now.UnixMilli())
+	if err != nil {
+		log.Printf("idempotency receipt sweep failed err=%v", err)
+		return
+	}
+	if deleted > 0 {
+		log.Printf("idempotency receipt sweep deleted=%d cutoff_ms=%d", deleted, now.UnixMilli())
 	}
 }
 

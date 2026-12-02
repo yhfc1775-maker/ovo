@@ -19,6 +19,11 @@ type Config struct {
 	// 环境变量 OVO_SSH_CREDENTIAL_KEY，或 <DBPath 同级>/ssh_credential_key
 	// 文件（EnsureSSHCredentialKey）。与 JWT 密钥独立成域，绝不复用。
 	SSHCredentialKey string
+	// SSHCredentialKeyGenerated 记录本次启动是否新生成了 SSH 凭据加密
+	// 密钥（P2-2：新生成密钥但库里已有 enc:v1: 行时，启动必须大声
+	// 告警——旧密钥丢了，存量凭据已无法解密；由 main.go 在调用
+	// EnsureSSHCredentialKey 后填入，app.New 据此点名告警）。
+	SSHCredentialKeyGenerated bool
 }
 
 func FromEnv() Config {

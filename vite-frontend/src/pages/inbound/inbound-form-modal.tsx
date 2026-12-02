@@ -682,6 +682,8 @@ export function InboundFormModal({
                               const sec = secretForAuth(
                                 "mlkem768",
                                 form.encryptionSecret,
+                                form.encryptionSecretSet,
+                                form.encryptionAuth,
                               );
 
                               if (sec.rotated && isEdit) setSecretRotated(true);
@@ -693,6 +695,8 @@ export function InboundFormModal({
                                 encryptionSecret: secretForAuth(
                                   "mlkem768",
                                   prev.encryptionSecret,
+                                  prev.encryptionSecretSet,
+                                  prev.encryptionAuth,
                                 ).secret,
                                 transportType: "tcp",
                                 securityType: "none",
@@ -766,6 +770,8 @@ export function InboundFormModal({
                             const sec = secretForAuth(
                               auth,
                               form.encryptionSecret,
+                              form.encryptionSecretSet,
+                              form.encryptionAuth,
                             );
 
                             if (sec.rotated && isEdit) setSecretRotated(true);
@@ -775,6 +781,8 @@ export function InboundFormModal({
                               encryptionSecret: secretForAuth(
                                 auth,
                                 prev.encryptionSecret,
+                                prev.encryptionSecretSet,
+                                prev.encryptionAuth,
                               ).secret,
                             }));
                           }}
@@ -827,7 +835,12 @@ export function InboundFormModal({
                                 : "X25519 密钥为 32 字节私钥（base64url）"
                             }
                             label="服务端密钥（ENC）"
-                            placeholder="留空保存时自动生成"
+                            placeholder={
+                              form.encryptionSecretSet
+                                ? "已保存，留空不修改"
+                                : "留空保存时自动生成"
+                            }
+                            type="password"
                             value={form.encryptionSecret}
                             variant="bordered"
                             onChange={(e) =>
@@ -1080,7 +1093,12 @@ export function InboundFormModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
                         label="私钥"
-                        placeholder="留空自动生成"
+                        placeholder={
+                          form.realityPrivateKeySet
+                            ? "已保存，留空不修改"
+                            : "留空自动生成"
+                        }
+                        type="password"
                         value={form.realityPrivateKey}
                         variant="bordered"
                         onChange={(e) =>

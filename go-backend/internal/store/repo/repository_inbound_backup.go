@@ -253,10 +253,16 @@ func (r *Repository) exportInbounds() (*model.InboundsBackup, error) {
 	exportedInbound := make(map[int64]bool, len(inbounds))
 	for _, i := range inbounds {
 		exportedInbound[i.ID] = true
+		// P2-3：备份导出只出密文——服务端密钥字段当场加密（存量明
+		// 文行）或原样出密文，无密钥时脱敏为空，绝不出明文。
+		exportSettings, exportSecurity, err := r.exportInboundSecretJSONs(i.Settings, i.Security)
+		if err != nil {
+			return nil, fmt.Errorf("导出入站 #%d（%s）服务端密钥失败: %w", i.ID, i.Name, err)
+		}
 		out.Inbounds = append(out.Inbounds, model.InboundBackup{
 			ID: i.ID, KernelID: i.KernelID, NodeID: i.NodeID, Name: i.Name, Protocol: i.Protocol,
-			Listen: i.Listen, Port: i.Port, Transport: i.Transport, Security: i.Security,
-			Settings: i.Settings, Extra: i.Extra, ShareHost: i.ShareHost, ShareAddressMode: i.ShareAddressMode, MuxPort: i.MuxPort, Remark: i.Remark,
+			Listen: i.Listen, Port: i.Port, Transport: i.Transport, Security: exportSecurity,
+			Settings: exportSettings, Extra: i.Extra, ShareHost: i.ShareHost, ShareAddressMode: i.ShareAddressMode, MuxPort: i.MuxPort, Remark: i.Remark,
 			RelayOnly: i.RelayOnly, AcceptProxyProtocol: i.AcceptProxyProtocol,
 			RelayWhitelist: i.RelayWhitelist, WhitelistExtra: i.WhitelistExtra, Enabled: i.Enabled,
 			UploadBytes: i.UploadBytes, DownloadBytes: i.DownloadBytes, Inx: i.Inx,
@@ -1139,6 +1145,18 @@ func (r *Repository) importInbounds(tx *gorm.DB, b *model.InboundsBackup, now in
 		if strategy == "" {
 			strategy = "auto"
 		}
+		// P2-3：备份里的服务端密钥字段可能是密文（同钥备份）或明文
+		// （旧备份）——Normalize 只能校验明文，故先解密还原；解不
+		// 开（备份密钥与当前密钥不一致，或无密钥）时整行跳过 + 点
+		// 名（备份文件仍保留密文，密钥恢复后可重新导入），绝不把
+		// 密文当密钥送进校验或落库。落库前再加密，见下方 item 写盘处。
+		plainSettings, plainSecurity, decryptErr := r.decryptInboundSecretJSONs(i.Settings, i.Security)
+		if decryptErr != nil {
+			rep.skip("inbounds")
+			rep.warnf("备份恢复：入站 #%d（%s）的服务端密钥无法用当前密钥解密（备份密钥可能已更换），已跳过该入站未恢复；请确认密钥文件无误后重新导入", i.ID, i.Name)
+			continue
+		}
+		i.Settings, i.Security = plainSettings, plainSecurity
 		// R5X-024：四整对象落库前跑 Normalize 等价校验（校验副本，
 		// 见 validateImportedInboundObjects）——坏行整行跳过 + 计数，
 		// 汇总 warning 在入站循环后统一发（同 ShareHost 披露口径）。
@@ -1263,6 +1281,14 @@ func (r *Repository) importInbounds(tx *gorm.DB, b *model.InboundsBackup, now in
 			SSSubscriptionUsers: i.SSSubscriptionUsers,
 			ConnIdleSeconds:     i.ConnIdleSeconds,
 		}
+		// P2-3：导入行落库前加密服务端密钥字段（校验愈合出的新密钥
+		// 与备份原文的明文密钥都在此收口；密文备份经上方解密还原后
+		// 同样在此重新加密）。加密失败返回错误不落库。
+		encSettings, encSecurity, encErr := r.encryptInboundSecretJSONs(item.Settings, item.Security)
+		if encErr != nil {
+			return inboundImportCounts{}, encErr
+		}
+		item.Settings, item.Security = encSettings, encSecurity
 		if err := tx.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "id"}},
 			DoUpdates: clause.AssignmentColumns([]string{

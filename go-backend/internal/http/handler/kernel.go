@@ -159,7 +159,7 @@ type inboundView struct {
 	Listen           string             `json:"listen"`
 	Port             int                `json:"port"`
 	Network          string             `json:"network"`
-	Settings         kernel.Settings    `json:"settings"`
+	Settings         kernelSettingsView `json:"settings"`
 	Transport        kernel.Transport   `json:"transport"`
 	Security         kernelSecurityView `json:"security"`
 	Extra            string             `json:"extra"`
@@ -211,15 +211,28 @@ type inboundView struct {
 	MeteringActive      bool `json:"meteringActive"`
 }
 
-// kernelSecurityView hides the self-signed private material and DNS API
-// credentials from list output; saving without them keeps the stored ones.
+// kernelSecurityView hides the self-signed private material, the Reality
+// server private key and DNS API credentials from list output; saving
+// without them keeps the stored ones.
 type kernelSecurityView struct {
 	kernel.Security
-	CertPEM       string `json:"certPem,omitempty"`
-	KeyPEM        string `json:"keyPem,omitempty"`
-	ACMEDNSKey    string `json:"acmeDnsKey,omitempty"`
-	ACMEDNSSecret string `json:"acmeDnsSecret,omitempty"`
-	ACMEDNSSet    bool   `json:"acmeDnsSet,omitempty"`
+	CertPEM              string `json:"certPem,omitempty"`
+	KeyPEM               string `json:"keyPem,omitempty"`
+	RealityPrivateKey    string `json:"realityPrivateKey,omitempty"`
+	RealityPrivateKeySet bool   `json:"realityPrivateKeySet,omitempty"`
+	ACMEDNSKey           string `json:"acmeDnsKey,omitempty"`
+	ACMEDNSSecret        string `json:"acmeDnsSecret,omitempty"`
+	ACMEDNSSet           bool   `json:"acmeDnsSet,omitempty"`
+}
+
+// kernelSettingsView hides the VLESS encryption server secret from list
+// output (P2-3: it authenticates the server and every client string is
+// derived from it one-way; only the server ever needs it); saving
+// without it keeps the stored one, like the security view above.
+type kernelSettingsView struct {
+	kernel.Settings
+	EncryptionSecret    string `json:"encryptionSecret,omitempty"`
+	EncryptionSecretSet bool   `json:"encryptionSecretSet,omitempty"`
 }
 
 type inboundRequest struct {
@@ -1214,9 +1227,9 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 			Listen:              row.Listen,
 			Port:                row.Port,
 			Network:             in.Network(),
-			Settings:            in.Settings,
+			Settings:            kernelSettingsView{Settings: in.Settings, EncryptionSecretSet: in.Settings.EncryptionSecret != ""},
 			Transport:           in.Transport,
-			Security:            kernelSecurityView{Security: in.Security, ACMEDNSSet: in.Security.ACMEDNSKey != ""},
+			Security:            kernelSecurityView{Security: in.Security, ACMEDNSSet: in.Security.ACMEDNSKey != "", RealityPrivateKeySet: in.Security.RealityPrivateKey != ""},
 			Extra:               row.Extra,
 			ShareAddressMode:    inboundShareMode(&row),
 			ShareHost:           row.ShareHost,

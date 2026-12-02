@@ -2303,6 +2303,9 @@ export default function ConfigPage() {
             <p className="text-sm text-foreground">
               选择要导出的数据类型，导出为 JSON 格式文件
             </p>
+            <p className="text-sm text-foreground">
+              备份文件内含节点 SSH 凭据的解密密钥（有加密凭据时），与备份文件同等敏感，请勿外发；旧备份若无此密钥，恢复后须逐节点重新录入 SSH 凭据。
+            </p>
             <p className="text-xs font-semibold text-foreground">
               当前已选 {exportTypes.length} / {BACKUP_TYPE_VALUES.length}
             </p>

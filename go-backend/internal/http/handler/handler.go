@@ -3340,6 +3340,14 @@ func (h *Handler) backupImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// P2-2：导入采纳了备份密钥时，Import 在 withContext 克隆上换的加
+	// 密器落不到 live repo——此处对 live repo 补换，否则恢复的加密凭
+	// 据在本进程内仍解不开（要等重启读新密钥文件才恢复）。补换须在
+	// 尾钩子（内核重推会读 SSH 配置）之前。
+	if result.SSHCredentialKeyRestored && !h.repo.AdoptSSHCredentialKey(&req.BackupData) {
+		log.Printf("backupImport: SSH credential key was restored by import but live repo adoption failed; restored credentials stay undecryptable until restart")
+	}
+
 	h.runBackupImportTailHooks(result, &req.BackupData, req.Types)
 	// 已移除功能的旧备份段：解码时容忍丢弃的未知顶层段在此点名披露
 	// （与 repo 层 trio/peerShares/themes 的 ImportWarnings 同口径）。

@@ -110,10 +110,34 @@ func New(cfg config.Config) (*App, error) {
 			log.Printf("warning: 节点 SSH 凭据加密密钥无效 (%v)，凭据将以明文落库", err)
 		}
 	}
+	// P2-2：密钥原文与文件目录一并注入仓储——备份导出含加密凭据时
+	// 原文随备份写出（自洽可恢复），备份导入采纳备份密钥时落盘到
+	// 此目录。原文只存内存，绝不落库、不进日志。
+	r.SetSSHCredentialKeySecret(cfg.SSHCredentialKey)
+	r.SetSSHCredentialKeyDir(filepath.Dir(cfg.DBPath))
 	if migrated, err := r.MigrateNodeSSHCredentials(); err != nil {
 		log.Printf("warning: 节点 SSH 凭据加密迁移失败 (%v)，存量明文行仍可读、导出时加密", err)
 	} else if migrated > 0 {
 		log.Printf("节点 SSH 凭据加密迁移完成：%d 行已加密", migrated)
+	}
+	// P2-2：密钥丢失启动告警——库里已有加密凭据、但当前密钥解不开
+	// 时大声告警，不再让“静默生成新密钥 + 凭据全报废”悄悄发生。
+	logSSHCredentialKeyLoss(r, cfg.SSHCredentialKeyGenerated, cfg.DBPath)
+	// P2-3：入站服务端密钥（ACME DNS 密钥、VLESS 加密服务端密钥、
+	// Reality 服务端私钥、TLS 自签私钥）与节点 SSH 凭据共用同一把
+	// 静态加密密钥（ssh_credential_key）——落库加密、读出解密、导
+	// 出只出密文，存量明文行一次性迁移。密钥无效时 SSH 块已告警，
+	// 此处不再重复；密钥缺失时仓储保持明文兼容（导出仍脱敏、绝不
+	// 出明文），迁移不做任何事。
+	if cfg.SSHCredentialKey != "" {
+		if c, err := security.NewAESCrypto(cfg.SSHCredentialKey); err == nil {
+			r.SetInboundSecretCrypto(c)
+		}
+	}
+	if migrated, err := r.MigrateInboundSecrets(); err != nil {
+		log.Printf("warning: 入站服务端密钥加密迁移失败 (%v)，存量明文行仍可读、导出时加密", err)
+	} else if migrated > 0 {
+		log.Printf("入站服务端密钥加密迁移完成：%d 行已加密", migrated)
 	}
 	// SEC-01 BC-01 (b)：导入前自动备份快照落盘目录与 DB 同级
 	//（与 jwt_secret 同惯例；默认 /app/data/import-auto-backup.json）。
@@ -130,6 +154,32 @@ func New(cfg config.Config) (*App, error) {
 	}
 
 	return &App{cfg: cfg, server: s, repo: r, h: h}, nil
+}
+
+// logSSHCredentialKeyLoss 是 P2-2 的启动告警：库里已有 enc:v1: 加密凭
+// 据、但当前密钥解不开其中任何一行时，大声告警（日志），并点名补救
+// 路径——密钥文件丢失/未随库迁移是头号嫌疑。密钥刚生成时措辞更直
+// 接：新密钥解不开旧密文是必然的，不是“可能”。管理员可见状态由
+// /api/v1/system/version 的 sshCredentialKeyStatus 字段同步披露
+// （见 handler.systemVersion）。
+func logSSHCredentialKeyLoss(r *repo.Repository, generated bool, dbPath string) {
+	if r == nil {
+		return
+	}
+	st, err := r.SSHCredentialKeyStatus()
+	if err != nil {
+		log.Printf("warning: 节点 SSH 凭据密钥状态检查失败 (%v)，无法确认存量加密凭据是否可解密", err)
+		return
+	}
+	if st.UndecryptableRows == 0 {
+		return
+	}
+	keyPath := config.SSHCredentialKeyFilePath(dbPath)
+	if generated {
+		log.Printf("WARN SSH_CREDENTIAL_KEY_LOST: 本次启动新生成了节点 SSH 凭据加密密钥，但库里已有 %d 行加密凭据无法用新密钥解密——旧 ssh_credential_key 文件很可能已丢失或未随库文件迁移。受影响节点的 SSH 采集/下发将失败。请恢复旧密钥文件到 %s 后重启；或从含 sshCredentialKey 的备份重新导入；或在节点设置中逐节点重新录入 SSH 凭据。", st.UndecryptableRows, keyPath)
+		return
+	}
+	log.Printf("WARN SSH_CREDENTIAL_KEY_LOST: 库里有 %d 行节点 SSH 凭据无法用当前密钥解密（密钥可能已更换/丢失），受影响节点的 SSH 采集/下发将失败。请恢复正确的 ssh_credential_key 文件到 %s 后重启；或从含 sshCredentialKey 的备份重新导入；或在节点设置中逐节点重新录入 SSH 凭据。", st.UndecryptableRows, keyPath)
 }
 
 func (a *App) Run() error {

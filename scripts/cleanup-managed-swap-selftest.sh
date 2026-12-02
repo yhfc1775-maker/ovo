@@ -182,9 +182,33 @@ D="$TMP/i11"; swap_case_setup "$D" 102400 307200 owned managed
 export SWAPOFF_RC=1
 cleanup_managed_swap "$CASE_SIDECAR" > "$D/out.log" 2>&1; RC=$?
 assert "返回 1" '[[ "$RC" -eq 1 ]]'
-assert "fstab 行已断持久化" '! managed_swap_fstab_line_present'
+assert "fstab 行仍保留（P2-4：先 swapoff，后删行）" 'managed_swap_fstab_line_present'
 assert "文件保留（失败即停）" '[[ -e "$OVO_SWAP_FILE" ]]'
 assert "标记保留" '[[ -e "$CASE_SIDECAR" ]]'
+assert "输出点名重试" 'grep -q "重试卸载" "$D/out.log"'
+
+CASE_LABEL="install: swapoff 第一次失败、第二次成功（P2-4）"
+D="$TMP/i11b"; swap_case_setup "$D" 102400 307200 owned managed
+export SWAPOFF_FAIL_ONCE_DONE="$D/swapoff-failed-once"
+cat > "$D/bin/swapoff" <<'EOF'
+#!/bin/sh
+echo "$@" >> "$SWAPOFF_LOG"
+if [ ! -e "$SWAPOFF_FAIL_ONCE_DONE" ]; then touch "$SWAPOFF_FAIL_ONCE_DONE"; exit 1; fi
+exit 0
+EOF
+chmod +x "$D/bin/swapoff"
+cleanup_managed_swap "$CASE_SIDECAR" > "$D/out1.log" 2>&1; RC=$?
+assert "第一次返回 1" '[[ "$RC" -eq 1 ]]'
+assert "第一次失败后 fstab 行仍在" 'managed_swap_fstab_line_present'
+assert "第一次失败后文件与标记保留" '[[ -e "$OVO_SWAP_FILE" ]] && [[ -e "$CASE_SIDECAR" ]]'
+assert "第一次失败后 swapoff 只调一次" '[[ "$(wc -l < "$SWAPOFF_LOG")" -eq 1 ]]'
+cleanup_managed_swap "$CASE_SIDECAR" > "$D/out2.log" 2>&1; RC=$?
+assert "第二次返回 0" '[[ "$RC" -eq 0 ]]'
+assert "第二次 MANAGED_SWAP_REMOVED=1" '[[ "$MANAGED_SWAP_REMOVED" == "1" ]]'
+assert "两次跑完 swapoff 共调两次" '[[ "$(wc -l < "$SWAPOFF_LOG")" -eq 2 ]]'
+assert "两次跑完 swapfile 已删" '[[ ! -e "$OVO_SWAP_FILE" ]]'
+assert "两次跑完 fstab 行已删" '! managed_swap_fstab_line_present'
+assert "两次跑完归属标记已删" '[[ ! -e "$CASE_SIDECAR" ]]'
 
 CASE_LABEL="install: 陈旧备份一并清理"
 D="$TMP/i12"; swap_case_setup "$D" 102400 307200 owned managed
@@ -242,6 +266,23 @@ D="$TMP/p3"; swap_case_setup "$D" 400000 307200 owned managed
 cleanup_managed_swap "$CASE_SIDECAR" > "$D/out.log" 2>&1; RC=$?
 assert "返回 0（保留）" '[[ "$RC" -eq 0 ]]'
 assert "保留原因含不安全" '[[ "$MANAGED_SWAP_RETAINED" == *不安全* ]]'
+
+CASE_LABEL="panel: swapoff 第一次失败、第二次成功（P2-4）"
+D="$TMP/p4"; swap_case_setup "$D" 102400 307200 owned managed
+export SWAPOFF_FAIL_ONCE_DONE="$D/swapoff-failed-once"
+cat > "$D/bin/swapoff" <<'EOF'
+#!/bin/sh
+echo "$@" >> "$SWAPOFF_LOG"
+if [ ! -e "$SWAPOFF_FAIL_ONCE_DONE" ]; then touch "$SWAPOFF_FAIL_ONCE_DONE"; exit 1; fi
+exit 0
+EOF
+chmod +x "$D/bin/swapoff"
+cleanup_managed_swap "$CASE_SIDECAR" > "$D/out1.log" 2>&1; RC=$?
+assert "第一次返回 1" '[[ "$RC" -eq 1 ]]'
+assert "第一次失败后 fstab 行仍在" 'managed_swap_fstab_line_present'
+cleanup_managed_swap "$CASE_SIDECAR" > "$D/out2.log" 2>&1; RC=$?
+assert "第二次返回 0 且 swap 干净" '[[ "$RC" -eq 0 ]] && [[ ! -e "$OVO_SWAP_FILE" ]] && ! managed_swap_fstab_line_present && [[ ! -e "$CASE_SIDECAR" ]]'
+assert "swapoff 共调两次" '[[ "$(wc -l < "$SWAPOFF_LOG")" -eq 2 ]]'
 
 # ---- 静态接线：标记写入与卸载调用在场 ----
 CASE_LABEL="静态接线"

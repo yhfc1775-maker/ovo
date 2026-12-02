@@ -42,6 +42,7 @@ func main() {
 	if generated, err := config.EnsureSSHCredentialKey(&cfg); err != nil {
 		log.Printf("warning: SSH 凭据加密密钥持久化失败 (%v)，节点 SSH 凭据将以明文落库、备份导出将脱敏处理", err)
 	} else if generated {
+		cfg.SSHCredentialKeyGenerated = true
 		log.Println("已生成节点 SSH 凭据加密密钥并保存到 ssh_credential_key 文件（0600）")
 	}
 	log.Printf("starting go-backend on %s (db=%s)", cfg.Addr, cfg.DBPath)

@@ -884,6 +884,8 @@ export interface InboundSettings {
   encryptionAuth?: string;
   encryptionMode?: string;
   encryptionSecret?: string;
+  /** List output only: an ENC server secret is stored but not returned. */
+  encryptionSecretSet?: boolean;
   password?: string;
   method?: string;
   masquerade?: string;
@@ -913,6 +915,8 @@ export interface InboundSecurity {
   keyFile?: string;
   realityDest?: string;
   realityPrivateKey?: string;
+  /** List output only: the Reality server private key is stored but not returned. */
+  realityPrivateKeySet?: boolean;
   realityPublicKey?: string;
   realityShortIds?: string[];
   realityMinClientVer?: string;

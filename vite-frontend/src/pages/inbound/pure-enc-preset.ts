@@ -81,7 +81,12 @@ export function applyPureEncPreset(prev: InboundForm): InboundForm {
     // 只能 import type、不得引入运行时依赖，故在此自带实现；通用版
     // 在 presets.ts 的 secretForAuth，两处口径一致（长度判据同后端
     // ValidateEncryptionSecret）。
-    encryptionSecret: mlkem768Secret(prev.encryptionSecret),
+    // P2-3：服务端密钥不再回显——编辑既有入站时 prev.encryptionSecret
+    // 为空；存量认证即 mlkem768 时留空，后端回填旧密钥（不轮换）。
+    encryptionSecret:
+      prev.encryptionSecretSet && prev.encryptionAuth === "mlkem768"
+        ? ""
+        : mlkem768Secret(prev.encryptionSecret),
     // 纯 ENC 不需要 SNI。
     sni: "",
     // Reality 残留字段：toPayload 已按 securityType 设防（仅 reality 发

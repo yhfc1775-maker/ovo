@@ -103,3 +103,60 @@ func TestEnsureSSHCredentialKeyNoDirErrors(t *testing.T) {
 		t.Fatal("failed ensure must not leave a key behind")
 	}
 }
+
+// P2-2 / P3-5：既有密钥文件权限过松（如手动拷入的 0644）时，启动必
+// 须告警并收紧为 0600——密钥文件可读即等同全部节点 SSH 凭据可读。
+func TestEnsureSSHCredentialKeyTightensLoosePermissions(t *testing.T) {
+	t.Setenv("OVO_SSH_CREDENTIAL_KEY", "")
+	dir := t.TempDir()
+	key := "pre-existing-ssh-credential-key-0123456789"
+	path := filepath.Join(dir, "ssh_credential_key")
+	if err := os.WriteFile(path, []byte(key+"\n"), 0o644); err != nil {
+		t.Fatalf("write key file: %v", err)
+	}
+	cfg := Config{DBPath: filepath.Join(dir, "gost.db")}
+	generated, err := EnsureSSHCredentialKey(&cfg)
+	if err != nil {
+		t.Fatalf("EnsureSSHCredentialKey: %v", err)
+	}
+	if generated {
+		t.Fatal("existing key file must not trigger generation")
+	}
+	if cfg.SSHCredentialKey != key {
+		t.Fatalf("key = %q, want %q", cfg.SSHCredentialKey, key)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("key file must exist: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("key file mode = %o, want 0600", got)
+	}
+	if data, err := os.ReadFile(path); err != nil || strings.TrimSpace(string(data)) != key {
+		t.Fatalf("tightening must not change key content, data=%q err=%v", string(data), err)
+	}
+}
+
+// P2-2：WriteSSHCredentialKeyFile（备份导入恢复密钥的落盘口径）必须
+// 以 0600 原子写出，且二次写入覆盖旧值。
+func TestWriteSSHCredentialKeyFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := WriteSSHCredentialKeyFile(dir, "first-key-0123456789abcdef"); err != nil {
+		t.Fatalf("WriteSSHCredentialKeyFile: %v", err)
+	}
+	path := filepath.Join(dir, "ssh_credential_key")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("key file must exist: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("key file mode = %o, want 0600", got)
+	}
+	if err := WriteSSHCredentialKeyFile(dir, "second-key-0123456789abcdef"); err != nil {
+		t.Fatalf("second WriteSSHCredentialKeyFile: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || strings.TrimSpace(string(data)) != "second-key-0123456789abcdef" {
+		t.Fatalf("second write must replace content, data=%q err=%v", string(data), err)
+	}
+}

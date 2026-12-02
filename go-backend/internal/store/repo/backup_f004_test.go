@@ -35,11 +35,13 @@ func openBackupRepo(t *testing.T, name string) *Repository {
 	t.Cleanup(func() { _ = r.Close() })
 	// B1-2026-F2：备份测试仓储注入确定的测试密钥，备份往返走真实
 	// 加密路径（源与目标同钥）；异钥警告见 node_ssh_crypto_test.go。
+	// P2-3：入站服务端密钥共用同一把密钥，备份往返同样走真实加密路径。
 	c, err := security.NewAESCrypto(testSSHCredentialKey)
 	if err != nil {
 		t.Fatalf("test ssh crypto: %v", err)
 	}
 	r.SetSSHCredentialCrypto(c)
+	r.SetInboundSecretCrypto(c)
 	return r
 }
 
@@ -235,6 +237,7 @@ func TestBackupTableCoverage(t *testing.T) {
 		"service_monitor_result":    "监控结果时序（定义在 service_monitor，已备份）",
 		"subscription_traffic":      "订阅流量时序遥测，非配置数据（400 天保留，计数样本持续重建）",
 		"flow_legacy_batch_dedupe":  "旧版无序号流量批次去重台账，24 小时保留的运行时簿记（F2-03）",
+		"idempotency_receipt":       "请求级幂等 completed 回执，10 分钟 TTL 的运行时簿记（P2-5）；随备份恢复会复活已过期的回执、错误回放旧结果或拦住合法重试，重启后由同键请求按需重建",
 		"schema_version":            "迁移簿记",
 		"schema_migration":          "迁移簿记",
 		"node_tunnel_tls":           "隧道证书分发就绪态缓存（R18-F1-01 D-3）：派生状态，无用户数据；随备份恢复会复活已失效的就绪标记，下发时按节点重新分发+验证重建",

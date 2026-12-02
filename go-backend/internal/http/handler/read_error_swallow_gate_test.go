@@ -187,6 +187,11 @@ var readSwallowRepoOverrides = map[string]string{
 	// 写（读时懒迁移，与懒创建同型），留在 READ 集外（安全侧）；
 	// 登记册里原 flowUpload 吞错点随之失效，已同步删行。
 	"GetNodeBySecret": "WRITE：F03 读时懒迁移 legacy 明文行为哈希，体证据有写，留在 READ 集外",
+	// P2-5：GetIdempotencyReceipt 按键查回执，命中过期行时顺带
+	// 删除（读时懒清理，与懒创建/懒迁移同型）——名称像读但体
+	// 证据有写（Delete），留在 READ 集外（安全侧）；调用方
+	// idemLoadReceipt 本就处理 error，不依赖本门。
+	"GetIdempotencyReceipt": "WRITE：P2-5 读时顺带删过期行，体证据有写，留在 READ 集外",
 }
 
 // bodyCalls 汇总一个函数体内的调用：选择器尾名集合 + repo 方法

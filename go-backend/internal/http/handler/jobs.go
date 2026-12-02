@@ -453,6 +453,11 @@ func (h *Handler) runResetAndExpiryJob(now time.Time) {
 	h.reconcileUserQuotaEnforcement(now)
 	h.disableExpiredUsers(now.UnixMilli())
 	h.disableExpiredUserTunnels(now.UnixMilli())
+	// P2-1：轮换重试扫一遍——userUpdate/过期禁用里轮换失败的订阅
+	// （分配仍暂停、轮换戳为 0），以及本修复前就已停用、分配从未
+	// 暂停过的用户手里的旧裸 token。每分钟一轮，每订阅每暂停周期
+	// 最多轮换一次（戳记账）。
+	h.retryPendingSubscriptionTokenRotations(now.UnixMilli())
 	// R2-038：事件型状态对账清扫（内部有小时级门，失败不影响
 	// 上面任何一步，见 state_sweep.go）。
 	h.sweepEventStates(now)
@@ -487,7 +492,12 @@ func (h *Handler) disableExpiredUsers(nowMs int64) {
 		}
 		if err := h.repo.DisableUser(userID, nowMs); err != nil {
 			log.Printf("expired user disable failed op=disable user_id=%d err=%v", userID, err)
+			continue
 		}
+		// P2-1：过期即停用——只禁登录/转发不断他手里已复制出去的
+		// 整订阅裸 token。暂停其订阅分配并轮换各分配订阅的 token
+		// （旧 token 立即失效）；轮换失败留给下方的重试扫一遍。
+		h.revokeUserSubscriptionAccess(userID, nowMs)
 	}
 	// F-3: retry pauses for users already disabled by an earlier tick
 	// whose pause failed (e.g. node offline). DisableUser above removes

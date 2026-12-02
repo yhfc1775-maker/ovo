@@ -554,8 +554,11 @@ func (e swapEnv) convergeFstabFile() error {
 //   - 删除前先做 swapoff 安全校验（与 SwapSet 同口径：已用量大
 //     于可用内存、或可用内存读不到时不 swapoff），不安全时保留
 //     并披露，步骤判成功（Skipped）；
-//   - 顺序先断持久化（删 fstab 行）、再 swapoff、再删文件：任
+//   - 顺序先 swapoff、再断持久化（删 fstab 行）、再删文件：任
 //     一步失败时失败文案须与机器实况一致，绝不谎报已删。
+//     swapoff 必须在删 fstab 行之前（P2-4）：swapoff 失败时
+//     fstab 行还在，重跑可重试；反过来先删行、swapoff 再失败，
+//     重跑就因无托管行判“疑似人工创建”永久保留。
 // 容器形态不管理宿主机 Swap（SwapSet 同为拒绝），清理与预检都
 // 直接跳过。
 
@@ -732,8 +735,8 @@ func (a swapUninstallAssessment) warnings() []string {
 }
 
 // cleanupManagedSwap 执行托管 Swap 清理（卸载步骤用）。顺序：
-// 先认归属（本安装的归属标记须指认本文件，否则保留）→ 断持久
-// 化（删 fstab 规范行）→ 删陈旧备份 → swapoff（如在用）→ 删
+// 先认归属（本安装的归属标记须指认本文件，否则保留）→ swapoff
+// （如在用）→ 删陈旧备份 → 断持久化（删 fstab 规范行）→ 删
 // 文件 → 清归属标记。任一步失败即停，失败条目写明当前实际状
 // 态与人工补法；归属不明或 swapoff 不安全时保留并进 Skipped
 // （步骤判成功，不阻塞卸载）。
@@ -784,28 +787,30 @@ func (e swapEnv) cleanupManagedSwap(ctx context.Context) swapCleanupReport {
 			return rep
 		}
 	}
-	// 1) 先断持久化：fstab 失败时文件与在用状态一字未动。
-	if err := e.removeManagedFstabLine(); err != nil {
-		rep.Failed = append(rep.Failed, fmt.Sprintf("删除 /etc/fstab 托管行失败（%v）；/swapfile 未动，机器状态未改变，请人工处理", err))
-		return rep
+	// 1) 在用则先 swapoff（P2-4：必须在删 fstab 行之前）：失败
+	// 即停，fstab 行与文件一字未动，重跑可重试；文件不动（删启
+	// 用中的文件是未定义行为，绝不能越过失败继续）。
+	if st.managed != nil {
+		if _, err := e.run(ctx, "swapoff", e.filePath); err != nil {
+			rep.Failed = append(rep.Failed, fmt.Sprintf("关闭 Swap 失败（%v）；fstab 托管行与 /swapfile 均保留（仍在启用中），请人工执行 swapoff %s 后重试卸载", err, e.filePath))
+			return rep
+		}
 	}
-	rep.Removed = append(rep.Removed, fmt.Sprintf("%s 中的托管行（%s none swap sw 0 0）", e.fstabPath, e.filePath))
 	// 2) 陈旧备份（SwapSet 崩溃残留，从不启用）：一并清理。
 	if _, err := os.Stat(e.backupPath); err == nil {
 		if err := os.Remove(e.backupPath); err != nil {
-			rep.Failed = append(rep.Failed, fmt.Sprintf("删除旧 Swap 备份 %s 失败（%v）；fstab 托管行已删，Swap 仍在用、文件仍在盘，请人工处理", e.backupPath, err))
+			rep.Failed = append(rep.Failed, fmt.Sprintf("删除旧 Swap 备份 %s 失败（%v）；Swap 已关闭（如之前在用）、fstab 托管行与文件仍在盘，请人工处理", e.backupPath, err))
 			return rep
 		}
 		rep.Removed = append(rep.Removed, e.backupPath)
 	}
-	// 3) 在用则 swapoff：失败即停，文件不动（删启用中的文件
-	// 是未定义行为，绝不能越过失败继续）。
-	if st.managed != nil {
-		if _, err := e.run(ctx, "swapoff", e.filePath); err != nil {
-			rep.Failed = append(rep.Failed, fmt.Sprintf("关闭 Swap 失败（%v）；fstab 托管行已删，/swapfile 仍在启用中且文件仍在盘，请人工执行 swapoff %s 后删除文件", err, e.filePath))
-			return rep
-		}
+	// 3) 再断持久化：fstab 失败时 Swap 已关闭（如之前在用）、
+	// 文件仍在盘，重启会重新启用 swap，重跑可重试。
+	if err := e.removeManagedFstabLine(); err != nil {
+		rep.Failed = append(rep.Failed, fmt.Sprintf("删除 /etc/fstab 托管行失败（%v）；Swap 已关闭（如之前在用）、文件仍在盘，重启会重新启用，请人工删除该行后重试卸载", err))
+		return rep
 	}
+	rep.Removed = append(rep.Removed, fmt.Sprintf("%s 中的托管行（%s none swap sw 0 0）", e.fstabPath, e.filePath))
 	// 4) 删文件。
 	if st.fileOnDisk {
 		if err := os.Remove(e.filePath); err != nil {

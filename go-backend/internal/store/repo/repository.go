@@ -87,6 +87,24 @@ type Repository struct {
 	// （直接构造的测试仓储与密钥缺失的降级模式），但备份导出仍脱
 	// 敏、绝不出明文。
 	sshCrypto *security.AESCrypto
+	// sshCredentialKeySecret 是节点 SSH 凭据静态加密密钥的原文
+	// （P2-2），仅 app.New 经 SetSSHCredentialKeySecret 注入；备份
+	// 导出含 enc:v1: 凭据时随备份写出，让备份自洽可恢复。只存内存，
+	// 绝不落库、不进日志与回执（备份文件本身除外，那是它的用途）。
+	// withDB/withContext 的结构复制会原样带走。
+	sshCredentialKeySecret string
+	// sshKeyDir 是 ssh_credential_key 文件所在目录（P2-2），仅
+	// app.New 经 SetSSHCredentialKeyDir 注入（<DBPath 同级>）；备
+	// 份导入采纳备份密钥时落盘到此目录。未注入时回退到 dbPath 同
+	// 级目录（SQLite）；两者皆无（如纯 PG 且未注入）时导入只换内
+	// 存加密器、不落盘，并在回执中点名。
+	sshKeyDir string
+	// inboundCrypto 是入站服务端密钥的静态加密器（P2-3：ACME DNS
+	// 密钥、VLESS 加密服务端密钥、Reality 服务端私钥、TLS 自签私
+	// 钥），与 sshCrypto 共用同一把密钥（ssh_credential_key），仅
+	// app.New 在生产路径经 SetInboundSecretCrypto 注入；nil 口径
+	// 与 sshCrypto 相同。
+	inboundCrypto *security.AESCrypto
 }
 
 // FlowUploadCounterDelta R5X-013（verdicts §5.1 裁定）：delta 拆
@@ -562,6 +580,7 @@ func autoMigrateAll(db *gorm.DB) error {
 		&model.NftPendingDelete{},
 		&NodeSeq{},
 		&FlowLegacyBatchDedupe{},
+		&IdempotencyReceipt{},
 		&TrafficStreamCursor{},
 		&model.SpeedLimit{},
 		&model.StatisticsFlow{},
@@ -1614,7 +1633,7 @@ func (r *Repository) ListNodesPage(current, size int) ([]map[string]interface{},
 			"backstopTrickleBps":         n.BackstopTrickleBps,
 			// 节点级连接日志采集开关（0＝关，默认关）与节点级入站
 			// 白名单开关＋附加名单（0＝关，默认关）。
-			"connLogEnabled":   n.ConnLogEnabled,
+			"connLogEnabled": n.ConnLogEnabled,
 			// IX 专线标记（C-C2-01，0＝关，默认关）：开表示该节点
 			// 位于只能走非 TLS 传输的 IX 专线链路上。
 			"isIX":             n.IsIX,
@@ -2371,11 +2390,14 @@ func (r *Repository) exportAll() (*model.BackupData, error) {
 	backup.Nodes = nodes
 
 	// FIX132-C（A3-05）：SSH 配置随 nodes 段导出。
-	nodeSSHConfigs, err := r.exportNodeSSHConfigs()
+	nodeSSHConfigs, dropped, err := r.exportNodeSSHConfigs()
 	if err != nil {
 		return nil, fmt.Errorf("export node ssh configs failed: %w", err)
 	}
 	backup.NodeSSHConfigs = nodeSSHConfigs
+	// P2-2：备份含加密凭据时把密钥原文一并写出（自洽可恢复），降级
+	// 脱敏与无原文时在备份内警告并记日志（见 attachSSHCredentialBackupMeta）。
+	r.attachSSHCredentialBackupMeta(backup, nodeSSHConfigs, dropped)
 
 	tunnels, err := r.exportTunnels()
 	if err != nil {
@@ -2525,11 +2547,13 @@ func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
 		}
 		backup.Nodes = v
 		// A3-05：SSH 配置随 nodes 段。
-		sc, err := r.exportNodeSSHConfigs()
+		sc, dropped, err := r.exportNodeSSHConfigs()
 		if err != nil {
 			return nil, fmt.Errorf("export node ssh configs failed: %w", err)
 		}
 		backup.NodeSSHConfigs = sc
+		// P2-2：同全量导出，密钥原文/警告随 nodes 段走（见上）。
+		r.attachSSHCredentialBackupMeta(backup, sc, dropped)
 	}
 	if typeSet["tunnels"] {
 		v, err := r.exportTunnels()
@@ -2727,24 +2751,33 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 // exportNodeSSHConfigs 导出 node_ssh_config 全表（A3-05）。
 // B1-2026-F2：三凭据字段绝不出明文——已加密值原样出密文，存量明文
 // 行当场加密后出密文，无密钥时脱敏为空。
-func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error) {
+// P2-2 / P3-5：返回的 dropped 是降级模式（无密钥）下被脱敏丢弃的凭
+// 据值个数——导出方须在备份内警告并记日志，不得让用户拿到一份缺凭
+// 据的备份却浑然不知。
+func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, int, error) {
 	var rows []model.NodeSSHConfig
 	if err := r.db.Order("node_id ASC").Find(&rows).Error; err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]model.NodeSSHConfigBackup, 0, len(rows))
+	dropped := 0
 	for _, c := range rows {
+		for _, v := range []sql.NullString{c.Password, c.PrivateKey, c.Passphrase} {
+			if v.Valid && v.String != "" && !strings.HasPrefix(v.String, sshCredentialCipherPrefix) && r.sshCrypto == nil {
+				dropped++
+			}
+		}
 		password, err := r.exportSSHSecretValue(c.Password)
 		if err != nil {
-			return nil, fmt.Errorf("export node %d SSH password: %w", c.NodeID, err)
+			return nil, 0, fmt.Errorf("export node %d SSH password: %w", c.NodeID, err)
 		}
 		privateKey, err := r.exportSSHSecretValue(c.PrivateKey)
 		if err != nil {
-			return nil, fmt.Errorf("export node %d SSH private key: %w", c.NodeID, err)
+			return nil, 0, fmt.Errorf("export node %d SSH private key: %w", c.NodeID, err)
 		}
 		passphrase, err := r.exportSSHSecretValue(c.Passphrase)
 		if err != nil {
-			return nil, fmt.Errorf("export node %d SSH passphrase: %w", c.NodeID, err)
+			return nil, 0, fmt.Errorf("export node %d SSH passphrase: %w", c.NodeID, err)
 		}
 		out = append(out, model.NodeSSHConfigBackup{
 			NodeID: c.NodeID, Host: c.Host, Port: c.Port, Username: c.Username,
@@ -2754,7 +2787,7 @@ func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error)
 			HostKeyFingerprint: c.HostKeyFingerprint,
 		})
 	}
-	return out, nil
+	return out, dropped, nil
 }
 
 func (r *Repository) exportTunnels() ([]model.TunnelBackup, error) {
@@ -3010,6 +3043,7 @@ func (r *Repository) exportUserSubscriptions() ([]model.UserSubscriptionBackup, 
 	for _, row := range rows {
 		out = append(out, model.UserSubscriptionBackup{
 			ID: row.ID, UserID: row.UserID, SubscriptionID: row.SubscriptionID, CreatedTime: row.CreatedTime,
+			Paused: row.Paused, TokenRotatedAt: row.TokenRotatedAt,
 		})
 	}
 	return out, nil
@@ -3323,6 +3357,29 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 		return nil, err
 	}
 
+	// P2-2：备份携带的 SSH 凭据密钥——仅当 nodes 段在选、且备份密钥能
+	// 解开备份里的密文、而当前密钥解不开时才采纳（见
+	// backupSSHCredentialKeyAdoptable）。采纳时先换本接收器的内存加
+	// 密器，事务内 importSSHSecretValue 的试解密即按备份密钥判，不
+	// 再对“本就能恢复的备份”误警告；事务失败则换回，绝不让一次失
+	// 败导入换掉现行密钥。密钥文件在事务成功后才落盘（见事务后）。
+	// P2-2×P2-3：inboundCrypto 与 sshCrypto 共用同一把密钥，采纳时
+	// 须一并换，否则备份里的入站行（以备份密钥加密）试解密失败而
+	// 被跳过丢弃，SSH 凭据恢复了、入站却丢了。
+	// 注意：ImportContext 经 withContext 在克隆上执行本函数，换接收
+	// 器加密器不影响 live repo——handler 在导入成功后对 live repo
+	// 再调 AdoptSSHCredentialKey 补换（见 handler.backupImport）。
+	adoptCrypto, adoptKey := r.backupSSHCredentialKeyAdoptable(backup)
+	if adoptKey && !typeSet["nodes"] {
+		adoptCrypto, adoptKey = nil, false
+	}
+	prevCrypto, prevSecret, prevInboundCrypto := r.sshCrypto, r.sshCredentialKeySecret, r.inboundCrypto
+	if adoptKey {
+		r.sshCrypto = adoptCrypto
+		r.sshCredentialKeySecret = strings.TrimSpace(backup.SSHCredentialKey)
+		r.inboundCrypto = adoptCrypto
+	}
+
 	rep := newImportReport()
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		now := unixMilliNow()
@@ -3548,7 +3605,25 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 		return nil
 	})
 	if err != nil {
+		if adoptKey {
+			r.sshCrypto = prevCrypto
+			r.sshCredentialKeySecret = prevSecret
+			r.inboundCrypto = prevInboundCrypto
+		}
 		return nil, err
+	}
+	if adoptKey {
+		// 事务已提交：采纳的密钥落盘（0600 原子写），下次重启仍能
+		// 解密本次恢复的凭据；落盘失败只警告——内存加密器已换，本
+		// 次恢复的凭据当下可用，但重启后失效，须按警告手动写文件。
+		result.SSHCredentialKeyRestored = true
+		if perr := r.persistAdoptedSSHCredentialKey(strings.TrimSpace(backup.SSHCredentialKey)); perr != nil {
+			msg := fmt.Sprintf("备份恢复：节点 SSH 凭据密钥已在内存中恢复，但密钥文件写入失败（%v），重启后本次恢复的凭据将无法解密，请手动将备份中的 sshCredentialKey 写入数据目录下的 ssh_credential_key 文件后重启", perr)
+			log.Printf("WARN SSH_CREDENTIAL_KEY_RESTORE: %s", msg)
+			rep.warnf("%s", msg)
+		} else {
+			rep.warnf("备份恢复：节点 SSH 凭据密钥已随备份恢复（密钥文件已更新），本次恢复的加密凭据可直接使用")
+		}
 	}
 	if len(rep.skipped) > 0 {
 		result.SkippedRows = rep.skipped
@@ -5646,11 +5721,13 @@ func importUserSubscriptions(tx *gorm.DB, rows []model.UserSubscriptionBackup, s
 			UserID:         r.UserID,
 			SubscriptionID: subID,
 			CreatedTime:    r.CreatedTime,
+			Paused:         r.Paused,
+			TokenRotatedAt: r.TokenRotatedAt,
 		}
 		err = tx.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
-				"user_id", "subscription_id", "created_time",
+				"user_id", "subscription_id", "created_time", "paused", "token_rotated_at",
 			}),
 		}).Create(&item).Error
 		if err != nil {

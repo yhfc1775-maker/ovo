@@ -196,6 +196,9 @@ type systemUpgradeVersionData struct {
 	Capability     systemUpgradeCapabilityData `json:"capability"`
 	// R5-B4C: 待执行的迁移（结构化，预检失败时非空）。
 	PendingMigrations *repo.PendingMigrationStatus `json:"pendingMigrations,omitempty"`
+	// P2-2：节点 SSH 凭据密钥健康状态（库里有加密凭据时才披露；
+	// UndecryptableRows > 0 即密钥已更换/丢失，存量凭据解不开）。
+	SSHCredentialKeyStatus *repo.SSHCredentialKeyStatus `json:"sshCredentialKeyStatus,omitempty"`
 	// 修正 A：需要人工补建管理员。
 	AdminBootstrapRequired bool `json:"adminBootstrapRequired,omitempty"`
 }
@@ -3923,6 +3926,13 @@ func (h *Handler) systemVersion(w http.ResponseWriter, r *http.Request) {
 	// R5-B4C: 暴露待执行迁移状态（结构化）。
 	if pm := h.repo.GetPendingMigrationStatus(); pm.Required {
 		data.PendingMigrations = pm
+	}
+	// P2-2：节点 SSH 凭据密钥健康状态（结构化，管理员可见）。库里有
+	// 加密凭据时才披露：UndecryptableRows > 0 即密钥已更换/丢失，
+	// 存量凭据解不开，须恢复密钥文件、从含密钥的备份重导、或逐节
+	// 点重新录入。启动告警见 app.logSSHCredentialKeyLoss。
+	if st, err := h.repo.SSHCredentialKeyStatus(); err == nil && st.EncryptedRows > 0 {
+		data.SSHCredentialKeyStatus = &st
 	}
 	// 修正 A：管理员补建状态。
 	data.AdminBootstrapRequired = repo.IsAdminBootstrapRequired()
