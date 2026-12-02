@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -343,11 +344,21 @@ func (h *Handler) maybeDailyReport(now time.Time) {
 	if !h.notifySync(notifyEventDailyReport, "每日汇总 "+today, pending.text) {
 		return
 	}
-	// 仅整条投递成功时才依次推进 snapshot 与 daily_last，并清 pending。
+	// 仅整条投递成功时才推进 snapshot 与 daily_last，并清 pending。
+	// EF-N6：两次推进合并为一次 UpsertConfigs 事务（同生同灭：快照
+	// 与 daily_last 永不同只推进其一），失败记日志并保留 pending、
+	// 不清——下轮同小时 tick 重试：投递经 R2X-018 指纹去重（同文案
+	// 在窗口内被抑制、不重复送达），只重试推进。旧实现两处 `_ =`
+	// 静默吞错：daily_last 写失败会致同日重复投递，快照写失败而
+	// daily_last 成功会致次日增量按旧快照算、数字虚高。
+	advance := map[string]string{notifyConfigDailyLast: today}
 	if pending.hasSnap {
-		_ = h.repo.UpsertConfig(notifyConfigDailySnapshot, strconv.FormatInt(pending.snapshot, 10), now.UnixMilli())
+		advance[notifyConfigDailySnapshot] = strconv.FormatInt(pending.snapshot, 10)
 	}
-	_ = h.repo.UpsertConfig(notifyConfigDailyLast, today, now.UnixMilli())
+	if err := h.repo.UpsertConfigs(advance, now.UnixMilli()); err != nil {
+		log.Printf("maybeDailyReport: daily advance failed date=%s err=%v (pending kept for retry)", today, err)
+		return
+	}
 	h.dailyMu.Lock()
 	if h.dailyPending == pending {
 		h.dailyPending = nil
