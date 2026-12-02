@@ -61,7 +61,10 @@ type Subscription struct {
 	// origin shared password, or already-distributed links keep
 	// serving unmetered. The stamp is compared against
 	// subTrafficSince, so a traffic reset (which advances
-	// TrafficSince) re-arms rotation for the next episode.
+	// TrafficSince) re-arms rotation for the next episode. A reset-day
+	// change also advances TrafficSince but zeroes no counters, so it
+	// must NOT re-arm rotation: subscriptionSave carries an already-
+	// rotated stamp forward with the since-marker (B2-01).
 	// Additive column (default 0); no backfill needed.
 	QuotaRotatedAt int64  `gorm:"column:quota_rotated_at;not null;default:0"`
 	Remark         string `gorm:"type:text;not null;default:''"`
