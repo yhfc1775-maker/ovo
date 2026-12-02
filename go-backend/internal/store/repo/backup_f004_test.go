@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 )
 
@@ -32,6 +33,13 @@ func openBackupRepo(t *testing.T, name string) *Repository {
 		t.Fatalf("open repo: %v", err)
 	}
 	t.Cleanup(func() { _ = r.Close() })
+	// B1-2026-F2：备份测试仓储注入确定的测试密钥，备份往返走真实
+	// 加密路径（源与目标同钥）；异钥警告见 node_ssh_crypto_test.go。
+	c, err := security.NewAESCrypto(testSSHCredentialKey)
+	if err != nil {
+		t.Fatalf("test ssh crypto: %v", err)
+	}
+	r.SetSSHCredentialCrypto(c)
 	return r
 }
 

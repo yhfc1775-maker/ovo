@@ -81,6 +81,12 @@ type TunnelQuality = model.TunnelQuality
 type Repository struct {
 	db     *gorm.DB
 	dbPath string
+	// sshCrypto 是节点 SSH 凭据的静态加密器（B1-2026-F2），仅 app.New
+	// 在生产路径经 SetSSHCredentialCrypto 注入；withDB/withContext
+	// 的结构复制会原样带走该指针。nil = 未注入：仓储保持明文兼容
+	// （直接构造的测试仓储与密钥缺失的降级模式），但备份导出仍脱
+	// 敏、绝不出明文。
+	sshCrypto *security.AESCrypto
 }
 
 // FlowUploadCounterDelta R5X-013（verdicts §5.1 裁定）：delta 拆
@@ -2715,6 +2721,8 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 }
 
 // exportNodeSSHConfigs 导出 node_ssh_config 全表（A3-05）。
+// B1-2026-F2：三凭据字段绝不出明文——已加密值原样出密文，存量明文
+// 行当场加密后出密文，无密钥时脱敏为空。
 func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error) {
 	var rows []model.NodeSSHConfig
 	if err := r.db.Order("node_id ASC").Find(&rows).Error; err != nil {
@@ -2722,10 +2730,22 @@ func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error)
 	}
 	out := make([]model.NodeSSHConfigBackup, 0, len(rows))
 	for _, c := range rows {
+		password, err := r.exportSSHSecretValue(c.Password)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH password: %w", c.NodeID, err)
+		}
+		privateKey, err := r.exportSSHSecretValue(c.PrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH private key: %w", c.NodeID, err)
+		}
+		passphrase, err := r.exportSSHSecretValue(c.Passphrase)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH passphrase: %w", c.NodeID, err)
+		}
 		out = append(out, model.NodeSSHConfigBackup{
 			NodeID: c.NodeID, Host: c.Host, Port: c.Port, Username: c.Username,
-			AuthType: c.AuthType, Password: c.Password.String, PrivateKey: c.PrivateKey.String,
-			Passphrase: c.Passphrase.String, SudoMode: c.SudoMode, CreatedTime: c.CreatedTime,
+			AuthType: c.AuthType, Password: password, PrivateKey: privateKey,
+			Passphrase: passphrase, SudoMode: c.SudoMode, CreatedTime: c.CreatedTime,
 			// R2-E1-08：已钉入指纹随备份导出。
 			HostKeyFingerprint: c.HostKeyFingerprint,
 		})
@@ -3370,7 +3390,7 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 		}
 		// FIX132-C（A3-05）：SSH 配置与面板共享定义随 nodes 段恢复。
 		if typeSet["nodes"] && len(backup.NodeSSHConfigs) > 0 {
-			count, err := importNodeSSHConfigs(tx, backup.NodeSSHConfigs, now, rep)
+			count, err := r.importNodeSSHConfigs(tx, backup.NodeSSHConfigs, now, rep)
 			if err != nil {
 				return fmt.Errorf("import node ssh configs failed: %w", err)
 			}
@@ -4185,7 +4205,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 // 节点都登记进回执的「需重新下发」清单并附提示：SSH 配置回来了，
 // 但数据面（nft 规则绑定/内核状态）不随备份，须经启动 reconcile
 // 或下一次下发重新校验——不再静默降级。
-func importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int64, rep *importReport) (int, error) {
+func (r *Repository) importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int64, rep *importReport) (int, error) {
 	count := 0
 	for _, c := range rows {
 		// R7-H-01：SSH 端口过恢复面端口门，且必须在落库之前判——
@@ -4227,15 +4247,29 @@ func importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int
 				existingPin = existing.HostKeyFingerprint
 			}
 		}
+		// B1-2026-F2：导入的凭据值规范化——已加密值原样落库（试解密
+		// 失败回执点名），存量明文值有密钥时当场加密。
+		password, err := r.importSSHSecretValue(c.Password, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
+		privateKey, err := r.importSSHSecretValue(c.PrivateKey, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
+		passphrase, err := r.importSSHSecretValue(c.Passphrase, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
 		item := model.NodeSSHConfig{
 			NodeID:      c.NodeID,
 			Host:        host,
 			Port:        c.Port,
 			Username:    c.Username,
 			AuthType:    c.AuthType,
-			Password:    sql.NullString{String: c.Password, Valid: c.Password != ""},
-			PrivateKey:  sql.NullString{String: c.PrivateKey, Valid: c.PrivateKey != ""},
-			Passphrase:  sql.NullString{String: c.Passphrase, Valid: c.Passphrase != ""},
+			Password:    password,
+			PrivateKey:  privateKey,
+			Passphrase:  passphrase,
 			SudoMode:    c.SudoMode,
 			CreatedTime: c.CreatedTime,
 			UpdatedTime: now,

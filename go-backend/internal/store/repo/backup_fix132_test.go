@@ -62,8 +62,17 @@ func TestFix132BackupRoundTripsNodeSSHConfig(t *testing.T) {
 	dest := openBackupRepo(t, "ssh-share-dst.db")
 	result := roundTripBackup(t, source, dest)
 
-	var cfg model.NodeSSHConfig
-	if err := dest.DB().Where("node_id = ?", 3).First(&cfg).Error; err != nil {
+	// B1-2026-F2：落库值须为密文（源行是加密前直接写入的存量明文，
+	// 导出时当场加密、导入原样落密文），读出经 Get 解密回明文。
+	var raw model.NodeSSHConfig
+	if err := dest.DB().Where("node_id = ?", 3).First(&raw).Error; err != nil {
+		t.Fatalf("A3-05: ssh config must be restored: %v", err)
+	}
+	if !strings.HasPrefix(raw.Password.String, "enc:v1:") || strings.Contains(raw.Password.String, "ssh-pw") {
+		t.Fatalf("A3-05: ssh password must be encrypted at rest, got %q", raw.Password.String)
+	}
+	cfg, err := dest.GetNodeSSHConfig(3)
+	if err != nil {
 		t.Fatalf("A3-05: ssh config must be restored: %v", err)
 	}
 	if cfg.Host != "10.0.0.3" || cfg.Port != 2222 || !cfg.Password.Valid || cfg.Password.String != "ssh-pw" || cfg.SudoMode != "sudo" {

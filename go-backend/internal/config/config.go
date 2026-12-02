@@ -15,15 +15,20 @@ type Config struct {
 	DatabaseURL  string
 	JWTSecret    string
 	JWTEphemeral bool // true when JWTSecret was auto-generated (sessions won't survive restart)
+	// SSHCredentialKey 是节点 SSH 凭据的静态加密密钥（B1-2026-F2）：
+	// 环境变量 OVO_SSH_CREDENTIAL_KEY，或 <DBPath 同级>/ssh_credential_key
+	// 文件（EnsureSSHCredentialKey）。与 JWT 密钥独立成域，绝不复用。
+	SSHCredentialKey string
 }
 
 func FromEnv() Config {
 	cfg := Config{
-		Addr:        getEnv("SERVER_ADDR", ":6365"),
-		DBType:      getEnv("DB_TYPE", "sqlite"),
-		DBPath:      getEnv("DB_PATH", "/app/data/gost.db"),
-		DatabaseURL: getEnv("DATABASE_URL", ""),
-		JWTSecret:   getEnv("JWT_SECRET", ""),
+		Addr:             getEnv("SERVER_ADDR", ":6365"),
+		DBType:           getEnv("DB_TYPE", "sqlite"),
+		DBPath:           getEnv("DB_PATH", "/app/data/gost.db"),
+		DatabaseURL:      getEnv("DATABASE_URL", ""),
+		JWTSecret:        getEnv("JWT_SECRET", ""),
+		SSHCredentialKey: getEnv("OVO_SSH_CREDENTIAL_KEY", ""),
 	}
 	if cfg.JWTSecret == "" {
 		// Never use an empty HMAC key: it makes JWTs and the subscription
