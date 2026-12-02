@@ -6842,7 +6842,9 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 		if respondInternalIfRepoError(w, "forwardDelete: control services", err) {
 			return
 		}
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID），
+		// 其余错误原样回。
+		response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflineDelete).Error()))
 		return
 	}
 	if nftNodeID > 0 {
@@ -7084,7 +7086,8 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardPause: control services", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID）。
+			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflinePause).Error()))
 			return
 		}
 		if err := h.repo.UpdateForwardStatus(id, model.ForwardStatusPaused, time.Now().UnixMilli()); err != nil {
@@ -7217,7 +7220,8 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardResume: control services", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID）。
+			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflineResume).Error()))
 			return
 		}
 		if err := h.ActivateForwardIfNotPending(id, now); err != nil {
@@ -7433,7 +7437,8 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 			nftNames[id] = forward.Name
 		} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
 			f++
-			failures = appendBatchFailure(failures, id, forward.Name, err)
+			// EF-N3：离线错误进批量回执前转译成人话（节点名、不含 S-04）。
+			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, nodeOfflineDelete))
 			continue
 		} else if err := h.deleteForwardByID(id); err != nil {
 			f++
@@ -7507,9 +7512,12 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 	}
 	targetStatus := model.ForwardStatusPaused
 	serviceCmd := "PauseService"
+	// EF-N3：批量暂停/恢复的离线转译口径与单条一致。
+	offlineAction := nodeOfflinePause
 	if action == "resume" {
 		targetStatus = model.ForwardStatusActive
 		serviceCmd = "ResumeService"
+		offlineAction = nodeOfflineResume
 	}
 	s := 0
 	f := 0
@@ -7592,7 +7600,8 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 		}
 		if err := h.controlForwardServices(forward, serviceCmd, false); err != nil {
 			f++
-			failures = appendBatchFailure(failures, id, forward.Name, err)
+			// EF-N3：离线错误进批量回执前转译成人话（节点名、不含 S-04）。
+			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, offlineAction))
 			continue
 		}
 		var statusErr error
@@ -11976,7 +11985,8 @@ func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int6
 				cleanupErrors = append(cleanupErrors, err)
 				continue
 			}
-			warnings = append(warnings, fmt.Sprintf("转发 %d DeleteService 清理未确认: %v", f.ID, batchFailureErr(err)))
+			// EF-N3：离线错误进回执 warnings 前转译成人话（节点名、不含 S-04）。
+			warnings = append(warnings, fmt.Sprintf("转发 %d DeleteService 清理未确认: %v", f.ID, batchFailureErr(h.translateNodeOfflineError(err, nodeOfflineDelete))))
 		}
 		if err := h.deleteForwardByID(f.ID); err != nil {
 			cleanupErrors = append(cleanupErrors, err)

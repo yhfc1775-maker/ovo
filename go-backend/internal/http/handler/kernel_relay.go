@@ -1370,6 +1370,10 @@ func (h *Handler) compensateFailedForwardCreate(fwd *forwardRecord) error {
 			return err
 		}
 		firstErr := err
+		// EF-N3：补偿清理的离线失败进创建失败回执前转译成人话
+		// （节点名、不含 S-04）；其余错误原样。firstErr 不再流入
+		// 类型判定（下游只判端口占用/条数超限与回执原文），转译安全。
+		firstErr = h.translateNodeOfflineError(firstErr, nodeOfflineDelete)
 		var sweepErrs []string
 		if ports, perr := h.listForwardPorts(fwd.ID); perr != nil {
 			log.Printf("create compensation: list forward ports failed forward_id=%d err=%v", fwd.ID, perr)
