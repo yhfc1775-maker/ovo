@@ -184,7 +184,6 @@ var routeClassification = []routeEntry{
 	adm("/api/v1/node/nftables/test"), adm("/api/v1/node/port-mux/get"),
 	adm("/api/v1/node/port-mux/list"), adm("/api/v1/node/port-mux/save"), adm("/api/v1/node/releases"),
 	adm("/api/v1/node/restart-schedule"), adm("/api/v1/node/restart"), adm("/api/v1/node/batch-restart"),
-	adm("/api/v1/node/rotate-secret"),
 	adm("/api/v1/node/rollback"), adm("/api/v1/node/route"),
 	adm("/api/v1/node/route/probe"), adm("/api/v1/node/swap-info"),
 	adm("/api/v1/node/swap-set"), adm("/api/v1/node/traffic/month"),

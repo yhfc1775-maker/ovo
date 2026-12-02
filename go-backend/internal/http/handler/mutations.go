@@ -2997,52 +2997,6 @@ type nodeInstallResponse struct {
 // 只发生在显式 reissue 时（reissue 字段本身就是显式确认），守卫
 // 再无可拦截的情形；误删轮换的防护改由“查看不轮换”这一结构保证。
 
-// nodeRotateSecret 是节点 secret 的独立轮换入口（F03，泄露止血）：
-// POST {id} → {secret, rotated}，新 secret 随回执一次性返回，旧
-// secret 立即失效。无在线守卫——轮换的本意就是让旧 secret 立即失
-// 效（含在线 agent 的会话）；回执 warning 点名须用新 secret 重装
-// agent，否则节点掉线后无法重连。secret 值永不记日志。
-func (h *Handler) nodeRotateSecret(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID int64 `json:"id"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	if req.ID <= 0 {
-		response.WriteJSON(w, response.ErrDefault("参数错误"))
-		return
-	}
-	if node, err := h.repo.GetNodeByID(req.ID); err != nil {
-		respondInternalError(w, "nodeRotateSecret", err)
-		return
-	} else if node == nil {
-		response.WriteJSON(w, response.ErrDefault("节点不存在"))
-		return
-	}
-	secret, err := h.repo.RotateNodeSecret(req.ID)
-	if err != nil {
-		respondInternalError(w, "nodeRotateSecret", err)
-		return
-	}
-	log.Printf("nodeRotateSecret: node secret rotated node_id=%d (old secret invalidated)", req.ID)
-	response.WriteJSON(w, response.OKWithWarning(
-		nodeSecretRotateResponse{Secret: secret, Rotated: true},
-		"节点 secret 已轮换，旧 secret 立即失效：请用新 secret 重新安装 agent，否则节点掉线后无法重连；新 secret 仅显示一次，关闭后无法再取",
-	))
-}
-
-// nodeSecretRotateResponse 是 /api/v1/node/rotate-secret 的回执 data。
-type nodeSecretRotateResponse struct {
-	Secret  string `json:"secret"`
-	Rotated bool   `json:"rotated"`
-}
-
 // nodeInstallWarnings assembles the install-command warnings (F2-22):
 // an invalid OVO_INSTANCE key (container modes only — the script
 // form does not consume the instance suffix) plus the plaintext
