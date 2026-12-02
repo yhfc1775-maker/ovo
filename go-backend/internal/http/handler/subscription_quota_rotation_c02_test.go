@@ -191,6 +191,105 @@ func TestRotateQuotaOriginPasswordsSkipsDisabledAndExpired(t *testing.T) {
 	}
 }
 
+// B2-01：改每月重置日不得重开超限轮换回合。subscriptionSave 改
+// 重置日只推进 TrafficSince、不清零计数；幂等键 QuotaRotatedAt >=
+// subTrafficSince 若不跟着带，下一轮同步就会再轮换一次，把同一
+// SS 原站的共享口令换掉、连带其他订阅的链接。
+// 两腿：① 未轮换过的超限订阅改重置日后，待首次轮换仍保留（下一轮
+// 同步轮换恰一次）；② 已轮换过的订阅再改重置日后，下一轮同步不
+// 再轮换（QuotaRotatedAt 与原站口令都不变）。
+func TestResetDayChangeDoesNotReRotateQuotaPasswords(t *testing.T) {
+	r, h, _, origin, sub := seedMeteringFixture(t)
+	now := time.Now()
+	yesterday := now.Add(-24 * time.Hour).UnixMilli()
+
+	// 超限分享订阅，重置日 5，计费回合始于昨天，尚未轮换。
+	if err := r.DB().Model(&model.Subscription{}).Where("id = ?", sub.ID).Updates(map[string]interface{}{
+		"traffic_limit": 1000, "upload_bytes": 3000, "download_bytes": 2000,
+		"traffic_since": yesterday, "reset_day": 5,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	sub.TrafficLimit, sub.UploadBytes, sub.DownloadBytes, sub.TrafficSince, sub.ResetDay = 1000, 3000, 2000, yesterday, 5
+
+	saveResetDay := func(day int) {
+		t.Helper()
+		out := callSubscriptionSaveR4(t, h, map[string]interface{}{
+			"id": sub.ID, "name": "m-sub", "sourceAll": true,
+			"trafficLimit": 1000, "resetDay": day,
+		})
+		if out.Code != 0 {
+			t.Fatalf("save resetDay=%d: code=%d msg=%q", day, out.Code, out.Msg)
+		}
+	}
+	mustFresh := func() *model.Subscription {
+		t.Helper()
+		fresh, err := r.GetSubscription(sub.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fresh
+	}
+
+	// 腿 ①：未轮换过，改重置日 5→15。戳仍为 0（无待抹的轮换），
+	// 计数不清零；下一轮同步必须轮换恰一次。
+	saveResetDay(15)
+	fresh := mustFresh()
+	if fresh.ResetDay != 15 {
+		t.Fatalf("resetDay = %d, want 15", fresh.ResetDay)
+	}
+	if fresh.TrafficSince <= yesterday {
+		t.Fatalf("traffic_since = %d, want > %d after reset-day change", fresh.TrafficSince, yesterday)
+	}
+	if fresh.UploadBytes != 3000 || fresh.DownloadBytes != 2000 {
+		t.Fatalf("counters = %d/%d after reset-day change, want 3000/2000 (not zeroed)", fresh.UploadBytes, fresh.DownloadBytes)
+	}
+	if fresh.QuotaRotatedAt != 0 {
+		t.Fatalf("quota_rotated_at = %d after reset-day change on never-rotated sub, want 0", fresh.QuotaRotatedAt)
+	}
+	var rows []model.NodeInbound
+	fresh.UploadBytes, fresh.DownloadBytes = 3000, 2000
+	// 与同步循环一致：轮换以当前时刻打戳（必须晚于本次保存推进
+	// 的 TrafficSince，否则戳先天小于 since 标记、等于没轮换过）。
+	// 用过去时刻打戳会造出生产不可能出现的 stamp < since 状态，
+	// 掩盖或误报本回归。
+	if rotated := h.rotateQuotaOriginPasswords(fresh, &rows, time.Now()); !rotated {
+		t.Fatalf("pending first rotation must survive a reset-day change")
+	}
+	pw1 := c02InboundPassword(t, r, origin.ID)
+	if pw1 == meteringSharedPW {
+		t.Fatalf("origin SS password unchanged after first rotation")
+	}
+	stamp1 := mustFresh().QuotaRotatedAt
+	if stamp1 == 0 {
+		t.Fatalf("quota_rotated_at = 0 after first rotation")
+	}
+
+	// 腿 ②：已轮换过，再改重置日 15→20。戳须被带到新回合（>= stamp1），
+	// 计数仍不清零；下一轮同步不得再轮换。
+	saveResetDay(20)
+	fresh = mustFresh()
+	if fresh.ResetDay != 20 {
+		t.Fatalf("resetDay = %d, want 20", fresh.ResetDay)
+	}
+	if fresh.QuotaRotatedAt < stamp1 {
+		t.Fatalf("quota_rotated_at = %d after second reset-day change, want >= %d (carried forward)", fresh.QuotaRotatedAt, stamp1)
+	}
+	if fresh.UploadBytes != 3000 || fresh.DownloadBytes != 2000 {
+		t.Fatalf("counters = %d/%d after second reset-day change, want 3000/2000 (not zeroed)", fresh.UploadBytes, fresh.DownloadBytes)
+	}
+	fresh.UploadBytes, fresh.DownloadBytes = 3000, 2000
+	if rotated := h.rotateQuotaOriginPasswords(fresh, &rows, now.Add(75*time.Second)); rotated {
+		t.Fatalf("next sync after reset-day change must not rotate again")
+	}
+	if got := c02InboundPassword(t, r, origin.ID); got != pw1 {
+		t.Fatalf("origin password changed on next sync: %q vs %q", got, pw1)
+	}
+	if got := mustFresh().QuotaRotatedAt; got != fresh.QuotaRotatedAt {
+		t.Fatalf("quota_rotated_at moved on next sync: %d vs %d", got, fresh.QuotaRotatedAt)
+	}
+}
+
 func c02InboundSettings(t *testing.T, r *repo.Repository, id int64) string {
 	t.Helper()
 	row, err := r.GetNodeInbound(id)

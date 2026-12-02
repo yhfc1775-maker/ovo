@@ -59,6 +59,63 @@ func TestRunNodeRenewalCycleJob_AdvancesOverdueAnchorTimes(t *testing.T) {
 	}
 }
 
+// EF-N1: a node whose expiry is still in the future must NOT be
+// pushed forward by the renewal job; an overdue node in the same run
+// still advances by exactly one cycle. Repro: monthly node expiring
+// 2026-12-12 was pushed to 2027-01-12 by a 2026-12-02 run, while the
+// overdue 2026-11-22 node correctly moved to 2026-12-22.
+func TestRunNodeRenewalCycleJob_LeavesNotDueAnchorUnchanged(t *testing.T) {
+	dbPath := t.TempDir() + "/renewal-notdue-test.db"
+	r, err := repo.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open repo: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = r.Close()
+	})
+
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	nowMs := now.UnixMilli()
+	insertNode := func(id int64, name, cycle string, expiry time.Time) {
+		t.Helper()
+		if err := r.DB().Exec(`
+			INSERT INTO node (id, name, secret, server_ip, port, http, tls, socks, created_time, status, renewal_cycle, expiry_time)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, id, name, "test-secret", "192.168.1.1", "1000-65535", 1, 1, 1, nowMs, 1, cycle, expiry.UnixMilli()).Error; err != nil {
+			t.Fatalf("insert test node %s: %v", name, err)
+		}
+	}
+	notDueID := int64(201)
+	notDueExpiry := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	insertNode(notDueID, "not-due-node", "month", notDueExpiry)
+	overdueID := int64(202)
+	overdueExpiry := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
+	insertNode(overdueID, "overdue-node", "month", overdueExpiry)
+
+	h := &Handler{repo: r}
+	h.runNodeRenewalCycleJob(now)
+
+	queryExpiry := func(id int64) int64 {
+		t.Helper()
+		var anchor sql.NullInt64
+		if err := r.DB().Raw(`SELECT expiry_time FROM node WHERE id = ?`, id).Row().Scan(&anchor); err != nil {
+			t.Fatalf("query expiry_time node %d: %v", id, err)
+		}
+		if !anchor.Valid {
+			t.Fatalf("node %d expiry_time is NULL", id)
+		}
+		return anchor.Int64
+	}
+	if got := queryExpiry(notDueID); got != notDueExpiry.UnixMilli() {
+		t.Fatalf("not-due node expiry moved: got %d (%s), want %d (2026-12-12 unchanged)",
+			got, time.UnixMilli(got).UTC().Format(time.RFC3339), notDueExpiry.UnixMilli())
+	}
+	wantOverdue := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC).UnixMilli()
+	if got := queryExpiry(overdueID); got != wantOverdue {
+		t.Fatalf("overdue node expiry = %d, want %d (2026-12-22)", got, wantOverdue)
+	}
+}
+
 func TestRunTunnelTLSRenewalJobReissuesReadyCertificateOnCAMismatch(t *testing.T) {
 	r, err := repo.Open(t.TempDir() + "/tunnel-tls-renewal.db")
 	if err != nil {

@@ -197,6 +197,14 @@ type Node struct {
 	// 中转入口标记同受此门控）；只控采集，不删历史行。逐入站
 	// 开关已随按入站弹窗一并撤掉，本字段是唯一的采集门控。
 	ConnLogEnabled int `gorm:"column:conn_log_enabled;not null;default:0"`
+	// IX 专线标记（C-C2-01，默认关）：开表示该节点位于一条只能
+	// 走非 TLS 传输的 IX 专线链路上（IX 链路传不了 TLS）。标记
+	// 后隧道写面拒绝 TLS 系段协议（tls/mtls/wss/mwss）、入站写
+	// 面与下发面拒绝 security != none（含 Reality）；VLESS 加密
+	//（security none）不受影响。默认关即现有行为不变，不破坏
+	// 已有配置；存量 TLS 隧道/入站只在下次编辑/重推/下发时被拦，
+	// 标记本身不拆正在跑的服务。
+	IsIX int `gorm:"column:is_ix;not null;default:0"`
 	// 节点级入站白名单开关＋附加名单（默认关）：开时该节点全部
 	// 入站的生效白名单为本名单（覆盖逐入站设置，逐入站存量字
 	// 段不动）；关时逐入站设置照旧。WhitelistExtra 为 IP/CIDR
@@ -1014,6 +1022,9 @@ type NodeBackup struct {
 	// 按 0 回落，与存量未配置形态等价，不会因恢复旧备份而静默
 	// 开启采集。
 	ConnLogEnabled int `json:"connLogEnabled,omitempty"`
+	// IX 专线标记随备份（默认关）：旧备份无此字段时按 0 回落，
+	// 与存量未配置形态等价，不会因恢复旧备份而静默标记节点。
+	IsIX int `json:"isIX,omitempty"`
 	// 节点级入站白名单开关＋附加名单随备份（默认关）：旧备份无
 	// 此二字段时按关／空回落，与存量未配置形态等价，不会因恢
 	// 复旧备份而静默开启白名单。
@@ -1344,6 +1355,10 @@ type NodeRecord struct {
 	// ConnLogEnabled 是节点级连接日志采集开关（0＝关，默认关），
 	// 转发入口标记与内核下发面据此门控。
 	ConnLogEnabled int
+	// IsIX 是节点 IX 专线标记（0＝关，默认关）：开时该节点位于
+	// 只能走非 TLS 传输的 IX 专线链路上，隧道/入站写面与下发面
+	// 拒绝 TLS 系协议与 security != none（见 model.Node.IsIX）。
+	IsIX int
 	// WhitelistEnabled/WhitelistExtra 是节点级入站白名单开关＋
 	// 附加名单（0＝关，默认关）：开时该节点全部入站的生效白名
 	// 单为本名单，关时逐入站设置照旧。

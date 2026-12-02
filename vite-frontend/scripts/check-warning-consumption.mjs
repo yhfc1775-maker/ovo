@@ -375,14 +375,6 @@ const REGISTRY = [
 const GAP_REGISTRY = [
   {
     producer: "go-backend/internal/http/handler/mutations.go",
-    endpoint: "/node/rotate-secret",
-    apiFn: "rotateNodeSecret",
-    calls: 1,
-    callers: [],
-    gap: "API-only path: the typed frontend export is retained for API consumers but no React page calls it; the active UI reissues a secret through /node/install. There is therefore no page envelope warning to render, while direct API callers receive the one-time replacement warning in the response. A future page caller must move this entry to REGISTRY and render the warning.",
-  },
-  {
-    producer: "go-backend/internal/http/handler/mutations.go",
     endpoint: "/tunnel/delete",
     apiFn: null,
     // Cleanup and whitelist warnings now share the handler's final receipt.

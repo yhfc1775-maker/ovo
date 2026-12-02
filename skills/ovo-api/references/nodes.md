@@ -358,15 +358,6 @@ Rollback node agent to previous version.
 {"id": 2}
 ```
 
-## POST /api/v1/node/rotate-secret
-
-Rotate a node's authentication secret immediately. The old secret becomes
-invalid, and the response returns the replacement once as
-`data: {"secret":"...","rotated":true}` with a warning. Store it securely
-and reinstall the agent with the new secret; it cannot be retrieved again.
-
-**Request:** `{"id": 2}`
-
 ## POST /api/v1/node/upgrade-verification/clear
 
 Clear a terminal upgrade or rollback verification record from the node list.

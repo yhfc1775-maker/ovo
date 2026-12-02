@@ -345,7 +345,7 @@ func TestUpgradeBackupUsesStablePathAndRestoreRestoresOriginal(t *testing.T) {
 	}
 
 	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
-	backupPath, err := exec.backupFile(path)
+	backupPath, err := exec.backupFile(path, false)
 	if err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
@@ -376,7 +376,7 @@ func TestRestoreBackupPreservesOriginalFileMode(t *testing.T) {
 	}
 
 	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
-	if _, err := exec.backupFile(path); err != nil {
+	if _, err := exec.backupFile(path, false); err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
 	if err := os.Remove(path); err != nil {
@@ -442,7 +442,7 @@ func TestUpgradeBackupCapsLooseModeAt0600(t *testing.T) {
 	}
 
 	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
-	backupPath, err := exec.backupFile(path)
+	backupPath, err := exec.backupFile(path, false)
 	if err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
@@ -471,7 +471,7 @@ func TestRestoreBackupCapsLooseModeAt0600(t *testing.T) {
 	}
 
 	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
-	backupPath, err := exec.backupFile(path)
+	backupPath, err := exec.backupFile(path, false)
 	if err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
@@ -516,7 +516,7 @@ func TestUpgradeFileWritesLeaveNoTempResidue(t *testing.T) {
 	}
 
 	exec := &systemUpgradeExecutor{deployDir: dir, backendContainer: "flux-panel-backend"}
-	if _, err := exec.backupFile(envPath); err != nil {
+	if _, err := exec.backupFile(envPath, false); err != nil {
 		t.Fatalf("backupFile() error = %v", err)
 	}
 	if err := exec.updateEnvVersion(envPath, "2.1.9"); err != nil {

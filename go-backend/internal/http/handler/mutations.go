@@ -835,6 +835,20 @@ func nodeConnLogSettingsFromReq(req map[string]interface{}) (enabled int, presen
 	return 0, true
 }
 
+// nodeIXSettingsFromReq 解析可选的节点 IX 专线标记（isIX，
+// C-C2-01）：presence 口径，未传保持现值、传 true/false 即开关。
+// 默认关——不标记为 IX 即现有行为不变。
+func nodeIXSettingsFromReq(req map[string]interface{}) (enabled int, present bool) {
+	v, ok := req["isIX"]
+	if !ok {
+		return 0, false
+	}
+	if asBool(v, false) {
+		return 1, true
+	}
+	return 0, true
+}
+
 // nodeWhitelistSettingsFromReq 解析可选的节点级入站白名单开关
 // ＋列表（whitelistEnabled / whitelistExtra）。列表经
 // kernel.ParseAllowList 校验并归一（IP 与 CIDR、逗号分隔，非法
@@ -980,6 +994,7 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	connLogEnabled, connLogPresent := nodeConnLogSettingsFromReq(req)
+	isIX, isIXPresent := nodeIXSettingsFromReq(req)
 	whitelistEnabled, whitelistEnabledPresent, whitelistExtra, whitelistExtraPresent, wlErr := nodeWhitelistSettingsFromReq(req)
 	if wlErr != nil {
 		response.WriteJSON(w, response.ErrDefault(wlErr.Error()))
@@ -1152,6 +1167,18 @@ func (h *Handler) nodeCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// IX 专线标记随创建落库（未提交即列默认关，失败与上方同处置：
+	// 补偿删除刚建节点）。标记是写面/下发面的执法元数据，不进
+	// agent 配置——创建时节点尚无内核与运行面，无需重推。
+	if isIXPresent {
+		if err := h.repo.UpdateNodeIsIX(nodeID, isIX); err != nil {
+			if _, _, delErr := h.deleteNodeByID(nodeID); delErr != nil {
+				log.Printf("node create compensation delete failed node_id=%d err=%v", nodeID, delErr)
+			}
+			respondInternalError(w, "nodeCreate", err)
+			return
+		}
+	}
 	if whitelistEnabledPresent || whitelistExtraPresent {
 		if err := h.repo.UpdateNodeWhitelist(nodeID, whitelistEnabled, whitelistExtra); err != nil {
 			if _, _, delErr := h.deleteNodeByID(nodeID); delErr != nil {
@@ -1222,11 +1249,14 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	connLogEnabled, connLogPresent := nodeConnLogSettingsFromReq(req)
+	isIX, isIXPresent := nodeIXSettingsFromReq(req)
 	whitelistEnabled, whitelistEnabledPresent, whitelistExtra, whitelistExtraPresent, wlErr := nodeWhitelistSettingsFromReq(req)
 	if wlErr != nil {
 		response.WriteJSON(w, response.ErrDefault(wlErr.Error()))
 		return
 	}
+
+	// R-010：编辑前必须读到节点当前行。currentNode 是后续所有 presence
 
 	// Updates write the merged identity even when name/IP are omitted. Read
 	// the snapshot under the creation guard so a stale partial update cannot
@@ -1619,6 +1649,18 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 			log.Printf("node connlog setting updated node_id=%d enabled=%d operator_id=%d (runtime repush queued if online)", id, connLogEnabled, idemUserID(r))
 			h.repushNodeRuntimeAfterSettingChange(id)
 			connlogFailures = h.reconcileNodeKernelsCollect(id)
+		}
+	}
+	// IX 专线标记（C-C2-01）：只落库，不重推——标记本身不进 agent
+	// 配置、不拆正在跑的服务；存量 TLS 隧道/入站只在下次编辑/
+	// 重推/下发时被拦。默认关，翻开即执法，不破坏已有配置。
+	if isIXPresent {
+		if err := h.repo.UpdateNodeIsIX(id, isIX); err != nil {
+			respondInternalError(w, "nodeUpdate", err)
+			return
+		}
+		if isIX != currentNode.IsIX {
+			log.Printf("node ix setting updated node_id=%d enabled=%d operator_id=%d", id, isIX, idemUserID(r))
 		}
 	}
 	// 节点级入站白名单：落库后真变更才同步重下发全部内核——
@@ -2997,52 +3039,6 @@ type nodeInstallResponse struct {
 // 只发生在显式 reissue 时（reissue 字段本身就是显式确认），守卫
 // 再无可拦截的情形；误删轮换的防护改由“查看不轮换”这一结构保证。
 
-// nodeRotateSecret 是节点 secret 的独立轮换入口（F03，泄露止血）：
-// POST {id} → {secret, rotated}，新 secret 随回执一次性返回，旧
-// secret 立即失效。无在线守卫——轮换的本意就是让旧 secret 立即失
-// 效（含在线 agent 的会话）；回执 warning 点名须用新 secret 重装
-// agent，否则节点掉线后无法重连。secret 值永不记日志。
-func (h *Handler) nodeRotateSecret(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		response.WriteJSON(w, response.ErrDefault("请求失败"))
-		return
-	}
-	var req struct {
-		ID int64 `json:"id"`
-	}
-	if err := decodeJSON(r.Body, &req); err != nil {
-		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
-		return
-	}
-	if req.ID <= 0 {
-		response.WriteJSON(w, response.ErrDefault("参数错误"))
-		return
-	}
-	if node, err := h.repo.GetNodeByID(req.ID); err != nil {
-		respondInternalError(w, "nodeRotateSecret", err)
-		return
-	} else if node == nil {
-		response.WriteJSON(w, response.ErrDefault("节点不存在"))
-		return
-	}
-	secret, err := h.repo.RotateNodeSecret(req.ID)
-	if err != nil {
-		respondInternalError(w, "nodeRotateSecret", err)
-		return
-	}
-	log.Printf("nodeRotateSecret: node secret rotated node_id=%d (old secret invalidated)", req.ID)
-	response.WriteJSON(w, response.OKWithWarning(
-		nodeSecretRotateResponse{Secret: secret, Rotated: true},
-		"节点 secret 已轮换，旧 secret 立即失效：请用新 secret 重新安装 agent，否则节点掉线后无法重连；新 secret 仅显示一次，关闭后无法再取",
-	))
-}
-
-// nodeSecretRotateResponse 是 /api/v1/node/rotate-secret 的回执 data。
-type nodeSecretRotateResponse struct {
-	Secret  string `json:"secret"`
-	Rotated bool   `json:"rotated"`
-}
-
 // nodeInstallWarnings assembles the install-command warnings (F2-22):
 // an invalid OVO_INSTANCE key (container modes only — the script
 // form does not consume the instance suffix) plus the plaintext
@@ -3650,6 +3646,17 @@ func (h *Handler) tunnelCreate(w http.ResponseWriter, r *http.Request) {
 		releasePortLocks()
 		// BOXFIX：同验证段口径（见上）——prepare 错误走定型分流。
 		respondTunnelPrepareError(w, "tunnelCreate", err)
+		return
+	}
+	// C-C2-01：提交段复检 IX 标记（事务内现读，堵验证段之后标
+	// 记被翻开的窗口；验证段已按快照拦过一道）。
+	if err := h.validateIXTunnelProtocolsTx(tx, runtimeState); err != nil {
+		tx.Rollback()
+		releasePortLocks()
+		if respondInternalIfRepoError(w, "tunnelCreate: validate IX protocols failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	runtimeState.IPPreference = ipPreference
@@ -4410,6 +4417,15 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		if err := h.validateTunnelEntryInPortTx(tx, req, runtimeState, id); err != nil {
 			if isRepoError(err) {
 				// R2-F4-01：-2 码道即系统错，标记后由分支守卫泛化。
+				return markRepoError(err), -2
+			}
+			return err, 0
+		}
+
+		// C-C2-01：提交段复检 IX 标记（事务内现读，堵验证段之后
+		// 标记被翻开的窗口；验证段已按快照拦过一道）。
+		if err := h.validateIXTunnelProtocolsTx(tx, runtimeState); err != nil {
+			if isRepoError(err) {
 				return markRepoError(err), -2
 			}
 			return err, 0
@@ -6888,7 +6904,9 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 		if respondInternalIfRepoError(w, "forwardDelete: control services", err) {
 			return
 		}
-		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID），
+		// 其余错误原样回。
+		response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflineDelete).Error()))
 		return
 	}
 	if nftNodeID > 0 {
@@ -7130,7 +7148,8 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardPause: control services", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID）。
+			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflinePause).Error()))
 			return
 		}
 		if err := h.repo.UpdateForwardStatus(id, model.ForwardStatusPaused, time.Now().UnixMilli()); err != nil {
@@ -7263,7 +7282,8 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardResume: control services", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID）。
+			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflineResume).Error()))
 			return
 		}
 		if err := h.ActivateForwardIfNotPending(id, now); err != nil {
@@ -7479,7 +7499,8 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 			nftNames[id] = forward.Name
 		} else if err := h.controlForwardServices(forward, "DeleteService", true); err != nil {
 			f++
-			failures = appendBatchFailure(failures, id, forward.Name, err)
+			// EF-N3：离线错误进批量回执前转译成人话（节点名、不含 S-04）。
+			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, nodeOfflineDelete))
 			continue
 		} else if err := h.deleteForwardByID(id); err != nil {
 			f++
@@ -7553,9 +7574,12 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 	}
 	targetStatus := model.ForwardStatusPaused
 	serviceCmd := "PauseService"
+	// EF-N3：批量暂停/恢复的离线转译口径与单条一致。
+	offlineAction := nodeOfflinePause
 	if action == "resume" {
 		targetStatus = model.ForwardStatusActive
 		serviceCmd = "ResumeService"
+		offlineAction = nodeOfflineResume
 	}
 	s := 0
 	f := 0
@@ -7638,7 +7662,8 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 		}
 		if err := h.controlForwardServices(forward, serviceCmd, false); err != nil {
 			f++
-			failures = appendBatchFailure(failures, id, forward.Name, err)
+			// EF-N3：离线错误进批量回执前转译成人话（节点名、不含 S-04）。
+			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, offlineAction))
 			continue
 		}
 		var statusErr error
@@ -9022,6 +9047,16 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		}
 	}
 
+	// C-C2-01：IX 专线禁 TLS——创建/更新共用本入口，段协议已归
+	// 一，在此按 state.Nodes 的标记快照先拦一道（提交段另现读
+	// 复检，堵两段之间标记被翻开的窗口）。
+	if err := validateIXTunnelProtocols(state, func(nodeID int64) bool {
+		node := state.Nodes[nodeID]
+		return node != nil && node.IsIX == 1
+	}); err != nil {
+		return nil, tunnelValidationErrorMsg(err.Error())
+	}
+
 	return state, nil
 }
 
@@ -9041,6 +9076,86 @@ func normalizeTunnelProtocol(protocol string) string {
 	return strings.ToLower(strings.TrimSpace(protocol))
 }
 
+// ixForbiddenTunnelProtocols 是 IX 专线禁用的段协议（C-C2-01）：
+// IX 链路只能走 VLESS 加密或 SS2022、传不了 TLS，TLS 系段协议
+// （含 TLS 之上的 WS/MWS 封装）一律禁行。tcp/udp/mtcp/kcp/ws/
+// mws 不做 TLS 握手，不受限。
+var ixForbiddenTunnelProtocols = map[string]bool{
+	"tls": true, "mtls": true, "wss": true, "mwss": true,
+}
+
+func isIXForbiddenTunnelProtocol(protocol string) bool {
+	return ixForbiddenTunnelProtocols[normalizeTunnelProtocol(protocol)]
+}
+
+// tunnelSegments 列出一条隧道全部段节点（入口＋出口＋各跳），
+// 与 validateTunnelRuntimeBeforeApply 的分段口径一致。
+func tunnelSegments(state *tunnelCreateState) []tunnelRuntimeNode {
+	segments := make([]tunnelRuntimeNode, 0, len(state.InNodes)+len(state.OutNodes))
+	segments = append(segments, state.InNodes...)
+	segments = append(segments, state.OutNodes...)
+	for _, hop := range state.ChainHops {
+		segments = append(segments, hop...)
+	}
+	return segments
+}
+
+// validateIXTunnelProtocols 校验一条 type-2 隧道的全部段协议：任
+// 一段节点打了 IX 专线标记，则全隧道的 TLS 系段协议一律拒绝。
+// 口径只看段协议的终态（prepare 已归一）；type-1 隧道无链路运
+// 行时（applyTunnelRuntime 直接返回），段协议不驱动任何监听/拨
+// 号，故不在此限。isIX 由调用方提供（state.Nodes 快照或提交
+// 事务内的现读），以便验证段与提交段共用同一判据。
+func validateIXTunnelProtocols(state *tunnelCreateState, isIX func(nodeID int64) bool) error {
+	if state == nil || state.Type != 2 || isIX == nil {
+		return nil
+	}
+	segments := tunnelSegments(state)
+	var ixNodeName string
+	for _, seg := range segments {
+		if isIX(seg.NodeID) {
+			if node := state.Nodes[seg.NodeID]; node != nil {
+				ixNodeName = node.Name
+			} else {
+				ixNodeName = fmt.Sprintf("节点 #%d", seg.NodeID)
+			}
+			break
+		}
+	}
+	if ixNodeName == "" {
+		return nil
+	}
+	for _, seg := range segments {
+		if !isIXForbiddenTunnelProtocol(seg.Protocol) {
+			continue
+		}
+		return fmt.Errorf("节点「%s」已标记为 IX 专线，该链路不支持 TLS 加密传输（段协议 %s）：请把隧道协议改为 TCP/UDP 等非 TLS 协议，或取消该节点的 IX 专线标记", ixNodeName, normalizeTunnelProtocol(seg.Protocol))
+	}
+	return nil
+}
+
+// validateIXTunnelProtocolsTx 是 validateIXTunnelProtocols 的提交
+// 段形态：IX 标记在提交事务内现读，堵验证段与提交段之间标记被
+// 翻开的窗口；其余口径与验证段完全一致。现读失败是仓储错（标
+// 记泛化），不静默放行。
+func (h *Handler) validateIXTunnelProtocolsTx(tx *gorm.DB, state *tunnelCreateState) error {
+	if state == nil || state.Type != 2 {
+		return nil
+	}
+	ix := make(map[int64]bool)
+	for _, seg := range tunnelSegments(state) {
+		if _, ok := ix[seg.NodeID]; ok {
+			continue
+		}
+		node, err := h.repo.GetNodeRecordTx(tx, seg.NodeID)
+		if err != nil {
+			return markRepoError(err)
+		}
+		ix[seg.NodeID] = node != nil && node.IsIX == 1
+	}
+	return validateIXTunnelProtocols(state, func(nodeID int64) bool { return ix[nodeID] })
+}
+
 func validateTunnelRuntimeBeforeApply(state *tunnelCreateState) error {
 	if state.Type != 2 {
 		return nil
@@ -9050,6 +9165,16 @@ func validateTunnelRuntimeBeforeApply(state *tunnelCreateState) error {
 	// 删掉远端入口节点后，存量隧道正是此态；须先经编辑面修正）。
 	if len(state.InNodes) == 0 {
 		return errors.New("隧道缺少入口节点，请先修正隧道配置")
+	}
+	// C-C2-01：IX 专线禁 TLS——重推/导入重放面同样过本门
+	// （redeployTunnelAndForwards 经 reconstructTunnelState 装配，
+	// state.Nodes 齐全）。存量 TLS 隧道在节点被标记 IX 后的重推
+	// 在此被拦，且本门在清理/下发之前，运行中服务不动。
+	if err := validateIXTunnelProtocols(state, func(nodeID int64) bool {
+		node := state.Nodes[nodeID]
+		return node != nil && node.IsIX == 1
+	}); err != nil {
+		return err
 	}
 	// B4-01 残面：存量状态重放面补门。请求写面（create/update）
 	// 的 strategy 都过 normalizeChainStrategy，但 redeploy 类路径
@@ -12022,7 +12147,8 @@ func (h *Handler) cleanupForwardsForUserTunnelWithWarnings(userID, tunnelID int6
 				cleanupErrors = append(cleanupErrors, err)
 				continue
 			}
-			warnings = append(warnings, fmt.Sprintf("转发 %d DeleteService 清理未确认: %v", f.ID, batchFailureErr(err)))
+			// EF-N3：离线错误进回执 warnings 前转译成人话（节点名、不含 S-04）。
+			warnings = append(warnings, fmt.Sprintf("转发 %d DeleteService 清理未确认: %v", f.ID, batchFailureErr(h.translateNodeOfflineError(err, nodeOfflineDelete))))
 		}
 		if err := h.deleteForwardByID(f.ID); err != nil {
 			cleanupErrors = append(cleanupErrors, err)

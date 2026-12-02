@@ -204,6 +204,15 @@ jobs:
       - name: Run dual-push decision selftest (XC4-B2)
         run: bash scripts/dual-push-legacy-selftest.sh
 
+      # A-1/A-39-03/A-39-01: the managed-swap uninstall cleanup and
+      # the deploy-docs gate live in extracted scripts with fixture
+      # selftests; run them here so a regression in either is caught
+      # on every push/PR like the other gate selftests above.
+      - name: Run swap cleanup + deploy-docs gate selftests (A-1/A-39-01)
+        run: |
+          bash scripts/cleanup-managed-swap-selftest.sh
+          bash scripts/deploy-docs-gate-selftest.sh
+
   # G-R4-05: the script-version bump gate previously ran only on the
   # release path (docker-build check-version). A panel_install.sh body
   # change without a stamp bump stayed green through every PR and was

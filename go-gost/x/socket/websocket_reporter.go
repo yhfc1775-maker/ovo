@@ -20,7 +20,6 @@ import (
 	"regexp"
 	"runtime"
 	"runtime/debug"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -355,7 +354,11 @@ func NewWebSocketReporter(serverURL string, secret string) *WebSocketReporter {
 		connected:      false,
 		connecting:     false,
 		aesCrypto:      aesCrypto,
-		seenCommands:   newSeenCommandIDs(),
+		// D-NEW-01: the claim set is persistent (binary directory);
+		// a restart must not clear it. resolveSeenCommandsPath is
+		// "" for test binaries (memory-only, see
+		// defaultSeenCommandsPath).
+		seenCommands:   newPersistentSeenCommandIDs(resolveSeenCommandsPath()),
 		tcpPingQueue:   make(chan queuedTCPPing, maxQueuedTCPPings),
 		readCommandSem: make(chan struct{}, maxConcurrentReadCommands),
 		mutationQueue:  make(chan CommandMessage, maxQueuedMutationCommands),
@@ -1258,57 +1261,217 @@ const (
 	commandReplayWindow = 2 * maxEncryptedCommandSkew
 	// maxSeenCommandIDs bounds the claim set. Panel command rates are
 	// low (mutations serialize, reads cap at maxConcurrentReadCommands),
-	// so this only trips under a replay flood; expired claims are pruned
-	// first and the oldest claims evicted after that.
+	// so this only trips under a replay flood. D-NEW-01 / D39-04: a
+	// full set prunes expired claims only and then REFUSES the new
+	// claim (fail-closed, with a loud log) instead of evicting a
+	// still-live claim — evicting a live claim would reopen the
+	// replay window for that requestId, which is exactly the hole
+	// the set exists to close.
 	maxSeenCommandIDs = 8192
 )
 
+// seenCommandsFileName is the on-disk claim-set file (D-NEW-01). It
+// lives next to the running binary — the same directory as
+// agent-connected.state and agent-upgrade.log — so an agent upgrade
+// that swaps the binary in place (and the restart that follows it)
+// leaves the file untouched, and a replayed envelope after the
+// restart still hits the claim recorded before it. Written 0600
+// (requestIds are not secrets, but the file is agent state, not
+// world-readable data) via tmp-file + rename, never in place.
+const seenCommandsFileName = "seen-commands.json"
+
+// resolveSeenCommandsPath is the seam tests use to point the claim
+// set at a temp file. The default is the binary's directory.
+var resolveSeenCommandsPath = defaultSeenCommandsPath
+
+func defaultSeenCommandsPath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	// A go test binary is rebuilt into a fresh build directory on
+	// every run and is reused verbatim across -count=N runs in one
+	// invocation: persisting claims next to it would leak claims
+	// between test runs and make tests order/count dependent. The
+	// production agent binary is never a *.test binary, so test
+	// binaries stay memory-only; tests that need persistence point
+	// the reporter at a temp file explicitly (setSeenCommandsFile).
+	if strings.HasSuffix(exe, ".test") {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exe), seenCommandsFileName)
+}
+
+// seenCommandsFile is the on-disk form of seenCommandIDs: expiry as
+// Unix milliseconds so a file written by one agent version loads
+// cleanly into the next.
+type seenCommandsFile struct {
+	Version int              `json:"version"`
+	Claims  map[string]int64 `json:"claims"` // requestId -> claim expiry (UnixMilli)
+}
+
 // seenCommandIDs is the bounded claim set behind D1-02 replay rejection.
+// D-NEW-01: with path set, every claim is written to disk before the
+// command is allowed to run, and the set is reloaded at startup, so a
+// process restart (notably the restart every UpgradeAgent causes)
+// no longer clears the set. With path empty the set is memory-only
+// (tests, and reporters whose binary directory cannot be resolved).
 type seenCommandIDs struct {
-	mu     sync.Mutex
-	claims map[string]time.Time // requestId -> claim expiry
+	mu           sync.Mutex
+	claims       map[string]time.Time // requestId -> claim expiry
+	path         string
+	loadFailed   bool // an existing file could not be read/parsed: fail closed
+	loadLogged   bool
+	fullWarnedAt time.Time // full-set refusal log is throttled: a flood
+	// must not turn the loud log itself into a disk-fill.
 }
 
 func newSeenCommandIDs() *seenCommandIDs {
 	return &seenCommandIDs{claims: make(map[string]time.Time)}
 }
 
+// newPersistentSeenCommandIDs loads the claim set from path (missing
+// file = empty set) and prunes expired claims on load. A present but
+// unreadable/corrupt file marks the set failed-closed: claim() then
+// refuses every non-empty id until the file is repaired, instead of
+// silently starting from an empty set and letting a replay through.
+func newPersistentSeenCommandIDs(path string) *seenCommandIDs {
+	s := &seenCommandIDs{claims: make(map[string]time.Time), path: path}
+	if path == "" {
+		return s
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return s
+		}
+		s.loadFailed = true
+		fmt.Printf("❌ 重放去重落盘文件无法读取 (%s): %v — 拒绝全部命令直至修复，绝不静默放行\n", path, err)
+		return s
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return s
+	}
+	var f seenCommandsFile
+	if err := json.Unmarshal(raw, &f); err != nil || f.Version != 1 || f.Claims == nil {
+		s.loadFailed = true
+		fmt.Printf("❌ 重放去重落盘文件已损坏 (%s): %v — 拒绝全部命令直至修复，绝不静默放行\n", path, err)
+		return s
+	}
+	now := time.Now()
+	kept := 0
+	for id, expiryMilli := range f.Claims {
+		if id == "" || expiryMilli <= 0 {
+			continue
+		}
+		expiry := time.UnixMilli(expiryMilli)
+		if now.Before(expiry) {
+			s.claims[id] = expiry
+			kept++
+		}
+	}
+	if kept > 0 {
+		fmt.Printf("🔐 已加载重放去重记录 %d 条 (%s)，过期项已剔除\n", kept, path)
+	}
+	return s
+}
+
+// pruneExpiredLocked drops claims whose window has passed. Caller
+// must hold s.mu.
+func (s *seenCommandIDs) pruneExpiredLocked(now time.Time) {
+	for id, expiry := range s.claims {
+		if !now.Before(expiry) {
+			delete(s.claims, id)
+		}
+	}
+}
+
+// persistLocked atomically rewrites the on-disk claim set (tmp file
+// 0600 + fsync + rename). Caller must hold s.mu. Memory-only sets
+// are a no-op.
+func (s *seenCommandIDs) persistLocked(now time.Time) error {
+	if s.path == "" {
+		return nil
+	}
+	s.pruneExpiredLocked(now)
+	f := seenCommandsFile{Version: 1, Claims: make(map[string]int64, len(s.claims))}
+	for id, expiry := range s.claims {
+		f.Claims[id] = expiry.UnixMilli()
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	file, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(raw); err != nil {
+		_ = file.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
 // claim records id as seen at now and reports whether it was fresh.
 // A duplicate inside the window returns false. Empty ids are always
 // fresh: they cannot be told apart, and no supported sender omits the
 // requestId.
+//
+// Fail-closed (D-NEW-01): a claim is only accepted once it is durably
+// recorded. If the on-disk write fails, the in-memory claim is rolled
+// back and claim returns false, so the command is rejected with a
+// failure receipt instead of executing unrecorded and becoming
+// replayable after the next restart. Likewise a set whose file failed
+// to load refuses every claim. A full set prunes expired claims and,
+// if still full, refuses the new claim rather than evicting a live
+// one (D39-04).
 func (s *seenCommandIDs) claim(id string, now time.Time) bool {
 	if id == "" {
 		return true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.loadFailed {
+		if !s.loadLogged {
+			s.loadLogged = true
+			fmt.Printf("❌ 拒绝命令 %s：重放去重落盘文件加载失败，无法确认是否重放\n", id)
+		}
+		return false
+	}
 	if expiry, ok := s.claims[id]; ok && now.Before(expiry) {
 		return false
 	}
+	if len(s.claims) >= maxSeenCommandIDs {
+		s.pruneExpiredLocked(now)
+		if len(s.claims) >= maxSeenCommandIDs {
+			if now.Sub(s.fullWarnedAt) >= time.Minute {
+				s.fullWarnedAt = now
+				fmt.Printf("⚠️ 重放去重集合已满 (%d)，拒绝新命令 %s（仅剔除过期项，绝不驱逐未过期项；待旧 claim 过期后重试）\n", maxSeenCommandIDs, id)
+			}
+			return false
+		}
+	}
 	s.claims[id] = now.Add(commandReplayWindow)
-	if len(s.claims) > maxSeenCommandIDs {
-		for k, expiry := range s.claims {
-			if !now.Before(expiry) {
-				delete(s.claims, k)
-			}
-		}
-		if overflow := len(s.claims) - maxSeenCommandIDs*7/8; overflow > 0 {
-			// Evict the oldest claims in one batch so a sustained
-			// flood does not pay a full scan per claim.
-			type claimEntry struct {
-				id     string
-				expiry time.Time
-			}
-			entries := make([]claimEntry, 0, len(s.claims))
-			for k, expiry := range s.claims {
-				entries = append(entries, claimEntry{k, expiry})
-			}
-			sort.Slice(entries, func(i, j int) bool { return entries[i].expiry.Before(entries[j].expiry) })
-			for _, e := range entries[:overflow] {
-				delete(s.claims, e.id)
-			}
-		}
+	if err := s.persistLocked(now); err != nil {
+		delete(s.claims, id)
+		fmt.Printf("❌ 拒绝命令 %s：重放去重记录落盘失败 (%s): %v — 未执行，绝不静默放行\n", id, s.path, err)
+		return false
 	}
 	return true
 }
@@ -1319,15 +1482,23 @@ func (s *seenCommandIDs) size() int {
 	return len(s.claims)
 }
 
+// setSeenCommandsFile re-points this reporter's claim set at path,
+// loading any claims already recorded there. Test seam (and the way
+// a restart is simulated in tests: a fresh reporter pointed at the
+// same file must still reject a replayed requestId).
+func (w *WebSocketReporter) setSeenCommandsFile(path string) {
+	w.seenCommands = newPersistentSeenCommandIDs(path)
+}
+
 // claimCommandRequestID claims a received command's requestId (D1-02).
-// The claim set lives on the reporter, so it survives reconnects within
-// the process.
+// The claim set lives on the reporter and, in production, on disk, so
+// it survives reconnects within the process and restarts of it.
 func (w *WebSocketReporter) claimCommandRequestID(id string, now time.Time) bool {
 	if w.seenCommands == nil {
 		// Zero-value reporters (tests, ad-hoc construction) lazily
 		// acquire a claim set; the double-check race is benign because
 		// NewWebSocketReporter is the production constructor.
-		w.seenCommands = newSeenCommandIDs()
+		w.seenCommands = newPersistentSeenCommandIDs(resolveSeenCommandsPath())
 	}
 	return w.seenCommands.claim(id, now)
 }

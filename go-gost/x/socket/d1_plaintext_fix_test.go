@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,10 @@ func newD1TestReporter(t *testing.T) (*WebSocketReporter, *websocket.Conn) {
 	panelConn := <-connections
 	t.Cleanup(func() { panelConn.Close() })
 	reporter := NewWebSocketReporter("", d1FixTestSecret)
+	// D-NEW-01: every helper-built reporter claims into its own temp
+	// file, so the replay tests exercise the persistent set (and stay
+	// isolated from each other and from other test runs).
+	reporter.setSeenCommandsFile(filepath.Join(t.TempDir(), "seen-commands.json"))
 	reporter.conn, reporter.connected = agentConn, true
 	t.Cleanup(reporter.Stop)
 	panelConn.SetReadDeadline(time.Now().Add(5 * time.Second))

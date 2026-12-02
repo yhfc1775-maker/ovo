@@ -1674,6 +1674,21 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		return
 	}
 
+	// C-C2-01：IX 专线禁 TLS——入站 security != none（含 Reality、
+	// ShadowTLS 与协议自带 TLS，如 Hysteria2/TUIC）在 IX 节点上一
+	// 律拒绝。检查点在 Normalize 之后：空 security 由 Normalize
+	// 按目录默认值补齐，此前检查会漏掉默认 TLS。VLESS 加密
+	// （security none）不受影响，与 checkEncryptionKernel 无冲突
+	// （后者只管 ENC 须走 Xray+VLESS）。
+	if err := h.checkIXInboundSecurity(row.NodeID, row.Name, &in); err != nil {
+		releasePortAlloc()
+		if respondInternalIfRepoError(w, "inboundSave: check IX inbound security failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
+	}
+
 	// 443 端口复用：本入站是否进复用表（Xray + TCP + 在复用端口上）。
 	// wasMuxed 记更新前的复用态——端口移出复用也要同步一次复用表。
 	// 读错不吞：复用态不明时整单拒绝，绝不把复用入站静默存成直连。
@@ -1966,6 +1981,25 @@ func boolToInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// checkIXInboundSecurity 是 IX 专线入站门（C-C2-01）：节点打了
+// IX 专线标记时，security != none 的入站一律拒绝（含 Reality、
+// ShadowTLS 与协议自带 TLS）；security none（含 VLESS 加密）
+// 放行。调用方须在 Normalize 之后调用（空 security 由 Normalize
+// 按目录默认值补齐）。节点读失败是仓储错（标记泛化），不静默放行。
+func (h *Handler) checkIXInboundSecurity(nodeID int64, inboundName string, in *kernel.Inbound) error {
+	if in == nil || in.Security.Type == "" || in.Security.Type == kernel.SecurityNone {
+		return nil
+	}
+	node, err := h.repo.GetNodeRecord(nodeID)
+	if err != nil {
+		return markRepoError(err)
+	}
+	if node == nil || node.IsIX != 1 {
+		return nil
+	}
+	return fmt.Errorf("节点「%s」已标记为 IX 专线，该链路不支持 TLS 加密传输：入站「%s」的安全层为 %s，请把安全层改为 none（VLESS 加密仍可用）或取消该节点的 IX 专线标记", node.Name, inboundName, in.Security.Type)
 }
 
 func (h *Handler) pickFreeInboundPort(nodeID, excludeInboundID int64) (int, error) {
@@ -2966,6 +3000,16 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	if err != nil {
 		return nil, "", markRepoError(err)
 	}
+	// C-C2-01：IX 专线标记（下发面复检用；读错 fail-closed，
+	// 不静默放行；节点已删时读到 nil，按未标记处理）。
+	ixNode := false
+	ixNodeName := ""
+	if node, nerr := h.repo.GetNodeRecord(k.NodeID); nerr != nil {
+		return nil, "", markRepoError(nerr)
+	} else if node != nil {
+		ixNode = node.IsIX == 1
+		ixNodeName = node.Name
+	}
 	// 443 端口复用：复用中的入站改走回环监听（见下方循环内 muxed
 	// 分支），公网 443 由分流器接管；白名单改由分流器在真实客户
 	// IP 上执行，nft 不再对该入站下 allow。读错不吞：复用态不明
@@ -3056,6 +3100,12 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 		// 降级或带病下发（R4-C2C-02）；谓词与创建面 Normalize 同源。
 		if err := kernel.CheckSettingsConditions(renderType, &in); err != nil {
 			return nil, "", fmt.Errorf("入站「%s」的设置与内核 %s 不匹配：%v，已拒绝下发，请修正或删除该入站", row.Name, k.KernelType, err)
+		}
+		// C-C2-01：IX 专线禁 TLS——下发前复检：备份恢复/存量行
+		// 绕开保存面时，TLS 入站不得经下发面悄悄上 IX 节点；禁
+		// 用入站不渲染、不拦。VLESS 加密（security none）不受影响。
+		if ixNode && in.Security.Type != "" && in.Security.Type != kernel.SecurityNone {
+			return nil, "", fmt.Errorf("入站「%s」的安全层为 %s：节点「%s」已标记为 IX 专线，该链路不支持 TLS 加密传输，请把安全层改为 none 或取消该节点的 IX 专线标记", row.Name, in.Security.Type, ixNodeName)
 		}
 		if msg := kernelVersionGate(renderType, k.Version, &in); msg != "" {
 			return nil, "", fmt.Errorf("入站「%s」与内核版本不兼容：%s，已拒绝下发", row.Name, msg)

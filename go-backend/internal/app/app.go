@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"go-backend/internal/config"
 	httpserver "go-backend/internal/http"
 	"go-backend/internal/http/handler"
+	"go-backend/internal/security"
 	"go-backend/internal/store/repo"
 )
 
@@ -97,6 +99,22 @@ func New(cfg config.Config) (*App, error) {
 	}
 
 	h := handler.New(r, cfg.JWTSecret)
+	// B1-2026-F2：节点 SSH 凭据静态加密——密钥就绪时注入仓储（落库
+	// 加密、读出解密、导出只出密文），随后把存量明文行一次性迁移
+	// 为密文。密钥缺失时仓储保持明文兼容（导出仍脱敏、绝不出明文），
+	// 迁移不做任何事。
+	if cfg.SSHCredentialKey != "" {
+		if c, err := security.NewAESCrypto(cfg.SSHCredentialKey); err == nil {
+			r.SetSSHCredentialCrypto(c)
+		} else {
+			log.Printf("warning: 节点 SSH 凭据加密密钥无效 (%v)，凭据将以明文落库", err)
+		}
+	}
+	if migrated, err := r.MigrateNodeSSHCredentials(); err != nil {
+		log.Printf("warning: 节点 SSH 凭据加密迁移失败 (%v)，存量明文行仍可读、导出时加密", err)
+	} else if migrated > 0 {
+		log.Printf("节点 SSH 凭据加密迁移完成：%d 行已加密", migrated)
+	}
 	// SEC-01 BC-01 (b)：导入前自动备份快照落盘目录与 DB 同级
 	//（与 jwt_secret 同惯例；默认 /app/data/import-auto-backup.json）。
 	h.SetImportAutoBackupDir(filepath.Dir(cfg.DBPath))

@@ -28,6 +28,18 @@ export const isUnauthorizedError = (error: unknown): boolean => {
   return axios.isAxiosError(error) && error.response?.status === 401;
 };
 
+/** EF-N3：陈旧/他路 "S-04: …" 文案绝不能原样到用户面前——内部编号
+ * 与裸数据库 ID 一律剥掉，换成 plain-language 的离线说明。后端已在
+ * 源头转译 S-04，此处是仍有他路返回旧文案时的安全网（前端不知节点
+ * 名，故用不点名的通用版）。 */
+export const translateOfflineErrorMessage = (message: string): string => {
+  if (!message.includes("S-04")) {
+    return message;
+  }
+
+  return "节点离线，相关转发记录已保留；节点重连后请重新删除，或用强制删除只删面板记录";
+};
+
 export const extractApiErrorMessage = (
   error: unknown,
   fallback = "网络请求失败",
@@ -38,11 +50,13 @@ export const extractApiErrorMessage = (
     }
     const payload = error.response?.data as ErrorPayload | undefined;
 
-    return payload?.msg || payload?.message || error.message || fallback;
+    return translateOfflineErrorMessage(
+      payload?.msg || payload?.message || error.message || fallback,
+    );
   }
 
   if (error instanceof Error && error.message) {
-    return error.message;
+    return translateOfflineErrorMessage(error.message);
   }
 
   return fallback;
@@ -83,8 +97,9 @@ const normalizeBatchFailureReason = (
   failure: BatchOperationFailure,
 ): string => {
   const name = typeof failure.name === "string" ? failure.name.trim() : "";
-  const reason =
-    typeof failure.reason === "string" ? failure.reason.trim() : "";
+  const reason = translateOfflineErrorMessage(
+    typeof failure.reason === "string" ? failure.reason.trim() : "",
+  );
 
   if (name && reason) {
     return `${name}: ${reason}`;

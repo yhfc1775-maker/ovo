@@ -2,6 +2,7 @@ package repo
 
 import (
 	"errors"
+	"log"
 	"math"
 	"strings"
 	"time"
@@ -72,6 +73,26 @@ func (r *Repository) ListNftablesNodesForCollection() ([]NftablesCollectionNode,
 
 	nodes := make([]NftablesCollectionNode, 0, len(rows))
 	for _, row := range rows {
+		// B1-2026-F2：三凭据列须经与 GetNodeSSHConfigTx 相同的解密；
+		// 直读密文会让下游 runner 拿密文当密码/私钥拨号。单行解密
+		// 失败时跳过该节点并点名日志——采集/清扫/启动 reconcile 均
+		// 为后台批量轮次，单节点坏密文不得拖死整轮；密钥丢失致全行
+		// 失败时每轮逐行点名，仍可被日志发现。
+		password, err := r.decryptSSHSecretValue(nullStringFromInterface(row.Password))
+		if err != nil {
+			log.Printf("nftables collection: skip node_id=%d: %v", row.NodeID, err)
+			continue
+		}
+		privateKey, err := r.decryptSSHSecretValue(nullStringFromInterface(row.PrivateKey))
+		if err != nil {
+			log.Printf("nftables collection: skip node_id=%d: %v", row.NodeID, err)
+			continue
+		}
+		passphrase, err := r.decryptSSHSecretValue(nullStringFromInterface(row.Passphrase))
+		if err != nil {
+			log.Printf("nftables collection: skip node_id=%d: %v", row.NodeID, err)
+			continue
+		}
 		nodes = append(nodes, NftablesCollectionNode{
 			NodeID: row.NodeID,
 			Config: model.NodeSSHConfig{
@@ -81,9 +102,9 @@ func (r *Repository) ListNftablesNodesForCollection() ([]NftablesCollectionNode,
 				Port:               row.Port,
 				Username:           row.Username,
 				AuthType:           row.AuthType,
-				Password:           nullStringFromInterface(row.Password),
-				PrivateKey:         nullStringFromInterface(row.PrivateKey),
-				Passphrase:         nullStringFromInterface(row.Passphrase),
+				Password:           password,
+				PrivateKey:         privateKey,
+				Passphrase:         passphrase,
 				SudoMode:           row.SudoMode,
 				HostKeyFingerprint: row.HostKeyFingerprint,
 				CreatedTime:        row.CreatedTime,

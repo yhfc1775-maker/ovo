@@ -35,6 +35,15 @@ func main() {
 	} else if cfg.JWTEphemeral {
 		log.Println("warning: JWT_SECRET is not set, using an ephemeral secret (sessions will not survive a restart)")
 	}
+	// 节点 SSH 凭据静态加密密钥（B1-2026-F2）。失败时不致命：面板以
+	// 降级模式启动（凭据明文落库、备份导出脱敏），日志明确告警。
+	// 注意：此处绝不造临时密钥——内存态密钥加密的凭据在重启后即
+	// 无法解密，等于静默销毁全部节点 SSH 凭据。
+	if generated, err := config.EnsureSSHCredentialKey(&cfg); err != nil {
+		log.Printf("warning: SSH 凭据加密密钥持久化失败 (%v)，节点 SSH 凭据将以明文落库、备份导出将脱敏处理", err)
+	} else if generated {
+		log.Println("已生成节点 SSH 凭据加密密钥并保存到 ssh_credential_key 文件（0600）")
+	}
 	log.Printf("starting go-backend on %s (db=%s)", cfg.Addr, cfg.DBPath)
 	// R5-B2 A-001: 登录限流 XFF 解析的可信跳数（默认 1；脚本默认拓扑为
 	// Caddy→前端→后端共两跳，必须显式设为 2，见 doc/guide/install.md）。

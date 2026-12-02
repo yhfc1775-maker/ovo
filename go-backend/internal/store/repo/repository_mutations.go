@@ -1003,6 +1003,26 @@ func (r *Repository) UpdateNodeConnLogEnabled(nodeID int64, enabled int) error {
 	return nil
 }
 
+// UpdateNodeIsIX stores one node's IX-line flag (C-C2-01): 0 = off
+// (default; the node is an ordinary node), 1 = on (the node sits on
+// an IX dedicated line that cannot carry TLS). Same not-found
+// contract as UpdateNodeConnLogEnabled.
+func (r *Repository) UpdateNodeIsIX(nodeID int64, enabled int) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	res := r.db.Model(&model.Node{}).
+		Where("id = ?", nodeID).
+		Update("is_ix", enabled)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("节点不存在")
+	}
+	return nil
+}
+
 // UpdateNodeWhitelist stores one node's inbound-whitelist override
 // as a single column set: the switch (0 = off, 1 = on; default off)
 // and the extra allow list (canonical "IP/CIDR, ..." string, "" =
@@ -2848,6 +2868,14 @@ func (r *Repository) AdvanceNodeRenewalCycles(now int64) (int, error) {
 		}
 
 		baseAnchor := node.ExpiryTime.Int64
+		// EF-N1: only advance anchors that are already due. Without
+		// this guard every node with a renewal cycle is pushed one
+		// period per job run even when its expiry is still in the
+		// future: anchorTime starts at baseAnchor + one cycle, so it
+		// can never equal baseAnchor and the skip below never fires.
+		if baseAnchor > now {
+			continue
+		}
 		periods := int64(1)
 		anchorTime := advanceByMonths(baseAnchor, cycleMonths)
 		for anchorTime <= now {

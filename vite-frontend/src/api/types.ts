@@ -31,6 +31,8 @@ export interface NodeApiItem {
   whitelistEnabled?: number;
   /** 节点级入站白名单额外放行：逗号分隔的 IP 与 CIDR（与入站表单 whitelistExtra 同口径）；关开关时保留不清空。 */
   whitelistExtra?: string;
+  /** IX 专线标记（C-C2-01，默认关）：开表示该节点位于只能走非 TLS 传输的 IX 专线链路上。后端列表下发 int（0 关 1 开），与 connLogEnabled 同款，不得按 boolean 读。 */
+  isIX?: number;
   /** nftables 状态（后端上报的展示串，如“已安装/已自动安装/安装失败＋原因”；缺失时前端不展示、不崩溃）。 */
   nftablesStatus?: string;
   /** nftables 安装失败原因（后端上报的原文；仅 status 为 failed 时非空，缺失/空串即无错误）。 */
@@ -400,6 +402,8 @@ export interface NodeMutationPayload {
   whitelistEnabled?: boolean;
   /** 节点级入站白名单额外放行（presence 口径，未传保持现值）：逗号分隔的 IP 与 CIDR（与入站表单 whitelistExtra 同口径）；关开关时保留不清空。 */
   whitelistExtra?: string;
+  /** IX 专线标记（C-C2-01，presence 口径，未传保持现值）：默认关；开表示该节点位于只能走非 TLS 传输的 IX 专线链路上，标记后隧道写面拒绝 TLS 系段协议、入站写面与下发面拒绝 security != none。 */
+  isIX?: boolean;
 }
 
 export interface NodeSshConfigApiItem {

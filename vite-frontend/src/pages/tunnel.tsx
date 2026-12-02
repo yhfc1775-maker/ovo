@@ -81,6 +81,7 @@ import {
 import { diagnoseTunnelStream } from "@/api/diagnosis-stream";
 import {
   createTunnelFormDefaults,
+  getIXTLSViolation,
   getTunnelFlowDisplay,
   getTunnelTypeDisplay,
   validateTunnelForm,
@@ -166,6 +167,8 @@ interface Node {
   serverIpV4?: string | null;
   serverIpV6?: string | null;
   extraIPs?: string | null;
+  /** IX 专线标记（C-C2-01）：1＝该节点位于只能走非 TLS 传输的 IX 专线链路上。 */
+  isIX?: number;
 }
 
 interface TunnelForm {
@@ -3878,6 +3881,24 @@ export default function TunnelPage() {
                       </div>
                     </AccordionItem>
                   </Accordion>
+                  {/* C-C2-01：IX 专线提示——任一段节点已标记 IX 且任一
+                      段协议是 TLS 系时显眼提示，提交时 validateForm
+                      同口径拦截（后端亦拦）。 */}
+                  {(() => {
+                    const violation = getIXTLSViolation(
+                      {
+                        ...form,
+                        forwardMode: getTunnelForwardMode(form.inNodeId, nodes),
+                      },
+                      nodes,
+                    );
+
+                    return violation ? (
+                      <div className="mt-3 rounded-xl border border-danger-300 bg-danger-50 px-3 py-2 text-sm font-semibold text-danger-700">
+                        {violation}
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </ModalBody>
               <ModalFooter>

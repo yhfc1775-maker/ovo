@@ -13,7 +13,7 @@ export const entityMutationPaths = new Set([
   "node/update-order", "node/batch-set-group", "node/group/create",
   "node/group/rename", "node/group/delete", "node/restart", "node/batch-restart",
   "node/restart-schedule", "node/upgrade", "node/batch-upgrade", "node/rollback",
-  "node/upgrade-verification/clear", "node/rotate-secret", "node/latency/targets",
+  "node/upgrade-verification/clear", "node/latency/targets",
   "tunnel/create", "tunnel/update", "tunnel/delete", "tunnel/batch-delete",
   "tunnel/delete-with-forwards", "tunnel/batch-delete-with-forwards",
   "tunnel/update-order", "tunnel/batch-redeploy", "tunnel/user/assign",

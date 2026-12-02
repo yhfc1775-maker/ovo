@@ -356,10 +356,57 @@ func serviceConfigUnchanged(name string, next config.ServiceConfig) bool {
 	return false
 }
 
+// killServiceConnections kills the live TCP connections on a service's
+// entry port, with the pause path's exact semantics (D-NEW-02): only
+// when the /proc/net scan sees live/draining connections, fail loud
+// when the kill cannot run or does not land. verb is "pause"/"delete"
+// and lands in the error text so the receipt names the operation that
+// saved the config but left connections alive. A missing/empty addr
+// means nothing to kill (e.g. a :0 service) and succeeds.
+func killServiceConnections(addr, verb string) error {
+	if addr == "" {
+		return nil
+	}
+	needed, _ := pauseKillNeeded(addr)
+	if !needed {
+		return nil
+	}
+	if err := kill.ForceClosePortConnections(addr); err != nil {
+		return fmt.Errorf("%s saved; close connections on %s failed: %w", verb, addr, err)
+	}
+	if still, _ := pauseKillNeeded(addr); still {
+		return fmt.Errorf("%s saved; connections on %s still alive", verb, addr)
+	}
+	return nil
+}
+
 func deleteServices(req deleteServicesRequest) error {
 	names, err := normalizedServiceNames(req.Services)
 	if err != nil {
 		return err
+	}
+	// Capture each service's entry address BEFORE the config removal
+	// below (and before Unregister closes the listener): after either
+	// step the address is gone. Missing services stay idempotent
+	// (F-A05): no config entry and no registry entry means no addr
+	// and no kill, and the delete still succeeds.
+	cfg := config.Global()
+	configs := map[string]*config.ServiceConfig{}
+	if cfg != nil {
+		for _, sc := range cfg.Services {
+			if sc != nil {
+				configs[sc.Name] = sc
+			}
+		}
+	}
+	addrs := make(map[string]string, len(names))
+	for name := range names {
+		svc := registry.ServiceRegistry().Get(name)
+		configAddr := ""
+		if configs[name] != nil {
+			configAddr = configs[name].Addr
+		}
+		addrs[name] = pauseKillAddr(svc, configAddr)
 	}
 	if err := config.OnUpdate(func(c *config.Config) error {
 		kept := c.Services[:0]
@@ -373,11 +420,21 @@ func deleteServices(req deleteServicesRequest) error {
 	}); err != nil {
 		return err
 	}
+	// D-NEW-02: deleting a forward must disconnect now, like pausing
+	// does. Unregister closes the listener and the relay handler
+	// (whose Close only cancels its ctx — it never touches live
+	// connections), so without the kill below, already-established
+	// TCP sessions keep running until the peer disconnects. UDP is
+	// unaffected: closing its listener closes the connPool sessions.
+	var failures error
 	for name := range names {
 		registry.ServiceRegistry().Unregister(name)
+		if err := killServiceConnections(addrs[name], "delete"); err != nil {
+			failures = errors.Join(failures, err)
+		}
 	}
 	xservice.GetGlobalTrafficManager().RemoveServices(req.Services...)
-	return nil
+	return failures
 }
 
 func pauseKillAddr(svc service.Service, configAddr string) string {
@@ -456,14 +513,10 @@ func pauseServices(req pauseServicesRequest) error {
 		if err := svc.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 			failures = errors.Join(failures, err)
 		}
-		if addr != "" {
-			if needed, _ := pauseKillNeeded(addr); needed {
-				if err := kill.ForceClosePortConnections(addr); err != nil {
-					failures = errors.Join(failures, fmt.Errorf("pause saved; close connections on %s failed: %w", addr, err))
-				} else if still, _ := pauseKillNeeded(addr); still {
-					failures = errors.Join(failures, fmt.Errorf("pause saved; connections on %s still alive", addr))
-				}
-			}
+		// Same kill as deleteServices (D-NEW-02): one helper, one
+		// rule; the pause/delete wording differs only in the verb.
+		if err := killServiceConnections(addr, "pause"); err != nil {
+			failures = errors.Join(failures, err)
 		}
 	}
 	return failures

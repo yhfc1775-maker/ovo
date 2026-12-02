@@ -425,6 +425,9 @@ export default function NodePage({
   const [connLogSavingIds, setConnLogSavingIds] = useState<ReadonlySet<number>>(
     new Set(),
   );
+  const [ixSavingIds, setIxSavingIds] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
   // 白名单额外放行输入框的编辑中文本（按节点 id；未编辑时取节点现值）。
   const [whitelistDrafts, setWhitelistDrafts] = useState<
     Record<number, string>
@@ -2486,6 +2489,50 @@ export default function NodePage({
     [],
   );
 
+  // IX 专线开关（C-C2-01）：按节点 opt-in，默认关。乐观更新本地
+  // 列表、失败回滚；调节点设置接口（updateNode 的 isIX，presence
+  // 口径）。开后隧道写面拒绝 TLS 系段协议、入站写面与下发面拒绝
+  // security != none；存量 TLS 配置不立即拆除，下次编辑/重推/
+  // 下发时被拦。
+  const handleToggleIX = useCallback(
+    async (node: Node, enabled: boolean) => {
+      const prev = node.isIX === 1;
+
+      if (prev === enabled) return;
+      setIxSavingIds((s) => new Set(s).add(node.id));
+      setNodeList((list) =>
+        list.map((n) =>
+          n.id === node.id ? { ...n, isIX: enabled ? 1 : 0 } : n,
+        ),
+      );
+      try {
+        const res = await updateNode({ id: node.id, isIX: enabled });
+
+        if (res.code !== 0) throw new Error(res.msg || "保存失败");
+        toast.success(enabled ? "IX 专线已标记" : "IX 专线标记已取消");
+        if (res.warning) {
+          toast(res.warning, { icon: "⚠️", duration: 12000 });
+        }
+      } catch {
+        setNodeList((list) =>
+          list.map((n) =>
+            n.id === node.id ? { ...n, isIX: prev ? 1 : 0 } : n,
+          ),
+        );
+        toast.error("保存失败");
+      } finally {
+        setIxSavingIds((s) => {
+          const next = new Set(s);
+
+          next.delete(node.id);
+
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
   // 入站白名单开关：节点级覆盖层，默认关。乐观更新本地列表、失败回滚；
   // 调节点设置接口（updateNode 的 whitelistEnabled，presence 口径）。
   // 关开关时不清空已存的额外列表（开关本身即门禁；清空会无故销毁用户
@@ -2651,6 +2698,7 @@ export default function NodePage({
     openMonitor: onOpenMonitor,
     openConnLog: (node) => setConnLogNodeId(node.id),
     toggleConnLog: (node, enabled) => void handleToggleConnLog(node, enabled),
+    toggleIX: (node, enabled) => void handleToggleIX(node, enabled),
     toggleWhitelist: (node, enabled) =>
       void handleToggleWhitelist(node, enabled),
     saveWhitelistExtra: (node, value) =>
@@ -2687,6 +2735,7 @@ export default function NodePage({
       openMonitor: (...args) => rowActionsRef.current?.openMonitor?.(...args),
       openConnLog: delegate("openConnLog"),
       toggleConnLog: delegate("toggleConnLog"),
+      toggleIX: delegate("toggleIX"),
       toggleWhitelist: delegate("toggleWhitelist"),
       saveWhitelistExtra: delegate("saveWhitelistExtra"),
     };
@@ -3014,6 +3063,7 @@ export default function NodePage({
         cardTags={cardTags?.get(node.id) ?? null}
         connLogSaving={connLogSavingIds.has(node.id)}
         infoPlacement={infoPopoverPlacement[node.id] ?? "left"}
+        ixSaving={ixSavingIds.has(node.id)}
         latencyPoolEmpty={latencyPoolEmpty}
         monthFreshness={monthFreshnessText(node.id)}
         monthIn={month?.[0]}
@@ -3024,6 +3074,7 @@ export default function NodePage({
         selectMode={selectMode}
         selected={selectedIds.has(node.id)}
         showConnLog={admin}
+        showIX={admin}
         showMonitor={!!onOpenMonitor}
         showWhitelist={admin}
         upgradeProgressEntry={upgradeProgress[node.id]}
@@ -3596,6 +3647,29 @@ export default function NodePage({
                       />
                     </span>
                   </div>
+                )}
+                {admin && node.forwardMode !== "nftables" && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-divider/80 px-3 py-2">
+                    <span className="text-sm font-semibold">IX 专线</span>
+                    <span className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {node.isIX === 1 ? "已标记" : "未标记"}
+                      </span>
+                      <Switch
+                        aria-label="IX 专线开关"
+                        isDisabled={ixSavingIds.has(node.id)}
+                        isSelected={node.isIX === 1}
+                        size="sm"
+                        onValueChange={(v) => void handleToggleIX(node, v)}
+                      />
+                    </span>
+                  </div>
+                )}
+                {node.isIX === 1 && node.forwardMode !== "nftables" && (
+                  <p className="text-xs font-semibold text-foreground">
+                    该节点走 IX 专线，不支持 TLS 加密传输：隧道协议须用 TCP/UDP 等非
+                    TLS 协议，入站安全层须为 none。
+                  </p>
                 )}
                 {admin && node.forwardMode !== "nftables" && (
                   <div className="space-y-2 rounded-xl border border-divider/80 px-3 py-2">

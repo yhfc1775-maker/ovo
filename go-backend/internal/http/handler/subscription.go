@@ -533,7 +533,9 @@ func pushFailureMsg(prefix string, err error) string {
 //
 // 幂等键：QuotaRotatedAt 与 subTrafficSince 比较——本计费回合
 // 已轮换过则跳过；流量重置使 TrafficSince 前进，下一回合可再
-// 轮换；部署时已超限的存量订阅 stamp=0，首次同步即轮换。任一
+// 轮换；部署时已超限的存量订阅 stamp=0，首次同步即轮换。改重置
+// 日只推进 TrafficSince、不清零计数，不重开回合——subscriptionSave
+// 把已轮换的戳一起带过去（B2-01）。任一
 // 原站落库失败时不打戳，下轮重试（已轮换的原站会被再轮一次，
 // 无害）。返回本轮是否轮换了至少一个原站——轮换过即须强制走
 // 一次 kernel 下发（哪怕 AppliedActive 已是 0），否则新口令
@@ -1891,6 +1893,26 @@ func (h *Handler) subscriptionSave(w http.ResponseWriter, r *http.Request) {
 	resetDayChanged := req.ResetDay != s.ResetDay && req.ResetDay > 0
 	if resetDayChanged {
 		// Count from now: a newly set reset day must not wipe this month.
+		// B2-01: moving TrafficSince alone re-arms the quota-rotation
+		// idempotency key (QuotaRotatedAt >= subTrafficSince, see
+		// rotateQuotaOriginPasswords), so an over-quota subscription
+		// that already rotated this round would rotate again on the
+		// next sync — churning the shared origin password every
+		// co-tenant's link embeds. Carry the stamp forward with the
+		// since-marker, but only when this round already rotated: a
+		// pending first rotation (stamp < since, e.g. never rotated)
+		// must stay pending, and a not-yet-over-quota subscription
+		// must keep its future first rotation. The carry only moves
+		// the stamp forward, never rewinds it (a stamp newer than
+		// this save's clock already clears the new since-marker).
+		// The carried stamp persists in the same transaction via
+		// SaveSubscriptionWithResetTime (saveSubscriptionTx does not
+		// omit quota_rotated_at). Evaluated against the pre-save
+		// TrafficSince, so legacy rows with TrafficSince == 0 are
+		// covered too via the subTrafficSince fallback.
+		if s.QuotaRotatedAt >= subTrafficSince(s) && s.QuotaRotatedAt < now.UnixMilli() {
+			s.QuotaRotatedAt = now.UnixMilli()
+		}
 		s.TrafficResetTime = now.UnixMilli()
 		s.TrafficSince = now.UnixMilli()
 	}

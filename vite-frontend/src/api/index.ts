@@ -357,12 +357,6 @@ export const getNodeInstallCommand = (
     { timeout: 150_000 },
   );
 
-/** F03：节点 secret 独立轮换入口（泄露止血）——旧 secret 立即失效，
- * 新 secret 仅显示一次；轮换后须用新 secret 重新安装 agent。 */
-export const rotateNodeSecret = (id: number) =>
-  Network.post<{ secret: string; rotated: boolean }>("/node/rotate-secret", {
-    id,
-  });
 export const updateNodeOrder = (data: {
   nodes: Array<{ id: number; inx: number }>;
 }) => Network.post("/node/update-order", data);

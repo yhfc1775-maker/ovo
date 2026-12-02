@@ -122,7 +122,6 @@ User request → Check env vars → Auto-login if needed → Call API → Return
 | "查看节点" / "节点状态" | `/api/v1/node/list` | [nodes](references/nodes.md) |
 | "安装命令" / "部署节点" | `/api/v1/node/install` | [nodes](references/nodes.md) |
 | "升级节点" | `/api/v1/node/upgrade` | [nodes](references/nodes.md) |
-| "轮换节点 secret" | `/api/v1/node/rotate-secret` | [nodes](references/nodes.md) |
 | "清除终态升级核验记录" | `/api/v1/node/upgrade-verification/clear` | [nodes](references/nodes.md) |
 | "查看 443 端口复用配置" | `/api/v1/node/port-mux/get` | [nodes](references/nodes.md) |
 | "查看端口复用列表" | `/api/v1/node/port-mux/list` | [nodes](references/nodes.md) |

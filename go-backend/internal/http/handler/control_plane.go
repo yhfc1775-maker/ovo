@@ -38,6 +38,51 @@ func IsNodeOfflineError(err error) bool {
 	return errors.As(err, &target)
 }
 
+// nodeOfflineAction selects the user-facing tail clause for a translated
+// nodeOfflineError: what the failed operation left behind and what the
+// operator should do next.
+type nodeOfflineAction int
+
+const (
+	nodeOfflineDelete nodeOfflineAction = iota
+	nodeOfflinePause
+	nodeOfflineResume
+)
+
+// translateNodeOfflineError converts a *nodeOfflineError into plain
+// user-facing text: node names via h.nodeLabel (DB-ID fallback) instead
+// of bare IDs, no internal "S-04" code, and the state it leaves behind
+// (record kept, still running; retry after reconnect for all actions —
+// agent forwards are redeployed on reconnect, so no auto-cleanup is
+// promised for deletes). Any other error passes through unchanged, so
+// IsNodeOfflineError / shouldDeferTunnelRuntimeApplyError matching on the
+// typed value upstream is unaffected: translate only at the point where
+// the error is written into a user receipt, never on an error that still
+// flows into classification. nodeOfflineError.Error() itself is untouched.
+func (h *Handler) translateNodeOfflineError(err error, action nodeOfflineAction) error {
+	var offErr *nodeOfflineError
+	if !errors.As(err, &offErr) {
+		return err
+	}
+	names := make([]string, 0, len(offErr.nodeIDs))
+	for _, id := range offErr.nodeIDs {
+		names = append(names, "「"+h.nodeLabel(id)+"」")
+	}
+	var tail string
+	switch action {
+	case nodeOfflinePause:
+		tail = "转发未暂停、仍在运行；节点重连后请重试"
+	case nodeOfflineResume:
+		tail = "转发未恢复、仍处于暂停；节点重连后请重试"
+	default:
+		tail = "转发记录已保留、转发仍在运行；节点重连后请重新删除，或用强制删除只删面板记录"
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("节点离线，%s", tail)
+	}
+	return fmt.Errorf("节点%s离线，%s", strings.Join(names, "、"), tail)
+}
+
 type forwardRecord = model.ForwardRecord
 type tunnelRecord = model.TunnelRecord
 type forwardPortRecord = model.ForwardPortRecord

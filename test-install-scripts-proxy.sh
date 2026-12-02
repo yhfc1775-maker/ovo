@@ -3862,6 +3862,13 @@ swap_fixture_setup() {
   OVO_SWAP_FILE="$work/swapfile"
   OVO_FSTAB_FILE="$work/fstab"
   OVO_MEMINFO_FILE="$work/meminfo"
+  # A-39-03：面板侧归属标记落点同样改指临时目录，否则 panel
+  # ensure 的新建分支会往真实 /etc/ovo-panel 写标记。
+  OVO_PANEL_SWAP_SIDECAR="$work/managed-swap.json"
+  # 同理：install.sh 侧归属标记落在 $INSTALL_DIR 里，夹具不改指
+  # 时 root 下跑套件会在真实 /etc/ovo_agent 落标记（2026-12-02
+  # 实测）；swap 格族不用 INSTALL_DIR 的其余面，改指临时目录。
+  INSTALL_DIR="$work/agent"
   : > "$OVO_FSTAB_FILE"
   # 桩动作记账写文件不写变量：ensure_small_host_swap 在测试里经
   # $(...) 命令替换调用、子 shell 内对变量的追加出不了该作用域
@@ -3907,6 +3914,18 @@ test_panel_small_host_swap_creates_when_tiny_and_swapless() (
     "H1-05 panel: swapfile must be chmod 600"
   assert_equals "$OVO_SWAP_FILE none swap sw 0 0" "$(cat "$OVO_FSTAB_FILE")" \
     "H1-05 panel: fstab must carry exactly the persistence line"
+  # A-39-03：新建成功须落面板归属标记（四字段、权限 600），供日后
+  # 卸载认领；install.sh 侧同口径（$INSTALL_DIR/managed-swap.json）。
+  assert_equals "600" "$(stat -c %a "$OVO_PANEL_SWAP_SIDECAR")" \
+    "H1-05 panel: swap sidecar must be chmod 600"
+  grep -q "\"installName\":\"ovo-panel\"" "$OVO_PANEL_SWAP_SIDECAR" || \
+    fail "H1-05 panel: sidecar must name ovo-panel: $(cat "$OVO_PANEL_SWAP_SIDECAR" 2>/dev/null)"
+  grep -q "\"swapFile\":\"$OVO_SWAP_FILE\"" "$OVO_PANEL_SWAP_SIDECAR" || \
+    fail "H1-05 panel: sidecar must point at the created swapfile"
+  grep -q "\"sizeGB\":1" "$OVO_PANEL_SWAP_SIDECAR" || \
+    fail "H1-05 panel: sidecar must record sizeGB 1"
+  grep -q "\"createdAt\":\"" "$OVO_PANEL_SWAP_SIDECAR" || \
+    fail "H1-05 panel: sidecar must record createdAt"
   [[ "$out" == *"463MiB"* ]] || fail "H1-05 panel: output must carry the measured memory value: $out"
   [[ "$out" == *"swapon --show"* ]] || fail "H1-05 panel: output must carry the self-check hint: $out"
 )
@@ -4083,6 +4102,18 @@ test_install_small_host_swap_creates_when_tiny_and_swapless() (
   grep -q "swapon:$OVO_SWAP_FILE" "$calls_log" || fail "H1-05: swapon call missing"
   assert_equals "$OVO_SWAP_FILE none swap sw 0 0" "$(cat "$OVO_FSTAB_FILE")" \
     "H1-05: fstab must carry exactly the persistence line"
+  # D-1：新建成功须落 agent 归属标记（四字段、权限 600），供日后
+  # 卸载认领（与 panel 侧 $OVO_PANEL_SWAP_SIDECAR 同口径）。
+  assert_equals "600" "$(stat -c %a "$INSTALL_DIR/managed-swap.json")" \
+    "H1-05: swap sidecar must be chmod 600"
+  grep -q "\"installName\":\"agent\"" "$INSTALL_DIR/managed-swap.json" || \
+    fail "H1-05: sidecar must name the install dir: $(cat "$INSTALL_DIR/managed-swap.json" 2>/dev/null)"
+  grep -q "\"swapFile\":\"$OVO_SWAP_FILE\"" "$INSTALL_DIR/managed-swap.json" || \
+    fail "H1-05: sidecar must point at the created swapfile"
+  grep -q "\"sizeGB\":1" "$INSTALL_DIR/managed-swap.json" || \
+    fail "H1-05: sidecar must record sizeGB 1"
+  grep -q "\"createdAt\":\"" "$INSTALL_DIR/managed-swap.json" || \
+    fail "H1-05: sidecar must record createdAt"
   [[ "$out" == *"463MiB"* ]] || fail "H1-05: output must carry the measured memory value: $out"
   [[ "$out" == *"swapon --show"* ]] || fail "H1-05: output must carry the self-check hint: $out"
 )

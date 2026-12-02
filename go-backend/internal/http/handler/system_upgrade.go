@@ -86,6 +86,11 @@ type systemUpgradeExecutor struct {
 	// helper 在结束/回滚时据此回写升级状态文件。
 	upgradeVersion   string
 	upgradeStartedAt string
+	// upgradeFromVersion 是本次升级的升级前版本（B3-B8-01，与
+	// upgradeVersion 同形态透传 helper）：helper 回滚前校验
+	// .env.upgrade.bak 的 OVO_VERSION 与之是否一致，不一致即拒绝
+	// 回滚、写 rollback_failed，绝不按可疑备份重建却谎报 rolled_back。
+	upgradeFromVersion string
 	// R8-003：本次升级的第二锚降级点名（双锚通过时为空），随升级状态
 	// 一并落盘并透传 helper 回写，使状态轮询面也能透出单锚/双锚区别
 	// （此前只进发起回执的 message、前端又不读，UI 无从区分）。
@@ -231,9 +236,13 @@ type systemUpgradeRunData struct {
 type systemUpgradeStatusData struct {
 	InProgress bool   `json:"inProgress"`
 	Version    string `json:"version,omitempty"`
-	StartedAt  string `json:"startedAt,omitempty"`
-	Result     string `json:"result,omitempty"`
-	FinishedAt string `json:"finishedAt,omitempty"`
+	// FromVersion 是发起本次升级时记录的升级前版本（B3-B8-01）：
+	// helper 回滚前以此校验 .env.upgrade.bak 是否真是升级前文件；
+	// 与 Version（目标版本）成对出现，供运维核对回滚校验的基准。
+	FromVersion string `json:"fromVersion,omitempty"`
+	StartedAt   string `json:"startedAt,omitempty"`
+	Result      string `json:"result,omitempty"`
+	FinishedAt  string `json:"finishedAt,omitempty"`
 	// R8-003：发起本次升级时的第二锚降级点名（单锚降级时非空）；由发起
 	// 路径写入、helper 终态回写时原样保留，状态端点据此透出。
 	AnchorNote string `json:"anchorNote,omitempty"`
@@ -745,8 +754,14 @@ write_status() {
   if [ -n "${SNAPSHOT_TAKEN:-}" ]; then
     snapshot_field=", \"snapshotPath\": \"${OVO_UPGRADE_SNAPSHOT_DIR}\""
   fi
-  printf '{"inProgress": %s, "version": "%s", "startedAt": "%s", "result": "%s", "finishedAt": "%s"%s%s}\n' \
-    "$1" "${OVO_UPGRADE_VERSION:-}" "${OVO_UPGRADE_STARTED_AT:-}" "$2" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$anchor_field" "$snapshot_field" > "$STATUS_FILE.tmp"
+  # B3-B8-01：透传的升级前版本原样保留进终态（与 anchorNote 同形
+  # 态），供运维核对回滚校验的基准；未透传时不写该字段。
+  from_version_field=""
+  if [ -n "${OVO_UPGRADE_FROM_VERSION:-}" ]; then
+    from_version_field=", \"fromVersion\": \"${OVO_UPGRADE_FROM_VERSION}\""
+  fi
+  printf '{"inProgress": %s, "version": "%s", "startedAt": "%s", "result": "%s", "finishedAt": "%s"%s%s%s}\n' \
+    "$1" "${OVO_UPGRADE_VERSION:-}" "${OVO_UPGRADE_STARTED_AT:-}" "$2" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$anchor_field" "$snapshot_field" "$from_version_field" > "$STATUS_FILE.tmp"
   chmod 600 "$STATUS_FILE.tmp" 2>/dev/null || true
   mv -f "$STATUS_FILE.tmp" "$STATUS_FILE"
 }
@@ -846,6 +861,37 @@ restore_pg_snapshot() {
 # 从未创建，调用方传 files 只恢复文件、不做无谓重建。
 rollback() {
   log "升级失败，正在回滚..."
+  # B3-B8-01：回滚前校验 .bak 是否真是升级前文件。上一轮中断后重
+  # 试若覆盖了 .bak（旧版 backupFile 无条件覆写），.bak 里就是新
+  # 版 .env，按它“回滚”只会重建新版容器、终态却写 rolled_back，
+  # 旧版 .env（数据库密码、端口、卷名）永久丢失。以面板侧透传的
+  # 升级前版本为准：.bak 的 OVO_VERSION（回退 FLMX_VERSION）与之
+  # 不一致、或读不到版本时，拒绝回滚并写 rollback_failed、点名人
+  # 工介入，绝不谎报 rolled_back；文件保持新版现状不动（不拿可疑
+  # 备份覆盖）。FromVersion 未透传（旧版面板发起）或为 dev 时无法
+  # 校验，记警告后按旧口径继续回滚。
+  bak_version=""
+  if [ -f .env.upgrade.bak ]; then
+    bak_version=$(grep -m1 '^OVO_VERSION=' .env.upgrade.bak | cut -d= -f2- | tr -d '" \r' || true)
+    if [ -z "$bak_version" ]; then
+      bak_version=$(grep -m1 '^FLMX_VERSION=' .env.upgrade.bak | cut -d= -f2- | tr -d '" \r' || true)
+    fi
+  fi
+  from_version="${OVO_UPGRADE_FROM_VERSION:-}"
+  # 版本比对剥离可选的 v 前缀（与面板 comparePanelUpgradeVersions
+  # 同口径：手填 v1.0.10 与 1.0.10 同版）。
+  bak_version_norm=${bak_version#v}
+  from_version_norm=${from_version#v}
+  if [ -n "$from_version" ] && [ "$from_version" != "dev" ]; then
+    if [ -z "$bak_version" ] || [ "$bak_version_norm" != "$from_version_norm" ]; then
+      log "错误: 回滚拒绝：.env.upgrade.bak 的版本（${bak_version:-缺失}）与本次升级前版本（$from_version）不一致，备份疑似被中断后重试覆盖、不是真正的升级前文件；拒绝按该备份回滚，文件保持现状，请人工介入核查 .env.upgrade.bak 与 .env 后手动恢复"
+      write_status "false" "rollback_failed"
+      log "错误: 回滚失败（备份版本校验未通过），请人工处理（.bak 已保留）"
+      return 0
+    fi
+  else
+    log "警告: 未透传升级前版本，跳过回滚备份版本校验"
+  fi
   if [ -f docker-compose.yml.upgrade.bak ]; then
     cp docker-compose.yml.upgrade.bak docker-compose.yml
     log "已恢复 docker-compose.yml"
@@ -1086,7 +1132,8 @@ cd "$PANEL_DEPLOY_DIR"
 
 # B05-005：存活心跳——运行期每 30s 刷新心跳文件 mtime，面板的残留
 # 判定据此识别 helper 仍在执行（慢链路合法超过 30 分钟不再被误判
-# 残留、放行第二轮覆盖 .upgrade.bak）。EXIT trap 收尾心跳循环。
+# 残留、放行第二轮；B3-B8-01 起第二轮备份不再覆盖旧 .bak，见
+# backupFile 的 preserveExisting）。EXIT trap 收尾心跳循环。
 # B05-001（R2-K2）：心跳循环绑定主脚本 PID 并逐拍校验其存活——主
 # 脚本被 SIGKILL 时 EXIT trap 不执行，心跳子进程若被 init 收养就会
 # 成为孤儿、永远刷新心跳，面板据此无限期误判「升级中」。父死即自
@@ -1440,6 +1487,12 @@ func (e *systemUpgradeExecutor) buildHelperRunArgs(imageID, helperName string) (
 			"-e", "OVO_UPGRADE_VERSION="+e.upgradeVersion,
 			"-e", "OVO_UPGRADE_STARTED_AT="+e.upgradeStartedAt)
 	}
+	// B3-B8-01：透传升级前版本，helper 回滚前校验备份版本用；为空
+	// （旧版面板发起的升级无此值）时 helper 跳过校验、按旧口径回滚。
+	if e.upgradeFromVersion != "" {
+		args = append(args,
+			"-e", upgradeFromVersionEnvKey+"="+e.upgradeFromVersion)
+	}
 	// R8-003：透传第二锚降级点名（JSON 字符串转义后的内容、不含外层
 	// 引号），helper 回写终态时原样保留进状态文件；为空则不透传，
 	// helper 侧缺省不写 anchorNote 字段。
@@ -1568,6 +1621,10 @@ const (
 	// expectedSQLiteVolumeEnvKey 是透传 helper 的期望数据卷名键：
 	// helper 重建后实读新后端挂载卷与之比对，不一致即回滚。
 	expectedSQLiteVolumeEnvKey = "OVO_EXPECTED_SQLITE_VOLUME"
+	// upgradeFromVersionEnvKey 是透传 helper 的升级前版本键
+	// （B3-B8-01）：helper 回滚前校验 .env.upgrade.bak 的
+	// OVO_VERSION 与之是否一致，不一致即拒绝回滚。
+	upgradeFromVersionEnvKey = "OVO_UPGRADE_FROM_VERSION"
 	// expectedPostgresVolumeEnvKey 是透传 helper 的期望 PG 数据
 	// 卷名键（PG 模式）：helper 健康门后实读 PG 容器挂载卷与之
 	// 比对，不一致即回滚。
@@ -2820,7 +2877,18 @@ func (e *systemUpgradeExecutor) dockerInspectContainerEnvValue(ctx context.Conte
 	return ""
 }
 
-func (e *systemUpgradeExecutor) backupFile(path string) (string, error) {
+func (e *systemUpgradeExecutor) backupFile(path string, preserveExisting bool) (string, error) {
+	backupPath := path + ".upgrade.bak"
+	if preserveExisting {
+		// B3-B8-01：残留中断后重试时不覆盖旧 .bak——上一轮已把磁盘
+		// 文件换成新版，.bak 是唯一一份升级前文件；覆写会把它污染
+		// 成新版，重试再失败走回滚即按新版重建、却写 rolled_back，
+		// 旧版 .env（数据库密码、端口、卷名）永久丢失。
+		if _, err := os.Stat(backupPath); err == nil {
+			log.Printf("systemUpgrade: 检测到残留中断，沿用既有升级前备份 %s（不覆盖）", backupPath)
+			return backupPath, nil
+		}
+	}
 	mode, err := fileModeOrDefault(path, 0o600)
 	if err != nil {
 		return "", err
@@ -2830,7 +2898,6 @@ func (e *systemUpgradeExecutor) backupFile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	backupPath := path + ".upgrade.bak"
 	if err := writeFileAtomicWithMode(backupPath, data, mode); err != nil {
 		return "", err
 	}
@@ -4078,11 +4145,16 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	if anchorNote != "" {
 		log.Printf("systemUpgrade: %s（资产 %s，目标版本 %s）", anchorNote, composeAsset, version)
 	}
-	if _, err := exec.backupFile(composePath); err != nil {
+	// B3-B8-01：残留中断（或状态损坏按残留放行）后重试时，.bak 是
+	// 上一轮唯一一份升级前文件、磁盘文件已是新版——备份不得覆盖
+	// 旧 .bak，否则重试再失败的回滚会按新版重建却谎报 rolled_back。
+	// 正常发起（上一轮已终态）仍每次新做备份。
+	preserveBak := st.InProgress || assessment.Corrupt
+	if _, err := exec.backupFile(composePath, preserveBak); err != nil {
 		respondSystemUpgradeInternalError(w, "备份 compose", err)
 		return
 	}
-	if _, err := exec.backupFile(envPath); err != nil {
+	if _, err := exec.backupFile(envPath, preserveBak); err != nil {
 		respondSystemUpgradeInternalError(w, "备份 .env", err)
 		return
 	}
@@ -4116,6 +4188,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	exec.hostDeployDir = exec.detectHostDeployDir(r.Context())
 	// U1-003：启动 helper 前落盘「升级中」状态，并透传给 helper 由其回写终态。
 	exec.upgradeVersion = version
+	exec.upgradeFromVersion = currentVer
 	exec.upgradeStartedAt = time.Now().UTC().Format(time.RFC3339)
 	// R8-003：降级点名随状态落盘并透传 helper，状态轮询面同步透出。
 	exec.upgradeAnchorNote = anchorNote
@@ -4133,6 +4206,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 	if err := exec.writeUpgradeStatus(systemUpgradeStatusData{
 		InProgress:   true,
 		Version:      version,
+		FromVersion:  currentVer,
 		StartedAt:    exec.upgradeStartedAt,
 		AnchorNote:   anchorNote,
 		SnapshotPath: exec.snapshotPath,
@@ -4152,6 +4226,7 @@ func (h *Handler) systemUpgrade(w http.ResponseWriter, r *http.Request) {
 		_ = exec.writeUpgradeStatus(systemUpgradeStatusData{
 			InProgress:   false,
 			Version:      version,
+			FromVersion:  currentVer,
 			StartedAt:    exec.upgradeStartedAt,
 			Result:       "helper_start_failed",
 			FinishedAt:   time.Now().UTC().Format(time.RFC3339),

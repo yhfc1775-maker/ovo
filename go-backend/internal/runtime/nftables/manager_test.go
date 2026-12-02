@@ -106,6 +106,36 @@ func TestManagerClearAppliesEmptyTable(t *testing.T) {
 	}
 }
 
+// C-C7-01：带安装身份的 Clear 必须渲染安装隔离表，且脚本内表名
+// 须与传给 runner 的表名一致。此前 Clear 只填 InstanceID，脚本
+// 内是旧口径 ovo_<sha256(instance)>，而表参数是安装隔离口径
+// ovo_<sha256(instance|installID)>——buildApplyCommand 先删表参
+// 数的表、再原样加载脚本，错位时旧表残留、新表为空。无安装身份
+// 的旧用例（TestManagerClearAppliesEmptyTable）两口径恒相等，
+// 测不出这个错，故本用例必须带 installID 且双向断言。
+func TestManagerClearWithInstallIDAppliesMatchingTable(t *testing.T) {
+	runner := &fakeRunner{}
+	manager := NewManagerWithInstall(runner, "blue", "11111111-1111-1111-1111-111111111111")
+
+	if err := manager.Clear(context.Background(), SSHConfig{Host: "203.0.113.10", Port: 22, Username: "root"}, true); err != nil {
+		t.Fatalf("Clear: %v", err)
+	}
+	if len(runner.scripts) != 1 || len(runner.tables) != 1 {
+		t.Fatalf("expected 1 script and 1 table, got %d scripts %v", len(runner.scripts), runner.tables)
+	}
+	want := TableNameForInstall("blue", "11111111-1111-1111-1111-111111111111")
+	if runner.tables[0] != want {
+		t.Fatalf("Clear must apply the install table %q, got %q", want, runner.tables[0])
+	}
+	if !strings.Contains(runner.scripts[0], "table inet "+want+" {") {
+		t.Fatalf("Clear script must render the install table %q:\n%s", want, runner.scripts[0])
+	}
+	legacy := TableNameForInstance("blue")
+	if strings.Contains(runner.scripts[0], "table inet "+legacy+" {") {
+		t.Fatalf("Clear script must not fall back to the instance-only table %q:\n%s", legacy, runner.scripts[0])
+	}
+}
+
 func TestManagerTestPassesThroughRunnerError(t *testing.T) {
 	runner := &fakeRunner{testErr: errors.New("probe failed")}
 	manager := NewManager(runner)

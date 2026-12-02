@@ -81,6 +81,12 @@ type TunnelQuality = model.TunnelQuality
 type Repository struct {
 	db     *gorm.DB
 	dbPath string
+	// sshCrypto 是节点 SSH 凭据的静态加密器（B1-2026-F2），仅 app.New
+	// 在生产路径经 SetSSHCredentialCrypto 注入；withDB/withContext
+	// 的结构复制会原样带走该指针。nil = 未注入：仓储保持明文兼容
+	// （直接构造的测试仓储与密钥缺失的降级模式），但备份导出仍脱
+	// 敏、绝不出明文。
+	sshCrypto *security.AESCrypto
 }
 
 // FlowUploadCounterDelta R5X-013（verdicts §5.1 裁定）：delta 拆
@@ -1609,6 +1615,9 @@ func (r *Repository) ListNodesPage(current, size int) ([]map[string]interface{},
 			// 节点级连接日志采集开关（0＝关，默认关）与节点级入站
 			// 白名单开关＋附加名单（0＝关，默认关）。
 			"connLogEnabled":   n.ConnLogEnabled,
+			// IX 专线标记（C-C2-01，0＝关，默认关）：开表示该节点
+			// 位于只能走非 TLS 传输的 IX 专线链路上。
+			"isIX":             n.IsIX,
 			"whitelistEnabled": n.WhitelistEnabled,
 			"whitelistExtra":   n.WhitelistExtra,
 			// nftables 状态（agent 上报的运行态）：""＝未知、installed
@@ -2705,6 +2714,7 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 		b.BackstopIdleTimeoutSeconds = n.BackstopIdleTimeoutSeconds
 		b.BackstopTrickleBps = n.BackstopTrickleBps
 		b.ConnLogEnabled = n.ConnLogEnabled
+		b.IsIX = n.IsIX
 		b.WhitelistEnabled = n.WhitelistEnabled
 		b.WhitelistExtra = n.WhitelistExtra
 		// O7-006：恢复后保留已忽略的到期提醒状态
@@ -2715,6 +2725,8 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 }
 
 // exportNodeSSHConfigs 导出 node_ssh_config 全表（A3-05）。
+// B1-2026-F2：三凭据字段绝不出明文——已加密值原样出密文，存量明文
+// 行当场加密后出密文，无密钥时脱敏为空。
 func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error) {
 	var rows []model.NodeSSHConfig
 	if err := r.db.Order("node_id ASC").Find(&rows).Error; err != nil {
@@ -2722,10 +2734,22 @@ func (r *Repository) exportNodeSSHConfigs() ([]model.NodeSSHConfigBackup, error)
 	}
 	out := make([]model.NodeSSHConfigBackup, 0, len(rows))
 	for _, c := range rows {
+		password, err := r.exportSSHSecretValue(c.Password)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH password: %w", c.NodeID, err)
+		}
+		privateKey, err := r.exportSSHSecretValue(c.PrivateKey)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH private key: %w", c.NodeID, err)
+		}
+		passphrase, err := r.exportSSHSecretValue(c.Passphrase)
+		if err != nil {
+			return nil, fmt.Errorf("export node %d SSH passphrase: %w", c.NodeID, err)
+		}
 		out = append(out, model.NodeSSHConfigBackup{
 			NodeID: c.NodeID, Host: c.Host, Port: c.Port, Username: c.Username,
-			AuthType: c.AuthType, Password: c.Password.String, PrivateKey: c.PrivateKey.String,
-			Passphrase: c.Passphrase.String, SudoMode: c.SudoMode, CreatedTime: c.CreatedTime,
+			AuthType: c.AuthType, Password: password, PrivateKey: privateKey,
+			Passphrase: passphrase, SudoMode: c.SudoMode, CreatedTime: c.CreatedTime,
 			// R2-E1-08：已钉入指纹随备份导出。
 			HostKeyFingerprint: c.HostKeyFingerprint,
 		})
@@ -3370,7 +3394,7 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 		}
 		// FIX132-C（A3-05）：SSH 配置与面板共享定义随 nodes 段恢复。
 		if typeSet["nodes"] && len(backup.NodeSSHConfigs) > 0 {
-			count, err := importNodeSSHConfigs(tx, backup.NodeSSHConfigs, now, rep)
+			count, err := r.importNodeSSHConfigs(tx, backup.NodeSSHConfigs, now, rep)
 			if err != nil {
 				return fmt.Errorf("import node ssh configs failed: %w", err)
 			}
@@ -4091,6 +4115,14 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			rep.warnf("备份恢复：节点 #%d（%q）的连接日志开关 %d 无效（须为 0 或 1），已按关闭（0）恢复", n.ID, n.Name, n.ConnLogEnabled)
 			connLogEnabled = 0
 		}
+		// IX 专线标记恢复面归一（C-C2-01）：只认 0/1，越界按关闭
+		// 归一并回执点名原值——标记宁可漏标不可错标（错标会拦
+		// TLS 隧道/入站）；旧备份无此字段（零值）即关闭、静默。
+		isIX := n.IsIX
+		if isIX != 0 && isIX != 1 {
+			rep.warnf("备份恢复：节点 #%d（%q）的 IX 专线标记 %d 无效（须为 0 或 1），已按关闭（0）恢复", n.ID, n.Name, n.IsIX)
+			isIX = 0
+		}
 		// 节点级白名单恢复面归一：开关只认 0/1；名单须过
 		// ParseAllowList，非法条目即整组按关闭归一并回执点名原
 		// 值——白名单开关宁可关错不可开错（关即逐入站设置照旧），
@@ -4159,6 +4191,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			BackstopIdleTimeoutSeconds: backstopIdleTimeoutSeconds,
 			BackstopTrickleBps:         backstopTrickleBps,
 			ConnLogEnabled:             connLogEnabled,
+			IsIX:                       isIX,
 			WhitelistEnabled:           whitelistEnabled,
 			WhitelistExtra:             whitelistExtra,
 			// O7-006：恢复后保留已忽略的到期提醒状态
@@ -4169,7 +4202,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			DoUpdates: clause.AssignmentColumns([]string{
 				"name", "remark", "expiry_time", "renewal_cycle", "secret", "server_ip", "server_ip_v4", "server_ip_v6", "extra_ips", "port", "interface_name", "version",
 				"http", "tls", "socks", "updated_time", "status", "tcp_listen_addr", "udp_listen_addr",
-				"inx", "latency_targets", "forward_mode", "display_group", "restart_enabled", "restart_time", "restart_jitter_minutes", "restart_mode", "restart_interval_minutes", "idle_timeout_seconds", "edge_idle_timeout_seconds", "backstop_idle_timeout_seconds", "backstop_trickle_bps", "conn_log_enabled", "whitelist_enabled", "whitelist_extra", "expiry_reminder_dismissed",
+				"inx", "latency_targets", "forward_mode", "display_group", "restart_enabled", "restart_time", "restart_jitter_minutes", "restart_mode", "restart_interval_minutes", "idle_timeout_seconds", "edge_idle_timeout_seconds", "backstop_idle_timeout_seconds", "backstop_trickle_bps", "conn_log_enabled", "is_ix", "whitelist_enabled", "whitelist_extra", "expiry_reminder_dismissed",
 			}),
 		}).Create(&item).Error
 		if err != nil {
@@ -4185,7 +4218,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 // 节点都登记进回执的「需重新下发」清单并附提示：SSH 配置回来了，
 // 但数据面（nft 规则绑定/内核状态）不随备份，须经启动 reconcile
 // 或下一次下发重新校验——不再静默降级。
-func importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int64, rep *importReport) (int, error) {
+func (r *Repository) importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int64, rep *importReport) (int, error) {
 	count := 0
 	for _, c := range rows {
 		// R7-H-01：SSH 端口过恢复面端口门，且必须在落库之前判——
@@ -4227,15 +4260,29 @@ func importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfigBackup, now int
 				existingPin = existing.HostKeyFingerprint
 			}
 		}
+		// B1-2026-F2：导入的凭据值规范化——已加密值原样落库（试解密
+		// 失败回执点名），存量明文值有密钥时当场加密。
+		password, err := r.importSSHSecretValue(c.Password, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
+		privateKey, err := r.importSSHSecretValue(c.PrivateKey, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
+		passphrase, err := r.importSSHSecretValue(c.Passphrase, c.NodeID, rep)
+		if err != nil {
+			return count, err
+		}
 		item := model.NodeSSHConfig{
 			NodeID:      c.NodeID,
 			Host:        host,
 			Port:        c.Port,
 			Username:    c.Username,
 			AuthType:    c.AuthType,
-			Password:    sql.NullString{String: c.Password, Valid: c.Password != ""},
-			PrivateKey:  sql.NullString{String: c.PrivateKey, Valid: c.PrivateKey != ""},
-			Passphrase:  sql.NullString{String: c.Passphrase, Valid: c.Passphrase != ""},
+			Password:    password,
+			PrivateKey:  privateKey,
+			Passphrase:  passphrase,
 			SudoMode:    c.SudoMode,
 			CreatedTime: c.CreatedTime,
 			UpdatedTime: now,

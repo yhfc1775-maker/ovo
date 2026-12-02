@@ -8,10 +8,10 @@ import (
 type Manager struct {
 	runner Runner
 	// instance is this panel install's instance key (OVO_INSTANCE;
-	// "" is the default instance). It selects the nft table for the
-	// plan-less operations (CollectCounters, Clear); Reconcile takes
-	// the table from the plan, which the handler fills with the same
-	// key, so the two always agree in production.
+	// "" is the default instance). It joins installID in the table
+	// derivation for the plan-less operations (CollectCounters,
+	// Clear); Reconcile takes the table from the plan, which the
+	// handler fills with the same two keys, so the two always agree.
 	instance string
 	// installID is this panel install's per-install identity
 	// (OVO_INSTALL_ID; R18-C3-02). It joins instance in the table
@@ -89,7 +89,13 @@ func (m *Manager) Clear(ctx context.Context, cfg SSHConfig, migratePlain bool) e
 	if err := m.ensureInitialized(); err != nil {
 		return err
 	}
-	script := RenderTable(NodePlan{InstanceID: m.instance})
+	// C-C7-01：Clear 渲染必须与 tableName() 同口径（instance +
+	// installID）——此前只填 InstanceID，脚本内表名是旧口径
+	// ovo_<sha256(instance)>，而传给 runner 的表名是安装隔离口径
+	// ovo_<sha256(instance|installID)>；buildApplyCommand 先删表
+	// 参数的表、再原样加载脚本，两表错位时旧表残留、新表为空。
+	// 与 Reconcile（plan.TableName()）同口径。
+	script := RenderTable(NodePlan{InstanceID: m.instance, InstallID: m.installID})
 	// B-01: Clear shares buildApplyCommand's migration gate with
 	// Reconcile, so it takes the same ownership proof from the
 	// caller (the handler, from nft_rule_binding rows). Without

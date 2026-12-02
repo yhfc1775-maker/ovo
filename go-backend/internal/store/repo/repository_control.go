@@ -378,6 +378,7 @@ func nodeRecordFromModel(n *model.Node) *model.NodeRecord {
 		BackstopIdleTimeoutSeconds: n.BackstopIdleTimeoutSeconds,
 		BackstopTrickleBps:         n.BackstopTrickleBps,
 		ConnLogEnabled:             n.ConnLogEnabled,
+		IsIX:                       n.IsIX,
 		WhitelistEnabled:           n.WhitelistEnabled,
 		WhitelistExtra:             n.WhitelistExtra,
 	}

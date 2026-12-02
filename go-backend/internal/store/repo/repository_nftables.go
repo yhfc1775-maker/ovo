@@ -3,6 +3,7 @@ package repo
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"go-backend/internal/store/model"
@@ -53,15 +54,28 @@ func (r *Repository) UpsertNodeSSHConfig(nodeID int64, cfg NftSSHConfigInput, no
 	if sudoMode == "" {
 		sudoMode = "none"
 	}
+	// B1-2026-F2：三凭据字段落库前静态加密（有密钥时）；空值落 NULL。
+	password, err := r.encryptSSHSecretValue(cfg.Password)
+	if err != nil {
+		return fmt.Errorf("encrypt node SSH password: %w", err)
+	}
+	privateKey, err := r.encryptSSHSecretValue(cfg.PrivateKey)
+	if err != nil {
+		return fmt.Errorf("encrypt node SSH private key: %w", err)
+	}
+	passphrase, err := r.encryptSSHSecretValue(cfg.Passphrase)
+	if err != nil {
+		return fmt.Errorf("encrypt node SSH passphrase: %w", err)
+	}
 	row := model.NodeSSHConfig{
 		NodeID:      nodeID,
 		Host:        strings.TrimSpace(cfg.Host),
 		Port:        port,
 		Username:    strings.TrimSpace(cfg.Username),
 		AuthType:    authType,
-		Password:    nullStringFromInterface(cfg.Password),
-		PrivateKey:  nullStringFromInterface(cfg.PrivateKey),
-		Passphrase:  nullStringFromInterface(cfg.Passphrase),
+		Password:    password,
+		PrivateKey:  privateKey,
+		Passphrase:  passphrase,
 		SudoMode:    sudoMode,
 		CreatedTime: now,
 		UpdatedTime: now,
@@ -131,6 +145,10 @@ func (r *Repository) GetNodeSSHConfigTx(tx *gorm.DB, nodeID int64) (*model.NodeS
 	var cfg model.NodeSSHConfig
 	if err := tx.Where("node_id = ?", nodeID).First(&cfg).Error; err != nil {
 		return nil, normalizeNotFoundErr(err)
+	}
+	// B1-2026-F2：读出时解密三凭据字段；存量明文行原样返回，坏密文报错。
+	if err := r.decryptNodeSSHConfig(&cfg); err != nil {
+		return nil, err
 	}
 	return &cfg, nil
 }
