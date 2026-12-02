@@ -1,5 +1,6 @@
 interface TunnelChainNode {
   nodeId: number;
+  protocol?: string;
 }
 
 interface TunnelFormInput {
@@ -7,6 +8,7 @@ interface TunnelFormInput {
   type: number;
   inNodeId: TunnelChainNode[];
   outNodeId?: TunnelChainNode[];
+  chainNodes?: TunnelChainNode[][];
   trafficRatio: number;
   forwardMode?: "agent" | "nftables";
   engine?: string;
@@ -16,9 +18,50 @@ interface TunnelFormInput {
 
 interface TunnelNodeInput {
   id: number;
+  name: string;
   status: number;
   forwardMode?: "agent" | "nftables";
+  /** IX 专线标记（C-C2-01）：1＝该节点位于只能走非 TLS 传输的 IX 专线链路上。 */
+  isIX?: number;
 }
+
+// IX 专线禁用的段协议（C-C2-01）：IX 链路传不了 TLS，TLS 系
+// （含 TLS 之上的 WS/MWS 封装）一律禁行；tcp/udp/mtcp/kcp/ws/
+// mws 不做 TLS 握手，不受限。
+const IX_TLS_PROTOCOLS = new Set(["tls", "mtls", "wss", "mwss"]);
+
+// getIXTLSViolation 返回当前表单的 IX 专线违规文案，无违规返回
+// null：type-2 隧道任一段节点打了 IX 标记、且任一段协议是 TLS
+// 系时违规。type-1 无链路运行时不拦（与后端同口径）。
+export const getIXTLSViolation = (
+  form: TunnelFormInput,
+  nodes: TunnelNodeInput[],
+): string | null => {
+  if (form.type !== 2) {
+    return null;
+  }
+  const segments = [
+    ...(form.inNodeId || []),
+    ...(form.outNodeId || []),
+    ...(form.chainNodes || []).flat(),
+  ].filter((item) => item.nodeId !== -1);
+  const ixNode = segments
+    .map((item) => nodes.find((n) => n.id === item.nodeId))
+    .find((node) => node?.isIX === 1);
+
+  if (!ixNode) {
+    return null;
+  }
+  const bad = segments.find((item) =>
+    IX_TLS_PROTOCOLS.has((item.protocol || "tls").toLowerCase()),
+  );
+
+  if (!bad) {
+    return null;
+  }
+
+  return `节点「${ixNode.name}」已标记为 IX 专线，该链路不支持 TLS 加密传输（段协议 ${(bad.protocol || "tls").toLowerCase()}）：请把隧道协议改为 TCP/UDP 等非 TLS 协议，或取消该节点的 IX 专线标记`;
+};
 
 const isValidProbeIPv4 = (host: string) => {
   const parts = host.split(".");
@@ -240,6 +283,13 @@ export const validateTunnelForm = (
         errors.outNodeId = "nftables 节点不支持出口节点配置";
       }
     }
+  }
+
+  // C-C2-01：IX 专线禁 TLS——与后端同口径，提交即拦。
+  const ixViolation = getIXTLSViolation(form, nodes);
+
+  if (ixViolation) {
+    errors.protocol = ixViolation;
   }
 
   return errors;

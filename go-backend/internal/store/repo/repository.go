@@ -1609,6 +1609,9 @@ func (r *Repository) ListNodesPage(current, size int) ([]map[string]interface{},
 			// 节点级连接日志采集开关（0＝关，默认关）与节点级入站
 			// 白名单开关＋附加名单（0＝关，默认关）。
 			"connLogEnabled":   n.ConnLogEnabled,
+			// IX 专线标记（C-C2-01，0＝关，默认关）：开表示该节点
+			// 位于只能走非 TLS 传输的 IX 专线链路上。
+			"isIX":             n.IsIX,
 			"whitelistEnabled": n.WhitelistEnabled,
 			"whitelistExtra":   n.WhitelistExtra,
 			// nftables 状态（agent 上报的运行态）：""＝未知、installed
@@ -2705,6 +2708,7 @@ func (r *Repository) exportNodes() ([]model.NodeBackup, error) {
 		b.BackstopIdleTimeoutSeconds = n.BackstopIdleTimeoutSeconds
 		b.BackstopTrickleBps = n.BackstopTrickleBps
 		b.ConnLogEnabled = n.ConnLogEnabled
+		b.IsIX = n.IsIX
 		b.WhitelistEnabled = n.WhitelistEnabled
 		b.WhitelistExtra = n.WhitelistExtra
 		// O7-006：恢复后保留已忽略的到期提醒状态
@@ -4091,6 +4095,14 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			rep.warnf("备份恢复：节点 #%d（%q）的连接日志开关 %d 无效（须为 0 或 1），已按关闭（0）恢复", n.ID, n.Name, n.ConnLogEnabled)
 			connLogEnabled = 0
 		}
+		// IX 专线标记恢复面归一（C-C2-01）：只认 0/1，越界按关闭
+		// 归一并回执点名原值——标记宁可漏标不可错标（错标会拦
+		// TLS 隧道/入站）；旧备份无此字段（零值）即关闭、静默。
+		isIX := n.IsIX
+		if isIX != 0 && isIX != 1 {
+			rep.warnf("备份恢复：节点 #%d（%q）的 IX 专线标记 %d 无效（须为 0 或 1），已按关闭（0）恢复", n.ID, n.Name, n.IsIX)
+			isIX = 0
+		}
 		// 节点级白名单恢复面归一：开关只认 0/1；名单须过
 		// ParseAllowList，非法条目即整组按关闭归一并回执点名原
 		// 值——白名单开关宁可关错不可开错（关即逐入站设置照旧），
@@ -4159,6 +4171,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			BackstopIdleTimeoutSeconds: backstopIdleTimeoutSeconds,
 			BackstopTrickleBps:         backstopTrickleBps,
 			ConnLogEnabled:             connLogEnabled,
+			IsIX:                       isIX,
 			WhitelistEnabled:           whitelistEnabled,
 			WhitelistExtra:             whitelistExtra,
 			// O7-006：恢复后保留已忽略的到期提醒状态
@@ -4169,7 +4182,7 @@ func importNodes(tx *gorm.DB, nodes []model.NodeBackup, now int64, rep *importRe
 			DoUpdates: clause.AssignmentColumns([]string{
 				"name", "remark", "expiry_time", "renewal_cycle", "secret", "server_ip", "server_ip_v4", "server_ip_v6", "extra_ips", "port", "interface_name", "version",
 				"http", "tls", "socks", "updated_time", "status", "tcp_listen_addr", "udp_listen_addr",
-				"inx", "latency_targets", "forward_mode", "display_group", "restart_enabled", "restart_time", "restart_jitter_minutes", "restart_mode", "restart_interval_minutes", "idle_timeout_seconds", "edge_idle_timeout_seconds", "backstop_idle_timeout_seconds", "backstop_trickle_bps", "conn_log_enabled", "whitelist_enabled", "whitelist_extra", "expiry_reminder_dismissed",
+				"inx", "latency_targets", "forward_mode", "display_group", "restart_enabled", "restart_time", "restart_jitter_minutes", "restart_mode", "restart_interval_minutes", "idle_timeout_seconds", "edge_idle_timeout_seconds", "backstop_idle_timeout_seconds", "backstop_trickle_bps", "conn_log_enabled", "is_ix", "whitelist_enabled", "whitelist_extra", "expiry_reminder_dismissed",
 			}),
 		}).Create(&item).Error
 		if err != nil {

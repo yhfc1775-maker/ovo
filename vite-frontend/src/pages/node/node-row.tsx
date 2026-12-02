@@ -65,6 +65,7 @@ export interface NodeRowActions {
   openMonitor?: (nodeId: number) => void;
   openConnLog: (node: Node) => void;
   toggleConnLog: (node: Node, enabled: boolean) => void;
+  toggleIX: (node: Node, enabled: boolean) => void;
   toggleWhitelist: (node: Node, enabled: boolean) => void;
   saveWhitelistExtra: (node: Node, value: string) => void;
 }
@@ -93,6 +94,10 @@ interface NodeRowCommonProps {
   showConnLog: boolean;
   /** 该节点连接日志开关正在保存中，保存期间禁用开关防重复提交。 */
   connLogSaving?: boolean;
+  /** 管理员才可见 IX 专线开关（后端亦 enforcing；非管理员不渲染）。 */
+  showIX?: boolean;
+  /** 该节点 IX 专线开关正在保存中，保存期间禁用开关防重复提交。 */
+  ixSaving?: boolean;
   /** 管理员才可见入站白名单开关与输入框（后端亦 enforcing；非管理员不渲染）。 */
   showWhitelist: boolean;
   /** 该节点白名单额外放行输入框的当前编辑文本（失焦/回车时保存）。 */
@@ -576,6 +581,8 @@ const NodeCardContent = memo(function NodeCardContent({
   showMonitor,
   showConnLog,
   connLogSaving,
+  showIX,
+  ixSaving,
   showWhitelist,
   whitelistDraft,
   onWhitelistDraftChange,
@@ -904,6 +911,33 @@ const NodeCardContent = memo(function NodeCardContent({
                 />
               </span>
             </div>
+          )}
+          {/* IX 专线：该节点位于只能走非 TLS 传输的 IX 专线链路上时
+              打开，默认关。开后隧道写面拒绝 TLS 系段协议、入站写面
+              与下发面拒绝 security != none（VLESS 加密仍可用）。
+              nftables 节点无链式隧道，不渲染（与连接日志同口径）。 */}
+          {showIX && node.forwardMode !== "nftables" && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-divider/80 px-3 py-2">
+              <span className="text-sm font-semibold">IX 专线</span>
+              <span className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  {node.isIX === 1 ? "已标记" : "未标记"}
+                </span>
+                <Switch
+                  aria-label="IX 专线开关"
+                  isDisabled={ixSaving}
+                  isSelected={node.isIX === 1}
+                  size="sm"
+                  onValueChange={(v) => actions.toggleIX(node, v)}
+                />
+              </span>
+            </div>
+          )}
+          {node.isIX === 1 && node.forwardMode !== "nftables" && (
+            <p className="text-xs font-semibold text-foreground">
+              该节点走 IX 专线，不支持 TLS 加密传输：隧道协议须用 TCP/UDP 等非
+              TLS 协议，入站安全层须为 none。
+            </p>
           )}
           {/* 入站白名单：节点级覆盖层，默认关。开时本节点全部入站只放行
               中转机、本机与额外列表中的 IP/网段；逐入站白名单（入站表单）

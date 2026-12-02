@@ -1003,6 +1003,26 @@ func (r *Repository) UpdateNodeConnLogEnabled(nodeID int64, enabled int) error {
 	return nil
 }
 
+// UpdateNodeIsIX stores one node's IX-line flag (C-C2-01): 0 = off
+// (default; the node is an ordinary node), 1 = on (the node sits on
+// an IX dedicated line that cannot carry TLS). Same not-found
+// contract as UpdateNodeConnLogEnabled.
+func (r *Repository) UpdateNodeIsIX(nodeID int64, enabled int) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	res := r.db.Model(&model.Node{}).
+		Where("id = ?", nodeID).
+		Update("is_ix", enabled)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("节点不存在")
+	}
+	return nil
+}
+
 // UpdateNodeWhitelist stores one node's inbound-whitelist override
 // as a single column set: the switch (0 = off, 1 = on; default off)
 // and the extra allow list (canonical "IP/CIDR, ..." string, "" =
