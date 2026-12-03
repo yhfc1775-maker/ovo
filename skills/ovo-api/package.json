@@ -1,6 +1,6 @@
 {
   "name": "@ovo/skill-api",
-  "version": "2.1.39",
+  "version": "2.1.40",
   "description": "Skill for AI assistants to operate OVO panel via REST API. Supports OpenCode, OpenClaw, Claude Code.",
   "keywords": [
     "opencode",
