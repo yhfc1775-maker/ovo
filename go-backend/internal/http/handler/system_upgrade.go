@@ -3927,11 +3927,12 @@ func (h *Handler) systemVersion(w http.ResponseWriter, r *http.Request) {
 	if pm := h.repo.GetPendingMigrationStatus(); pm.Required {
 		data.PendingMigrations = pm
 	}
-	// P2-2：节点 SSH 凭据密钥健康状态（结构化，管理员可见）。库里有
-	// 加密凭据时才披露：UndecryptableRows > 0 即密钥已更换/丢失，
-	// 存量凭据解不开，须恢复密钥文件、从含密钥的备份重导、或逐节
-	// 点重新录入。启动告警见 app.logSSHCredentialKeyLoss。
-	if st, err := h.repo.SSHCredentialKeyStatus(); err == nil && st.EncryptedRows > 0 {
+	// P2-2 / R2-P2-2：节点 SSH 凭据与入站服务端密钥的健康状态（结
+	// 构化，管理员可见）。库里有加密凭据时才披露：UndecryptableRows
+	// 或 InboundUndecryptableRows > 0 即密钥已更换/丢失，存量凭据解
+	// 不开，须恢复密钥文件、从含密钥的备份重导、或逐节点重新录入。
+	// 启动告警见 app.logSSHCredentialKeyLoss。
+	if st, err := h.repo.SSHCredentialKeyStatus(); err == nil && (st.EncryptedRows > 0 || st.InboundEncryptedRows > 0) {
 		data.SSHCredentialKeyStatus = &st
 	}
 	// 修正 A：管理员补建状态。

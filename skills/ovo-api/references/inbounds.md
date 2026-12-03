@@ -30,11 +30,30 @@ Update an inbound (name, port, transport, security, settings, extra config).
 > Partial-update caveat: VLESS ENC is a mode switch, not a credential
 > refill — an update payload must resend `encryptionAuth` for an ENC
 > inbound, because leaving it empty turns ENC off.
+>
+> Key-loss caveat: if a row's secrets cannot be decrypted with the current key,
+> update requires re-entering the affected secret fields (the response names
+> them, e.g. `settings.encryptionSecret`); leaving them empty is rejected
+> instead of silently rotating them. Alternatively delete the bad row
+> (`POST /api/v1/inbound/decrypt-failures` lists them).
 
 ## POST /api/v1/inbound/delete
 
 Delete an inbound. An inbound selected as a default exit or split target must be
 detached first.
+
+> Note: a row whose server-side secrets cannot be decrypted with the current key
+> (key lost / rotated) can still be deleted — the delete path reads the raw row
+> and the receipt names the key problem instead of a generic error. Deleting the
+> bad rows restores the inbound list, which otherwise stays fail-closed.
+
+## POST /api/v1/inbound/decrypt-failures
+
+List inbound rows whose server-side secrets cannot be decrypted with the current
+key. Returns only non-secret fields (id, node id, name, protocol, port) so the
+panel can offer per-row deletion while the inbound list itself stays fail-closed.
+Delete each bad row via `POST /api/v1/inbound/delete`; the list recovers once all
+bad rows are gone.
 
 ## POST /api/v1/inbound/batch-delete
 

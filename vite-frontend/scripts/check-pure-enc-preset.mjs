@@ -254,6 +254,53 @@ if (typeof applyPureEncPreset === "function") {
   const twice = applyPureEncPreset(after);
   check("幂等：二次点击结果不变", eq(twice, after),
     `一次 ${JSON.stringify(after)} / 二次 ${JSON.stringify(twice)}`);
+
+  // ⑦ R2-P2-4：存量 mlkem768 + 已填新密钥——已填合法新密钥必须保留
+  // （不得被存量分支清空）；字段为空时存量行为不变（留空、后端回填
+  // 旧密钥，不轮换）。此前用例 ① 的表单没有 encryptionSecretSet
+  // 字段，存量分支根本没被覆盖。
+  // 64 字节全 0x01 的 base64url（无填充）合法 mlkem768 seed。
+  const newSecret = "AQEB".repeat(21) + "AQ";
+  check(
+    "R2-P2-4 用例密钥为合法 mlkem768 长度（64 字节）",
+    Buffer.from(newSecret, "base64url").length === 64,
+    `实际 ${Buffer.from(newSecret, "base64url").length} 字节`,
+  );
+  const storedMlkemForm = {
+    nodeId: "3",
+    name: "my-inbound",
+    port: "8443",
+    protocol: "vless",
+    transportType: "tcp",
+    securityType: "none",
+    flowVision: false,
+    encryptionEnabled: true,
+    encryptionAuth: "mlkem768",
+    encryptionMode: "xorpub",
+    encryptionSecret: newSecret,
+    encryptionSecretSet: true,
+    sni: "",
+    realityDest: "",
+    realityPrivateKey: "",
+    realityShortIds: "",
+    realityMinClientVer: "",
+    connIdleSeconds: "-1",
+  };
+  const storedKept = applyPureEncPreset(storedMlkemForm);
+  check(
+    "R2-P2-4 存量 mlkem768 + 已填新密钥：新密钥被保留",
+    storedKept.encryptionSecret === newSecret,
+    `实际 ${JSON.stringify(storedKept.encryptionSecret)}`,
+  );
+  const storedUntouched = applyPureEncPreset({
+    ...storedMlkemForm,
+    encryptionSecret: "",
+  });
+  check(
+    "R2-P2-4 存量 mlkem768 + 未填密钥：留空（后端回填旧密钥）",
+    storedUntouched.encryptionSecret === "",
+    `实际 ${JSON.stringify(storedUntouched.encryptionSecret)}`,
+  );
 }
 
 // ⑤ CHG-01（S-21）标签面源码断言：三文件「IEPL专用」在位且红色、

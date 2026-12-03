@@ -2,6 +2,7 @@ package repo
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -263,14 +264,22 @@ func (r *Repository) HasEncryptedNodeSSHCredentials() (bool, error) {
 // 其中至少一个凭据值无法用当前密钥解开的行数，KeyConfigured 为当
 // 前是否注入了加密器。UndecryptableRows > 0 即密钥已更换/丢失，须
 // 在启动日志大声告警并经 /api/v1/system/version 向管理员披露。
+// R2-P2-2：同一把密钥也加密入站服务端密钥，SSH 只在 nftables 节
+// 点上才有、没有 SSH 行的面板此前是盲区——Inbound* 两项是入站
+// 行的等价计数（settings/security 五字段），告警与披露与 SSH 行
+// 同口径、合并计数。
 type SSHCredentialKeyStatus struct {
-	EncryptedRows     int  `json:"encryptedRows"`
-	UndecryptableRows int  `json:"undecryptableRows"`
-	KeyConfigured     bool `json:"keyConfigured"`
+	EncryptedRows            int  `json:"encryptedRows"`
+	UndecryptableRows        int  `json:"undecryptableRows"`
+	InboundEncryptedRows     int  `json:"inboundEncryptedRows"`
+	InboundUndecryptableRows int  `json:"inboundUndecryptableRows"`
+	KeyConfigured            bool `json:"keyConfigured"`
 }
 
 // SSHCredentialKeyStatus 逐行试解密库里的加密凭据，统计健康状态
 // （P2-2）。无密钥时全部加密行都算不可解密；存量明文行不计入。
+// R2-P2-2：入站行一并统计——只有入站密文、无 SSH 行的面板丢了
+// 密钥时同样要告警。
 func (r *Repository) SSHCredentialKeyStatus() (SSHCredentialKeyStatus, error) {
 	st := SSHCredentialKeyStatus{KeyConfigured: r != nil && r.sshCrypto != nil}
 	if r == nil || r.db == nil {
@@ -299,6 +308,19 @@ func (r *Repository) SSHCredentialKeyStatus() (SSHCredentialKeyStatus, error) {
 			st.UndecryptableRows++
 		}
 	}
+	var inbounds []model.NodeInbound
+	if err := r.db.Find(&inbounds).Error; err != nil {
+		return st, err
+	}
+	for _, row := range inbounds {
+		encrypted, undecryptable := r.inboundSecretRowStatus(row.Settings, row.Security)
+		if encrypted {
+			st.InboundEncryptedRows++
+		}
+		if undecryptable {
+			st.InboundUndecryptableRows++
+		}
+	}
 	return st, nil
 }
 
@@ -308,7 +330,10 @@ func (r *Repository) SSHCredentialKeyStatus() (SSHCredentialKeyStatus, error) {
 // 密凭据但无原文时、在降级模式下丢了凭据时，均在备份内留警告（备
 // 份导出是文件下载、无 JSON 回执信封可挂警告，此字段即导出回执），
 // 并在服务端日志点名。警告与日志只含计数与处置，绝不含密钥本体。
-func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, rows []model.NodeSSHConfigBackup, dropped int) {
+// R2-P2-2：触发条件是“备份含任一 enc:v1: 密文”，SSH 行与入站行
+// 任一有密文即附带密钥——SSH 只在 nftables 节点上才有，只有入
+// 站的面板此前导出的备份带密文却不带密钥，恢复时入站行整批被跳过。
+func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, rows []model.NodeSSHConfigBackup, inboundRows []model.InboundBackup, dropped int) {
 	if backup == nil {
 		return
 	}
@@ -324,6 +349,14 @@ func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, row
 			break
 		}
 	}
+	if !hasEncrypted {
+		for _, in := range inboundRows {
+			if hasEncryptedInboundSecret(in.Settings, in.Security) {
+				hasEncrypted = true
+				break
+			}
+		}
+	}
 	if dropped > 0 {
 		msg := fmt.Sprintf("备份导出：节点 SSH 凭据因当前面板未配置加密密钥，已有 %d 个凭据值被脱敏丢弃（备份中无此凭据），恢复后须在节点设置中重新录入", dropped)
 		log.Printf("WARN SSH_CREDENTIAL_EXPORT_DEGRADED: %s", msg)
@@ -333,11 +366,107 @@ func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, row
 		if strings.TrimSpace(r.sshCredentialKeySecret) != "" {
 			backup.SSHCredentialKey = r.sshCredentialKeySecret
 		} else {
-			msg := "备份导出：备份含已加密的节点 SSH 凭据，但当前面板未持有密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
+			msg := "备份导出：备份含已加密的节点 SSH 凭据或入站服务端密钥，但当前面板未持有密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
 			log.Printf("WARN SSH_CREDENTIAL_EXPORT_NO_KEY: %s", msg)
 			backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
 		}
 	}
+}
+
+// inboundSecretCiphertexts 取出入站 settings/security 两串里的服务端
+// 密钥密文值（R2-P2-1 扫描用）：只取带 enc:v1: 前缀的字符串字段；
+// JSON 损坏的行取不出字段值，按无密文计（读面本就直通损坏行，见
+// transformInboundSecretJSON 的 malformedPassthrough 口径）。
+func inboundSecretCiphertexts(settingsJSON, securityJSON string) []string {
+	var out []string
+	for _, item := range []struct {
+		raw  string
+		keys []string
+	}{
+		{settingsJSON, inboundSettingsSecretKeys},
+		{securityJSON, inboundSecuritySecretKeys},
+	} {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(item.raw), &obj); err != nil {
+			continue
+		}
+		for _, k := range item.keys {
+			rawVal, ok := obj[k]
+			if !ok {
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(rawVal, &s); err != nil {
+				continue
+			}
+			if strings.HasPrefix(s, sshCredentialCipherPrefix) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// existingEncryptedRowsAtRiskByBackupKey 统计目标库里“当前密钥能解、
+// 备份密钥解不开”的加密行数（R2-P2-1）：节点 SSH 三字段与入站五字
+// 段两族都要扫——只扫 SSH 会漏掉只有入站的面板，采纳后入站行一样
+// 被废。行内任一密文值当前可解、且全行无一密文值备份可解即计 1
+// 行；当前本就解不开的行（已坏）采纳与否不改变其命运，不计入。
+// 纯读，不改任何状态；查库失败返回错误，调用方须 fail-closed（不采纳）。
+func (r *Repository) existingEncryptedRowsAtRiskByBackupKey(backupCrypto *security.AESCrypto) (int, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("repository not initialized")
+	}
+	if backupCrypto == nil {
+		return 0, errors.New("backup crypto is required")
+	}
+	atRisk := 0
+	var sshRows []model.NodeSSHConfig
+	if err := r.db.Find(&sshRows).Error; err != nil {
+		return 0, err
+	}
+	for _, c := range sshRows {
+		currentOK, backupOK := false, false
+		for _, v := range []sql.NullString{c.Password, c.PrivateKey, c.Passphrase} {
+			if !v.Valid || !strings.HasPrefix(v.String, sshCredentialCipherPrefix) {
+				continue
+			}
+			ct := strings.TrimPrefix(v.String, sshCredentialCipherPrefix)
+			if r.sshCrypto != nil {
+				if _, err := r.sshCrypto.Decrypt(ct); err == nil {
+					currentOK = true
+				}
+			}
+			if _, err := backupCrypto.Decrypt(ct); err == nil {
+				backupOK = true
+			}
+		}
+		if currentOK && !backupOK {
+			atRisk++
+		}
+	}
+	var inbounds []model.NodeInbound
+	if err := r.db.Find(&inbounds).Error; err != nil {
+		return 0, err
+	}
+	for _, row := range inbounds {
+		currentOK, backupOK := false, false
+		for _, ct := range inboundSecretCiphertexts(row.Settings, row.Security) {
+			trimmed := strings.TrimPrefix(ct, sshCredentialCipherPrefix)
+			if r.inboundCrypto != nil {
+				if _, err := r.inboundCrypto.Decrypt(trimmed); err == nil {
+					currentOK = true
+				}
+			}
+			if _, err := backupCrypto.Decrypt(trimmed); err == nil {
+				backupOK = true
+			}
+		}
+		if currentOK && !backupOK {
+			atRisk++
+		}
+	}
+	return atRisk, nil
 }
 
 // backupSSHCredentialKeyAdoptable 判断备份携带的 SSH 凭据密钥是否应
@@ -346,35 +475,84 @@ func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, row
 // 才采纳。当前密钥已能解开全部备份密文时不采纳（不碰现行密钥）；备
 // 份密钥本身也解不开时不采纳（导入侧按行警告、须重录）。纯计算，
 // 不改任何状态。
-func (r *Repository) backupSSHCredentialKeyAdoptable(backup *model.BackupData) (*security.AESCrypto, bool) {
-	if backup == nil || strings.TrimSpace(backup.SSHCredentialKey) == "" || len(backup.NodeSSHConfigs) == 0 {
-		return nil, false
+// R2-P2-1：采纳前先扫目标库现存加密行——只要有一行是当前密钥能解、
+// 备份密钥解不开，就拒绝采纳并返回点名原因（调用方须进回执）：否
+// 则 B 面板原有的节点/入站行会被换掉密钥后永久解不开。只在目标库
+// 无现存加密行、或现存可解行也能被备份密钥解开时才采纳。返回的第
+// 三个值为拒绝原因，空串表示未拒绝（采纳与否见第二个返回值）。
+// R2-P2-2：入站行与 SSH 行共用同一把密钥，触发条件是“备份含任一
+// enc:v1: 密文”——只有入站密文、无 SSH 行的备份同样可采纳；判定本
+// 身（备份密钥能解、当前密钥不能解）不变。
+func (r *Repository) backupSSHCredentialKeyAdoptable(backup *model.BackupData) (*security.AESCrypto, bool, string) {
+	return r.backupSSHCredentialKeyAdoptableFor(backup, true, true)
+}
+
+// backupSSHCredentialKeyAdoptableFor 是 adoptable 的分段感知版：只
+// 扫描本次导入勾选的段里的密文——只导 inbounds 时 SSH 行的密文不
+// 触发采纳，只导 nodes 时入站行的密文不触发采纳；全量导入时两段
+// 都扫。判定口径与 adoptable 完全一致，只改触发范围。
+func (r *Repository) backupSSHCredentialKeyAdoptableFor(backup *model.BackupData, includeSSH, includeInbound bool) (*security.AESCrypto, bool, string) {
+	if backup == nil || strings.TrimSpace(backup.SSHCredentialKey) == "" || (!includeSSH && !includeInbound) {
+		return nil, false, ""
 	}
 	backupCrypto, err := security.NewAESCrypto(strings.TrimSpace(backup.SSHCredentialKey))
 	if err != nil {
-		return nil, false
+		return nil, false, ""
 	}
 	adopt := false
-	for _, c := range backup.NodeSSHConfigs {
-		for _, v := range []string{c.Password, c.PrivateKey, c.Passphrase} {
-			if !strings.HasPrefix(v, sshCredentialCipherPrefix) {
-				continue
+	if includeSSH {
+		for _, c := range backup.NodeSSHConfigs {
+			for _, v := range []string{c.Password, c.PrivateKey, c.Passphrase} {
+				if !strings.HasPrefix(v, sshCredentialCipherPrefix) {
+					continue
+				}
+				ct := strings.TrimPrefix(v, sshCredentialCipherPrefix)
+				if _, err := backupCrypto.Decrypt(ct); err != nil {
+					continue
+				}
+				if r.sshCrypto == nil {
+					adopt = true
+				} else if _, err := r.sshCrypto.Decrypt(ct); err != nil {
+					adopt = true
+				}
 			}
-			ct := strings.TrimPrefix(v, sshCredentialCipherPrefix)
-			if _, err := backupCrypto.Decrypt(ct); err != nil {
-				continue
-			}
-			if r.sshCrypto == nil {
-				adopt = true
-			} else if _, err := r.sshCrypto.Decrypt(ct); err != nil {
-				adopt = true
+		}
+	}
+	if includeInbound && backup.Inbounds != nil {
+		// 入站行当下由 inboundCrypto 解密；未注入时回退到 sshCrypto
+		//（生产路径两把加密器同钥，任一均可判定）。
+		current := r.inboundCrypto
+		if current == nil {
+			current = r.sshCrypto
+		}
+		for _, in := range backup.Inbounds.Inbounds {
+			for _, v := range inboundSecretValues(in.Settings, in.Security) {
+				if !strings.HasPrefix(v, inboundSecretCipherPrefix) {
+					continue
+				}
+				ct := strings.TrimPrefix(v, inboundSecretCipherPrefix)
+				if _, err := backupCrypto.Decrypt(ct); err != nil {
+					continue
+				}
+				if current == nil {
+					adopt = true
+				} else if _, err := current.Decrypt(ct); err != nil {
+					adopt = true
+				}
 			}
 		}
 	}
 	if !adopt {
-		return nil, false
+		return nil, false, ""
 	}
-	return backupCrypto, true
+	atRisk, err := r.existingEncryptedRowsAtRiskByBackupKey(backupCrypto)
+	if err != nil {
+		return nil, false, "目标库现存加密行扫描失败，为保护原有数据未采纳备份密钥"
+	}
+	if atRisk > 0 {
+		return nil, false, fmt.Sprintf("目标库已有 %d 行加密数据可用当前密钥解密、但无法用备份密钥解密，采纳会使原有节点 SSH 凭据与入站密钥失效", atRisk)
+	}
+	return backupCrypto, true, ""
 }
 
 // sshCredentialKeyFileDir 返回 ssh_credential_key 文件的落盘目录
@@ -412,11 +590,13 @@ func (r *Repository) persistAdoptedSSHCredentialKey(secret string) error {
 // 否则返回 false、不碰现行密钥。密钥文件落盘由 Import 内完成，此处
 // 只换内存。P2-2×P2-3：inboundCrypto 与 sshCrypto 共用同一把密钥，
 // 一并换，否则恢复的入站行在本进程内仍解不开（要等重启才恢复）。
+// R2-P2-1：与 Import 同口径——目标库已有当前密钥可解、备份密钥解不
+// 开的加密行时拒绝采纳，返回 false。
 func (r *Repository) AdoptSSHCredentialKey(backup *model.BackupData) bool {
 	if r == nil {
 		return false
 	}
-	crypto, adopt := r.backupSSHCredentialKeyAdoptable(backup)
+	crypto, adopt, _ := r.backupSSHCredentialKeyAdoptable(backup)
 	if !adopt {
 		return false
 	}

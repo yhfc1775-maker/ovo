@@ -83,8 +83,15 @@ export function applyPureEncPreset(prev: InboundForm): InboundForm {
     // ValidateEncryptionSecret）。
     // P2-3：服务端密钥不再回显——编辑既有入站时 prev.encryptionSecret
     // 为空；存量认证即 mlkem768 时留空，后端回填旧密钥（不轮换）。
+    // R2-P2-4：存量分支只在字段为空时生效——已填值优先（与
+    // presets.ts 的 secretForAuth 同口径：先判已填值、再判存量）：
+    // 用户刚填/刚生成的新密钥（合法 mlkem768 长度）由
+    // mlkem768Secret 原样保留，不得以存量分支清空，否则新密钥
+    // 作废、保存后后端仍回填旧密钥。
     encryptionSecret:
-      prev.encryptionSecretSet && prev.encryptionAuth === "mlkem768"
+      !prev.encryptionSecret &&
+      prev.encryptionSecretSet &&
+      prev.encryptionAuth === "mlkem768"
         ? ""
         : mlkem768Secret(prev.encryptionSecret),
     // 纯 ENC 不需要 SNI。

@@ -1079,6 +1079,46 @@ func (h *Handler) kernelLogs(w http.ResponseWriter, r *http.Request) {
 
 // ---- inbound endpoints ----
 
+// inboundSecretDecryptMsg 是入站服务端密钥解密失败的定型回执
+// （R2-P2-3）：点名密钥问题（可能已更换/丢失）并给出两条出路——
+// 重录密钥后保存，或删除该入站；绝不回"节点服务不存在"/通用
+// Internal error。
+func inboundSecretDecryptMsg(id int64) string {
+	return fmt.Sprintf("入站 #%d 服务端密钥无法用当前密钥解密（密钥可能已更换/丢失），请重新录入密钥后保存，或删除该入站", id)
+}
+
+// inboundMissingRerecordedSecrets 列出坏行编辑时仍缺失的重录密钥
+// 字段（R2-P2-3）：只计本次保存形态下仍在用的字段——改投 none /
+// 非 ACME / 非 Reality 后不再需要的旧加密字段不拦修复。
+func inboundMissingRerecordedSecrets(in kernel.Inbound, encryptedFields []string) string {
+	var missing []string
+	for _, f := range encryptedFields {
+		relevant := true
+		var v string
+		switch f {
+		case "settings.encryptionSecret":
+			relevant = in.Settings.EncryptionEnabled()
+			v = in.Settings.EncryptionSecret
+		case "security.acmeDnsKey":
+			relevant = in.Security.CertMode == kernel.CertModeACME
+			v = in.Security.ACMEDNSKey
+		case "security.acmeDnsSecret":
+			relevant = in.Security.CertMode == kernel.CertModeACME
+			v = in.Security.ACMEDNSSecret
+		case "security.realityPrivateKey":
+			relevant = in.Security.Type == kernel.SecurityReality
+			v = in.Security.RealityPrivateKey
+		case "security.keyPem":
+			relevant = in.Security.Type == kernel.SecurityTLS && in.Security.CertMode == kernel.CertModeSelf
+			v = in.Security.KeyPEM
+		}
+		if relevant && v == "" {
+			missing = append(missing, f)
+		}
+	}
+	return strings.Join(missing, "、")
+}
+
 func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
@@ -1094,6 +1134,13 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := h.repo.ListNodeInbounds(req.Current, req.Size)
 	if err != nil {
+		// R2-P2-3：密钥丢失致列表 fail-closed 时点名密钥问题，不回
+		// 通用 Internal error；坏行 ID 另由 /inbound/decrypt-failures
+		// 披露，面板可逐行删坏行恢复列表。
+		if repo.IsInboundSecretDecryptError(err) {
+			response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(repo.InboundSecretDecryptRowID(err))+"；入站列表已按 fail-closed 拒绝，可删除坏行后恢复"))
+			return
+		}
 		respondInternalError(w, "inboundList", err)
 		return
 	}
@@ -1359,6 +1406,11 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	// oldIn is the stored inbound an update is based on, captured for the
 	// presence backfill after assembly (R2X-030, below).
 	var oldIn *kernel.Inbound
+	// decryptFailed/encryptedFields（R2-P2-3）：更新目标行密钥解不
+	// 开时置位——编辑走重录修复口，不直接挡回；encryptedFields 是
+	// 原先加密过的字段，本次保存必须重录（或改投不再用它的形态）。
+	var decryptFailed bool
+	var encryptedFields []string
 	// R2X-009：更新前快照 Port/Listen，保存后据此判断是否需要对名下
 	// Managed relay 重算物化 RemoteAddr。
 	var prevPort int
@@ -1375,7 +1427,28 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 	var prevInplaceBlock string
 	if update {
 		existing, err := h.repo.GetNodeInbound(req.ID)
-		if err != nil || existing == nil {
+		if err != nil {
+			// R2-P2-3：解密失败不是"节点服务不存在"——行在，只是密
+			// 钥解不开；取原始行走重录修复口（见下方 oldIn 清空与
+			// 重录必填检查），其余错误仍按旧口径报不存在。
+			if repo.IsInboundSecretDecryptError(err) {
+				raw, rawErr := h.repo.GetNodeInboundRaw(req.ID)
+				if rawErr != nil {
+					respondInternalError(w, "inboundSave", rawErr)
+					return
+				}
+				if raw == nil {
+					response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
+					return
+				}
+				existing, decryptFailed = raw, true
+				encryptedFields = h.repo.InboundEncryptedSecretFields(raw)
+			} else {
+				response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
+				return
+			}
+		}
+		if existing == nil {
 			response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
 			return
 		}
@@ -1398,6 +1471,15 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		// Keep secrets the client did not resend (the list hides PEM).
 		old, _ := inboundFromModel(row)
 		oldIn = &old
+		if decryptFailed {
+			// 坏行重录：密文当不了旧值——整对象省略/留空回填须以空
+			// 密钥为准，否则解不开的密文会被原样写回、修复悄悄落
+			// 空；缺失的重录字段由下方的必填检查点名（Normalize
+			// 之前，Normalize 会自动生成缺失密钥、不得先于检查跑）。
+			oldIn.Settings.EncryptionSecret = ""
+			oldIn.Security.ACMEDNSKey, oldIn.Security.ACMEDNSSecret = "", ""
+			oldIn.Security.RealityPrivateKey, oldIn.Security.KeyPEM = "", ""
+		}
 		// R4X-018: 其余入站键 presence 化（与下方 4 键整对象回填同口径）——
 		// 部分更新未携带的键回填存量值，显式在场（含零值/空串/空数组）才
 		// 是清除：(a) shareHost/remark（shareHost 的归一在 decode 后已按
@@ -1570,6 +1652,16 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		}
 		if in.Transport.Type == kernel.TransportGRPC && in.Transport.ServiceName == "" {
 			in.Transport.ServiceName = oldIn.Transport.ServiceName
+		}
+	}
+	// R2-P2-3：坏行重录必填检查——原先加密过的字段本次必须由请求
+	// 重录新值（留空回填的是已清空的旧值，不是旧密钥）；Normalize
+	// 会自动生成缺失密钥，检查必须先于它跑，否则一次只改名的保
+	// 存会悄悄轮换全部服务端密钥、客户端不断连也无人知晓。
+	if update && decryptFailed {
+		if missing := inboundMissingRerecordedSecrets(in, encryptedFields); missing != "" {
+			response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站 #%d 服务端密钥无法用当前密钥解密：请重新录入 %s 后保存，或删除该入站", req.ID, missing)))
+			return
 		}
 	}
 	allowExtra, err := kernel.ParseAllowList(req.WhitelistExtra)
@@ -2141,11 +2233,16 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 	willMux := muxEnabled && kernelType == kernel.TypeXray && in.Port == mux.Port && networkHasTCP(in.Network())
 	muxedInboundIDs := make([]int64, 0)
 	if muxEnabled {
-		if rows, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
-			for _, row := range rows {
-				if row.ID != excludeInboundID && row.MuxPort > 0 {
-					muxedInboundIDs = append(muxedInboundIDs, row.ID)
-				}
+		// R2-P2-3：复用排除集只消费 MuxPort/ID，不消费密钥——走
+		// 原始行；解密错误 fail-closed（旧 `err == nil` 才用会静
+		// 默吞掉解密失败、排除集为空，先误报"已被其他节点服务占用"）。
+		rows, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
+		if err != nil {
+			return "", err
+		}
+		for _, row := range rows {
+			if row.ID != excludeInboundID && row.MuxPort > 0 {
+				muxedInboundIDs = append(muxedInboundIDs, row.ID)
 			}
 		}
 	}
@@ -2199,7 +2296,9 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 			}
 		}
 	}
-	others, err := h.repo.ListNodeInboundsByNode(nodeID)
+	// R2-P2-3：SNI/跳跃冲突比对只消费端口与 Settings 形态，不消费
+	// 密钥——走原始行，坏行存在时新建/编辑不被同一坏行堵死。
+	others, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
 	if err != nil {
 		return "", err
 	}
@@ -2270,6 +2369,22 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 	return "", nil
 }
 
+// inboundDecryptFailures 列出密钥解不开的坏入站行摘要（R2-P2-3 逃生
+// 口的发现面）：入站列表 fail-closed 时面板调本口拿到坏行 ID/名/
+// 端口，逐行调 /inbound/delete 删除；只出非密钥字段。
+func (h *Handler) inboundDecryptFailures(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.WriteJSON(w, response.ErrDefault("请求失败"))
+		return
+	}
+	failures, err := h.repo.ListInboundDecryptFailures()
+	if err != nil {
+		respondInternalError(w, "inboundDecryptFailures", err)
+		return
+	}
+	response.WriteJSON(w, response.OK(failures))
+}
+
 func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 	// R2-K2 family closure (B11-001): the tail awaits applyKernel for
 	// the deleted inbound's kernel, whose timeout conditionally
@@ -2281,8 +2396,25 @@ func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := h.repo.GetNodeInbound(id)
 	if err != nil {
-		respondInternalError(w, "inboundDelete", err)
-		return
+		// R2-P2-3：解密失败不是 Internal error——行在，只是密钥解
+		// 不开；取原始行走坏行删除逃生口（DeleteNodeInbound 本身
+		// 不解密，链式守卫见 loadChainRefIndex 的原始行口径）。
+		if repo.IsInboundSecretDecryptError(err) {
+			raw, rawErr := h.repo.GetNodeInboundRaw(id)
+			if rawErr != nil {
+				respondInternalError(w, "inboundDelete", rawErr)
+				return
+			}
+			if raw == nil {
+				// X-P3-28（L-11-3，V-12）：不存在幂等成功。
+				response.WriteJSON(w, response.OKEmpty())
+				return
+			}
+			row = raw
+		} else {
+			respondInternalError(w, "inboundDelete", err)
+			return
+		}
 	}
 	if row == nil {
 		// X-P3-28（L-11-3，V-12）：不存在幂等成功。
@@ -2446,7 +2578,17 @@ func (h *Handler) inboundBatchDelete(w http.ResponseWriter, r *http.Request) {
 	for pos, id := range ids {
 		row, err := h.repo.GetNodeInbound(id)
 		it := &batchDelItem{pos: pos, id: id}
-		if err != nil || row == nil {
+		if err != nil {
+			// R2-P2-3：解密失败点名密钥问题，不记"节点服务不存在"；
+			// 批删预检不走原始行逃生口，坏行请逐条调单删删除。
+			if repo.IsInboundSecretDecryptError(err) {
+				recordFailure(it, failureReason(id, "", inboundSecretDecryptMsg(id)))
+				continue
+			}
+			recordFailure(it, failureReason(id, "", "节点服务不存在"))
+			continue
+		}
+		if row == nil {
 			recordFailure(it, failureReason(id, "", "节点服务不存在"))
 			continue
 		}
@@ -2765,7 +2907,17 @@ func (h *Handler) inboundToggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, err := h.repo.GetNodeInbound(req.ID)
-	if err != nil || row == nil {
+	if err != nil {
+		// R2-P2-3：解密失败点名密钥问题，不报"节点服务不存在"；
+		// 启停不走重录口，坏行请先重录修复或删除。
+		if repo.IsInboundSecretDecryptError(err) {
+			response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(req.ID)))
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
+		return
+	}
+	if row == nil {
 		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
 		return
 	}
@@ -2807,7 +2959,16 @@ func (h *Handler) inboundResetTraffic(w http.ResponseWriter, r *http.Request) {
 	// 不存在直接报错；此前仅拦伴生行、其余更新 0 行也回成功，
 	// 不存在 id 静默 code=0。
 	row, err := h.repo.GetNodeInbound(id)
-	if err != nil || row == nil {
+	if err != nil {
+		// R2-P2-3：解密失败点名密钥问题，不报"节点服务不存在"。
+		if repo.IsInboundSecretDecryptError(err) {
+			response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(id)))
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
+		return
+	}
+	if row == nil {
 		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
 		return
 	}
@@ -2841,7 +3002,17 @@ func (h *Handler) inboundRegenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, err := h.repo.GetNodeInbound(id)
-	if err != nil || row == nil {
+	if err != nil {
+		// R2-P2-3：解密失败点名密钥问题，不报"节点服务不存在"；
+		// 轮换要读旧密钥，坏行请先重录修复或删除。
+		if repo.IsInboundSecretDecryptError(err) {
+			response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(id)))
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
+		return
+	}
+	if row == nil {
 		response.WriteJSON(w, response.ErrDefault("节点服务不存在"))
 		return
 	}

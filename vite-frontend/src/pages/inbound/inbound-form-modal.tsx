@@ -724,12 +724,15 @@ export function InboundFormModal({
                           // IRL-4：预设可能因认证锁定而换密钥（见
                           // applyPureEncPreset），编辑既有入站时提示
                           // 客户端需重新导入。
+                          // R2-P2-4：轮换判定看「保存时会不会真的写
+                          // 一把新密钥」——预设保留了已填新密钥或现
+                          // 铸了一把新密钥（next 非空）才算换；字段
+                          // 留空时后端回填旧密钥、密钥没变，不得报
+                          // 「已更换」。旧判定拿 next 与填入值比较，
+                          // 存量分支把新密钥清空成 "" 时反而误报。
                           const next = applyPureEncPreset(form);
 
-                          if (
-                            isEdit &&
-                            next.encryptionSecret !== form.encryptionSecret
-                          ) {
+                          if (isEdit && next.encryptionSecret !== "") {
                             setSecretRotated(true);
                           }
                           setForm(next);
@@ -740,10 +743,7 @@ export function InboundFormModal({
                             e.preventDefault();
                             const next = applyPureEncPreset(form);
 
-                            if (
-                              isEdit &&
-                              next.encryptionSecret !== form.encryptionSecret
-                            ) {
+                            if (isEdit && next.encryptionSecret !== "") {
                               setSecretRotated(true);
                             }
                             setForm(next);

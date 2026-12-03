@@ -317,8 +317,11 @@ func chainRefIndexFromRows(rows []model.NodeInbound) *chainRefIndex {
 // loadChainRefIndex loads the inbound table once and indexes it. The
 // raw repository error is returned; callers wrap it in the message
 // shape their guard has always produced.
+// R2-P2-3：索引只消费 outbound_id/split_rules 等非密钥列，走原始
+// 行——坏行存在时守卫仍完整，不得先被同一坏行堵死（否则删除坏
+// 行的逃生口走不通）。
 func (h *Handler) loadChainRefIndex() (*chainRefIndex, error) {
-	rows, err := h.repo.ListNodeInbounds()
+	rows, err := h.repo.ListNodeInboundsRaw()
 	if err != nil {
 		return nil, markRepoError(err)
 	}

@@ -158,6 +158,7 @@ var routeClassification = []routeEntry{
 	adm("/api/v1/config/update"), adm("/api/v1/config/update-single"),
 	adm("/api/v1/inbound/batch-delete"), adm("/api/v1/inbound/batch-toggle"),
 	adm("/api/v1/inbound/create"), adm("/api/v1/inbound/delete"),
+	adm("/api/v1/inbound/decrypt-failures"),
 	adm("/api/v1/inbound/external/update"), adm("/api/v1/inbound/import"),
 	adm("/api/v1/inbound/import/preview"),
 	adm("/api/v1/inbound/list"), adm("/api/v1/inbound/probe"),

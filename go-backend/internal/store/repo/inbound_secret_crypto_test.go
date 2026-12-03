@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -692,5 +693,76 @@ func TestInboundSecretsGetFailsClosedOnForeignCiphertext(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	if _, err := c.GetNodeInbound(10); err == nil {
 		t.Fatal("keyless GetNodeInbound must fail on ciphertext")
+	}
+}
+
+func TestInboundSecretsDecryptFailureEscape(t *testing.T) {
+	// R2-P2-3：密钥丢失后坏入站行的逃生口——原始行可读、坏行可
+	// 发现、坏行可删、删后列表恢复；好行不受坏行删除口误删。
+	r := openInboundEncryptedRepo(t, "inb-escape.db", testInboundSecretKey)
+	seedInboundSecretRow(t, r, 10, int64(1700000000000))
+	// 模拟密钥丢失：换一把密钥（密钥文件丢失后重新生成）。
+	cb, err := security.NewAESCrypto(otherInboundSecretKey)
+	if err != nil {
+		t.Fatalf("test inbound crypto: %v", err)
+	}
+	r.SetInboundSecretCrypto(cb)
+
+	// 读面仍 fail-closed，且错误须定型为解密失败。
+	if _, err := r.GetNodeInbound(10); err == nil || !IsInboundSecretDecryptError(err) {
+		t.Fatalf("GetNodeInbound must fail with an inbound-secret decrypt error, got %v", err)
+	}
+	if _, err := r.ListNodeInbounds(); err == nil {
+		t.Fatal("ListNodeInbounds must fail closed on foreign ciphertext")
+	}
+	// 原始行可读（逃生口的输入），且仍含密文、未被当成明文。
+	raw, err := r.GetNodeInboundRaw(10)
+	if err != nil || raw == nil {
+		t.Fatalf("GetNodeInboundRaw must return the bad row: %v", err)
+	}
+	if !strings.Contains(raw.Settings, "enc:v1:") {
+		t.Fatalf("raw row must still carry ciphertext, settings=%q", raw.Settings)
+	}
+	fields := r.InboundEncryptedSecretFields(raw)
+	if len(fields) != 5 {
+		t.Fatalf("encrypted secret fields = %v, want all 5", fields)
+	}
+	// 坏行可发现：只报非密钥摘要。
+	failures, err := r.ListInboundDecryptFailures()
+	if err != nil {
+		t.Fatalf("ListInboundDecryptFailures: %v", err)
+	}
+	if len(failures) != 1 || failures[0].ID != 10 || failures[0].Name != "inb-secret" || failures[0].Port != 443 {
+		t.Fatalf("decrypt failures = %+v, want exactly the bad row #10", failures)
+	}
+	// 好行不受坏行删除口误删：新行用当前密钥加密，拒绝删除。
+	// （端口须与坏行不同，node_inbound 有端口唯一索引。）
+	settings, security := testInboundSecretJSONs(t)
+	healthy := &model.NodeInbound{ID: 11, KernelID: 1, NodeID: 1, Name: "inb-secret-healthy", Protocol: "vless",
+		Listen: "::", Port: 4443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+		Enabled: 1, CreatedTime: int64(1700000000000), UpdatedTime: int64(1700000000000)}
+	if err := r.CreateNodeInbound(healthy); err != nil {
+		t.Fatalf("CreateNodeInbound healthy row: %v", err)
+	}
+	if err := r.DeleteUndecryptableNodeInbound(11); err == nil {
+		t.Fatal("DeleteUndecryptableNodeInbound must refuse a healthy row")
+	}
+	// 不存在的行回 ErrNoRows。
+	if err := r.DeleteUndecryptableNodeInbound(999); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("DeleteUndecryptableNodeInbound(999) = %v, want sql.ErrNoRows", err)
+	}
+	// 坏行可删，删后列表恢复（只剩好行）。
+	if err := r.DeleteUndecryptableNodeInbound(10); err != nil {
+		t.Fatalf("DeleteUndecryptableNodeInbound(10): %v", err)
+	}
+	if got, err := r.GetNodeInboundRaw(10); err != nil || got != nil {
+		t.Fatalf("bad row must be gone, got=%+v err=%v", got, err)
+	}
+	rows, err := r.ListNodeInbounds()
+	if err != nil {
+		t.Fatalf("list must recover after deleting the bad row: %v", err)
+	}
+	if len(rows) != 1 || rows[0].ID != 11 {
+		t.Fatalf("list after escape = %d rows, want only the healthy row #11", len(rows))
 	}
 }

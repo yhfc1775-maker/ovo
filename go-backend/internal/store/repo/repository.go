@@ -2395,9 +2395,6 @@ func (r *Repository) exportAll() (*model.BackupData, error) {
 		return nil, fmt.Errorf("export node ssh configs failed: %w", err)
 	}
 	backup.NodeSSHConfigs = nodeSSHConfigs
-	// P2-2：备份含加密凭据时把密钥原文一并写出（自洽可恢复），降级
-	// 脱敏与无原文时在备份内警告并记日志（见 attachSSHCredentialBackupMeta）。
-	r.attachSSHCredentialBackupMeta(backup, nodeSSHConfigs, dropped)
 
 	tunnels, err := r.exportTunnels()
 	if err != nil {
@@ -2434,6 +2431,16 @@ func (r *Repository) exportAll() (*model.BackupData, error) {
 		return nil, fmt.Errorf("export inbounds failed: %w", err)
 	}
 	backup.Inbounds = inbounds
+
+	// P2-2 / R2-P2-2：备份含任一 enc:v1: 密文（SSH 或入站）时把密
+	// 钥原文一并写出（自洽可恢复），降级脱敏与无原文时在备份内警告
+	// 并记日志（见 attachSSHCredentialBackupMeta）。须在入站导出
+	// 之后调用，否则只有入站密文的面板附带不上密钥。
+	var inboundRows []model.InboundBackup
+	if backup.Inbounds != nil {
+		inboundRows = backup.Inbounds.Inbounds
+	}
+	r.attachSSHCredentialBackupMeta(backup, nodeSSHConfigs, inboundRows, dropped)
 
 	// O7-001：导出 user_inbound 表（订阅分配关系）
 	userInbounds, err := r.exportUserInbounds()
@@ -2540,6 +2547,10 @@ func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
 		}
 		backup.Users = v
 	}
+	// R2-P2-2：密钥附带须看“备份含任一 enc:v1: 密文”——只导
+	// inbounds 段时入站密文同样要带密钥，只导 nodes 段时同理；
+	// 故不在各段内分别调用，统一在段末以备份终态调用一次。
+	sshDropped := 0
 	if typeSet["nodes"] {
 		v, err := r.exportNodes()
 		if err != nil {
@@ -2552,8 +2563,7 @@ func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
 			return nil, fmt.Errorf("export node ssh configs failed: %w", err)
 		}
 		backup.NodeSSHConfigs = sc
-		// P2-2：同全量导出，密钥原文/警告随 nodes 段走（见上）。
-		r.attachSSHCredentialBackupMeta(backup, sc, dropped)
+		sshDropped = dropped
 	}
 	if typeSet["tunnels"] {
 		v, err := r.exportTunnels()
@@ -2635,6 +2645,16 @@ func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
 			return nil, fmt.Errorf("export service monitors failed: %w", err)
 		}
 		backup.ServiceMonitors = v
+	}
+	// P2-2 / R2-P2-2：同全量导出，密钥原文/警告随备份走——段末以
+	// 备份终态调用，nodes 与 inbounds 任一段在选即附带（只导
+	// inbounds 时入站密文同样带密钥）。
+	if typeSet["nodes"] || typeSet["inbounds"] {
+		var inboundRows []model.InboundBackup
+		if backup.Inbounds != nil {
+			inboundRows = backup.Inbounds.Inbounds
+		}
+		r.attachSSHCredentialBackupMeta(backup, backup.NodeSSHConfigs, inboundRows, sshDropped)
 	}
 	return backup, nil
 }
@@ -3357,22 +3377,26 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 		return nil, err
 	}
 
-	// P2-2：备份携带的 SSH 凭据密钥——仅当 nodes 段在选、且备份密钥能
-	// 解开备份里的密文、而当前密钥解不开时才采纳（见
+	// P2-2：备份携带的 SSH 凭据密钥——仅当备份密钥能解开备份里
+	// 的密文、而当前密钥解不开时才采纳（见
 	// backupSSHCredentialKeyAdoptable）。采纳时先换本接收器的内存加
 	// 密器，事务内 importSSHSecretValue 的试解密即按备份密钥判，不
 	// 再对“本就能恢复的备份”误警告；事务失败则换回，绝不让一次失
 	// 败导入换掉现行密钥。密钥文件在事务成功后才落盘（见事务后）。
+	// R2-P2-1：目标库已有当前密钥可解、备份密钥解不开的加密行时拒
+	// 绝采纳（adoptRefusal 点名原因），拒绝时须进回执警告——管理员
+	// 必须知道备份密钥没换、导入的加密行须重录，而不是只看到一句
+	// “密钥已随备份恢复”或全无提示。
 	// P2-2×P2-3：inboundCrypto 与 sshCrypto 共用同一把密钥，采纳时
 	// 须一并换，否则备份里的入站行（以备份密钥加密）试解密失败而
 	// 被跳过丢弃，SSH 凭据恢复了、入站却丢了。
+	// R2-P2-2：触发条件是“勾选段里含任一 enc:v1: 密文”——只导
+	// inbounds 段时入站密文同样触发采纳（此前只认 nodes 段，备
+	// 份带密钥也不采纳）；只导 nodes 时仍只看 SSH 行，互不越界。
 	// 注意：ImportContext 经 withContext 在克隆上执行本函数，换接收
 	// 器加密器不影响 live repo——handler 在导入成功后对 live repo
 	// 再调 AdoptSSHCredentialKey 补换（见 handler.backupImport）。
-	adoptCrypto, adoptKey := r.backupSSHCredentialKeyAdoptable(backup)
-	if adoptKey && !typeSet["nodes"] {
-		adoptCrypto, adoptKey = nil, false
-	}
+	adoptCrypto, adoptKey, adoptRefusal := r.backupSSHCredentialKeyAdoptableFor(backup, typeSet["nodes"], typeSet["inbounds"])
 	prevCrypto, prevSecret, prevInboundCrypto := r.sshCrypto, r.sshCredentialKeySecret, r.inboundCrypto
 	if adoptKey {
 		r.sshCrypto = adoptCrypto
@@ -3381,6 +3405,13 @@ func (r *Repository) Import(backup *model.BackupData, types []string) (*model.Im
 	}
 
 	rep := newImportReport()
+	// R2-P2-1：采纳被拒时点名进回执。拒绝只在勾选段触发了采纳判定时
+	// 才产生（未勾选的段不扫、两段都不选时直接返回空），故无需再限
+	// nodes 段——只导 inbounds 时的拒绝同样要让管理员看见。须在事务
+	// 前挂上：事务失败整单返回错误，回执警告无从谈起；事务成功才有回执。
+	if adoptRefusal != "" {
+		rep.warnf("备份恢复：未采纳备份携带的 SSH 凭据密钥——%s；本次导入中无法用当前密钥解密的加密凭据/入站行须重新录入", adoptRefusal)
+	}
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		now := unixMilliNow()
 		// 分组三件套段披露：旧备份的 tunnelGroups/userGroups/

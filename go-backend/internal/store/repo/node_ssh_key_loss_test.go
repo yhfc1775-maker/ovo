@@ -2,6 +2,7 @@ package repo
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -307,5 +308,217 @@ func TestAdoptSSHCredentialKey(t *testing.T) {
 	// 第二次调用：当前密钥已是备份密钥，不再重复采纳。
 	if dst.AdoptSSHCredentialKey(backup) {
 		t.Fatal("second AdoptSSHCredentialKey must not re-adopt an already-current key")
+	}
+}
+
+// ─── R2-P2-1：合并导入采纳备份密钥会弄坏目标面板原有数据 ──────────
+// A 面板备份导进已有数据的 B 面板时，只要 B 还有当前密钥可解的加密
+// 行，就不许用 A 的密钥换掉 B 的密钥；只在 B 无现存加密行、或现存
+// 行也能被 A 的密钥解开时才采纳。拒绝时回执必须点名。
+
+func buildR2P21SourceBackup(t *testing.T, now int64) (*Repository, *model.BackupData) {
+	t.Helper()
+	src := openSSHEncryptedRepo(t, "r2p21-src.db", testSSHCredentialKey)
+	srcInboundCrypto, err := security.NewAESCrypto(testSSHCredentialKey)
+	if err != nil {
+		t.Fatalf("test inbound crypto: %v", err)
+	}
+	src.SetInboundSecretCrypto(srcInboundCrypto)
+	src.SetSSHCredentialKeySecret(testSSHCredentialKey)
+	seedInboundSecretNode(t, src, now)
+	createRow(t, src, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	seedSSHConfigEncrypted(t, src, 3)
+	seedInboundSecretKernels(t, src, now)
+	for _, row := range testInboundSecretBackupRows(t, now) {
+		row := row
+		if err := src.CreateNodeInbound(&row); err != nil {
+			t.Fatalf("CreateNodeInbound: %v", err)
+		}
+	}
+	backup, err := src.ExportAll()
+	if err != nil {
+		t.Fatalf("ExportAll: %v", err)
+	}
+	if backup.SSHCredentialKey != testSSHCredentialKey {
+		t.Fatal("source export must carry the backup key")
+	}
+	return src, backup
+}
+
+func openR2P21TargetRepo(t *testing.T, dir, name, key string) *Repository {
+	t.Helper()
+	r := openSSHRepoWithKey(t, filepath.Join(dir, name), key)
+	c, err := security.NewAESCrypto(key)
+	if err != nil {
+		t.Fatalf("test inbound crypto: %v", err)
+	}
+	r.SetInboundSecretCrypto(c)
+	r.SetSSHCredentialKeySecret(key)
+	return r
+}
+
+func r2p21WarningsContain(t *testing.T, warnings []string, substr string) {
+	t.Helper()
+	for _, w := range warnings {
+		if strings.Contains(w, substr) {
+			return
+		}
+	}
+	t.Fatalf("warnings must contain %q, got %v", substr, warnings)
+}
+
+func r2p21WarningsNotContain(t *testing.T, warnings []string, substr string) {
+	t.Helper()
+	for _, w := range warnings {
+		if strings.Contains(w, substr) {
+			t.Fatalf("warnings must not contain %q, got %v", substr, warnings)
+		}
+	}
+}
+
+func TestMergeImportRefusesBackupKeyWhenTargetSSHRowUsesCurrentKey(t *testing.T) {
+	// ① SSH 面：B 原有节点 9 的 SSH 配置用 B 密钥加密（备份里没有
+	// 节点 9），导入 A 备份必须拒绝采纳，节点 9 导入后仍可解密。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	seedSSHConfigEncrypted(t, dst, 9)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while target rows use the current key")
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	r2p21WarningsContain(t, result.ImportWarnings, "1 行加密数据")
+	cfg, err := dst.GetNodeSSHConfig(9)
+	if err != nil {
+		t.Fatalf("GetNodeSSHConfig(9) after refused import: %v", err)
+	}
+	if cfg.Password.String != "ssh-pw" {
+		t.Fatalf("target ssh password = %q, want ssh-pw", cfg.Password.String)
+	}
+	if _, err := os.Stat(filepath.Join(dstDir, "ssh_credential_key")); !os.IsNotExist(err) {
+		t.Fatalf("key file must not be created when adoption is refused, stat err = %v", err)
+	}
+	if dst.AdoptSSHCredentialKey(backup) {
+		t.Fatal("AdoptSSHCredentialKey must refuse while target rows use the current key")
+	}
+}
+
+func TestMergeImportRefusesBackupKeyWhenTargetInboundRowUsesCurrentKey(t *testing.T) {
+	// ① 入站面：B 原有入站行 20 用 B 密钥加密（备份行是 10-13），
+	// 导入 A 备份必须拒绝采纳，入站行 20 导入后仍可解密；备份的入
+	// 站行因未采纳而被跳过、回执点名，不得静默丢。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	seedInboundSecretRow(t, dst, 20, now)
+	seedInboundSecretNode(t, dst, now)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes", "inbounds"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while target inbound rows use the current key")
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	r2p21WarningsContain(t, result.ImportWarnings, "1 行加密数据")
+	got, err := dst.GetNodeInbound(20)
+	if err != nil {
+		t.Fatalf("GetNodeInbound(20) after refused import: %v", err)
+	}
+	assertInboundSecretsPlaintext(t, *got)
+	if result.InboundsImported != 0 || result.SkippedRows["inbounds"] != 4 {
+		t.Fatalf("unadopted inbound rows must be skipped, imported=%d skipped=%v", result.InboundsImported, result.SkippedRows)
+	}
+	if dst.AdoptSSHCredentialKey(backup) {
+		t.Fatal("AdoptSSHCredentialKey must refuse while target inbound rows use the current key")
+	}
+}
+
+func TestMergeImportAdoptsBackupKeyWhenTargetHasNoEncryptedRows(t *testing.T) {
+	// ② 目标库无现存加密行：采纳行为不变，SSH 与入站一并恢复。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	seedInboundSecretNode(t, dst, now)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes", "inbounds"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if !result.SSHCredentialKeyRestored {
+		t.Fatalf("import into an empty target must adopt the backup key, result=%+v warnings=%v", result, result.ImportWarnings)
+	}
+	r2p21WarningsNotContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	cfg, err := dst.GetNodeSSHConfig(3)
+	if err != nil {
+		t.Fatalf("GetNodeSSHConfig after adoption: %v", err)
+	}
+	if cfg.Password.String != "ssh-pw" {
+		t.Fatalf("restored ssh password = %q, want ssh-pw", cfg.Password.String)
+	}
+	assertInboundSecretImported(t, dst)
+}
+
+func TestMergeImportAdoptsBackupKeyWhenExistingRowsDecryptWithBackupKey(t *testing.T) {
+	// ③ 现存行也能被备份密钥解开（当前密钥解不开的旧密钥行）：采
+	// 纳不废掉任何现存行，放行。现存行以 A 密文原样落库模拟。
+	now := int64(1700000000000)
+	src, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	rawSSH := readRawSSHConfig(t, src, 3)
+	createRow(t, dst, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+		AuthType: "password", Password: rawSSH.Password, PrivateKey: rawSSH.PrivateKey, Passphrase: rawSSH.Passphrase,
+		SudoMode: "sudo", CreatedTime: now, UpdatedTime: now})
+	rawIn := readRawInbound(t, src, 10)
+	createRow(t, dst, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-old", Protocol: "vless",
+		Listen: "::", Port: 443, Settings: rawIn.Settings, Security: rawIn.Security, Transport: rawIn.Transport,
+		Enabled: 1, CreatedTime: now, UpdatedTime: now})
+	seedInboundSecretNode(t, dst, now)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes", "inbounds"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if !result.SSHCredentialKeyRestored {
+		t.Fatalf("import must adopt the backup key when existing rows also decrypt with it, result=%+v warnings=%v", result, result.ImportWarnings)
+	}
+	r2p21WarningsNotContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	cfg, err := dst.GetNodeSSHConfig(9)
+	if err != nil {
+		t.Fatalf("GetNodeSSHConfig(9) after adoption: %v", err)
+	}
+	if cfg.Password.String != "ssh-pw" {
+		t.Fatalf("existing ssh password = %q, want ssh-pw", cfg.Password.String)
+	}
+	got, err := dst.GetNodeInbound(20)
+	if err != nil {
+		t.Fatalf("GetNodeInbound(20) after adoption: %v", err)
+	}
+	// 行 20 拷自源库 ENC 行（只有 encryptionSecret 一个密钥字段），
+	// 只验该字段解密回明文——五字段齐全的断言只适用于
+	// seedInboundSecretRow 造的行。
+	var es struct {
+		EncryptionSecret string `json:"encryptionSecret"`
+	}
+	if err := json.Unmarshal([]byte(got.Settings), &es); err != nil {
+		t.Fatalf("unmarshal inbound settings: %v", err)
+	}
+	if es.EncryptionSecret != testENCKey {
+		t.Fatalf("existing encryptionSecret = %q, want %q", es.EncryptionSecret, testENCKey)
 	}
 }

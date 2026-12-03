@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -96,6 +97,69 @@ func (r *Repository) decryptInboundSecretValue(stored string) (string, error) {
 		return "", fmt.Errorf("decrypt inbound server secret: %w", err)
 	}
 	return string(plain), nil
+}
+
+// inboundSecretValues 取出 settings/security 两串里的服务端密钥字
+// 段值（R2-P2-2：备份/状态触发条件须看“任一 enc:v1: 密文”，不
+// 只看 SSH 段）。JSON 损坏时返回已取到的值——损坏行本就解析不
+// 出字段，解密层直通口径不变（见 transformInboundSecretJSON）。
+func inboundSecretValues(settingsJSON, securityJSON string) []string {
+	var out []string
+	for _, item := range []struct {
+		raw  string
+		keys []string
+	}{
+		{settingsJSON, inboundSettingsSecretKeys},
+		{securityJSON, inboundSecuritySecretKeys},
+	} {
+		if strings.TrimSpace(item.raw) == "" {
+			continue
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(item.raw), &obj); err != nil {
+			continue
+		}
+		for _, key := range item.keys {
+			rawVal, ok := obj[key]
+			if !ok {
+				continue
+			}
+			var s string
+			if err := json.Unmarshal(rawVal, &s); err != nil {
+				continue
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// hasEncryptedInboundSecret 报告一对 settings/security 串里是否含
+// 任一 enc:v1: 入站服务端密钥密文（R2-P2-2 导出附带/采纳触发）。
+func hasEncryptedInboundSecret(settingsJSON, securityJSON string) bool {
+	for _, v := range inboundSecretValues(settingsJSON, securityJSON) {
+		if strings.HasPrefix(v, inboundSecretCipherPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// inboundSecretRowStatus 统计一行入站的服务端密钥健康状态（R2-P2-2
+// 启动告警/版本状态的入站一半）：encrypted 为含任一 enc:v1: 密
+// 文，undecryptable 为其中至少一个无法用当前密钥解开。无密钥时
+// 全部密文都算不可解密，与 SSH 侧 decryptSSHSecretValue 同口径。
+func (r *Repository) inboundSecretRowStatus(settingsJSON, securityJSON string) (encrypted, undecryptable bool) {
+	for _, v := range inboundSecretValues(settingsJSON, securityJSON) {
+		if !strings.HasPrefix(v, inboundSecretCipherPrefix) {
+			continue
+		}
+		encrypted = true
+		if _, err := r.decryptInboundSecretValue(v); err != nil {
+			undecryptable = true
+		}
+	}
+	return encrypted, undecryptable
 }
 
 // exportInboundSecretValue 导出单个服务端密钥值：绝不出明文——已加
@@ -227,15 +291,143 @@ func (r *Repository) encryptInboundRow(in *model.NodeInbound) error {
 	return nil
 }
 
+// inboundSecretDecryptError 是入站服务端密钥解密失败的定型错误
+// （R2-P2-3）：携带坏行 ID，handler 可凭 errors.As 把它与"节点
+// 服务不存在"/通用 Internal error 区分开，点名密钥问题。Error()
+// 文案与旧 fmt.Errorf 逐字一致。
+type inboundSecretDecryptError struct {
+	id  int64
+	err error
+}
+
+func (e *inboundSecretDecryptError) Error() string {
+	return fmt.Sprintf("入站 #%d 服务端密钥解密失败: %v", e.id, e.err)
+}
+
+func (e *inboundSecretDecryptError) Unwrap() error { return e.err }
+
+// IsInboundSecretDecryptError 报告 err 是否为入站服务端密钥解密
+// 失败（密钥丢失/更换导致密文解不开），与缺行、DB 故障区分。
+func IsInboundSecretDecryptError(err error) bool {
+	var e *inboundSecretDecryptError
+	return errors.As(err, &e)
+}
+
+// InboundSecretDecryptRowID 取出解密失败的入站行 ID，未携带时回 0。
+func InboundSecretDecryptRowID(err error) int64 {
+	var e *inboundSecretDecryptError
+	if errors.As(err, &e) {
+		return e.id
+	}
+	return 0
+}
+
+// InboundDecryptFailure 是 ListInboundDecryptFailures 回的一行坏行
+// 摘要：只含非密钥字段（名/协议/端口），绝不含密文或明文密钥。
+type InboundDecryptFailure struct {
+	ID       int64  `json:"id"`
+	NodeID   int64  `json:"nodeId"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"`
+	Port     int    `json:"port"`
+}
+
+// ListInboundDecryptFailures 扫描全表、逐行试解密，只返回解不开的
+// 坏行摘要（R2-P2-3 逃生口的发现面：列表本身 fail-closed 时面板仍
+// 能知道哪几行坏了、逐行删）。本方法自身不 fail-closed：好行与坏
+// 行只影响摘要内容，不影响返回。
+func (r *Repository) ListInboundDecryptFailures() ([]InboundDecryptFailure, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]InboundDecryptFailure, 0)
+	for _, row := range rows {
+		cp := row
+		if err := r.decryptInboundRow(&cp); err != nil {
+			out = append(out, InboundDecryptFailure{ID: row.ID, NodeID: row.NodeID, Name: row.Name, Protocol: row.Protocol, Port: row.Port})
+		}
+	}
+	return out, nil
+}
+
+// DeleteUndecryptableNodeInbound 只删解不开密钥的坏入站行
+// （R2-P2-3 逃生口）：密钥丢失后列表打不开时，面板凭坏行 ID 逐行
+// 删除，删后列表恢复。行不存在回 sql.ErrNoRows；密钥完好（能解开）
+// 的行拒绝删除——正常删除走 DeleteNodeInbound，本口不得被当成绕
+// 过链式引用守卫的删行捷径（DeleteNodeInbound 的级联清理照常走）。
+func (r *Repository) DeleteUndecryptableNodeInbound(id int64) error {
+	if r == nil || r.db == nil {
+		return errors.New("repository not initialized")
+	}
+	raw, err := r.GetNodeInboundRaw(id)
+	if err != nil {
+		return err
+	}
+	if raw == nil {
+		return sql.ErrNoRows
+	}
+	cp := *raw
+	if err := r.decryptInboundRow(&cp); err == nil {
+		return fmt.Errorf("入站 #%d 服务端密钥可正常解密，无需通过坏行删除口删除", id)
+	}
+	return r.DeleteNodeInbound(id)
+}
+
+// InboundEncryptedSecretFields 列出某行（原始密文形态）里已加密的
+// 服务端密钥字段（R2-P2-3 编辑重录口的待补清单）：编辑坏行时这
+// 些字段必须由请求重录新值，留空回填的是解不开的密文、不得沿用。
+func (r *Repository) InboundEncryptedSecretFields(row *model.NodeInbound) []string {
+	if row == nil {
+		return nil
+	}
+	var out []string
+	for _, k := range inboundSettingsSecretKeys {
+		if inboundSecretFieldEncrypted(row.Settings, k) {
+			out = append(out, "settings."+k)
+		}
+	}
+	for _, k := range inboundSecuritySecretKeys {
+		if inboundSecretFieldEncrypted(row.Security, k) {
+			out = append(out, "security."+k)
+		}
+	}
+	return out
+}
+
+func inboundSecretFieldEncrypted(raw, key string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &obj); err != nil {
+		return false
+	}
+	rawVal, ok := obj[key]
+	if !ok {
+		return false
+	}
+	var s string
+	if err := json.Unmarshal(rawVal, &s); err != nil {
+		return false
+	}
+	return strings.HasPrefix(s, inboundSecretCipherPrefix)
+}
+
 // decryptInboundRow 解密一行入站的服务端密钥字段（读面漏斗，仓储
-// 读方法共用）。解密失败返回点名该行的错误，不拿密文当密钥用。
+// 读方法共用）。解密失败返回点名该行的定型错误
+// （inboundSecretDecryptError），不拿密文当密钥用。
 func (r *Repository) decryptInboundRow(row *model.NodeInbound) error {
 	if row == nil {
 		return nil
 	}
 	settings, security, err := r.decryptInboundSecretJSONs(row.Settings, row.Security)
 	if err != nil {
-		return fmt.Errorf("入站 #%d 服务端密钥解密失败: %w", row.ID, err)
+		return &inboundSecretDecryptError{id: row.ID, err: err}
 	}
 	row.Settings, row.Security = settings, security
 	return nil

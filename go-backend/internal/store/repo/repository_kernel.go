@@ -548,6 +548,26 @@ func (r *Repository) GetNodeInbound(id int64) (*model.NodeInbound, error) {
 	return &in, nil
 }
 
+// GetNodeInboundRaw 读出单行入站但不解密服务端密钥字段（R2-P2-3，
+// 与 P2-2 的 GetNodeSSHConfigRaw 同口径）：密钥丢失导致 Get 解密
+// 失败时，编辑重录与删除坏行仍须从该行取回端口/协议等明文字段。
+// 调用方绝不得把返回的密文值当成明文使用（拨号、回显、再落库原
+// 文均禁止；写面须经 encryptInboundRow 重加密新值）。
+func (r *Repository) GetNodeInboundRaw(id int64) (*model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var in model.NodeInbound
+	err := r.db.Where("id = ?", id).First(&in).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &in, nil
+}
+
 // GetCompanionInbound returns the SS metering companion row derived
 // from the given origin inbound, or (nil, nil) when none exists.
 func (r *Repository) GetCompanionInbound(originID int64) (*model.NodeInbound, error) {
@@ -750,6 +770,37 @@ func listNodeInboundPortsTx(tx *gorm.DB, nodeID int64, excludeInboundID int64) (
 // NodePortOccupant names what already uses port on a node, or "" when free.
 func (r *Repository) NodePortOccupant(nodeID int64, port int, excludeInboundID int64, network ...string) (string, error) {
 	return r.NodePortRangeOccupant(nodeID, port, port, excludeInboundID, network...)
+}
+
+// ListNodeInboundsRaw 与 ListNodeInbounds 同查询但不解密（R2-P2-3）：
+// 链式引用索引（loadChainRefIndex）只消费 outbound_id/split_rules
+// 等非密钥列，坏行存在时索引仍须完整——否则删除坏行的守卫先被
+// 同一坏行堵死，逃生口走不通。渲染/下发等消费明文密钥的调用方
+// 不得改用本方法。
+func (r *Repository) ListNodeInboundsRaw() ([]model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// ListNodeInboundsByNodeRaw 与 ListNodeInboundsByNode 同查询但不解密
+// （R2-P2-3）：端口冲突检查只消费端口/复用/SNI 等非密钥列，坏行
+// 存在时新建/编辑其他入站与修复坏行本身都不应被同一坏行堵死。
+// 消费明文密钥的调用方不得改用本方法。
+func (r *Repository) ListNodeInboundsByNodeRaw(nodeID int64) ([]model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Where("node_id = ?", nodeID).Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 // ListNodeInboundsByNode returns every inbound on a node (all kernels).

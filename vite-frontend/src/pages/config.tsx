@@ -2056,6 +2056,53 @@ export default function ConfigPage() {
                   </div>
                 )}
 
+                {/* R2-P2-5：节点 SSH 凭据密钥丢失——后端 /system/version
+                    带结构化 sshCredentialKeyStatus（undecryptableRows /
+                    inboundUndecryptableRows 任一 > 0 即密钥文件可能已更
+                    换/丢失，存量凭据解不开），此前前端已加载零渲染，
+                    管理员只能靠服务器日志发现。R2-P2-2 补了入站计数：
+                    纯入站丢钥时 SSH 侧为 0、入站侧 > 0，触发须两数求
+                    和，否则入站-only 面板仍是盲区。 */}
+                {((systemUpgradeInfo?.sshCredentialKeyStatus
+                  ?.undecryptableRows ?? 0) +
+                  (systemUpgradeInfo?.sshCredentialKeyStatus
+                    ?.inboundUndecryptableRows ?? 0)) > 0 && (
+                  <div className="rounded-lg border border-danger-300 bg-danger-500/10 px-4 py-3 text-danger-800">
+                    <p className="text-xs font-semibold">
+                      节点 SSH 凭据密钥可能已丢失：
+                      {(systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.undecryptableRows ?? 0) +
+                        (systemUpgradeInfo?.sshCredentialKeyStatus
+                          ?.inboundUndecryptableRows ?? 0)}{" "}
+                      行加密凭据无法解密
+                      {(systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.inboundUndecryptableRows ?? 0) > 0 &&
+                        `（其中入站 ${systemUpgradeInfo?.sshCredentialKeyStatus?.inboundUndecryptableRows} 行）`}
+                    </p>
+                    <p className="mt-2 text-xs font-semibold">
+                      库里
+                      {(systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.encryptedRows ?? 0) +
+                        (systemUpgradeInfo?.sshCredentialKeyStatus
+                          ?.inboundEncryptedRows ?? 0)}{" "}
+                      行凭据已加密（节点 SSH{" "}
+                      {systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.encryptedRows}{" "}
+                      行、入站{" "}
+                      {systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.inboundEncryptedRows ?? 0}{" "}
+                      行），但其中{" "}
+                      {(systemUpgradeInfo?.sshCredentialKeyStatus
+                        ?.undecryptableRows ?? 0) +
+                        (systemUpgradeInfo?.sshCredentialKeyStatus
+                          ?.inboundUndecryptableRows ?? 0)}{" "}
+                      行无法用当前密钥解开——密钥文件（ssh_credential_key）可能已丢失或未随数据库迁移。受影响节点的
+                      SSH 采集/下发与入站将失败。处置办法：把正确的密钥文件恢复到原位置后重启面板；或从含该密钥的备份重新导入；或在节点编辑页逐节点重新录入
+                      SSH 凭据、入站页重录或删除坏行。
+                    </p>
+                  </div>
+                )}
+
                 {/* R2-C5-04：管理员账号缺失（默认管理员 id=1 缺失且
                     admin@user 已被占用）——后端只打 ERROR 日志并经
                     /system/version 暴露，此前前端零渲染。系统不会自动

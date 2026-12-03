@@ -656,8 +656,24 @@ export interface SystemUpgradeVersionApiData {
   capability: SystemUpgradeCapabilityApiData;
   /** 预检发现待执行迁移时非空（F-144）。 */
   pendingMigrations?: PendingMigrationStatusApiData;
+  /** 节点 SSH 凭据密钥健康状态（后端 repo.SSHCredentialKeyStatus；库里有加密凭据时才披露）。 */
+  sshCredentialKeyStatus?: SSHCredentialKeyStatusApiData;
   /** 需要人工补建管理员时为 true（F-144）。 */
   adminBootstrapRequired?: boolean;
+}
+
+/** 节点 SSH 凭据密钥健康状态（后端 repo.SSHCredentialKeyStatus，P2-2）。 */
+export interface SSHCredentialKeyStatusApiData {
+  /** 库里含 enc:v1: 凭据的行数。 */
+  encryptedRows: number;
+  /** 其中至少一个凭据值无法用当前密钥解开的行数；> 0 即密钥已更换/丢失。 */
+  undecryptableRows: number;
+  /** 库里含 enc:v1: 入站密钥的行数（R2-P2-2）。 */
+  inboundEncryptedRows?: number;
+  /** 其中无法用当前密钥解开的入站行数（R2-P2-2）。 */
+  inboundUndecryptableRows?: number;
+  /** 当前是否注入了加密器。 */
+  keyConfigured: boolean;
 }
 
 export interface SystemUpgradeCheckApiData extends SystemUpgradeVersionApiData {
