@@ -366,6 +366,41 @@ func kernelUser(s *model.Subscription) kernel.User {
 }
 
 // subInboundIDs resolves the subscription's sources against the inbounds.
+// subSkippedInboundIDs returns the skipped (undecryptable) inbound IDs
+// that belong to this subscription, using the same membership rule as
+// subInboundIDs: SourceAll takes every non-companion row; otherwise the
+// explicit InboundIDs plus rows whose SourceID is in SourceIDs.
+// (R7-P2-1: the delete push set must include these — their kernels
+// cannot be re-rendered while the rows are undecryptable.)
+func subSkippedInboundIDs(s *model.Subscription, skipped []repo.SkippedDecryptInbound) []int64 {
+	var ids []int64
+	if s.SourceAll == 1 {
+		for _, sk := range skipped {
+			if sk.CompanionOf == 0 {
+				ids = append(ids, sk.ID)
+			}
+		}
+		return ids
+	}
+	picked := map[int64]bool{}
+	for _, id := range parseIDList(s.InboundIDs) {
+		picked[id] = true
+	}
+	sources := map[int64]bool{}
+	for _, id := range parseIDList(s.SourceIDs) {
+		sources[id] = true
+	}
+	for _, sk := range skipped {
+		if sk.CompanionOf != 0 {
+			continue
+		}
+		if picked[sk.ID] || (sk.SourceID != 0 && sources[sk.SourceID]) {
+			ids = append(ids, sk.ID)
+		}
+	}
+	return ids
+}
+
 func subInboundIDs(s *model.Subscription, rows []model.NodeInbound) []int64 {
 	// Companion inbounds are never subscription sources: every caller
 	// of this choke point (user mounts, endpoint building, push sets,
@@ -503,6 +538,15 @@ func (h *Handler) rawActiveUsersByInbound(now time.Time) (map[int64][]kernel.Use
 // a credential push applies exactly the origins' kernels — there is
 // no companion kernel to expand to anymore (the C-03 split follow-up
 // this replaced is gone with the companions).
+// R7-P2-1: rows are resolved via GetNodeInboundRaw, not GetNodeInbound.
+// Only KernelID (a plaintext column) and the external check
+// (KernelID == 0) are consumed here, so decryption is unnecessary —
+// and a decrypting read would fail on a bad row before its kernel is
+// even attempted, turning "kernel cannot be re-rendered" into a
+// generic read error. With Raw the bad row still pins its kernel and
+// applyKernel fails at render with the R3-P2-7 naming error, which is
+// what keeps a delete honest (tombstone kept, retry) instead of
+// silently skipping the kernel.
 func (h *Handler) applyKernelsForInbounds(ids []int64) error {
 	seen := map[int64]bool{}
 	var firstErr, firstPending error
@@ -524,7 +568,7 @@ func (h *Handler) applyKernelsForInbounds(ids []int64) error {
 		}
 	}
 	for _, id := range ids {
-		row, err := h.repo.GetNodeInbound(id)
+		row, err := h.repo.GetNodeInboundRaw(id)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("读取订阅目标入站失败: %w", markRepoError(err))
@@ -2216,13 +2260,26 @@ func (h *Handler) completePendingSubscriptionDelete(s *model.Subscription) error
 		// read skipping undecryptable rows — one bad key must
 		// not block deleting every healthy share subscription.
 		// A genuine storage error still fails the read.
-		rows, _, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
+		rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 		if err != nil {
 			// RAW291：仓储直通错误标 repoError，调用点凭此标记
 			// 把仓储原文换成固定文案；下发错误不经此标记。
 			return markRepoError(err)
 		}
 		push = h.subAllInboundIDs(s, rows)
+		// R7-P2-1: a skipped row that belongs to this subscription
+		// still pins its kernel — the kernel cannot be re-rendered
+		// while the row is undecryptable, so the kernel must stay
+		// in the push set and the push must fail honestly (tombstone
+		// kept, retry) instead of silently dropping the kernel and
+		// reporting success while the credentials stay live on the
+		// node. applyKernelsForInbounds resolves rows via Raw, so
+		// the bad row reaches its applyKernel and fails at render
+		// with the R3-P2-7 naming error.
+		if skippedIDs := subSkippedInboundIDs(s, skipped); len(skippedIDs) > 0 {
+			log.Printf("subscription %d: delete push includes undecryptable inbound(s) %v; kernel re-render will fail until the key is fixed", s.ID, skippedIDs)
+			push = append(push, skippedIDs...)
+		}
 	}
 	if err := h.applyKernelsForInbounds(push); err != nil {
 		return err
