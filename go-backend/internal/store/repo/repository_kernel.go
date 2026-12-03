@@ -422,6 +422,23 @@ func (r *Repository) ListNodeInbounds(page ...int) ([]model.NodeInbound, error) 
 	return rows, nil
 }
 
+// ListNodeInboundsSkippingDecryptFailures 与 ListNodeInbounds 同查
+// 询，但逐行试解密、解不开的行跳过并单列（R3-P2-6）：订阅只读视
+// 图不应被一行坏密钥堵死整单；调用方凭 skipped 判断哪些订阅受影
+// 响。kept 只含可解密行；skipped 只含身份摘要。写面/下发等消费明
+// 文密钥的调用方不得改用本方法——跳过的行没有可用密钥。
+func (r *Repository) ListNodeInboundsSkippingDecryptFailures() ([]model.NodeInbound, []SkippedDecryptInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	kept, skipped := skipUndecryptableInboundRows(r, rows)
+	return kept, skipped, nil
+}
+
 // ListNodeInboundIDs returns the ids of all non-companion inbounds,
 // in list order (C-01: a SourceAll subscription's view needs exactly
 // this set; the id-only pluck keeps the fetch off the row payload).
@@ -461,6 +478,28 @@ func (r *Repository) ListNodeInboundsBySourceIDs(sourceIDs []int64) ([]model.Nod
 	return out, nil
 }
 
+// ListNodeInboundsBySourceIDsSkippingDecryptFailures 与
+// ListNodeInboundsBySourceIDs 同查询，但逐行试解密、解不开的行跳
+// 过并单列（R3-P2-6）：订阅视图按源取行时坏行只影响含它的订阅。
+// kept 只含可解密行；skipped 只含身份摘要。
+func (r *Repository) ListNodeInboundsBySourceIDsSkippingDecryptFailures(sourceIDs []int64) ([]model.NodeInbound, []SkippedDecryptInbound, error) {
+	out := make([]model.NodeInbound, 0)
+	if r == nil || r.db == nil {
+		return out, nil, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(sourceIDs) {
+		var rows []model.NodeInbound
+		if err := r.db.Where("source_id IN ?", chunk).
+			Where("companion_of <= 0 OR companion_of IS NULL").
+			Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+			return out, nil, err
+		}
+		out = append(out, rows...)
+	}
+	kept, skipped := skipUndecryptableInboundRows(r, out)
+	return kept, skipped, nil
+}
+
 // ListNodeInboundRelays returns all inbound-relay links.
 func (r *Repository) ListNodeInboundRelays() ([]model.NodeInboundRelay, error) {
 	if r == nil || r.db == nil {
@@ -492,6 +531,35 @@ func (r *Repository) ListNodeInboundsByIDs(ids []int64) (map[int64]*model.NodeIn
 		return out, err
 	}
 	return out, nil
+}
+
+// ListNodeInboundsByIDsSkippingDecryptFailures 与
+// ListNodeInboundsByIDs 同查询，但逐行试解密、解不开的行跳过并单
+// 列（R3-P2-6）：按 ID 取行时坏行只影响含它的订阅/分配，其余照常
+// 返回。skipped 按 ID 升序，只含身份摘要。
+func (r *Repository) ListNodeInboundsByIDsSkippingDecryptFailures(ids []int64) (map[int64]*model.NodeInbound, []SkippedDecryptInbound, error) {
+	out := make(map[int64]*model.NodeInbound)
+	if r == nil || r.db == nil {
+		return out, nil, errors.New("repository not initialized")
+	}
+	for _, chunk := range chunkInt64IDs(ids) {
+		var rows []model.NodeInbound
+		if err := r.db.Where("id IN ?", chunk).Order("inx ASC, id ASC").Find(&rows).Error; err != nil {
+			return out, nil, err
+		}
+		for i := range rows {
+			out[rows[i].ID] = &rows[i]
+		}
+	}
+	skipped := make([]SkippedDecryptInbound, 0)
+	for id, row := range out {
+		if err := r.decryptInboundRow(row); err != nil {
+			skipped = append(skipped, SkippedDecryptInbound{ID: id, SourceID: row.SourceID, CompanionOf: row.CompanionOf})
+			delete(out, id)
+		}
+	}
+	sort.Slice(skipped, func(i, j int) bool { return skipped[i].ID < skipped[j].ID })
+	return out, skipped, nil
 }
 
 // ListNodeInboundRelaysByIDs returns the inbound-relay links for the given

@@ -2100,6 +2100,17 @@ export default function ConfigPage() {
                       SSH 采集/下发与入站将失败。处置办法：把正确的密钥文件恢复到原位置后重启面板；或从含该密钥的备份重新导入；或在节点编辑页逐节点重新录入
                       SSH 凭据、入站页重录或删除坏行。
                     </p>
+                    {/* R3-P1-1：坏行在入站页有逐行删除/重录入口，横幅只
+                        写字等于没给路——直接跳过去。 */}
+                    <Button
+                      className="mt-2"
+                      color="danger"
+                      size="sm"
+                      variant="flat"
+                      onPress={() => navigate("/inbound")}
+                    >
+                      去入站页处理
+                    </Button>
                   </div>
                 )}
 

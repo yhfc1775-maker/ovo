@@ -99,6 +99,12 @@ type Repository struct {
 	// 级目录（SQLite）；两者皆无（如纯 PG 且未注入）时导入只换内
 	// 存加密器、不落盘，并在回执中点名。
 	sshKeyDir string
+	// sshCredentialKeyFromEnv 记录当前密钥是否来自环境变量
+	// OVO_SSH_CREDENTIAL_KEY（R3-P2-3），仅 app.New 经
+	// SetSSHCredentialKeyFromEnv 注入。环境变量优先于密钥文件，
+	// 采纳备份密钥只写文件、重启后旧密钥又占上风，故采纳判定见
+	// 到此标志即拒绝采纳。withDB/withContext 的结构复制原样带走。
+	sshCredentialKeyFromEnv bool
 	// inboundCrypto 是入站服务端密钥的静态加密器（P2-3：ACME DNS
 	// 密钥、VLESS 加密服务端密钥、Reality 服务端私钥、TLS 自签私
 	// 钥），与 sshCrypto 共用同一把密钥（ssh_credential_key），仅
@@ -4342,6 +4348,22 @@ func (r *Repository) importNodeSSHConfigs(tx *gorm.DB, rows []model.NodeSSHConfi
 		}
 		if !nodeExists {
 			rep.skip("nodeSSHConfigs")
+			continue
+		}
+		// R3-P2-2：撞号保护——备份密文现密钥解不开、且目标库同节
+		// 点同字段已有现密钥可解的值时，整行跳过保留原值并点名
+		// （照抄入站侧口径）；目标库无此行、或同字段无可解值时
+		// 仍按旧口径落库（importSSHSecretValue 警告 + 存密文）。
+		// 采纳成功（同钥/空库）时备份密文本就能解开，不触发。
+		protected, err := r.collidingSSHSecretFields(tx, c)
+		if err != nil {
+			return count, err
+		}
+		if len(protected) > 0 {
+			msg := fmt.Sprintf("备份恢复：节点 #%d 的 SSH 凭据（%s）无法用当前密钥解密（备份密钥可能已更换），目标库该节点已有可用凭据，已跳过该行未恢复、保留原值；请确认密钥文件无误后重新导入", c.NodeID, strings.Join(protected, "、"))
+			log.Printf("WARN SSH_CREDENTIAL_IMPORT_COLLISION_SKIPPED: %s", msg)
+			rep.skip("nodeSSHConfigs")
+			rep.warnf("%s", msg)
 			continue
 		}
 		// 复扫 R-04：恢复面与写面同口径——空标签 SSH host 清空 +

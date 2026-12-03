@@ -1395,6 +1395,70 @@ func (h *Handler) fillLastReportedAt(views []subscriptionView) {
 	}
 }
 
+// subscriptionSkippedDecryptIDs 取跳读单列的坏行 ID（R3-P2-6）：
+// 回执 data 里单列，供面板/调用方定位坏行；只含 ID，不含密钥材料。
+func subscriptionSkippedDecryptIDs(skipped []repo.SkippedDecryptInbound) []int64 {
+	ids := make([]int64, 0, len(skipped))
+	for _, s := range skipped {
+		ids = append(ids, s.ID)
+	}
+	return ids
+}
+
+// subscriptionSkippedDecryptMsg 是跳读回执的点名文案（R3-P2-6）：
+// 请求本身成功、其余订阅照常返回，但须点名坏行密钥解不开、请重录
+// 或删除——不许静默少算节点数。data 里的 decryptFailedInboundIds
+// 单列坏行 ID；本字段走 data 通道，不经 OKWithWarning，不触发
+// warning 消费门禁。
+func subscriptionSkippedDecryptMsg(skipped []repo.SkippedDecryptInbound) string {
+	if len(skipped) == 1 {
+		return inboundSecretDecryptMsg(skipped[0].ID) + "；该入站已从本次结果中跳过，其余订阅照常返回"
+	}
+	return fmt.Sprintf("入站 %v 服务端密钥无法用当前密钥解密（密钥可能已更换/丢失），请重新录入密钥后保存，或删除这些入站；这些入站已从本次结果中跳过，其余订阅照常返回", subscriptionSkippedDecryptIDs(skipped))
+}
+
+// subscriptionDecryptTouch 报告某组订阅来源是否触到被跳过的坏行
+// （R3-P2-6）：显式选中的坏行、坏行所属的源、或 SourceAll 覆盖到
+// 的任意坏行都算触到；返回首个坏行 ID。伴生行永不是订阅来源，不
+// 计。触到时调用方须点名密钥问题拒绝（保存/预览/流量重置的视图
+// 若含坏行会静默少算）；没触到时照常进行。
+func subscriptionDecryptTouch(inboundIDs, sourceIDs []int64, sourceAll bool, skipped []repo.SkippedDecryptInbound) (int64, bool) {
+	byID := make(map[int64]bool)
+	bySource := make(map[int64]int64)
+	first := int64(0)
+	for _, s := range skipped {
+		if s.CompanionOf != 0 {
+			continue
+		}
+		byID[s.ID] = true
+		if s.SourceID != 0 {
+			if _, ok := bySource[s.SourceID]; !ok {
+				bySource[s.SourceID] = s.ID
+			}
+		}
+		if first == 0 || s.ID < first {
+			first = s.ID
+		}
+	}
+	if first == 0 {
+		return 0, false
+	}
+	for _, id := range inboundIDs {
+		if byID[id] {
+			return id, true
+		}
+	}
+	for _, id := range sourceIDs {
+		if bad, ok := bySource[id]; ok {
+			return bad, true
+		}
+	}
+	if sourceAll {
+		return first, true
+	}
+	return 0, false
+}
+
 // subscriptionListInboundRows fetches only the inbound rows the given
 // subscriptions draw from (C-01): the explicitly selected inbound ids,
 // the rows imported from their selected sources, and — when any
@@ -1405,7 +1469,9 @@ func (h *Handler) fillLastReportedAt(views []subscriptionView) {
 // full-table read. Companion rows are never subscription sources
 // (subInboundIDs filters them first); a stale explicit id pointing
 // at one must not leak back into the view.
-func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]model.NodeInbound, error) {
+// R3-P2-6：按 ID/源取行改走跳读——坏行只影响包含它的订阅，不再整
+// 单失败；skipped 单列坏行 ID（已滤伴生行），调用方在回执里点名。
+func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]model.NodeInbound, []repo.SkippedDecryptInbound, error) {
 	ids := make(map[int64]bool)
 	sourceIDs := make(map[int64]bool)
 	needAll := false
@@ -1423,7 +1489,7 @@ func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]mode
 	if needAll {
 		allIDs, err := h.repo.ListNodeInboundIDs()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, id := range allIDs {
 			ids[id] = true
@@ -1434,9 +1500,9 @@ func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]mode
 		idList = append(idList, id)
 	}
 	sort.Slice(idList, func(i, j int) bool { return idList[i] < idList[j] })
-	byID, err := h.repo.ListNodeInboundsByIDs(idList)
+	byID, skipped, err := h.repo.ListNodeInboundsByIDsSkippingDecryptFailures(idList)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	rows := make([]model.NodeInbound, 0, len(byID))
 	for _, row := range byID {
@@ -1444,15 +1510,23 @@ func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]mode
 			rows = append(rows, *row)
 		}
 	}
+	// 伴生坏行永不是订阅来源：不进 skipped、不点名。
+	keptSkipped := make([]repo.SkippedDecryptInbound, 0, len(skipped))
+	for _, s := range skipped {
+		if s.CompanionOf == 0 {
+			keptSkipped = append(keptSkipped, s)
+		}
+	}
+	skipped = keptSkipped
 	if len(sourceIDs) > 0 {
 		srcList := make([]int64, 0, len(sourceIDs))
 		for id := range sourceIDs {
 			srcList = append(srcList, id)
 		}
 		sort.Slice(srcList, func(i, j int) bool { return srcList[i] < srcList[j] })
-		srcRows, err := h.repo.ListNodeInboundsBySourceIDs(srcList)
+		srcRows, srcSkipped, err := h.repo.ListNodeInboundsBySourceIDsSkippingDecryptFailures(srcList)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		seen := make(map[int64]bool, len(rows))
 		for _, row := range rows {
@@ -1464,6 +1538,17 @@ func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]mode
 				rows = append(rows, row)
 			}
 		}
+		// 显式选中与源导入可能指向同一坏行：skipped 按 ID 去重。
+		seenSkipped := make(map[int64]bool, len(skipped))
+		for _, s := range skipped {
+			seenSkipped[s.ID] = true
+		}
+		for _, s := range srcSkipped {
+			if !seenSkipped[s.ID] {
+				seenSkipped[s.ID] = true
+				skipped = append(skipped, s)
+			}
+		}
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].Inx == rows[j].Inx {
@@ -1471,7 +1556,11 @@ func (h *Handler) subscriptionListInboundRows(subs []model.Subscription) ([]mode
 		}
 		return rows[i].Inx < rows[j].Inx
 	})
-	return rows, nil
+	sort.Slice(skipped, func(i, j int) bool { return skipped[i].ID < skipped[j].ID })
+	if len(skipped) > 0 {
+		log.Printf("subscriptionListInboundRows: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
+	}
+	return rows, skipped, nil
 }
 
 func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
@@ -1509,8 +1598,9 @@ func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 	}
 	// C-01: fetch only the inbound rows this page's subscriptions
 	// draw from (subscriptionListInboundRows), instead of the whole
-	// inbound table.
-	rows, err := h.subscriptionListInboundRows(subs)
+	// inbound table. R3-P2-6：跳读——坏行只影响包含它的订阅，其余照
+	// 常返回；skipped 在回执里点名密钥问题并单列坏行 ID。
+	rows, skipped, err := h.subscriptionListInboundRows(subs)
 	if err != nil {
 		respondInternalError(w, "subscriptionList", err)
 		return
@@ -1543,9 +1633,15 @@ func (h *Handler) subscriptionList(w http.ResponseWriter, r *http.Request) {
 	// D-06：回填各订阅计量计数最近上报时刻（批量一次），列表／详情
 	// 的流量数旁据此显示新鲜度。
 	h.fillLastReportedAt(items)
-	response.WriteJSON(w, response.OK(map[string]interface{}{
-		"items": items,
-	}))
+	// R3-P2-6：跳过坏行时回执点名密钥问题并单列坏行 ID——其余订阅
+	// 照常返回，节点数不再静默少算。无坏行时回执与旧口径逐字一致。
+	listData := map[string]interface{}{"items": items}
+	listMsg := "操作成功"
+	if len(skipped) > 0 {
+		listData["decryptFailedInboundIds"] = subscriptionSkippedDecryptIDs(skipped)
+		listMsg = subscriptionSkippedDecryptMsg(skipped)
+	}
+	response.WriteJSON(w, response.R{Code: 0, Msg: listMsg, Data: listData, TS: time.Now().UnixMilli()})
 }
 
 type subscriptionRequest struct {
@@ -1789,9 +1885,16 @@ func (h *Handler) subscriptionSave(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// R3-P2-6：跳读——坏行不堵死保存；本次保存选中的行触到坏行时
+	// 点名密钥问题拒绝（否则 validate 会把坏行误报成"入站不存在"，
+	// 或静默丢行保存），没触到时照常保存。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		respondInternalError(w, "subscriptionSave", err)
+		return
+	}
+	if badID, touched := subscriptionDecryptTouch(req.InboundIDs, req.SourceIDs, req.SourceAll, skipped); touched {
+		response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(badID)))
 		return
 	}
 	ids, excludedCompanions, err := req.validateDetailed(rows)
@@ -2190,11 +2293,17 @@ func (h *Handler) subscriptionResetTraffic(w http.ResponseWriter, r *http.Reques
 		response.WriteJSON(w, response.R{Code: 0, Msg: "操作成功，订阅已删除", Data: nil, TS: time.Now().UnixMilli()})
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		// R3-MR-01：视图渲染读失败不得装空集回「已重置」——流量
 		// 重置虽已落库，回执视图须诚实失败（与本函数其余读错同口径）。
 		respondInternalError(w, "subscriptionResetTraffic", err)
+		return
+	}
+	// R3-P2-6：本订阅触到坏行时视图会静默少算，须点名密钥问题诚
+	// 实失败（流量重置本身已落库）；没触到时照常返回视图。
+	if badID, touched := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touched {
+		response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(badID)))
 		return
 	}
 	view := h.subscriptionView(s, rows, now, "")
@@ -2238,9 +2347,15 @@ func (h *Handler) subscriptionPreview(w http.ResponseWriter, r *http.Request) {
 	if req.Name == "" {
 		req.Name = "preview"
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// R3-P2-6：跳读——坏行不堵死预览；草稿选中的行触到坏行时点名
+	// 密钥问题拒绝（否则预览会静默少算节点），没触到时照常预览。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		respondInternalError(w, "subscriptionPreview", err)
+		return
+	}
+	if badID, touched := subscriptionDecryptTouch(req.InboundIDs, req.SourceIDs, req.SourceAll, skipped); touched {
+		response.WriteJSON(w, response.ErrDefault(inboundSecretDecryptMsg(badID)))
 		return
 	}
 	ids, excludedCompanions, err := req.validateDetailed(rows)

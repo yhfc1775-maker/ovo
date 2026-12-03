@@ -115,6 +115,9 @@ func New(cfg config.Config) (*App, error) {
 	// 此目录。原文只存内存，绝不落库、不进日志。
 	r.SetSSHCredentialKeySecret(cfg.SSHCredentialKey)
 	r.SetSSHCredentialKeyDir(filepath.Dir(cfg.DBPath))
+	// R3-P2-3：密钥来源一并注入——环境变量来源时备份导入拒绝采
+	// 纳备份密钥（采纳只写文件、重启后环境变量旧密钥又占上风）。
+	r.SetSSHCredentialKeyFromEnv(cfg.SSHCredentialKeyFromEnv)
 	if migrated, err := r.MigrateNodeSSHCredentials(); err != nil {
 		log.Printf("warning: 节点 SSH 凭据加密迁移失败 (%v)，存量明文行仍可读、导出时加密", err)
 	} else if migrated > 0 {

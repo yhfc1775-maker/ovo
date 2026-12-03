@@ -19,6 +19,13 @@ type Config struct {
 	// 环境变量 OVO_SSH_CREDENTIAL_KEY，或 <DBPath 同级>/ssh_credential_key
 	// 文件（EnsureSSHCredentialKey）。与 JWT 密钥独立成域，绝不复用。
 	SSHCredentialKey string
+	// SSHCredentialKeyFromEnv 记录 SSHCredentialKey 是否来自环境变量
+	// OVO_SSH_CREDENTIAL_KEY（R3-P2-3）：环境变量优先于密钥文件，
+	// 采纳备份密钥只写文件、重启后环境变量旧密钥又占上风。FromEnv
+	// 在读到环境变量时置 true；EnsureSSHCredentialKey 在入口密钥
+	// 非空（即只能来自环境变量）时同样置 true，文件/生成路径置
+	// false。app.New 经此字段把来源注入仓储，采纳判定据此拒绝。
+	SSHCredentialKeyFromEnv bool
 	// SSHCredentialKeyGenerated 记录本次启动是否新生成了 SSH 凭据加密
 	// 密钥（P2-2：新生成密钥但库里已有 enc:v1: 行时，启动必须大声
 	// 告警——旧密钥丢了，存量凭据已无法解密；由 main.go 在调用
@@ -34,6 +41,9 @@ func FromEnv() Config {
 		DatabaseURL:      getEnv("DATABASE_URL", ""),
 		JWTSecret:        getEnv("JWT_SECRET", ""),
 		SSHCredentialKey: getEnv("OVO_SSH_CREDENTIAL_KEY", ""),
+		// R3-P2-3：来源与取值同判（getEnv 只在环境变量非空时取值，
+		// 空串回落 ""，故此处 TrimSpace 判空与取值口径一致）。
+		SSHCredentialKeyFromEnv: strings.TrimSpace(os.Getenv("OVO_SSH_CREDENTIAL_KEY")) != "",
 	}
 	if cfg.JWTSecret == "" {
 		// Never use an empty HMAC key: it makes JWTs and the subscription

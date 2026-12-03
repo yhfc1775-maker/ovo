@@ -188,7 +188,10 @@ func (h *Handler) userSubscriptionMine(w http.ResponseWriter, r *http.Request) {
 		respondInternalError(w, "userSubscriptionMine: ListUserSubscriptions failed", err)
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// R3-P2-6：只读本用户订阅引用的行（subscriptionListInboundRows
+	// 跳读）——坏行只影响包含它的订阅，其余照常返回；skipped 在回
+	// 执里点名密钥问题并单列坏行 ID。
+	rows, skipped, err := h.subscriptionListInboundRows(subs)
 	if err != nil {
 		respondInternalError(w, "userSubscriptionMine: ListNodeInbounds failed", err)
 		return
@@ -227,7 +230,13 @@ func (h *Handler) userSubscriptionMine(w http.ResponseWriter, r *http.Request) {
 			ZeroEndpointReason: v.ZeroEndpointReason,
 		})
 	}
-	response.WriteJSON(w, response.OK(map[string]interface{}{
-		"subscriptions": items,
-	}))
+	// R3-P2-6：跳过坏行时回执点名密钥问题并单列坏行 ID——其余订阅
+	// 照常返回。无坏行时回执与旧口径逐字一致。
+	mineData := map[string]interface{}{"subscriptions": items}
+	mineMsg := "操作成功"
+	if len(skipped) > 0 {
+		mineData["decryptFailedInboundIds"] = subscriptionSkippedDecryptIDs(skipped)
+		mineMsg = subscriptionSkippedDecryptMsg(skipped)
+	}
+	response.WriteJSON(w, response.R{Code: 0, Msg: mineMsg, Data: mineData, TS: time.Now().UnixMilli()})
 }

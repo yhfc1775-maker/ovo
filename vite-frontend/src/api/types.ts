@@ -1051,6 +1051,15 @@ export interface InboundApiItem {
   ssSubscriptionUsers: boolean;
   /** Per-inbound idle timeout (seconds) for Xray (policy connIdle); 0 = unset (Xray default 300s), -1 = unlimited (renders as 31536000 = 365d). */
   connIdleSeconds: number;
+  /**
+   * Decrypt-failures output only (R3-P1-1): the row's previously
+   * encrypted server-secret field names that must be re-recorded
+   * (no values), and whether the non-secret snapshot parsed
+   * completely — false means the row JSON itself is damaged and
+   * the panel must offer delete only, never re-record.
+   */
+  encryptedFields?: string[];
+  snapshotOk?: boolean;
 }
 
 export interface InboundMutationPayload {

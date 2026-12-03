@@ -522,3 +522,414 @@ func TestMergeImportAdoptsBackupKeyWhenExistingRowsDecryptWithBackupKey(t *testi
 		t.Fatalf("existing encryptionSecret = %q, want %q", es.EncryptionSecret, testENCKey)
 	}
 }
+
+// R3-P2-1：风险扫描必须按字段判定。一行里字段混用两把密钥时（换
+// 密钥后只改过密码），旧的按行取“或”会漏判、照样采纳，采纳后该行
+// 只认现密钥的字段永久解不开。以下夹具直接钉住
+// existingEncryptedRowsAtRiskByBackupKey 的计数，再由两条导入级
+// 测试钉住“混钥行拒绝采纳”。
+
+// r3p21EncryptWithKey 用指定密钥加密一个明文值，返回 enc:v1: 落
+// 库形态（只用于测试夹具，不是真实凭据）。
+func r3p21EncryptWithKey(t *testing.T, key, plain string) string {
+	t.Helper()
+	c, err := security.NewAESCrypto(key)
+	if err != nil {
+		t.Fatalf("test crypto: %v", err)
+	}
+	ct, err := c.Encrypt([]byte(plain))
+	if err != nil {
+		t.Fatalf("test encrypt: %v", err)
+	}
+	return "enc:v1:" + ct
+}
+
+// r3p21InboundJSONs 把给定的密钥字段值拼成入站 settings/security
+// JSON（其余字段留空，只测风险扫描的字段口径）。
+func r3p21InboundJSONs(t *testing.T, settings, security map[string]string) (string, string) {
+	t.Helper()
+	sb, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatalf("marshal settings: %v", err)
+	}
+	kb, err := json.Marshal(security)
+	if err != nil {
+		t.Fatalf("marshal security: %v", err)
+	}
+	return string(sb), string(kb)
+}
+
+func TestExistingEncryptedRowsAtRiskMixedKeyPerField(t *testing.T) {
+	now := int64(1700000000000)
+	backupCrypto, err := security.NewAESCrypto(testSSHCredentialKey)
+	if err != nil {
+		t.Fatalf("test backup crypto: %v", err)
+	}
+	// “双钥都能解”只能发生在两把密钥相同时：备份密钥与现密钥
+	// 是同一把时，每字段两边都能解，不计风险。
+	sameKeyCrypto, err := security.NewAESCrypto(otherSSHCredentialKey)
+	if err != nil {
+		t.Fatalf("test same-key crypto: %v", err)
+	}
+	cur := otherSSHCredentialKey // 目标库现密钥
+	bak := testSSHCredentialKey  // 备份密钥
+	cases := []struct {
+		name   string
+		backup *security.AESCrypto
+		seed   func(t *testing.T, r *Repository)
+		want   int
+	}{
+		{
+			name:   "ssh mixed: password current-only, private_key backup-only",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				createRow(t, r, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+					AuthType:    "password",
+					Password:    sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-pw"), Valid: true},
+					PrivateKey:  sql.NullString{String: r3p21EncryptWithKey(t, bak, "ssh-private-key"), Valid: true},
+					CreatedTime: now, UpdatedTime: now})
+			},
+			want: 1,
+		},
+		{
+			name:   "ssh pure current key",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				createRow(t, r, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+					AuthType:    "password",
+					Password:    sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-pw"), Valid: true},
+					PrivateKey:  sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-private-key"), Valid: true},
+					Passphrase:  sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-phrase"), Valid: true},
+					CreatedTime: now, UpdatedTime: now})
+			},
+			want: 1,
+		},
+		{
+			name:   "ssh pure backup key",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				createRow(t, r, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+					AuthType:    "password",
+					Password:    sql.NullString{String: r3p21EncryptWithKey(t, bak, "ssh-pw"), Valid: true},
+					PrivateKey:  sql.NullString{String: r3p21EncryptWithKey(t, bak, "ssh-private-key"), Valid: true},
+					CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+		{
+			name:   "ssh same key decrypts both sides",
+			backup: sameKeyCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				createRow(t, r, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+					AuthType:    "password",
+					Password:    sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-pw"), Valid: true},
+					PrivateKey:  sql.NullString{String: r3p21EncryptWithKey(t, cur, "ssh-private-key"), Valid: true},
+					CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+		{
+			name:   "ssh plaintext row",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				createRow(t, r, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+					AuthType:    "password",
+					Password:    sql.NullString{String: "legacy-pw", Valid: true},
+					PrivateKey:  sql.NullString{String: "legacy-key", Valid: true},
+					CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+		{
+			name:   "inbound mixed: encryptionSecret current-only, realityPrivateKey backup-only",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				settings, security := r3p21InboundJSONs(t,
+					map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, cur, testENCKey)},
+					map[string]string{"realityPrivateKey": r3p21EncryptWithKey(t, bak, testRealityPriv)})
+				createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-mixed", Protocol: "vless",
+					Listen: "::", Port: 443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+					Enabled: 1, CreatedTime: now, UpdatedTime: now})
+			},
+			want: 1,
+		},
+		{
+			name:   "inbound pure current key",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				settings, security := r3p21InboundJSONs(t,
+					map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, cur, testENCKey)},
+					map[string]string{
+						"realityPrivateKey": r3p21EncryptWithKey(t, cur, testRealityPriv),
+						"acmeDnsKey":        r3p21EncryptWithKey(t, cur, testACMEDNSKey),
+						"acmeDnsSecret":     r3p21EncryptWithKey(t, cur, testACMEDNSSecret),
+						"keyPem":            r3p21EncryptWithKey(t, cur, testKeyPEM),
+					})
+				createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-cur", Protocol: "vless",
+					Listen: "::", Port: 443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+					Enabled: 1, CreatedTime: now, UpdatedTime: now})
+			},
+			want: 1,
+		},
+		{
+			name:   "inbound pure backup key",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				settings, security := r3p21InboundJSONs(t,
+					map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, bak, testENCKey)},
+					map[string]string{"realityPrivateKey": r3p21EncryptWithKey(t, bak, testRealityPriv)})
+				createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-bak", Protocol: "vless",
+					Listen: "::", Port: 443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+					Enabled: 1, CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+		{
+			name:   "inbound same key decrypts both sides",
+			backup: sameKeyCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				settings, security := r3p21InboundJSONs(t,
+					map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, cur, testENCKey)},
+					map[string]string{"realityPrivateKey": r3p21EncryptWithKey(t, cur, testRealityPriv)})
+				createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-same", Protocol: "vless",
+					Listen: "::", Port: 443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+					Enabled: 1, CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+		{
+			name:   "inbound plaintext row",
+			backup: backupCrypto,
+			seed: func(t *testing.T, r *Repository) {
+				t.Helper()
+				settings, security := r3p21InboundJSONs(t,
+					map[string]string{"encryptionSecret": testENCKey},
+					map[string]string{"realityPrivateKey": testRealityPriv})
+				createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-plain", Protocol: "vless",
+					Listen: "::", Port: 443, Settings: settings, Security: security, Transport: `{"type":"tcp"}`,
+					Enabled: 1, CreatedTime: now, UpdatedTime: now})
+			},
+			want: 0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := openR2P21TargetRepo(t, t.TempDir(), "dst.db", otherSSHCredentialKey)
+			tc.seed(t, dst)
+			got, err := dst.existingEncryptedRowsAtRiskByBackupKey(tc.backup)
+			if err != nil {
+				t.Fatalf("existingEncryptedRowsAtRiskByBackupKey: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("at-risk rows = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestExistingEncryptedRowsAtRiskInboundFallsBackToSSHCrypto(t *testing.T) {
+	// P3-2：只注了 SSH 加密器（未注 inboundCrypto）的仓储，入站
+	// 现密钥行仍须计入风险——风险扫描须像采纳判定一样回退到 SSH
+	// 加密器，否则单注场景会漏数入站行、误放行采纳。
+	now := int64(1700000000000)
+	r := openSSHEncryptedRepo(t, "r3p21-fallback.db", otherSSHCredentialKey)
+	settingsJSON, securityJSON := r3p21InboundJSONs(t,
+		map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, otherSSHCredentialKey, testENCKey)},
+		map[string]string{"realityPrivateKey": r3p21EncryptWithKey(t, otherSSHCredentialKey, testRealityPriv)})
+	createRow(t, r, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-fb", Protocol: "vless",
+		Listen: "::", Port: 443, Settings: settingsJSON, Security: securityJSON, Transport: `{"type":"tcp"}`,
+		Enabled: 1, CreatedTime: now, UpdatedTime: now})
+	backupCrypto, err := security.NewAESCrypto(testSSHCredentialKey)
+	if err != nil {
+		t.Fatalf("test backup crypto: %v", err)
+	}
+	got, err := r.existingEncryptedRowsAtRiskByBackupKey(backupCrypto)
+	if err != nil {
+		t.Fatalf("existingEncryptedRowsAtRiskByBackupKey: %v", err)
+	}
+	if got != 1 {
+		t.Fatalf("at-risk rows = %d, want 1 (inbound row must count via sshCrypto fallback)", got)
+	}
+}
+
+func TestMergeImportRefusesBackupKeyWhenTargetSSHRowIsMixedKey(t *testing.T) {
+	// 混钥 SSH 行：密码只认现密钥、私钥只认备份密钥。旧判定按行
+	// 取“或”会放行采纳，采纳后密码永久解不开；现必须拒绝采纳。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	createRow(t, dst, &model.NodeSSHConfig{NodeID: 9, Host: "10.0.0.9", Port: 2222, Username: "root",
+		AuthType:    "password",
+		Password:    sql.NullString{String: r3p21EncryptWithKey(t, otherSSHCredentialKey, "ssh-pw"), Valid: true},
+		PrivateKey:  sql.NullString{String: r3p21EncryptWithKey(t, testSSHCredentialKey, "ssh-private-key"), Valid: true},
+		CreatedTime: now, UpdatedTime: now})
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while a target SSH row mixes both keys")
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	r2p21WarningsContain(t, result.ImportWarnings, "1 行加密数据")
+	if dst.AdoptSSHCredentialKey(backup) {
+		t.Fatal("AdoptSSHCredentialKey must refuse while a target SSH row mixes both keys")
+	}
+}
+
+func TestMergeImportRefusesBackupKeyWhenTargetInboundRowIsMixedKey(t *testing.T) {
+	// 混钥入站行：encryptionSecret 只认现密钥、realityPrivateKey
+	// 只认备份密钥。旧判定按行取“或”会放行采纳，采纳后
+	// encryptionSecret 永久解不开；现必须拒绝采纳。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	seedInboundSecretNode(t, dst, now)
+	settingsJSON, securityJSON := r3p21InboundJSONs(t,
+		map[string]string{"encryptionSecret": r3p21EncryptWithKey(t, otherSSHCredentialKey, testENCKey)},
+		map[string]string{"realityPrivateKey": r3p21EncryptWithKey(t, testSSHCredentialKey, testRealityPriv)})
+	createRow(t, dst, &model.NodeInbound{ID: 20, KernelID: 1, NodeID: 1, Name: "inb-mixed", Protocol: "vless",
+		Listen: "::", Port: 443, Settings: settingsJSON, Security: securityJSON, Transport: `{"type":"tcp"}`,
+		Enabled: 1, CreatedTime: now, UpdatedTime: now})
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes", "inbounds"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while a target inbound row mixes both keys")
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	r2p21WarningsContain(t, result.ImportWarnings, "1 行加密数据")
+	if dst.AdoptSSHCredentialKey(backup) {
+		t.Fatal("AdoptSSHCredentialKey must refuse while a target inbound row mixes both keys")
+	}
+}
+
+// ─── R3-P2-2：拒绝换密钥后，撞号的 SSH 行仍会被备份密文覆盖 ────────
+// 上一轮测试刻意用了不撞号的 ID（目标节点 9、备份节点 3），所以没
+// 测出这个口：B 节点 3 本来 SSH 正常，导入 A 备份后被 A 的解不开密
+// 文覆盖，SSH 采集从此失败。本组测试一律用撞号 ID（节点 3 对节点 3）。
+
+func TestR3P22CollidingSSHRowKeepsExistingDecryptableValue(t *testing.T) {
+	// 正面：目标库节点 3 已有 B 密钥可解的 SSH 行（密码与 A 不同，
+	// 以便分清保留的是谁的值），导入 A 备份（节点 3、A 密钥密文）
+	// 必须整行跳过、保留原值并点名，不得覆盖。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	if err := dst.UpsertNodeSSHConfig(3, NftSSHConfigInput{
+		Host: "10.0.0.3", Port: 2222, Username: "root", AuthType: "password",
+		Password: "b-node3-pw", PrivateKey: "b-node3-key", Passphrase: "b-node3-phrase",
+		SudoMode: "sudo",
+	}, now); err != nil {
+		t.Fatalf("UpsertNodeSSHConfig: %v", err)
+	}
+	rawBefore := readRawSSHConfig(t, dst, 3)
+	result, err := dst.Import(backup, []string{"nodes"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while target rows use the current key")
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "未采纳备份携带的 SSH 凭据密钥")
+	if result.NodeSSHConfigsImported != 0 || result.SkippedRows["nodeSSHConfigs"] != 1 {
+		t.Fatalf("colliding undecryptable SSH row must be skipped, imported=%d skipped=%v", result.NodeSSHConfigsImported, result.SkippedRows)
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "节点 #3")
+	r2p21WarningsContain(t, result.ImportWarnings, "保留原值")
+	rawAfter := readRawSSHConfig(t, dst, 3)
+	if rawAfter.Password != rawBefore.Password || rawAfter.PrivateKey != rawBefore.PrivateKey || rawAfter.Passphrase != rawBefore.Passphrase {
+		t.Fatalf("target SSH ciphertext must be unchanged, before=%+v after=%+v", rawBefore, rawAfter)
+	}
+	cfg, err := dst.GetNodeSSHConfig(3)
+	if err != nil {
+		t.Fatalf("GetNodeSSHConfig(3) after import: %v", err)
+	}
+	if cfg.Password.String != "b-node3-pw" || cfg.PrivateKey.String != "b-node3-key" || cfg.Passphrase.String != "b-node3-phrase" {
+		t.Fatalf("target ssh credentials = %+v, want B's original values", cfg)
+	}
+}
+
+func TestR3P22MissingSSHRowStillImportsOldWay(t *testing.T) {
+	// 反面：目标库有节点 3 但无 SSH 行（采纳仍因节点 9 的现存行被
+	// 拒），备份的节点 3 SSH 行须按旧口径落库（密文存下、警告点
+	// 名），不得因撞号保护被跳过——无原值可保。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", otherSSHCredentialKey)
+	seedSSHConfigEncrypted(t, dst, 9)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	result, err := dst.Import(backup, []string{"nodes"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.SSHCredentialKeyRestored {
+		t.Fatal("merge import must not adopt the backup key while target rows use the current key")
+	}
+	if result.NodeSSHConfigsImported != 1 || result.SkippedRows["nodeSSHConfigs"] != 0 {
+		t.Fatalf("SSH row with no existing target row must still land, imported=%d skipped=%v", result.NodeSSHConfigsImported, result.SkippedRows)
+	}
+	r2p21WarningsContain(t, result.ImportWarnings, "无法用当前密钥解密")
+	raw := readRawSSHConfig(t, dst, 3)
+	if !strings.HasPrefix(raw.Password.String, "enc:v1:") {
+		t.Fatalf("imported password must be stored ciphertext, got %q", raw.Password.String)
+	}
+	if _, err := dst.GetNodeSSHConfig(3); err == nil {
+		t.Fatal("GetNodeSSHConfig(3) must fail on ciphertext encrypted under a different key")
+	}
+}
+
+func TestR3P22SameKeyCollidingImportUnchanged(t *testing.T) {
+	// 同钥：目标库节点 3 已有同钥 SSH 行（密码与备份不同），导入
+	// 同钥备份必须照旧覆盖整行、不跳过——采纳判定与撞号保护都不
+	// 该挡同钥导入。
+	now := int64(1700000000000)
+	_, backup := buildR2P21SourceBackup(t, now)
+	dstDir := t.TempDir()
+	dst := openR2P21TargetRepo(t, dstDir, "dst.db", testSSHCredentialKey)
+	createRow(t, dst, &model.Node{ID: 3, Name: "n3", Secret: "s", ServerIP: "10.0.0.3", Port: "1000-2000",
+		CreatedTime: now, UpdatedTime: sql.NullInt64{Int64: now, Valid: true}})
+	if err := dst.UpsertNodeSSHConfig(3, NftSSHConfigInput{
+		Host: "10.0.0.3", Port: 2222, Username: "root", AuthType: "password",
+		Password: "b-node3-pw", PrivateKey: "b-node3-key", Passphrase: "b-node3-phrase",
+		SudoMode: "sudo",
+	}, now); err != nil {
+		t.Fatalf("UpsertNodeSSHConfig: %v", err)
+	}
+	result, err := dst.Import(backup, []string{"nodes"})
+	if err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	if result.NodeSSHConfigsImported != 1 || result.SkippedRows["nodeSSHConfigs"] != 0 {
+		t.Fatalf("same-key colliding import must overwrite, imported=%d skipped=%v", result.NodeSSHConfigsImported, result.SkippedRows)
+	}
+	r2p21WarningsNotContain(t, result.ImportWarnings, "保留原值")
+	cfg, err := dst.GetNodeSSHConfig(3)
+	if err != nil {
+		t.Fatalf("GetNodeSSHConfig(3) after import: %v", err)
+	}
+	if cfg.Password.String != "ssh-pw" || cfg.PrivateKey.String != "ssh-private-key" || cfg.Passphrase.String != "ssh-phrase" {
+		t.Fatalf("same-key import must restore backup values, got %+v", cfg)
+	}
+}

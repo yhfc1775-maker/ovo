@@ -32,9 +32,14 @@ const sshCredentialKeyEnvKey = "OVO_SSH_CREDENTIAL_KEY"
 // 库、备份导出脱敏），绝不静默造一把用完即丢的密钥。
 func EnsureSSHCredentialKey(cfg *Config) (generated bool, err error) {
 	if strings.TrimSpace(cfg.SSHCredentialKey) != "" {
+		// R3-P2-3：入口密钥非空只能来自环境变量（文件/生成都在
+		// 本函数内才填入），来源记下来供采纳判定拒绝环境变量密钥
+		// 的采纳；直接构造 Config 的调用方同样适用。
+		cfg.SSHCredentialKeyFromEnv = true
 		warnOnWeakSSHCredentialKey("环境变量 "+sshCredentialKeyEnvKey, cfg.SSHCredentialKey)
 		return false, nil
 	}
+	cfg.SSHCredentialKeyFromEnv = false
 	dir := filepath.Dir(cfg.DBPath)
 	if dir == "" || dir == "." {
 		return false, fmt.Errorf("无数据库目录可存放 SSH 凭据加密密钥（DB_PATH %q），请设置 %s", cfg.DBPath, sshCredentialKeyEnvKey)

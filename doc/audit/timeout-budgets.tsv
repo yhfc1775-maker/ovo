@@ -155,6 +155,7 @@ C039	getConfigs	fe	(template path; DB read)	30	default	network-default			120	glo
 C041	getForwardList	fe	/forward/list	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)
 C044	getImportAutoBackupStatus	fe	/backup/import-auto-backup/status	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)
 C045	getInboundList	fe	/inbound/list	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)
+C147	getInboundDecryptFailures	fe	/inbound/decrypt-failures	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler reads inbound rows + local decrypt attempts only, no node commands (lane T row 34 census; R3-P1-1 bad-row discovery)
 C046	getInboundRelays	fe	/inbound/relay/list	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)
 C047	getInboundShare	fe	/inbound/share	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)
 C048	getKernelCapabilities	fe	/kernel/capabilities	30	default	network-default			120	global	12	class	class-ceiling	class		-	DB/local class: handler is DB/local work or <=2 node commands (lane T row 34 census)

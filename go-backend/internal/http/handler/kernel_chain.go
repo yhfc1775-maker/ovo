@@ -444,8 +444,10 @@ type nodeCrossReferrer struct {
 // and disambiguated as 「名称（节点名）」 (R2X-029 口径）.
 // R3X-015: 任一底层查询失败上抛 error，删节点路径必须中止——清单
 // 不完整时静默删除等于守卫失效（旧实现出错返回 nil 冒充无引用）。
+// R3-P2-5：与 collectNodeDeleteGuard 同口径走原始行——本函数只消费
+// 目标行 ID，坏行不得堵死清单收集。
 func (h *Handler) nodeCrossReferrers(nodeID int64) ([]nodeCrossReferrer, error) {
-	targets, err := h.repo.ListNodeInboundsByNode(nodeID)
+	targets, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("查询节点 %d 的入站失败: %w", nodeID, err)
 	}

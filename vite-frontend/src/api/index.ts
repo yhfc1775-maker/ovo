@@ -1133,6 +1133,11 @@ export const getInboundList = () =>
   collectListPages((current, size) =>
     Network.post<InboundApiItem[]>("/inbound/list", { current, size }),
   );
+// R3-P1-1：坏行发现口——列表因密钥解不开而 fail-closed 时，面板凭
+// 本口拿到坏行逐行删/重录；回包与列表同形（InboundApiItem，密钥
+// 字段留空、待重录清单见 encryptedFields），不是旧摘要。
+export const getInboundDecryptFailures = () =>
+  Network.post<InboundApiItem[]>("/inbound/decrypt-failures", {});
 export const createInbound = (data: InboundMutationPayload, idemKey?: string) =>
   // R8-T-01：保存末尾在内核未装版本时条件性继承 300s 内核应用预算，
   // 前端与 installKernel 同口径 ≥330s。

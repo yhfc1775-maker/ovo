@@ -17,6 +17,10 @@ func TestEnsureSSHCredentialKeyFromEnv(t *testing.T) {
 	if cfg.SSHCredentialKey != "env-ssh-credential-key-0123456789abcdef" {
 		t.Fatalf("FromEnv SSH key = %q, want env value", cfg.SSHCredentialKey)
 	}
+	// R3-P2-3：来源必须记下来——环境变量密钥的采纳会被拒绝。
+	if !cfg.SSHCredentialKeyFromEnv {
+		t.Fatal("FromEnv must report SSHCredentialKeyFromEnv=true when the env var is set")
+	}
 	generated, err := EnsureSSHCredentialKey(&cfg)
 	if err != nil {
 		t.Fatalf("EnsureSSHCredentialKey: %v", err)
@@ -26,6 +30,9 @@ func TestEnsureSSHCredentialKeyFromEnv(t *testing.T) {
 	}
 	if cfg.SSHCredentialKey != "env-ssh-credential-key-0123456789abcdef" {
 		t.Fatalf("key after ensure = %q, want env value", cfg.SSHCredentialKey)
+	}
+	if !cfg.SSHCredentialKeyFromEnv {
+		t.Fatal("EnsureSSHCredentialKey must keep SSHCredentialKeyFromEnv=true for an env key")
 	}
 }
 
@@ -41,6 +48,10 @@ func TestEnsureSSHCredentialKeyGeneratesAndPersistsFile(t *testing.T) {
 	}
 	if !generated {
 		t.Fatal("first call must generate a key")
+	}
+	// R3-P2-3：生成路径是文件来源，不得误标环境变量。
+	if cfg.SSHCredentialKeyFromEnv {
+		t.Fatal("generated key must report SSHCredentialKeyFromEnv=false")
 	}
 	if len(cfg.SSHCredentialKey) != 64 {
 		t.Fatalf("generated key length = %d, want 64 hex chars", len(cfg.SSHCredentialKey))
@@ -90,6 +101,10 @@ func TestEnsureSSHCredentialKeyReadsExistingFile(t *testing.T) {
 	}
 	if cfg.SSHCredentialKey != key {
 		t.Fatalf("key = %q, want %q", cfg.SSHCredentialKey, key)
+	}
+	// R3-P2-3：文件来源不得误标环境变量。
+	if cfg.SSHCredentialKeyFromEnv {
+		t.Fatal("file key must report SSHCredentialKeyFromEnv=false")
 	}
 }
 

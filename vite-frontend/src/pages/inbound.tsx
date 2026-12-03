@@ -16,6 +16,7 @@ import {
   batchDeleteInbounds,
   batchToggleInbounds,
   deleteInbound,
+  getInboundDecryptFailures,
   getInboundList,
   getKernelCapabilities,
   getKernelList,
@@ -236,6 +237,34 @@ function detailRows(item: InboundApiItem): Array<[string, string]> {
   return rows;
 }
 
+// R3-P1-1：坏行待重录字段的面板文案——后端 EncryptedFields 只给
+// 字段名（不含值），这里翻成用户能看懂的名字；自签私钥表单里没
+// 有录入框，须单独点名出路（改投证书文件/自动申请，或删除重建）。
+const RERECORD_FIELD_LABELS: Record<string, string> = {
+  "settings.encryptionSecret": "服务端密钥",
+  "security.realityPrivateKey": "Reality 私钥",
+  "security.keyPem": "自签证书私钥",
+  "security.acmeDnsKey": "ACME DNS Key",
+  "security.acmeDnsSecret": "ACME DNS Secret",
+};
+
+function rerecordLabels(item: InboundApiItem): string[] {
+  return (item.encryptedFields ?? []).map(
+    (f) => RERECORD_FIELD_LABELS[f] ?? f,
+  );
+}
+
+function rerecordNotice(item: InboundApiItem): string {
+  const labels = rerecordLabels(item);
+  const base =
+    labels.length > 0
+      ? `此行服务端密钥无法用当前密钥解密，请重新录入${labels.join("、")}后保存，留空保存会被拒绝。`
+      : "此行服务端密钥无法用当前密钥解密，请重新录入密钥后保存，留空保存会被拒绝。";
+  return (item.encryptedFields ?? []).includes("security.keyPem")
+    ? `${base}其中自签证书私钥在表单里没有录入框：改投证书文件或自动申请，或删除此行重建。`
+    : base;
+}
+
 export default function InboundPage() {
   const [loading, setLoading] = useState(true);
   const [caps, setCaps] = useState<KernelCapabilitiesApiData | null>(null);
@@ -243,6 +272,16 @@ export default function InboundPage() {
   // 弹窗内的明示，loadFailed 驱动页级横幅与空状态改判（失败不装空）。
   const [capsFailed, setCapsFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // R3-P1-1：密钥解不开的坏行（列表 fail-closed 时的逃生口）。null =
+  // 未拉取/已清除（列表正常或失败原因不是密钥）；[] = 拉到了但
+  // 为空（坏行可能已被删）；failed = 发现口本身没取到。
+  const [decryptFailures, setDecryptFailures] = useState<
+    InboundApiItem[] | null
+  >(null);
+  const [decryptFailuresFailed, setDecryptFailuresFailed] = useState(false);
+  // R3-P1-1：从坏行表打开重录时，编辑框顶部的待重录提示；正常
+  // 新建/编辑不带。
+  const [decryptNotice, setDecryptNotice] = useState<string | null>(null);
   const [nodes, setNodes] = useState<NodeApiItem[]>([]);
   const [kernels, setKernels] = useState<KernelApiItem[]>([]);
   const [inbounds, setInbounds] = useState<InboundApiItem[]>([]);
@@ -315,6 +354,35 @@ export default function InboundPage() {
 
         if (loadSeqRef.current !== seq) {
           return;
+        }
+
+        // R3-P1-1：入站列表因密钥解不开而 fail-closed 时（回执点名
+        // 密钥），自动拉坏行发现口，页上给出逐行删除/重录逃生口；
+        // 列表正常或失败原因不是密钥时，不留旧表。
+        if (inboundRes.code !== 0 && (inboundRes.msg ?? "").includes("密钥")) {
+          try {
+            const failRes = await getInboundDecryptFailures();
+
+            if (loadSeqRef.current !== seq) {
+              return;
+            }
+            if (failRes.code === 0) {
+              setDecryptFailures(failRes.data ?? []);
+              setDecryptFailuresFailed(false);
+            } else {
+              setDecryptFailures(null);
+              setDecryptFailuresFailed(true);
+            }
+          } catch {
+            if (loadSeqRef.current !== seq) {
+              return;
+            }
+            setDecryptFailures(null);
+            setDecryptFailuresFailed(true);
+          }
+        } else {
+          setDecryptFailures(null);
+          setDecryptFailuresFailed(false);
         }
 
         if (capsRes.code === 0) setCaps(capsRes.data);
@@ -413,6 +481,7 @@ export default function InboundPage() {
   const grouped = new Set(inbounds.map(groupKeyOf)).size > 1;
 
   const openCreate = () => {
+    setDecryptNotice(null);
     const firstKernelNode = kernels[0]?.nodeId;
 
     setFormInitial(
@@ -422,6 +491,16 @@ export default function InboundPage() {
   };
 
   const openEdit = (item: InboundApiItem) => {
+    setDecryptNotice(null);
+    setFormInitial(formFromItem(item));
+    setFormOpen(true);
+  };
+
+  // R3-P1-1：坏行重录——发现口回包与列表同形（含非密钥快照），可
+  // 直接用已有编辑框、走已有重录口；快照不完整（snapshotOk 为
+  // false）或导入行不给重录入口（见坏行表），这里不再二次拦截。
+  const openRerecord = (item: InboundApiItem) => {
+    setDecryptNotice(rerecordNotice(item));
     setFormInitial(formFromItem(item));
     setFormOpen(true);
   };
@@ -1259,7 +1338,9 @@ export default function InboundPage() {
       {loadFailed && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-danger-50 px-3 py-2">
           <p className="text-xs font-semibold text-danger-700">
-            部分数据加载失败（入站/节点/内核/能力/订阅源其一未取到），页面显示的可能是空或不完整数据，不是真实状态。
+            {decryptFailures && decryptFailures.length > 0
+              ? "入站列表因服务端密钥无法解密而加载失败，下方列出了坏行：逐行删除或重录密钥后，列表恢复。"
+              : "部分数据加载失败（入站/节点/内核/能力/订阅源其一未取到），页面显示的可能是空或不完整数据，不是真实状态。"}
           </p>
           <Button
             color="danger"
@@ -1270,6 +1351,82 @@ export default function InboundPage() {
             重新加载
           </Button>
         </div>
+      )}
+
+      {/* R3-P1-1：密钥解不开的坏行表——列表 fail-closed 时的面板逃
+          生口。每行可删除（走已有单删口，删完列表恢复）或重录密钥
+          （快照完整时打开已有编辑框，走已有重录口）。 */}
+      {(decryptFailures !== null || decryptFailuresFailed) && (
+        <Card className="mb-4 shadow-sm" id="decrypt-failures">
+          <CardBody className="py-3">
+            <h3 className="text-sm font-bold text-danger-700">
+              密钥无法解密的入站
+              {decryptFailures ? `（${decryptFailures.length} 行）` : ""}
+            </h3>
+            <p className="mt-1 text-xs font-semibold text-foreground">
+              服务端密钥已更换或丢失，这些行导致入站列表打不开；逐行删除或重录密钥后，列表恢复。
+            </p>
+            {decryptFailuresFailed && (
+              <p className="mt-2 text-xs font-semibold text-danger-700">
+                坏行列表拉取失败，请点上方「重新加载」重试。
+              </p>
+            )}
+            {decryptFailures !== null && decryptFailures.length === 0 && (
+              <p className="mt-2 text-xs font-semibold text-foreground">
+                报错指向密钥问题，但坏行列表为空（坏行可能已被删除），请点上方「重新加载」重试。
+              </p>
+            )}
+            {decryptFailures !== null &&
+              decryptFailures.map((bad) => {
+                const labels = rerecordLabels(bad);
+                const canRerecord = bad.snapshotOk && !bad.external;
+
+                return (
+                  <div
+                    key={bad.id}
+                    className="mt-2 flex flex-wrap items-center gap-2 border-t border-divider pt-2"
+                  >
+                    <span className="text-sm font-semibold">
+                      #{bad.id} {bad.name}
+                    </span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {bad.nodeName || "未知节点"} · {bad.protocol} ·{" "}
+                      {bad.port} 端口
+                    </span>
+                    <span className="text-xs font-semibold text-danger-700">
+                      {bad.snapshotOk
+                        ? labels.length > 0
+                          ? `需重录：${labels.join("、")}`
+                          : "需重录：服务端密钥"
+                        : "行数据损坏，只能删除后重建"}
+                    </span>
+                    <span className="ml-auto flex gap-2">
+                      {canRerecord && (
+                        <Button
+                          color="primary"
+                          size="sm"
+                          variant="flat"
+                          onPress={() => openRerecord(bad)}
+                        >
+                          重录密钥
+                        </Button>
+                      )}
+                      <Button
+                        color="danger"
+                        size="sm"
+                        variant="flat"
+                        onPress={() =>
+                          setConfirm({ action: "delete", item: bad })
+                        }
+                      >
+                        删除
+                      </Button>
+                    </span>
+                  </div>
+                );
+              })}
+          </CardBody>
+        </Card>
       )}
 
       {tab === "sources" && (
@@ -1757,13 +1914,17 @@ export default function InboundPage() {
       <InboundFormModal
         caps={caps}
         capsFailed={capsFailed}
+        decryptNotice={decryptNotice}
         inbounds={inbounds}
         initial={formInitial}
         isOpen={formOpen}
         kernels={kernels}
         nodes={nodes}
         onInstallKernel={handleInstallFromForm}
-        onOpenChange={setFormOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) setDecryptNotice(null);
+        }}
         onSaved={() => loadData(false)}
       />
 

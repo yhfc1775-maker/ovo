@@ -11057,7 +11057,10 @@ func (h *Handler) collectNodeDeleteGuard(id int64) (*nodeDeleteGuard, error) {
 		// X04-001：整轮守卫共用一份全表快照——旧实现跨节点守卫按
 		// 目标逐个重载全表、受影响收集再按全表逐行经 chainDialer-
 		// NodeIDs 重载，删一个节点即 O(目标数+全表行数) 次全表扫描。
-		targets, targetErr := h.repo.ListNodeInboundsByNode(id)
+		// R3-P2-5：守卫只消费目标行的 ID（跨节点引用清单）与名称，
+		// 不读 5 个解密密钥字段，走原始行——一行坏（密钥丢失）不
+		// 得堵死整节点删除，坏行随节点级联清掉。
+		targets, targetErr := h.repo.ListNodeInboundsByNodeRaw(id)
 		if targetErr != nil {
 			return nil, fmt.Errorf("查询节点 %d 的入站失败: %w", id, targetErr)
 		}

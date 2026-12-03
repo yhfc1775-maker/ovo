@@ -347,8 +347,12 @@ func (h *Handler) inboundIDsAffectedByNodeDelete(nodeID int64) ([]int64, error) 
 // over a shared snapshot (X04-001): the dialed-set scan and the
 // per-target referrer pass both read the one table load.
 func (h *Handler) inboundIDsAffectedByNodeDeleteIx(nodeID int64, ix *chainRefIndex) ([]int64, error) {
+	// R3-P2-5：本函数只消费目标行 ID（own 排除集与引用方枚举），
+	// 与 collectNodeDeleteGuard 同口径走原始行——坏行在时解密版
+	// 查询失败会被 err == nil 守卫静默吞掉，own 集为空且引用方
+	// 枚举整段跳过，跨节点引用方会悄悄漏出白名单刷新集。
 	own := make(map[int64]struct{})
-	if targets, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
+	if targets, err := h.repo.ListNodeInboundsByNodeRaw(nodeID); err == nil {
 		for _, target := range targets {
 			own[target.ID] = struct{}{}
 		}
@@ -372,7 +376,7 @@ func (h *Handler) inboundIDsAffectedByNodeDeleteIx(nodeID int64, ix *chainRefInd
 	for _, inboundID := range dialedIDs {
 		add(inboundID)
 	}
-	if targets, err := h.repo.ListNodeInboundsByNode(nodeID); err == nil {
+	if targets, err := h.repo.ListNodeInboundsByNodeRaw(nodeID); err == nil {
 		for _, target := range targets {
 			for _, ref := range ix.referrers(target.ID) {
 				if ref.NodeID != nodeID {

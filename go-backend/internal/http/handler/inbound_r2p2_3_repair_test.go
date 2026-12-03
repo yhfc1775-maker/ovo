@@ -78,9 +78,26 @@ func TestR2P2P3BadInboundDeleteEscapeRestoresList(t *testing.T) {
 	var env struct {
 		Code int `json:"code"`
 		Data []struct {
-			ID   int64  `json:"id"`
-			Name string `json:"name"`
-			Port int    `json:"port"`
+			ID       int64  `json:"id"`
+			Name     string `json:"name"`
+			Port     int    `json:"port"`
+			Protocol string `json:"protocol"`
+			NodeName string `json:"nodeName"`
+			// R3-P1-1：发现口须回与列表同形的非密钥快照，面板才能
+			// 直接用已有编辑框重录——只给摘要拼不出可信表单。
+			Settings struct {
+				UUID                string `json:"uuid"`
+				EncryptionSecret    string `json:"encryptionSecret"`
+				EncryptionSecretSet bool   `json:"encryptionSecretSet"`
+			} `json:"settings"`
+			Transport struct {
+				Type string `json:"type"`
+			} `json:"transport"`
+			Security struct {
+				Type string `json:"type"`
+			} `json:"security"`
+			EncryptedFields []string `json:"encryptedFields"`
+			SnapshotOK      bool     `json:"snapshotOk"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
@@ -88,6 +105,23 @@ func TestR2P2P3BadInboundDeleteEscapeRestoresList(t *testing.T) {
 	}
 	if env.Code != 0 || len(env.Data) != 1 || env.Data[0].ID != id {
 		t.Fatalf("decrypt-failures = %+v, want exactly the bad row #%d", env, id)
+	}
+	// 快照是非密钥配置原样：UUID 等明文字段在，重录表单可 seed；
+	// 密文/明文密钥一律不出，待重录清单只给字段名。
+	bad := env.Data[0]
+	if bad.Name != "r2p2-3-enc" || bad.Protocol != "vless" || bad.Port != 24431 || bad.NodeName != "r2p2-3-node" {
+		t.Fatalf("decrypt-failures row = %+v, want name/protocol/port/node of the seeded row", bad)
+	}
+	if bad.Settings.UUID != "11111111-2222-3333-4444-555555555555" || bad.Transport.Type != "tcp" || bad.Security.Type != "none" {
+		t.Fatalf("decrypt-failures snapshot = %+v, want the seeded non-secret config", bad)
+	}
+	if bad.Settings.EncryptionSecret != "" {
+		t.Fatalf("decrypt-failures must not return the secret (got %q)", bad.Settings.EncryptionSecret)
+	}
+	// *Set 位须为 false：旧密钥解不开，表单不得显示“已保存，留空
+	// 不修改”——留空保存会被后端重录检查拦下；待重录清单只给字段名。
+	if bad.Settings.EncryptionSecretSet || len(bad.EncryptedFields) != 1 || bad.EncryptedFields[0] != "settings.encryptionSecret" || !bad.SnapshotOK {
+		t.Fatalf("decrypt-failures rerecord markers = set:%v fields:%v snapshotOk:%v, want set=false fields=[settings.encryptionSecret] snapshotOk=true", bad.Settings.EncryptionSecretSet, bad.EncryptedFields, bad.SnapshotOK)
 	}
 	// 逃生口：单删坏行成功（code 0），删后列表恢复。
 	body, _ := json.Marshal(map[string]interface{}{"id": id})
@@ -232,5 +266,102 @@ func TestR2P2P3HealthyInboundEditDeleteUnchanged(t *testing.T) {
 	body, _ := json.Marshal(map[string]interface{}{"id": row.ID})
 	if out := r2p2p3Post(t, h, h.inboundDelete, "/api/v1/inbound/delete", string(body)); out.Code != 0 {
 		t.Fatalf("healthy inbound delete must succeed, got %+v", out)
+	}
+}
+
+// r3p2p4SeedMixed 在坏行之外再用当前密钥（B）补一只健康行：坏行
+// 解密失败、健康行可读，用于批量启停的正反对照。
+func r3p2p4SeedMixed(t *testing.T) (*Handler, *repo.Repository, int64, int64) {
+	t.Helper()
+	h, r, badID := r2p2p3SeedBadInbound(t)
+	raw, err := r.GetNodeInboundRaw(badID)
+	if err != nil || raw == nil {
+		t.Fatalf("raw bad row: %v", err)
+	}
+	k, err := r.GetNodeKernel(raw.KernelID)
+	if err != nil || k == nil {
+		t.Fatalf("reload kernel: %v", err)
+	}
+	healthy := seedChainInbound(t, r, k, "r3-p2-4-healthy", kernel.Inbound{
+		Protocol: kernel.ProtocolVLESS, Port: 24433,
+		Settings: kernel.Settings{UUID: "11111111-2222-3333-4444-555555555555",
+			EncryptionAuth: kernel.EncryptionAuthX25519, EncryptionMode: kernel.EncryptionModeNative},
+		Transport: kernel.Transport{Type: kernel.TransportTCP},
+		Security:  kernel.Security{Type: kernel.SecurityNone},
+	}, 0)
+	return h, r, badID, healthy.ID
+}
+
+func r3p2p4BatchToggle(t *testing.T, h *Handler, ids []int64, enabled bool) batchOperationResult {
+	t.Helper()
+	body, _ := json.Marshal(map[string]interface{}{"ids": ids, "enabled": enabled})
+	rec := httptest.NewRecorder()
+	h.inboundBatchToggle(rec, httptest.NewRequest(http.MethodPost, "/api/v1/inbound/batch-toggle", strings.NewReader(string(body))))
+	var env struct {
+		Code int                  `json:"code"`
+		Msg  string               `json:"msg"`
+		Data batchOperationResult `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode batch toggle response: %v (body=%s)", err, rec.Body.String())
+	}
+	if env.Code != 0 {
+		t.Fatalf("batch toggle code = %d, want 0 (body=%s)", env.Code, rec.Body.String())
+	}
+	return env.Data
+}
+
+// R3-P2-4：批量启停混进坏行时，坏行失败原因须点名密钥问题（与批量
+// 删除同口径），不得报"节点服务不存在"；真不存在的行文案不变；
+// 健康行照常启停。
+func TestR3P2P4BatchToggleBadRowNamesKeyProblem(t *testing.T) {
+	h, r, badID, healthyID := r3p2p4SeedMixed(t)
+	const missingID = int64(999999)
+	res := r3p2p4BatchToggle(t, h, []int64{badID, healthyID, missingID}, false)
+	if res.SuccessCount != 1 || res.FailCount != 2 {
+		t.Fatalf("success/fail = %d/%d, want 1/2 (failures=%+v)", res.SuccessCount, res.FailCount, res.Failures)
+	}
+	byID := make(map[int64]batchFailureDetail, len(res.Failures))
+	for _, f := range res.Failures {
+		byID[f.ID] = f
+	}
+	bad, ok := byID[badID]
+	if !ok {
+		t.Fatalf("bad row #%d must be in failures: %+v", badID, res.Failures)
+	}
+	if !strings.Contains(bad.Reason, "密钥") || strings.Contains(bad.Reason, "节点服务不存在") {
+		t.Fatalf("bad row failure must name the key problem, got %q", bad.Reason)
+	}
+	missing, ok := byID[missingID]
+	if !ok {
+		t.Fatalf("missing row must be in failures: %+v", res.Failures)
+	}
+	if missing.Reason != "节点服务不存在" {
+		t.Fatalf("missing row reason = %q, want %q", missing.Reason, "节点服务不存在")
+	}
+	// 健康行照常停用落库。
+	got, err := r.GetNodeInbound(healthyID)
+	if err != nil || got == nil {
+		t.Fatalf("reload healthy row: %v", err)
+	}
+	if got.Enabled != 0 {
+		t.Fatalf("healthy row Enabled = %d, want 0", got.Enabled)
+	}
+	// 坏行仍在（批量启停不删行）、仍解不开。
+	if _, err := r.GetNodeInbound(badID); err == nil {
+		t.Fatalf("bad row must stay undecryptable")
+	}
+}
+
+// R3-P2-4 正面对照：全是健康行时批量启停行为不变。
+func TestR3P2P4BatchToggleHealthyUnchanged(t *testing.T) {
+	h, r, _, healthyID := r3p2p4SeedMixed(t)
+	res := r3p2p4BatchToggle(t, h, []int64{healthyID}, false)
+	if res.SuccessCount != 1 || res.FailCount != 0 || len(res.Failures) != 0 {
+		t.Fatalf("healthy batch toggle = success %d fail %d failures %+v, want 1/0/none", res.SuccessCount, res.FailCount, res.Failures)
+	}
+	got, err := r.GetNodeInbound(healthyID)
+	if err != nil || got == nil || got.Enabled != 0 {
+		t.Fatalf("healthy row must be disabled after toggle, got=%+v err=%v", got, err)
 	}
 }

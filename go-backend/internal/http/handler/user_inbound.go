@@ -282,6 +282,7 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 	}
 	var inbounds []inboundInfo
 	var relays []relayInfo
+	var skipped []repo.SkippedDecryptInbound
 	if len(assignments) > 0 {
 		allowedDirect := make(map[int64]bool)
 		allowedRelays := make(map[int64]int64) // relayID -> inboundID
@@ -303,7 +304,10 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 		// AUD-13 (2.1.35 audit): fetch only the assigned inbounds by
 		// ID instead of the whole node_inbound table, and surface a
 		// storage failure instead of silently returning an empty list.
-		rowsByID, err := h.repo.ListNodeInboundsByIDs(directIDs)
+		// R3-P2-6：按 ID 跳读——坏行只影响被分配到它的行，其余分配
+		// 照常返回；skipped 在回执里点名并单列坏行 ID。
+		var rowsByID map[int64]*model.NodeInbound
+		rowsByID, skipped, err = h.repo.ListNodeInboundsByIDsSkippingDecryptFailures(directIDs)
 		if err != nil {
 			respondInternalError(w, "getMyInbounds: ListNodeInboundsByIDs failed", err)
 			return
@@ -374,7 +378,9 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	response.WriteJSON(w, response.OK(map[string]interface{}{
+	// R3-P2-6：跳过坏行时回执点名密钥问题并单列坏行 ID——其余分配
+	// 照常返回。无坏行时回执与旧口径逐字一致。
+	myData := map[string]interface{}{
 		"userId":   userID,
 		"inbounds": inbounds,
 		"relays":   relays,
@@ -385,5 +391,11 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 			}
 			return h.subURLSig(userID)
 		}(),
-	}))
+	}
+	myMsg := "操作成功"
+	if len(skipped) > 0 {
+		myData["decryptFailedInboundIds"] = subscriptionSkippedDecryptIDs(skipped)
+		myMsg = subscriptionSkippedDecryptMsg(skipped)
+	}
+	response.WriteJSON(w, response.R{Code: 0, Msg: myMsg, Data: myData, TS: time.Now().UnixMilli()})
 }

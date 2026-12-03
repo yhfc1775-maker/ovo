@@ -58,6 +58,9 @@ interface Props {
   /** IRL-3：内核能力加载失败（caps 为空不是「没有能力」而是没取到）——
    * 弹窗内明示，避免协议/传输/安全选项全空无解释。 */
   capsFailed?: boolean;
+  /** R3-P1-1：从坏行表打开重录时，顶部的待重录提示（哪些密钥字段
+   * 须重新录入）；正常新建/编辑不传。 */
+  decryptNotice?: string | null;
   nodes: NodeApiItem[];
   kernels: KernelApiItem[];
   /** All inbounds, to confirm a save whose answer was lost. */
@@ -124,6 +127,7 @@ export function InboundFormModal({
   onOpenChange,
   caps,
   capsFailed,
+  decryptNotice,
   nodes,
   kernels,
   inbounds,
@@ -425,6 +429,11 @@ export function InboundFormModal({
                 {capsFailed && (
                   <p className="rounded-xl bg-danger-50 px-3 py-2 text-xs font-semibold text-danger-700">
                     内核能力加载失败：内核、协议、传输与安全层选项暂时不可用（不是平台不支持）。请关闭弹窗、刷新页面后重试。
+                  </p>
+                )}
+                {decryptNotice && (
+                  <p className="rounded-xl bg-danger-50 px-3 py-2 text-xs font-semibold text-danger-700">
+                    {decryptNotice}
                   </p>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

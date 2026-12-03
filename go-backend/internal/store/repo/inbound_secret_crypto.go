@@ -332,6 +332,16 @@ type InboundDecryptFailure struct {
 	Port     int    `json:"port"`
 }
 
+// SkippedDecryptInbound 是跳读（List*SkippingDecryptFailures）漏掉
+// 的一行坏行摘要（R3-P2-6）：只含身份字段（行 ID、来源、伴生归
+// 属），绝不含密文或明文密钥。调用方凭它判断哪些订阅/分配受坏行
+// 影响、回执里单列坏行 ID，而不拿解不开的密文当密钥用。
+type SkippedDecryptInbound struct {
+	ID          int64
+	SourceID    int64
+	CompanionOf int64
+}
+
 // ListInboundDecryptFailures 扫描全表、逐行试解密，只返回解不开的
 // 坏行摘要（R2-P2-3 逃生口的发现面：列表本身 fail-closed 时面板仍
 // 能知道哪几行坏了、逐行删）。本方法自身不 fail-closed：好行与坏
@@ -451,6 +461,24 @@ func (r *Repository) decryptInboundRowMap(rows map[int64]*model.NodeInbound) err
 		}
 	}
 	return nil
+}
+
+// skipUndecryptableInboundRows 逐行试解密、解不开的行跳过并单列
+// （R3-P2-6 跳读漏斗）：只读视图（订阅列表/预览）不应被一行坏密
+// 钥堵死整单；跳过的行只留身份摘要（SkippedDecryptInbound），密
+// 文不进 kept、调用方不得再碰。解密失败以外的错误不存在——
+// decryptInboundRow 只产定型解密错误，DB 读错早在查询层返回。
+func skipUndecryptableInboundRows(r *Repository, rows []model.NodeInbound) ([]model.NodeInbound, []SkippedDecryptInbound) {
+	kept := make([]model.NodeInbound, 0, len(rows))
+	skipped := make([]SkippedDecryptInbound, 0)
+	for i := range rows {
+		if err := r.decryptInboundRow(&rows[i]); err != nil {
+			skipped = append(skipped, SkippedDecryptInbound{ID: rows[i].ID, SourceID: rows[i].SourceID, CompanionOf: rows[i].CompanionOf})
+			continue
+		}
+		kept = append(kept, rows[i])
+	}
+	return kept, skipped
 }
 
 // MigrateInboundSecrets 把存量明文服务端密钥行一次性加密（P2-3）。

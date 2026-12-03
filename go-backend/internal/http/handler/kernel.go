@@ -209,6 +209,14 @@ type inboundView struct {
 	MeteringEnabled     bool `json:"meteringEnabled"`
 	SSSubscriptionUsers bool `json:"ssSubscriptionUsers"`
 	MeteringActive      bool `json:"meteringActive"`
+	// EncryptedFields / SnapshotOK 只由 /inbound/decrypt-failures 置
+	// 位（R3-P1-1）：前者是该行原先加密过、须重录的服务端密钥字段
+	// 清单（字段名，不含值），后者是快照是否完整拼出——行 JSON 本
+	// 身损坏时解析失败，快照为空，面板只给删除、不给重录（重录
+	// 表单没有可信的既有配置可 seed，拼默认值保存会丢配置）。
+	// 列表口径不置位，omitempty 使其不出现在列表回包里。
+	EncryptedFields []string `json:"encryptedFields,omitempty"`
+	SnapshotOK      bool     `json:"snapshotOk,omitempty"`
 }
 
 // kernelSecurityView hides the self-signed private material, the Reality
@@ -1085,6 +1093,20 @@ func (h *Handler) kernelLogs(w http.ResponseWriter, r *http.Request) {
 // Internal error。
 func inboundSecretDecryptMsg(id int64) string {
 	return fmt.Sprintf("入站 #%d 服务端密钥无法用当前密钥解密（密钥可能已更换/丢失），请重新录入密钥后保存，或删除该入站", id)
+}
+
+// kernelPushDecryptFailureErr 把下发渲染期的入站解密失败换成定型
+// 业务错误（R3-P2-7）：fail-closed 不变——仍整单拒绝、坏行密文绝
+// 不推出去；但回执点名是某行密钥问题并指去入站页坏行表处置（与
+// R2-P2-3 逃生口文案同口径）。刻意不经 markRepoError：经标记后
+// batchFailureErr/pushFailureMsg 会把它净化成通用文案，用户就看
+// 不到原因了。文案只用坏行 ID 与固定文本，绝不带密文或底层解密
+// 原文。非解密失败回 nil，调用方按原口径处理。
+func kernelPushDecryptFailureErr(err error) error {
+	if !repo.IsInboundSecretDecryptError(err) {
+		return nil
+	}
+	return fmt.Errorf("%s；该节点内核下发已暂停，请到入站页坏行表删除或重录该行，恢复后重新下发", inboundSecretDecryptMsg(repo.InboundSecretDecryptRowID(err)))
 }
 
 // inboundMissingRerecordedSecrets 列出坏行编辑时仍缺失的重录密钥
@@ -2369,9 +2391,15 @@ func (h *Handler) inboundPortConflict(nodeID int64, kernelType string, in kernel
 	return "", nil
 }
 
-// inboundDecryptFailures 列出密钥解不开的坏入站行摘要（R2-P2-3 逃生
-// 口的发现面）：入站列表 fail-closed 时面板调本口拿到坏行 ID/名/
-// 端口，逐行调 /inbound/delete 删除；只出非密钥字段。
+// inboundDecryptFailures 列出密钥解不开的坏入站行（R2-P2-3 逃生口的
+// 发现面，R3-P1-1 补成面板可用的形态）：入站列表 fail-closed 时
+// 面板调本口拿到坏行，逐行调 /inbound/delete 删除，或打开已有编
+// 辑框重录密钥修复。回包与列表同形（inboundView），只出非密钥字
+// 段：5 个服务端密钥字段一律留空，*Set 位一律 false（旧密钥已不
+// 可用，留空不等于保留），待重录清单见 EncryptedFields。行 JSON 本身损坏、拼不出快照时
+// 仍回最小视图（ID/名/协议/端口可删），SnapshotOK 为 false，面
+// 板只给删除、不给重录。计量伴生行由系统管理、列表里也不出现，
+// 这里同样跳过。
 func (h *Handler) inboundDecryptFailures(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.WriteJSON(w, response.ErrDefault("请求失败"))
@@ -2382,7 +2410,114 @@ func (h *Handler) inboundDecryptFailures(w http.ResponseWriter, r *http.Request)
 		respondInternalError(w, "inboundDecryptFailures", err)
 		return
 	}
-	response.WriteJSON(w, response.OK(failures))
+	views := make([]inboundView, 0, len(failures))
+	if len(failures) == 0 {
+		response.WriteJSON(w, response.OK(views))
+		return
+	}
+	kernelIDs := make([]int64, 0, len(failures))
+	seenKernels := make(map[int64]bool)
+	nodeIDs := make([]int64, 0, len(failures))
+	seenNodes := make(map[int64]bool)
+	rawByID := make(map[int64]*model.NodeInbound, len(failures))
+	for _, f := range failures {
+		raw, rawErr := h.repo.GetNodeInboundRaw(f.ID)
+		if rawErr != nil || raw == nil || raw.CompanionOf > 0 {
+			continue
+		}
+		rawByID[raw.ID] = raw
+		if raw.KernelID > 0 && !seenKernels[raw.KernelID] {
+			seenKernels[raw.KernelID] = true
+			kernelIDs = append(kernelIDs, raw.KernelID)
+		}
+		if !seenNodes[raw.NodeID] {
+			seenNodes[raw.NodeID] = true
+			nodeIDs = append(nodeIDs, raw.NodeID)
+		}
+	}
+	kernelByID, err := h.repo.ListNodeKernelsByIDs(kernelIDs)
+	if err != nil {
+		respondInternalError(w, "inboundDecryptFailures", err)
+		return
+	}
+	nodes, err := h.repo.ListInboundNodes(nodeIDs)
+	if err != nil {
+		respondInternalError(w, "inboundDecryptFailures", err)
+		return
+	}
+	for _, f := range failures {
+		row := rawByID[f.ID]
+		if row == nil {
+			continue
+		}
+		encryptedFields := h.repo.InboundEncryptedSecretFields(row)
+		// 最小视图：行 JSON 损坏也至少可删（与列表同形的字段名，
+		// 前端凭 SnapshotOK 决定是否给重录入口）。
+		v := inboundView{
+			ID:              row.ID,
+			KernelID:        row.KernelID,
+			NodeID:          row.NodeID,
+			Name:            row.Name,
+			Protocol:        row.Protocol,
+			Listen:          row.Listen,
+			Port:            row.Port,
+			Enabled:         row.Enabled == 1,
+			EncryptedFields: encryptedFields,
+		}
+		if k := kernelByID[row.KernelID]; k != nil {
+			v.KernelType, v.KernelStatus = k.KernelType, k.Status
+		}
+		if node := nodes[row.NodeID]; node != nil {
+			v.NodeName, v.NodeServerIP = node.Name, node.ServerIP
+		}
+		v.External = isExternalInbound(row)
+		// 快照：只解析 JSON，不解密——解不开的密文仍是合法字符串；
+		// 5 个密钥字段解析后清空，绝不把密文当密钥回给浏览器。
+		// *Set 位一律 false：旧密钥解不开、留空不等于保留（后端
+		// 重录口会拦下留空保存），表单须按“未设置”呈现、让用户
+		// 重填；原先加密过、待重录的字段只记在 EncryptedFields。
+		in, inErr := inboundFromModel(*row)
+		if inErr == nil {
+			in.Settings.EncryptionSecret = ""
+			in.Security.RealityPrivateKey, in.Security.KeyPEM = "", ""
+			in.Security.ACMEDNSKey, in.Security.ACMEDNSSecret = "", ""
+			v.Network = in.Network()
+			v.Settings = kernelSettingsView{Settings: in.Settings}
+			v.Transport = in.Transport
+			v.Security = kernelSecurityView{Security: in.Security}
+			v.Extra = row.Extra
+			v.ShareAddressMode = inboundShareMode(row)
+			v.ShareAddress = inboundShareAddress(row, nodes[row.NodeID])
+			v.ShareHost = row.ShareHost
+			v.Remark = row.Remark
+			v.RelayOnly = row.RelayOnly == 1
+			v.AcceptProxy = row.AcceptProxyProtocol == 1
+			v.Whitelist = row.RelayWhitelist == 1
+			v.WhitelistExtra = row.WhitelistExtra
+			v.UploadBytes = row.UploadBytes
+			v.DownloadBytes = row.DownloadBytes
+			v.CreatedTime = row.CreatedTime
+			v.UpdatedTime = row.UpdatedTime
+			v.SourceID = row.SourceID
+			v.OutboundID = row.OutboundID
+			v.SplitRules = rowSplitRules(*row)
+			if v.SplitRules == nil {
+				v.SplitRules = []kernel.SplitRule{}
+			}
+			v.OutboundIPStrategy = row.OutboundIPStrategy
+			v.ConnIdleSeconds = row.ConnIdleSeconds
+			v.MeteringEnabled = row.MeteringEnabled == 1
+			v.SSSubscriptionUsers = row.SSSubscriptionUsers == 1
+			if p := importedProxy(row); p != nil {
+				v.ImportedSummary = kernel.DescribeProxy(p)
+				v.ImportedParams = kernel.ProxyParams(p)
+				v.Extra = ""
+			}
+			v.SnapshotOK = true
+		}
+		views = append(views, v)
+	}
+	response.WriteJSON(w, response.OK(views))
 }
 
 func (h *Handler) inboundDelete(w http.ResponseWriter, r *http.Request) {
@@ -2836,7 +2971,18 @@ func (h *Handler) inboundBatchToggle(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UnixMilli()
 	for _, id := range req.IDs {
 		row, err := h.repo.GetNodeInbound(id)
-		if err != nil || row == nil {
+		if err != nil {
+			// R3-P2-4（与批量删除同口径）：解密失败点名密钥问题，
+			// 不记"节点服务不存在"；坏行请先重录密钥或删除。
+			f++
+			if repo.IsInboundSecretDecryptError(err) {
+				failures = appendBatchFailureReason(failures, id, "", inboundSecretDecryptMsg(id))
+			} else {
+				failures = appendBatchFailureReason(failures, id, "", "节点服务不存在")
+			}
+			continue
+		}
+		if row == nil {
 			f++
 			failures = appendBatchFailureReason(failures, id, "", "节点服务不存在")
 			continue
@@ -3182,6 +3328,11 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	}
 	rows, err := h.repo.ListNodeInboundsByKernel(k.ID)
 	if err != nil {
+		// R3-P2-7：同核坏行致下发暂停时回执点名密钥问题（见
+		// kernelPushDecryptFailureErr）；仍整单拒绝，不跳行续推。
+		if derr := kernelPushDecryptFailureErr(err); derr != nil {
+			return nil, "", derr
+		}
 		return nil, "", markRepoError(err)
 	}
 	// C-C2-01：IX 专线标记（下发面复检用；读错 fail-closed，
@@ -3242,6 +3393,11 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	originEnabled := make(map[int64]bool)
 	nodeRows, err := h.repo.ListNodeInboundsByNode(k.NodeID)
 	if err != nil {
+		// R3-P2-7：同上——同节点他核坏行堵住本次渲染时，回执同
+		// 样点名密钥问题，不报通用"查询节点入站失败"。
+		if derr := kernelPushDecryptFailureErr(err); derr != nil {
+			return nil, "", derr
+		}
 		return nil, "", fmt.Errorf("查询节点入站失败: %w", markRepoError(err))
 	}
 	for _, row := range nodeRows {
