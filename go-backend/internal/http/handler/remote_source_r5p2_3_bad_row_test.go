@@ -122,3 +122,50 @@ func sourceRowByName(t *testing.T, r interface {
 	}
 	return nil
 }
+
+// TestR6P2P2SyncKeepsTargetReferencedByBadRow 是 R6-P2-2 的端到端
+// 断言：坏行作链式引用方时，删除守卫必须仍拦住同步删除——目标
+// 已退出订阅也得计 Kept 而非 Removed。坏行的引用边只在原始行
+// 里（跳读快照丢边），守卫建在跳读快照上时目标会被静默删掉，
+// 修好密钥后该链路流量被丢弃。
+func TestR6P2P2SyncKeepsTargetReferencedByBadRow(t *testing.T) {
+	h, r, src, badID := r4p2p7SeedSourceWithBadInbound(t)
+
+	// 第 1 轮：目标节点 node-a 入库。
+	res, err := h.syncRemoteSource(context.Background(), src, r5p2p3LinkA)
+	if err != nil {
+		t.Fatalf("sync round 1 must succeed, got %v", err)
+	}
+	if res.Added != 1 {
+		t.Fatalf("round 1 added=%d, want 1 (errors=%v)", res.Added, res.Errors)
+	}
+	target := sourceRowByName(t, r, src.ID, "node-a")
+	if target == nil {
+		t.Fatalf("target node-a must exist after round 1")
+	}
+
+	// 坏行链向目标：OutboundID 是明文列，直接写库，不触解密。
+	if err := r.DB().Model(&model.NodeInbound{}).Where("id = ?", badID).Update("outbound_id", target.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	// 第 2 轮：订阅只剩 node-b，node-a 已退出订阅；坏引用方在时
+	// 目标必须计 Kept 而非 Removed。
+	res, err = h.syncRemoteSource(context.Background(), src, r5p2p3LinkB)
+	if err != nil {
+		t.Fatalf("sync round 2 must succeed, got %v", err)
+	}
+	if res.Added != 1 {
+		t.Fatalf("round 2 added=%d, want 1 (errors=%v)", res.Added, res.Errors)
+	}
+	if res.Removed != 0 || res.Kept != 1 {
+		t.Fatalf("target referenced by a bad row must be kept: removed=%d kept=%d (errors=%v)", res.Removed, res.Kept, res.Errors)
+	}
+	if row, _ := r.GetNodeInboundRaw(target.ID); row == nil {
+		t.Fatalf("referenced target must survive the sync")
+	}
+	// 坏引用方本身也留存（跳读不参与删除循环，R6-P3-6 已登记行为）。
+	if row, _ := r.GetNodeInboundRaw(badID); row == nil {
+		t.Fatalf("bad referrer must survive the sync untouched")
+	}
+}

@@ -18,17 +18,19 @@ import (
 	"gorm.io/gorm"
 )
 
-// failListNodeInboundsAfterFirst 在首次 ListNodeInbounds 之后让其
+// failListNodeInboundsAfterSecond 在前两次 ListNodeInbounds 之后让其
 // 全部失败（GORM 查询回调 + 取消语句 context + AddError 双保险），
-// 用于把故障精确注入同步流程的「第二次列表查询」点（更新分支去重
-// 复检 / 末尾计数），而流程首查仍成功。校验注入有效性由用例内的
-// 前置断言承担（注入未生效则用例先行失败、不会假绿）。
-func failListNodeInboundsAfterFirst(t *testing.T, r *repo.Repository) {
+// 用于把故障精确注入同步流程的「第三次列表查询」点（更新分支去重
+// 复检 / 末尾计数），而流程前两次查询仍成功。入口有两次读：跳读
+// （匹配用）与 R6-P2-2 的原始行守卫索引（删除守卫用），故阈值
+// 是第二次之后。校验注入有效性由用例内的前置断言承担（注入未
+// 生效则用例先行失败、不会假绿）。
+func failListNodeInboundsAfterSecond(t *testing.T, r *repo.Repository) {
 	t.Helper()
 	var count atomic.Int32
-	err := r.DB().Callback().Query().Before("gorm:query").Register("r4b7_fail_list_after_first", func(tx *gorm.DB) {
+	err := r.DB().Callback().Query().Before("gorm:query").Register("r4b7_fail_list_after_second", func(tx *gorm.DB) {
 		if _, ok := tx.Statement.Dest.(*[]model.NodeInbound); ok {
-			if count.Add(1) > 1 {
+			if count.Add(1) > 2 {
 				ctx, cancel := context.WithCancel(tx.Statement.Context)
 				tx.Statement.Context = ctx
 				cancel()
@@ -233,7 +235,7 @@ func TestR4B7SyncDedupRecheckFailureAbortsSave(t *testing.T) {
 	// 另一导入节点占据目标地址（更新后将与之撞址）。
 	seedExternalRow(t, r, "vless://11111111-2222-3333-4444-555555555555@203.0.113.20:443?security=none#node-b", 0, now)
 
-	failListNodeInboundsAfterFirst(t, r)
+	failListNodeInboundsAfterSecond(t, r)
 
 	// 同步内容：node-a 换址到 node-b 的地址（走更新分支 → 去重复检点）。
 	body := "vless://11111111-2222-3333-4444-555555555555@203.0.113.20:443?security=none#node-a"
@@ -275,10 +277,10 @@ func TestR4B7SyncTailCountFailureSkipsStatusWrite(t *testing.T) {
 	link := "vless://11111111-2222-3333-4444-555555555555@203.0.113.10:443?security=none#node-a"
 	seedExternalRow(t, r, link, src.ID, now)
 
-	failListNodeInboundsAfterFirst(t, r)
+	failListNodeInboundsAfterSecond(t, r)
 
 	// 同步内容与存量完全一致（节点命中 used、无更新无删除），流程
-	// 第二次列表查询即末尾计数——注入失败点。
+	// 第三次列表查询即末尾计数——注入失败点。
 	res, err := h.syncRemoteSource(context.Background(), src, link)
 	if err != nil {
 		t.Fatalf("sync: %v", err)

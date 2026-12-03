@@ -382,11 +382,21 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 		shielded[s.IdentityKey] = true
 	}
 	// X04-001：本轮同步的链式引用查询（更新分支重下发、移除分支守卫）
-	// 共用这份已加载快照的索引——旧实现逐行经 chainReferrers /
+	// 共用一份单次加载的索引——旧实现逐行经 chainReferrers /
 	// applyChainReferrers 各重载一次全表。同步更新只改地址/名称等
 	// 字段、不动 OutboundID 与分流，快照的引用边整轮有效；移除分支
 	// 已删行另以 deletedIDs 滤除（与逐行现查口径一致）。
-	guardIx := chainRefIndexFromRows(rows)
+	// R6-P2-2：这份索引必须走原始行（loadChainRefIndex，内部
+	// ListNodeInboundsRaw）——守卫只消费明文 OutboundID/分流列，
+	// 坏行若是链式引用方，跳读快照会丢掉它的引用边，守卫 fail-open、
+	// 同步删掉仍被引用的节点。匹配（mine/byName/byKey）仍用 kept
+	// 行。加载失败 fail-closed 中止整轮（与 R10-04 屏蔽集、R3X-015
+	// 守卫查询失败同口径）：守卫查不到时不得当作无引用删除。
+	guardIx, err := h.loadChainRefIndex()
+	if err != nil {
+		// RAW291：loadChainRefIndex 内部已标 repoError。
+		return fail(err)
+	}
 	var mine []*model.NodeInbound
 	byName := map[string][]*model.NodeInbound{}
 	byKey := map[string][]*model.NodeInbound{}
@@ -596,8 +606,9 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 		}
 		// R3X-015：守卫查询失败 fail-closed——无法确认无引用时保留
 		// 该节点并记错，不得当作无引用删除。X04-001 后引用集取自
-		// 本轮开局已成功加载的快照（加载失败在函数入口已中止整轮），
-		// 本轮内已删行经 deletedIDs 滤除，与逐行现查口径一致。
+		// 本轮开局由原始行加载的快照（R6-P2-2；加载失败在函数入口
+		// 已中止整轮），本轮内已删行经 deletedIDs 滤除，与逐行现
+		// 查口径一致。
 		var refs []model.NodeInbound
 		for _, ref := range guardIx.referrers(row.ID) {
 			if !deletedIDs[ref.ID] {

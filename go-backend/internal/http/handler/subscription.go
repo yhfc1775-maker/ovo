@@ -2211,7 +2211,12 @@ func (h *Handler) subscriptionDelete(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) completePendingSubscriptionDelete(s *model.Subscription) error {
 	var push []int64
 	if isShare(s) {
-		rows, err := h.repo.ListNodeInbounds()
+		// R6-P2-1: the push set only consumes inbound IDs
+		// (subAllInboundIDs), never decrypted credentials, so
+		// read skipping undecryptable rows — one bad key must
+		// not block deleting every healthy share subscription.
+		// A genuine storage error still fails the read.
+		rows, _, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 		if err != nil {
 			// RAW291：仓储直通错误标 repoError，调用点凭此标记
 			// 把仓储原文换成固定文案；下发错误不经此标记。
