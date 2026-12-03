@@ -1041,7 +1041,10 @@ func (h *Handler) remoteSourceDelete(w http.ResponseWriter, r *http.Request) {
 		// R3X-015：守卫数据源（入站列表）查询失败 fail-closed 中止
 		// 删除——旧实现 err != nil 时整段跳过、仍删来源行；守卫本身
 		// 查询失败同理中止，不得当作无引用放行。
-		rows, err := h.repo.ListNodeInbounds()
+		// R4-P2-7：守卫只消费 SourceID 与链式引用边（OutboundID/
+		// 分流规则、名称均为明文），走原始行——一行密钥解不开
+		// 不得堵死整源删除；查询失败仍 fail-closed 中止。
+		rows, err := h.repo.ListNodeInboundsRaw()
 		if err != nil {
 			respondInternalError(w, "remoteSourceDelete", err)
 			return

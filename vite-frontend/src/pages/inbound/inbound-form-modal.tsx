@@ -33,7 +33,11 @@ import {
 import { validateInboundForm } from "./inbound-form-validate";
 import { OutboundIPSelect } from "./outbound-ip-select";
 import { applyPureEncPreset } from "./pure-enc-preset";
-import { DROP_NOTICE, savedDespiteDrop } from "./save-recovery";
+import {
+  DROP_NOTICE,
+  rerecordedDespiteDrop,
+  savedDespiteDrop,
+} from "./save-recovery";
 
 import { createInbound, updateInbound } from "@/api";
 import { useIdemKey, useRotateIdemKeyOnCreateOpen } from "@/hooks/useIdemKey";
@@ -341,13 +345,26 @@ export function InboundFormModal({
         : await createInbound(payload, idemKey);
 
       if (res.code !== 0) {
-        const prev = inbounds.find((i) => i.id === form.id);
+        // R4-P2-8: the list-based check needs prev from inbounds, but in
+        // the re-record flow the list is fail-closed so inbounds is []
+        // and prev is missing — and the list check would keep failing
+        // while other bad rows remain. A re-record is confirmed via the
+        // bad-row table instead (the row leaves it once its secrets
+        // decrypt again); the normal edit flow keeps the list-based
+        // check, unchanged.
+        let recovered = false;
 
-        if (
-          isEdit &&
-          prev &&
-          (await savedDespiteDrop(res, prev.id, prev.updatedTime))
-        ) {
+        if (isEdit && decryptNotice != null) {
+          recovered = await rerecordedDespiteDrop(res, form.id);
+        } else if (isEdit) {
+          const prev = inbounds.find((i) => i.id === form.id);
+
+          if (prev) {
+            recovered = await savedDespiteDrop(res, prev.id, prev.updatedTime);
+          }
+        }
+
+        if (recovered) {
           toast.success(DROP_NOTICE, { duration: 6000 });
           onOpenChange(false);
           onSaved();

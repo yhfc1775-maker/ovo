@@ -128,8 +128,14 @@ func (h *Handler) connlogEntryForwardIDs() (map[int64]bool, error) {
 // 器——「分流目标在运行时才定」只对「某条连接命中哪条规则」
 // 成立，静态目标集合面板完全推导得出，故与 OutboundID 一并
 // 枚举（复用 kernel_chain.go 的 outboundTargets）。
+// R4-P2-5：本函数只消费 OutboundID 与分流规则 ID（全是明文字
+// 段），故走原始行 ListNodeInboundsRaw——A 节点的坏行不得拖垮
+// B 节点健康内核的下发渲染（解密版全表读上一行坏就整单失败，
+// 且失败经 markRepoError 净化成通用"内部错误"）。下发本身的
+// fail-closed 语义不变：坏行密文仍由 buildKernelApplyPayload
+// 的解密读拦下，绝不下发。
 func (h *Handler) connlogChainTargetInboundIDs() (map[int64]bool, error) {
-	rows, err := h.repo.ListNodeInbounds()
+	rows, err := h.repo.ListNodeInboundsRaw()
 	if err != nil {
 		return nil, markRepoError(err)
 	}

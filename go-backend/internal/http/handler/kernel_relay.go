@@ -1869,10 +1869,18 @@ func (h *Handler) openSubscription(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = kernel.FormatForUserAgent(r.UserAgent())
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// R4-P2-1：订阅拉取改走跳读——一行坏密钥不得堵死全员所有订阅
+	// 链接。ListNodeInbounds 全表读遇坏行整单失败，此处回 500；
+	// 跳读后坏行只影响含它的订阅（其节点不出、占位原因点名），
+	// 其余订阅照常返回。skipped 只含身份摘要，坏行密文绝不进
+	// 订阅内容；读库本身失败仍 fail-closed 回 500。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("openSubscription: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	// C-08：保留未经过任何请求筛选的全量行——占位节点只在订阅本身
 	// 无任何产出时才渲染；?user=/?relay=/?inbound= 筛空与订阅自身
@@ -2036,7 +2044,18 @@ func (h *Handler) openSubscription(w http.ResponseWriter, r *http.Request) {
 		// 成因逐级定。筛选器筛空时不进此分支（见上 allRows 注释）；
 		// F-080 的 200 语义不变：仍是 200 + 占位节点，客户端如实更
 		// 新、不保留旧列表。
-		body, contentType, err = kernel.Subscription(format, nil, kernel.SubOptions{Notices: []string{h.subZeroEndpointReason(sub, allRows, time.Now())}})
+		// R4-P2-1：订阅所选入站解析为空、且其中至少一行是被跳过的
+		// 坏行时，占位原因须点名密钥问题——坏行明明存在，只是服务
+		// 端密钥解不开；subZeroEndpointReason 的"所选入站均不存在"
+		// 会误导管理员去查并不存在的问题。所选入站仍有好行时不进
+		// 此分支（原因按原口径逐级定，坏行只少它自己的节点）。
+		reason := h.subZeroEndpointReason(sub, allRows, time.Now())
+		if len(h.subAllInboundIDs(sub, allRows)) == 0 {
+			if badID, touched := subscriptionDecryptTouch(parseIDList(sub.InboundIDs), parseIDList(sub.SourceIDs), sub.SourceAll == 1, skipped); touched {
+				reason = inboundSecretDecryptMsg(badID) + "；该订阅暂无可用节点"
+			}
+		}
+		body, contentType, err = kernel.Subscription(format, nil, kernel.SubOptions{Notices: []string{reason}})
 	} else {
 		pipe := parsePipeline(sub.Options)
 		subOpts, templateErr := h.subOptions(pipe, format)

@@ -597,6 +597,21 @@ func (r *Repository) ListNodeInboundsByKernel(kernelID int64) ([]model.NodeInbou
 	return rows, nil
 }
 
+// ListNodeInboundsByKernelRaw 与 ListNodeInboundsByKernel 同查询但不
+// 解密（R4-P2-6）：卸载守卫（kernelChainGuard）只消费行 ID / 名称
+// 与链式引用关系等非密钥列，坏行存在时守卫仍须完整判定——否则一
+// 行坏就堵死整内核卸载。消费明文密钥的调用方不得改用本方法。
+func (r *Repository) ListNodeInboundsByKernelRaw(kernelID int64) ([]model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Where("kernel_id = ?", kernelID).Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 func (r *Repository) GetNodeInbound(id int64) (*model.NodeInbound, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("repository not initialized")

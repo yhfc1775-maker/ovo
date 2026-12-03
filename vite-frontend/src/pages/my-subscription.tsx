@@ -21,6 +21,10 @@ import {
   type InboundOriginFilter,
 } from "@/pages/inbound/group";
 import { useSubscriptionFrontURLs } from "@/utils/subscription-front";
+import {
+  correctSourcesGoneReason,
+  decryptFailedInboundMessage,
+} from "@/utils/decrypt-failed";
 import { formatTraffic, freshnessLabel } from "@/utils/traffic";
 import { QrCodeButton } from "@/pages/inbound/share";
 import { panelOrigin } from "@/utils/panel-origin";
@@ -60,6 +64,12 @@ export default function MySubscriptionPage() {
   // 空态区分，故障不得伪装成未分配（network 层失败是 resolve 非 0 码
   // 而非 reject，.catch 兜不住，必须按返回 code 判失败）。
   const [loadError, setLoadError] = useState<string | null>(null);
+  // R4-P2-3：两路回执（"我的订阅"与"我的入站"）单列的坏行入站 ID
+  // （服务端密钥无法用当前密钥解密）——code 0 的 Msg 不读，此前面
+  // 板上完全看不到密钥提示；此处留作横幅与原因行纠正的依据。
+  const [decryptFailedInboundIds, setDecryptFailedInboundIds] = useState<
+    number[]
+  >([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   // 订阅前置地址（KU6）：选中的链接组装 base，"" = 面板域名；未配置
   // 前置时选择器不渲染，所有链接与此前逐字一致。
@@ -90,11 +100,35 @@ export default function MySubscriptionPage() {
           setAssigned(assignedRes.data.subscriptions ?? []);
         }
         if (myRes.code === 0 && myRes.data) {
-          setData(myRes.data as { userId: number; inbounds: InboundApiItem[]; relays?: MyRelay[]; sig?: string });
+          setData(
+            myRes.data as {
+              userId: number;
+              inbounds: InboundApiItem[];
+              relays?: MyRelay[];
+              sig?: string;
+              decryptFailedInboundIds?: number[];
+            },
+          );
         }
         if (subRes.code === 0) {
           setSubPath(subRes.data?.path || "");
         }
+        // R4-P2-3：两路回执 code 0 时的坏行 ID 合并去重——"我的订阅"
+        // 与"我的入站"引用的行集不同，任一路有坏行都要点名；任一路
+        // 非 0 时只取另一路 code 0 的回执（失败回执无此字段）。
+        const failedIds: number[] = [];
+        for (const id of [
+          ...(assignedRes.code === 0
+            ? (assignedRes.data?.decryptFailedInboundIds ?? [])
+            : []),
+          ...(myRes.code === 0
+            ? ((myRes.data as { decryptFailedInboundIds?: number[] } | undefined)
+                ?.decryptFailedInboundIds ?? [])
+            : []),
+        ]) {
+          if (!failedIds.includes(id)) failedIds.push(id);
+        }
+        setDecryptFailedInboundIds(failedIds);
         // 两个关键接口任一非 0 即加载失败（getSubInfo 的 403 静默豁免
         // 保持不变，不计入失败判定）。
         const failedMsg =
@@ -358,6 +392,21 @@ export default function MySubscriptionPage() {
         </p>
       </div>
 
+      {/* R4-P2-3：坏行密钥提示横幅——回执点名坏行 ID，含坏行的订阅节
+          点数变 0 时用户在此处看到原因，而非只看到空订阅。无坏行时
+          不渲染，页面与原来一致。 */}
+      {decryptFailedInboundIds.length > 0 && (
+        <div
+          className="rounded-xl border border-warning-300 bg-warning-500/10 px-3 py-2"
+          role="alert"
+        >
+          <p className="text-xs font-semibold text-warning-800">
+            {decryptFailedInboundMessage(decryptFailedInboundIds, "user")}
+            ；这些入站已从本次结果中跳过，其余订阅照常显示。
+          </p>
+        </div>
+      )}
+
       {fronts.length > 0 && (
         <div className="flex justify-end">
           <SubFrontPicker
@@ -447,12 +496,21 @@ export default function MySubscriptionPage() {
                     s.meteringStatus !== "metered" &&
                     s.meteringReason && (
                       <p className="text-xs font-semibold text-warning-700">
-                        未计量：{s.meteringReason}
+                        未计量：
+                        {correctSourcesGoneReason(
+                          s.meteringReason,
+                          decryptFailedInboundIds,
+                          "user",
+                        )}
                       </p>
                     )}
                   {s.zeroEndpointReason && (
                     <p className="text-xs font-semibold text-warning-700">
-                      {s.zeroEndpointReason}
+                      {correctSourcesGoneReason(
+                        s.zeroEndpointReason,
+                        decryptFailedInboundIds,
+                        "user",
+                      )}
                     </p>
                   )}
                   {freshnessLabel(s.lastReportedAt ?? 0) && (
@@ -489,7 +547,11 @@ export default function MySubscriptionPage() {
                       id={s.id}
                       unmeteredReason={
                         s.meteringStatus && s.meteringStatus !== "metered"
-                          ? s.meteringReason
+                          ? correctSourcesGoneReason(
+                              s.meteringReason,
+                              decryptFailedInboundIds,
+                              "user",
+                            )
                           : undefined
                       }
                     />
@@ -576,6 +638,19 @@ export default function MySubscriptionPage() {
         </button>
         {inboundSectionOpen && (
           <>
+            {/* R4-P2-3：坏行入站不会出现在下方列表中——在此处再点名一次，
+                否则用户只看到入站变少、不知道是密钥问题。 */}
+            {decryptFailedInboundIds.length > 0 && (
+              <div
+                className="rounded-xl border border-warning-300 bg-warning-500/10 px-3 py-2"
+                role="alert"
+              >
+                <p className="text-xs font-semibold text-warning-800">
+                  {decryptFailedInboundMessage(decryptFailedInboundIds, "user")}
+                  ；这些入站未出现在下方列表中。
+                </p>
+              </div>
+            )}
             {(localInboundCount > 0 && importedInboundCount > 0) ||
             inbounds.length > 8 ? (
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center">

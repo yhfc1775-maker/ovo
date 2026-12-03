@@ -489,7 +489,10 @@ func (h *Handler) nodeCrossReferrersIx(targets []model.NodeInbound, nodeID int64
 // 成败留下的悬空）。返回去重后的引用方入站名与按
 // chainInUseMessage 口径拼装的说明（无外部引用时说明为空）。
 func (h *Handler) kernelChainGuard(kernelID int64) (referrerNames []string, message string, err error) {
-	rows, err := h.repo.ListNodeInboundsByKernel(kernelID)
+	// R4-P2-6：守卫只消费行 ID / 名称与链式引用关系，走原始行——
+	// 核内一行坏（密钥解不开）不得堵死整内核卸载；真正的仓储
+	// 失败仍上抛 fail-closed，守卫的安全语义不变。
+	rows, err := h.repo.ListNodeInboundsByKernelRaw(kernelID)
 	if err != nil {
 		return nil, "", fmt.Errorf("查询内核 %d 的入站失败: %w", kernelID, err)
 	}

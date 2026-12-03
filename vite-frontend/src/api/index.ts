@@ -1259,18 +1259,32 @@ export interface SubPreviewItem {
   /** 自建入站的端点（非导入节点）。 */
   own?: boolean;
 }
-export const getSubscriptions = () =>
-  // C-01: the endpoint still returns the { items } envelope, so each
-  // page is unwrapped to the bare array collectListPages collects;
-  // the merged result is the bare array (call sites read res.data).
-  collectListPages((current, size) =>
-    Network.post<{
-      items: SubscriptionItem[];
-    }>("/subscription/list", { current, size }).then((res) => ({
-      ...res,
-      data: res.code === 0 ? (res.data?.items ?? []) : [],
-    })),
+export const getSubscriptions = () => {
+  // R4-P2-3：分页解包会丢掉 data 顶层的 decryptFailedInboundIds——逐
+  // 页收集、去重后合并到最终回执上，供订阅列表页点名坏行。无坏行时
+  // 该字段为空数组，调用方行为与原来一致。
+  const failedIds: number[] = [];
+  return (
+    // C-01: the endpoint still returns the { items } envelope, so each
+    // page is unwrapped to the bare array collectListPages collects;
+    // the merged result is the bare array (call sites read res.data).
+    collectListPages((current, size) =>
+      Network.post<{
+        items: SubscriptionItem[];
+        /** R4-P2-3：本页跳读的坏行入站 ID（服务端密钥无法解密）。 */
+        decryptFailedInboundIds?: number[];
+      }>("/subscription/list", { current, size }).then((res) => {
+        for (const id of res.data?.decryptFailedInboundIds ?? []) {
+          if (!failedIds.includes(id)) failedIds.push(id);
+        }
+        return {
+          ...res,
+          data: res.code === 0 ? (res.data?.items ?? []) : [],
+        };
+      }),
+    ).then((res) => ({ ...res, decryptFailedInboundIds: failedIds }))
   );
+};
 export const saveSubscription = (data: SubscriptionDraft, idemKey?: string) =>
   // B11-001 家族（R2-K2）：保存后同步下发订阅涉及的各内核，未装
   // 版本时每次下发带 300s 条件界，前端 ≥330s（与 createInbound 同
@@ -1666,7 +1680,11 @@ export interface MySubscriptionItem {
   zeroEndpointReason?: string;
 }
 export const getMySubscriptions = () =>
-  Network.post<{ subscriptions: MySubscriptionItem[] }>(
+  Network.post<{
+    subscriptions: MySubscriptionItem[];
+    /** R4-P2-3：跳读的坏行入站 ID（服务端密钥无法解密）。 */
+    decryptFailedInboundIds?: number[];
+  }>(
     "/user-subscription/mine",
     {},
   );

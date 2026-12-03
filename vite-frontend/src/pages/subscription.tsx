@@ -37,6 +37,10 @@ import { PageLoadingState } from "@/components/page-state";
 import { copyText, panelOrigin, QrImage } from "@/pages/inbound/share";
 import { SubFrontPicker } from "@/pages/subscription/front-picker";
 import { useSubscriptionFrontURLs } from "@/utils/subscription-front";
+import {
+  correctSourcesGoneReason,
+  decryptFailedInboundMessage,
+} from "@/utils/decrypt-failed";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Card, CardBody } from "@/shadcn-bridge/heroui/card";
 import { Checkbox } from "@/shadcn-bridge/heroui/checkbox";
@@ -994,6 +998,12 @@ export default function SubscriptionPage() {
   const [subsLoadFailed, setSubsLoadFailed] = useState(false);
   const [inboundsLoadFailed, setInboundsLoadFailed] = useState(false);
   const [sourcesLoadFailed, setSourcesLoadFailed] = useState(false);
+  // R4-P2-3：列表回执单列的坏行入站 ID（服务端密钥无法用当前密钥
+  // 解密）——code 0 的 Msg 不读、分页解包又丢字段，此前面板上完全看
+  // 不到密钥提示；此处留作横幅与原因行纠正的依据。
+  const [decryptFailedInboundIds, setDecryptFailedInboundIds] = useState<
+    number[]
+  >([]);
 
   const [pickersLoading, setPickersLoading] = useState(true);
   const loadGeneration = useRef(0);
@@ -1014,6 +1024,7 @@ export default function SubscriptionPage() {
         if (!current()) return;
         if (res.code !== 0 || !res.data) throw new Error(res.msg || "加载订阅失败");
         setSubs(res.data ?? []);
+        setDecryptFailedInboundIds(res.decryptFailedInboundIds ?? []);
         setSubsLoadFailed(false);
       } catch {
         if (current()) {
@@ -1261,7 +1272,11 @@ export default function SubscriptionPage() {
               color="warning"
               size="sm"
               variant="flat"
-              title={s.meteringReason}
+              title={correctSourcesGoneReason(
+                s.meteringReason,
+                decryptFailedInboundIds,
+                "admin",
+              )}
             >
               未计量
             </Chip>
@@ -1272,7 +1287,11 @@ export default function SubscriptionPage() {
               color="warning"
               size="sm"
               variant="flat"
-              title={s.meteringReason}
+              title={correctSourcesGoneReason(
+                s.meteringReason,
+                decryptFailedInboundIds,
+                "admin",
+              )}
             >
               部分未计量
             </Chip>
@@ -1336,7 +1355,11 @@ export default function SubscriptionPage() {
         )}
         {s.zeroEndpointReason && (
           <div className="truncate text-xs font-semibold text-warning-700">
-            {s.zeroEndpointReason}
+            {correctSourcesGoneReason(
+              s.zeroEndpointReason,
+              decryptFailedInboundIds,
+              "admin",
+            )}
           </div>
         )}
         {freshness && (
@@ -1447,6 +1470,20 @@ export default function SubscriptionPage() {
               <Button color="danger" size="sm" variant="flat" onPress={() => load()}>
                 重新加载
               </Button>
+            </div>
+          )}
+          {/* R4-P2-3：坏行密钥提示横幅——回执点名坏行 ID，含坏行的订
+              阅节点数变 0 时管理员在此处看到原因与去处，而非只看到
+              空订阅。无坏行时不渲染，页面与原来一致。 */}
+          {decryptFailedInboundIds.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-warning-300 bg-warning-500/10 px-3 py-2"
+              role="alert"
+            >
+              <p className="text-xs font-semibold text-warning-800">
+                {decryptFailedInboundMessage(decryptFailedInboundIds, "admin")}
+                ；这些入站已从本次结果中跳过，其余订阅照常显示。
+              </p>
             </div>
           )}
           {pickersLoading && (
@@ -1572,12 +1609,21 @@ export default function SubscriptionPage() {
                       detail.meteringStatus !== "metered" &&
                       detail.meteringReason && (
                         <p className="text-xs font-semibold text-warning-700">
-                          未计量：{detail.meteringReason}
+                          未计量：
+                          {correctSourcesGoneReason(
+                            detail.meteringReason,
+                            decryptFailedInboundIds,
+                            "admin",
+                          )}
                         </p>
                       )}
                     {detail.zeroEndpointReason && (
                       <p className="text-xs font-semibold text-warning-700">
-                        {detail.zeroEndpointReason}
+                        {correctSourcesGoneReason(
+                          detail.zeroEndpointReason,
+                          decryptFailedInboundIds,
+                          "admin",
+                        )}
                       </p>
                     )}
                     {freshnessLabel(detail.lastReportedAt ?? 0) && (
@@ -1593,7 +1639,11 @@ export default function SubscriptionPage() {
                       unmeteredReason={
                         detail.meteringStatus &&
                         detail.meteringStatus !== "metered"
-                          ? detail.meteringReason
+                          ? correctSourcesGoneReason(
+                              detail.meteringReason,
+                              decryptFailedInboundIds,
+                              "admin",
+                            )
                           : undefined
                       }
                     />

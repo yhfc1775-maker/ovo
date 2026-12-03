@@ -253,6 +253,31 @@ func (h *Handler) applyUserCounterSamples(nodeID int64, epoch string, counters [
 	return h.repo.ApplySubscriptionCounterSamples(nodeID, epoch, samples, now)
 }
 
+// loadSubscriptionBackgroundInboundRows loads the inbound rows the
+// background subscription paths (traffic metering and the sync loop)
+// resolve against, skipping rows whose server secret no longer
+// decrypts under the current key (R4-P2-4). One bad row used to fail
+// the whole ListNodeInbounds read, so a single bad row aborted the
+// entire metering booking and the entire sync cycle — silently, until
+// the row was deleted. Skipped rows carry no ciphertext: callers
+// resolve only against the kept rows, and syncSubscriptions
+// additionally defers any subscription that touches a skipped row, so
+// a bad row's credentials are never pushed (fail-closed). A genuine
+// storage error still fails the read — only decrypt failures are
+// skipped. Every skipped row is named in the log with the established
+// key-problem wording, so the failure is visible to the admin instead
+// of dying as a bare log line.
+func (h *Handler) loadSubscriptionBackgroundInboundRows() ([]model.NodeInbound, []repo.SkippedDecryptInbound, error) {
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, s := range skipped {
+		log.Printf("subscription background: %s；该入站已从本次后台同步与流量计量中跳过，其余订阅照常处理", inboundSecretDecryptMsg(s.ID))
+	}
+	return rows, skipped, nil
+}
+
 // scopedSubscriptionSamples F2-01: a node's per-user samples book only
 // against subscriptions that node actually serves. The serving set is
 // derived mechanically from the same source the pull/mount faces use —
@@ -265,10 +290,12 @@ func (h *Handler) applyUserCounterSamples(nodeID int64, epoch string, counters [
 // in applyInboundCounterChunk): baselines are keyed per reporting
 // node, so an unchecked foreign sample would mint a baseline and book
 // every later delta against a subscription the node never served,
-// forcing its quota cutoff at the sync that follows. A lookup failure
-// aborts the whole poll/settle cycle — counters are cumulative,
-// so the next successful poll books the full delta against the old
-// baseline and nothing is lost.
+// forcing its quota cutoff at the sync that follows. R4-P2-4: the
+// inbound read skips undecryptable rows, so a bad row drops only the
+// samples of subscriptions that draw from it — the rest still book.
+// A genuine lookup failure still aborts the whole poll/settle cycle —
+// counters are cumulative, so the next successful poll books the full
+// delta against the old baseline and nothing is lost.
 func (h *Handler) scopedSubscriptionSamples(nodeID int64, counters []agentUserCounter) ([]repo.SubscriptionCounterSample, error) {
 	if len(counters) == 0 {
 		return nil, nil
@@ -277,7 +304,7 @@ func (h *Handler) scopedSubscriptionSamples(nodeID int64, counters []agentUserCo
 	if err != nil {
 		return nil, fmt.Errorf("读取订阅计量归属失败: %w", markRepoError(err))
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	rows, skipped, err := h.loadSubscriptionBackgroundInboundRows()
 	if err != nil {
 		return nil, fmt.Errorf("读取订阅计量入站失败: %w", markRepoError(err))
 	}
@@ -316,6 +343,18 @@ func (h *Handler) scopedSubscriptionSamples(nodeID int64, counters []agentUserCo
 	}
 	for id, n := range dropped {
 		log.Printf("subscription traffic sample foreign op=foreign_subscription node_id=%d subscription_id=%d samples=%d action=dropped", nodeID, id, n)
+	}
+	// R4-P2-4：样本被丢不一定是外来订阅——也可能是该订阅只取坏行，
+	// 跳读后无可用服务节点可归属。点名是密钥问题，别让管理员把
+	// “含坏行的订阅流量停涨”误读成外来流量。
+	for id := range dropped {
+		s, ok := byID[id]
+		if !ok {
+			continue
+		}
+		if badID, touches := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touches {
+			log.Printf("subscription traffic sample skipped op=bad_inbound node_id=%d subscription_id=%d: %s；该订阅流量样本本次未入账，坏行恢复后下轮上报自动续计", nodeID, id, inboundSecretDecryptMsg(badID))
+		}
 	}
 	return out, nil
 }
@@ -562,7 +601,10 @@ func (h *Handler) rotateQuotaOriginPasswords(s *model.Subscription, rows *[]mode
 		return false
 	}
 	if *rows == nil {
-		loaded, err := h.repo.ListNodeInbounds()
+		// R4-P2-4：轮换经 syncSubscriptions 的共享 rows 调用链供行，
+		// 与同步同走跳读——一行坏密钥不得堵住无关好原站的超限轮
+		// 换。读库真失败时仍 fail-safe：只记日志、不轮换。
+		loaded, _, err := h.loadSubscriptionBackgroundInboundRows()
 		if err != nil {
 			log.Printf("subscription %d over quota: cannot list inbounds for origin password rotation: %v", s.ID, err)
 			return false
@@ -647,6 +689,29 @@ func (h *Handler) syncSubscriptions(now time.Time) {
 		return
 	}
 	var rows []model.NodeInbound
+	var skipped []repo.SkippedDecryptInbound
+	rowsLoaded, rowsFailed := false, false
+	// R4-P2-4：入站行每轮只读一次、跳过坏行——旧口径
+	// ListNodeInbounds 遇坏行整单报错，循环在首个需下发的订阅处
+	// return，排在后面的所有订阅（月度重置、超限轮换、凭据下发）
+	// 整轮停摆。读库真失败时记一次日志、本轮不再重试读行，但循环
+	// 继续：各订阅的月度重置仍做，轮换与下发本轮跳过、下轮重试。
+	ensureRows := func() bool {
+		if rowsLoaded {
+			return true
+		}
+		if rowsFailed {
+			return false
+		}
+		loaded, sk, err := h.loadSubscriptionBackgroundInboundRows()
+		if err != nil {
+			log.Printf("subscription sync: cannot list inbounds, rotation and kernel push deferred this cycle: %v", err)
+			rowsFailed = true
+			return false
+		}
+		rows, skipped, rowsLoaded = loaded, sk, true
+		return true
+	}
 	for i := range subs {
 		s := &subs[i]
 		if s.PendingDelete == 1 {
@@ -668,6 +733,11 @@ func (h *Handler) syncSubscriptions(now time.Time) {
 				log.Printf("subscription %d: monthly traffic reset failed, will retry: %v", s.ID, err)
 			}
 		}
+		// 行读失败时本订阅的轮换与下发本轮跳过（月度重置已在上方
+		// 做完），其余订阅继续——整轮不再因一行读失败中止。
+		if !ensureRows() {
+			continue
+		}
 		// C-02：超限分享订阅的非原地原站共享口令必须失效（原地计
 		// 量原站除外：撤用户即硬失效，不轮换，见
 		// rotateQuotaOriginPasswords）。轮换过即强制走一次下发
@@ -680,10 +750,14 @@ func (h *Handler) syncSubscriptions(now time.Time) {
 		if active == s.AppliedActive && !rotated {
 			continue
 		}
-		if rows == nil {
-			if rows, err = h.repo.ListNodeInbounds(); err != nil {
-				return
-			}
+		// R4-P2-4：含坏行的订阅本轮跳过下发、只点名——它的凭据集
+		// 算不全（坏行密文解不开），推半套用户集既不对，也不得
+		// 把 AppliedActive 写成已下发（否则坏行重录后同步不再
+		// 重推，凭据永远到不了内核）；其余订阅照常下发。坏行删
+		// 掉或重录后，下轮同步自动重推，自愈。
+		if badID, touches := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touches {
+			log.Printf("subscription %d: kernel push deferred: %s；恢复后下轮同步自动重推", s.ID, inboundSecretDecryptMsg(badID))
+			continue
 		}
 		// AUDIT-R8 (F7X-001): 下发失败时不更新 AppliedActive，留待下轮循环重试。
 		// 旧代码无条件更新，导致失败后永不重试（凭据撤销失效）。
@@ -2149,6 +2223,68 @@ func (h *Handler) completePendingSubscriptionDelete(s *model.Subscription) error
 	return nil
 }
 
+// subscriptionDecryptRefusal 是凭据轮换的 fail-closed 拒绝（R4-P2-2）：
+// 本次轮换触到服务端密钥解不开的入站行。轮换根本没执行——旧链接
+// 仍有效、新链接未生成——回执须点名密钥问题，不得走通用内部错误
+// 口径。刻意不经 markRepoError：这是定型业务文案，原样回给管理员。
+type subscriptionDecryptRefusal struct{ msg string }
+
+func (e *subscriptionDecryptRefusal) Error() string { return e.msg }
+
+// asSubscriptionDecryptRefusal 报告 err 是否为轮换解密拒绝，并取其
+// 回执文案。
+func asSubscriptionDecryptRefusal(err error) (string, bool) {
+	var r *subscriptionDecryptRefusal
+	if errors.As(err, &r) {
+		return r.msg, true
+	}
+	return "", false
+}
+
+// rotatePushDecryptRowID 从下发失败里取出坏行入站 ID（R4-P2-2）：
+// 要么是包装的入站解密错误，要么是内核下发路已转换过的 R3-P2-7
+// 定型文本（链已断，只能从 "入站 #N " 文案里解析 ID）。调用点
+// 用定型函数 inboundSecretDecryptMsg(id) 组回执，不直接回错误
+// 原文——否则 R2-F4-01 门（仓储原文不得进回执）会红。
+func rotatePushDecryptRowID(applyErr error) (int64, bool) {
+	if applyErr == nil {
+		return 0, false
+	}
+	if repo.IsInboundSecretDecryptError(applyErr) {
+		return repo.InboundSecretDecryptRowID(applyErr), true
+	}
+	if id, ok := decryptMsgRowID(applyErr.Error()); ok {
+		return id, true
+	}
+	return 0, false
+}
+
+// decryptMsgRowID 从 "入站 #N 服务端密钥无法用当前密钥解密" 定型
+// 文案里解析出行 ID。判据短语只属入站面，不会误认其他凭据失败。
+func decryptMsgRowID(text string) (int64, bool) {
+	if !strings.Contains(text, "服务端密钥无法用当前密钥解密") {
+		return 0, false
+	}
+	const marker = "入站 #"
+	i := strings.Index(text, marker)
+	if i < 0 {
+		return 0, false
+	}
+	rest := text[i+len(marker):]
+	j := 0
+	for j < len(rest) && rest[j] >= '0' && rest[j] <= '9' {
+		j++
+	}
+	if j == 0 {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(rest[:j], 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
 // rotateSubscriptionCredentials is the one full reset rotation: new
 // token, new UUID/password for share subscriptions, persisted, then
 // pushed to the kernels. X-P3-13（L-03-2）：主路径 subscriptionReset
@@ -2163,6 +2299,20 @@ func (h *Handler) rotateSubscriptionCredentials(s *model.Subscription) (rows []m
 	// 轮换凭据（行将被硬删、轮换产物指向 404）。
 	if s.PendingDelete == 1 {
 		return nil, nil, errText("订阅删除中，无法重置")
+	}
+	// R4-P2-2：先读行校验、再换凭据——跳读先确认本次轮换触不触坏行：
+	// 触到时直接拒绝、不写新凭据（旧链接仍有效、新链接未生成），回执
+	// 点名密钥问题；没触到时复用本次读到的行下发/渲染，不再走旧口径
+	// 全表读——否则无关坏行仍会先换凭据后失败。跳读本身读库失败时
+	// （DB 故障，非解密失败）走旧口径：先落库、后读失败按 applyErr
+	// 停 -1 待 sync 重试（R3-B #1 钉格，见
+	// TestR3BRotateListInboundsFailureParksApplied）。
+	preRows, skipped, preErr := h.repo.ListNodeInboundsSkippingDecryptFailures()
+	preReadOK := preErr == nil
+	if preReadOK {
+		if badID, touched := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touched {
+			return nil, nil, &subscriptionDecryptRefusal{msg: inboundSecretDecryptMsg(badID) + "；本次重置未执行，旧链接仍有效，新链接未生成"}
+		}
 	}
 	// 集成收口：随机源失败 fail-closed（批次 8 X-P3-14 的新签名）与
 	// 共享全轮换（批次 7 X-P3-13）在此合并——生成失败直接报错返回，
@@ -2189,15 +2339,20 @@ func (h *Handler) rotateSubscriptionCredentials(s *model.Subscription) (rows []m
 		// 改走通用文案；随机源失败为固定文案不经此标记。
 		return nil, nil, markRepoError(err)
 	}
-	rows, listErr := h.repo.ListNodeInbounds()
-	if listErr != nil {
-		// R3-MR-01：入站读失败时下发集不可知——按下方 push 失败同
-		// 漏斗处置：AppliedActive 停在 -1 待 sync 循环重试、把错误
-		// 作为 applyErr 回执披露（pushFailureMsg 对仓储错误只留固定
-		// 文案）。禁止拿空集继续：那会让 applyKernels 空转「成功」
-		// 并记成已下发，新凭据永不下发、旧凭据继续有效却报成功。
-		_ = h.repo.UpdateSubscriptionApplied(s.ID, -1)
-		return nil, markRepoError(listErr), nil
+	if preReadOK {
+		rows = preRows
+	} else {
+		var listErr error
+		rows, listErr = h.repo.ListNodeInbounds()
+		if listErr != nil {
+			// R3-MR-01：入站读失败时下发集不可知——按下方 push 失败同
+			// 漏斗处置：AppliedActive 停在 -1 待 sync 循环重试、把错误
+			// 作为 applyErr 回执披露（pushFailureMsg 对仓储错误只留固定
+			// 文案）。禁止拿空集继续：那会让 applyKernels 空转「成功」
+			// 并记成已下发，新凭据永不下发、旧凭据继续有效却报成功。
+			_ = h.repo.UpdateSubscriptionApplied(s.ID, -1)
+			return nil, markRepoError(listErr), nil
+		}
 	}
 	var push []int64
 	if isShare(s) {
@@ -2244,10 +2399,24 @@ func (h *Handler) subscriptionReset(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, applyErr, err := h.rotateSubscriptionCredentials(s)
 	if err != nil {
+		// R4-P2-2：解密拒绝不是内部错误——凭据未轮换、旧链接仍有
+		// 效，回执点名密钥问题（与保存/预览/流量重置同口径）。
+		if msg, ok := asSubscriptionDecryptRefusal(err); ok {
+			response.WriteJSON(w, response.ErrDefault(msg))
+			return
+		}
 		respondInternalError(w, "subscriptionReset", err)
 		return
 	}
 	if applyErr != nil {
+		// R4-P2-2：下发期才暴露的密钥问题（轮换已落库、但内核渲
+		// 染撞上坏行）同样要点名，并诚实说明新旧凭据状态：新凭
+		// 据未下发、旧链接在节点上仍有效，后台将在密钥修复后自
+		// 动重试。
+		if badID, ok := rotatePushDecryptRowID(applyErr); ok {
+			response.WriteJSON(w, response.R{Code: 0, Msg: "已重置，但新凭据未下发到节点：" + inboundSecretDecryptMsg(badID) + "；旧链接在节点上仍有效，后台将在密钥修复后自动重试", Data: h.subscriptionView(s, rows, time.Now(), ""), TS: time.Now().UnixMilli()})
+			return
+		}
 		// RAW291：仓储原文经 pushFailureMsg 换成固定文案。
 		response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已重置，但下发到节点失败", applyErr), Data: h.subscriptionView(s, rows, time.Now(), ""), TS: time.Now().UnixMilli()})
 		return
@@ -2457,6 +2626,12 @@ func (h *Handler) inboundSubInfo(w http.ResponseWriter, r *http.Request) {
 		// 内核），不再只换 token——否则经此路重置的旧配置仍能连接。
 		_, applyErr, err := h.rotateSubscriptionCredentials(s)
 		if err != nil {
+			// R4-P2-2：解密拒绝不是内部错误——凭据未轮换、旧链接仍
+			// 有效，回执点名密钥问题（与主路径同口径）。
+			if msg, ok := asSubscriptionDecryptRefusal(err); ok {
+				response.WriteJSON(w, response.ErrDefault(msg))
+				return
+			}
 			// RAW291 Type B：混合错误——SaveSubscription 仓储错误
 			// （已标 repoError）改走通用文案；随机源失败与墓碑拒绝
 			// 为固定文案，原样回。
@@ -2467,6 +2642,17 @@ func (h *Handler) inboundSubInfo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if applyErr != nil {
+			// R4-P2-2：下发期才暴露的密钥问题（轮换已落库、但内核渲
+			// 染撞上坏行）同样要点名，并诚实说明新旧凭据状态：新凭
+			// 据未下发、旧链接在节点上仍有效，后台将在密钥修复后自
+			// 动重试。
+			if badID, ok := rotatePushDecryptRowID(applyErr); ok {
+				response.WriteJSON(w, response.R{Code: 0, Msg: "已重置，但新凭据未下发到节点：" + inboundSecretDecryptMsg(badID) + "；旧链接在节点上仍有效，后台将在密钥修复后自动重试", Data: map[string]interface{}{
+					"token": s.Token,
+					"path":  "/api/v1/open_api/sub/" + s.Token,
+				}, TS: time.Now().UnixMilli()})
+				return
+			}
 			// RAW291：仓储原文经 pushFailureMsg 换成固定文案。
 			response.WriteJSON(w, response.R{Code: 0, Msg: pushFailureMsg("已重置，但下发到节点失败", applyErr), Data: map[string]interface{}{
 				"token": s.Token,
