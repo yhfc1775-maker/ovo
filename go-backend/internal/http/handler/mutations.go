@@ -422,7 +422,12 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 			revokeWarnings = append(revokeWarnings, fmt.Sprintf("该用户被停用/过期，其订阅链接已轮换失效：%s；共用这些订阅的其他用户请从“我的订阅”页取新链接", strings.Join(rotated, "、")))
 		}
 		if len(failed) > 0 {
-			revokeWarnings = append(revokeWarnings, fmt.Sprintf("订阅 %s 的链接轮换失败，旧链接仍有效，后台将自动重试，请留意日志", strings.Join(failed, "、")))
+			// R5-P2-4：轮换失败须点名密钥与修行前提——回执不得只说
+			// "后台将自动重试"：坏行未修好前重试永不成功（删用户路
+			// 更无重试载体）。吊销路本身已绕开解密预检（见
+			// rotateSubscriptionCredentialsForRevocation），此处
+			// 失败只剩落库/随机源等原因，但管理员仍应先查密钥。
+			revokeWarnings = append(revokeWarnings, fmt.Sprintf("订阅 %s 的链接轮换失败，旧链接仍有效：请先检查并修复入站服务端密钥（入站页坏行表重录密钥），须先修好坏行，后台自动重试才能成功；若确认无坏行仍失败，请留意日志", strings.Join(failed, "、")))
 		}
 	} else if !wasActive && nowActive {
 		if err := h.restoreUserSubscriptionAccess(id); err != nil {
@@ -561,10 +566,12 @@ func (h *Handler) userDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 用户已删：轮换他曾被分配的订阅 token。轮换失败无重试载体
-	// （用户行已不存在），回执须点名、请管理员手动重置。
+	// （用户行已不存在），回执须点名、请管理员手动重置——并须说
+	// 清前提（R5-P2-4）：手动重置受同一解密预检约束，坏行未修好
+	// 前手动重置也会被拒绝，须先修好入站服务端密钥再重置。
 	var deleteWarnings []string
 	if _, failed := h.revokeDeletedUserSubscriptionAccess(id, assignedSubIDs, time.Now().UnixMilli()); len(failed) > 0 {
-		deleteWarnings = append(deleteWarnings, fmt.Sprintf("用户已删除，但订阅 %s 的链接轮换失败，已复制出去的旧链接仍有效，请手动重置这些订阅", strings.Join(failed, "、")))
+		deleteWarnings = append(deleteWarnings, fmt.Sprintf("用户已删除，但订阅 %s 的链接轮换失败，已复制出去的旧链接仍有效：请先修复入站服务端密钥（入站页坏行表重录密钥），再手动重置这些订阅——坏行未修好前手动重置也会被拒绝", strings.Join(failed, "、")))
 	}
 	// T-001：刷新失败进回执 warning——删除本身已落库成功，但内核
 	// 仍按旧名单放行。

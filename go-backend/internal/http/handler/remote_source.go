@@ -353,11 +353,21 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 		gateErr(e)
 	}
 
-	rows, err := h.repo.ListNodeInbounds()
+	// R5-P2-3：入口改走跳读——一行密钥解不开不得堵死整源同步
+	// （不限于本源：任意坏行都曾让 ListNodeInbounds 整表失败，
+	// 同步与后台定时刷新同归 fail）。坏行不参与匹配、不复活，
+	// 只记日志点名（与 R4-P2-4 的 loadSubscriptionBackgroundInboundRows
+	// 同口径）。原始行不能直接用：此处还用 externalRowKey（含解密
+	// 凭据）做身份去重，原始行回存有复加密/误判风险。真正的仓储
+	// 错误仍 fail 整轮——只跳解密失败。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		// RAW291：仓储直通错误标 repoError——fail() 的 last_error
 		// 与 respondRemoteSync 的 Msg 凭此标记改走固定文案。
 		return fail(markRepoError(err))
+	}
+	for _, s := range skipped {
+		log.Printf("remote source %d sync: %s；该入站已从本次来源同步中跳过，其余节点照常同步", src.ID, inboundSecretDecryptMsg(s.ID))
 	}
 	// R10-04：本源的删除屏蔽集（管理员手工删过的导入节点）。查询失
 	// 败 fail-closed 中止整轮——屏蔽读不到时照常新建会把已删节点静
@@ -499,7 +509,12 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 			// 中止本次保存并记错——旧实现 err 被 `err == nil` 门吞掉后
 			// 无条件保存，并发下可撞出重复 (host,port) 行。去重是本
 			// 临界区唯一防线，查不了就不写。
-			rowsNow, err := h.repo.ListNodeInbounds()
+			// R5-P2-3：同轮去重重查与入口同口径改走跳读——只留
+			// 入口跳读时，任一坏行仍会让每次匹配更新都以「保存失
+			// 败」记错（复检查询整表失败），节点更新不下去。去重
+			// 只需可解密行的身份键；坏行凭据解不开、其键本就无法
+			// 参与比对，与入口跳读同一取舍。
+			rowsNow, _, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 			if err != nil {
 				// RAW291：仓储直通错误标 repoError，调用点凭此
 				// 标记改走固定文案；下方同址重复固定文案不标记。

@@ -472,10 +472,20 @@ func (h *Handler) rawActiveUsersByInbound(now time.Time) (map[int64][]kernel.Use
 		}
 		warnUncountableSubscription(s)
 		if !rowsLoaded {
-			if rows, err = h.repo.ListNodeInbounds(); err != nil {
+			// R5-P2-1：该处只消费 ID/CompanionOf/SourceID
+			// （subInboundIDs），绝不消费解密凭据，故改走跳读——
+			// 一行坏密钥不得拖垮全表用户集：坏行在 A 节点时，B
+			// 节点健康内核的下发、健康订阅的新凭据仍须正常到
+			// 达节点。坏行本核的下发仍 fail-closed：该核渲染
+			// 经 ListNodeInboundsByKernel 解密读拦下并点名。
+			// 跳过的行此处不逐行记日志（本函数每次下发都跑），
+			// 点名由含坏行订阅的同步推迟（syncSubscriptions）
+			// 与坏行本核的下发回执负责。
+			kept, _, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
+			if err != nil {
 				return nil, fmt.Errorf("读取订阅入站失败: %w", markRepoError(err))
 			}
-			rowsLoaded = true
+			rows, rowsLoaded = kept, true
 		}
 		for _, id := range h.subAllInboundIDs(s, rows) {
 			out[id] = append(out[id], kernelUser(s))
@@ -2294,6 +2304,23 @@ func decryptMsgRowID(text string) (int64, bool) {
 // rotation itself is already persisted; AppliedActive is parked at -1
 // so the sync loop retries the push), or a persistence error.
 func (h *Handler) rotateSubscriptionCredentials(s *model.Subscription) (rows []model.NodeInbound, applyErr error, err error) {
+	return h.rotateSubscriptionCredentialsMode(s, false)
+}
+
+// rotateSubscriptionCredentialsForRevocation is the same full rotation
+// for the security-revocation path only (R5-P2-4: disabling/expiring/
+// deleting a user must kill the bare token they copied, even when the
+// subscription touches an undecryptable inbound row). It bypasses the
+// R4-P2-2 decrypt precheck — revocation persists first (old token dies
+// immediately) and parks the push at -1 for the sync loop to retry
+// after the bad row is repaired — instead of refusing and leaving the
+// old link usable. Manual resets keep the precheck: use
+// rotateSubscriptionCredentials for those.
+func (h *Handler) rotateSubscriptionCredentialsForRevocation(s *model.Subscription) (rows []model.NodeInbound, applyErr error, err error) {
+	return h.rotateSubscriptionCredentialsMode(s, true)
+}
+
+func (h *Handler) rotateSubscriptionCredentialsMode(s *model.Subscription, skipDecryptPrecheck bool) (rows []model.NodeInbound, applyErr error, err error) {
 	// R10-02（I-F3-01）：轮换咽喉点同守墓碑——主路径 subscriptionReset
 	// 与 legacy inboundSubInfo reset 共用此实现，任一面都不得对墓碑
 	// 轮换凭据（行将被硬删、轮换产物指向 404）。
@@ -2309,9 +2336,16 @@ func (h *Handler) rotateSubscriptionCredentials(s *model.Subscription) (rows []m
 	// TestR3BRotateListInboundsFailureParksApplied）。
 	preRows, skipped, preErr := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	preReadOK := preErr == nil
+	var touchedBadID int64
 	if preReadOK {
 		if badID, touched := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touched {
-			return nil, nil, &subscriptionDecryptRefusal{msg: inboundSecretDecryptMsg(badID) + "；本次重置未执行，旧链接仍有效，新链接未生成"}
+			if skipDecryptPrecheck {
+				// R5-P2-4：吊销路不拒绝——先记下坏行，落库后下发
+				// 停 -1 待重试（见下）；手动路仍按 R4-P2-2 拒绝。
+				touchedBadID = badID
+			} else {
+				return nil, nil, &subscriptionDecryptRefusal{msg: inboundSecretDecryptMsg(badID) + "；本次重置未执行，旧链接仍有效，新链接未生成"}
+			}
 		}
 	}
 	// 集成收口：随机源失败 fail-closed（批次 8 X-P3-14 的新签名）与
@@ -2357,6 +2391,17 @@ func (h *Handler) rotateSubscriptionCredentials(s *model.Subscription) (rows []m
 	var push []int64
 	if isShare(s) {
 		push = h.subAllInboundIDs(s, rows)
+	}
+	if touchedBadID != 0 {
+		// R5-P2-4：吊销路触到坏行——新凭据已落库（旧 token 当即
+		// 失效），但下发注定失败：下发渲染是全表读、遇任意坏行整
+		// 单拒绝，且触坏行的显式订阅在跳读行集里根本拼不出下发
+		// 集（push 为空会让 applyKernels 空转「成功」，与上方
+		// R3-MR-01 同坑）。不尝试注定失败的下发，直接停 -1 待
+		// sync 循环在修行后重推；applyErr 用定型文案点名坏行，
+		// 只含行 ID、不带密文与底层解密原文。
+		_ = h.repo.UpdateSubscriptionApplied(s.ID, -1)
+		return rows, errors.New(inboundSecretDecryptMsg(touchedBadID)), nil
 	}
 	// AUDIT-R8 (R5R8-001): 凭据轮换后下发失败时，强制标记 AppliedActive=-1（需同步），
 	// 使 syncSubscriptions 循环的 active != AppliedActive 恒成立从而重试。

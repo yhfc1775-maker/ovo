@@ -2,15 +2,22 @@ package handler
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
 
 	"go-backend/internal/kernel"
 	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 )
 
 // R4-P2-4：后台同步与流量计量遇坏行整轮中止——坏行在时节点上报
@@ -163,16 +170,13 @@ func r4p2p4MakeResetDue(t *testing.T, r *repo.Repository, id int64) {
 }
 
 func TestR4P2P4SyncContinuesPastBadRow(t *testing.T) {
-	h, r, _, _, badSubID, goodSubID := r3p2p6SeedMixed(t)
-	// 坏订阅排在健康订阅前面（ID 更小）：旧口径在坏订阅处 return，
-	// 健康订阅的月度重置永远轮不到。
-	r4p2p4MakeResetDue(t, r, badSubID)
-	r4p2p4MakeResetDue(t, r, goodSubID)
+	f := r5p1SeedSyncCrossNode(t)
+	h, r := f.h, f.r
 
 	h.syncSubscriptions(time.Now())
 
 	// (a) 循环走到了后面的订阅：两条订阅的月度重置都已执行。
-	for _, id := range []int64{badSubID, goodSubID} {
+	for _, id := range []int64{f.badSubID, f.goodSubID} {
 		got, err := r.GetSubscription(id)
 		if err != nil || got == nil {
 			t.Fatalf("read subscription %d: %v", id, err)
@@ -183,14 +187,245 @@ func TestR4P2P4SyncContinuesPastBadRow(t *testing.T) {
 	}
 	// (b) 含坏行的订阅不被“空推成功”写成已下发：AppliedActive 保持
 	// 0，下轮同步仍会重试，坏行重录后凭据能重推。
-	if got, err := r.GetSubscription(badSubID); err != nil || got.AppliedActive != 0 {
+	if got, err := r.GetSubscription(f.badSubID); err != nil || got.AppliedActive != 0 {
 		t.Fatalf("bad-row subscription AppliedActive = %v, want 0 (deferred, not vacuously applied; err=%v)", got, err)
 	}
-	// 健康订阅的下发仍被已知的 R3-P2-7 同核/整表读失败挡住（本轮
-	// 不新立项）：同样保持 0，凭据下发在坏行删除后由下轮同步补做。
-	if got, err := r.GetSubscription(goodSubID); err != nil || got.AppliedActive != 0 {
-		t.Fatalf("healthy subscription AppliedActive = %v, want 0 while the bad row still blocks the push (R3-P2-7; err=%v)", got, err)
+	// (c) R5-P2-1：坏行在 A 节点时，健康订阅必须正常下发成功——
+	// AppliedActive 写回 1，且 B 节点 fake agent 收到的
+	// KernelApply 命令原文里须含健康订阅的新凭据 UUID。旧断言
+	// （健康订阅 AppliedActive 保持 0）是把下发渲染链漏改的缺
+	// 口钉成了预期：旧口径 rawActiveUsersByInbound 用解密版全
+	// 表读，每次下发都在渲染用户集时被 A 节点坏行拖垮。
+	if got, err := r.GetSubscription(f.goodSubID); err != nil || got.AppliedActive != 1 {
+		t.Fatalf("healthy subscription AppliedActive = %v, want 1 (push must succeed past a bad row on another node; err=%v)", got, err)
 	}
+	applies := f.agent.commandsOfType("KernelApply")
+	if len(applies) == 0 {
+		t.Fatal("healthy kernel B must receive at least one KernelApply during sync")
+	}
+	seen := false
+	for _, cmd := range applies {
+		if strings.Contains(string(cmd.Data), f.goodUUID) {
+			seen = true
+		}
+		if f.badCiphertext != "" && strings.Contains(string(cmd.Data), f.badCiphertext) {
+			t.Fatalf("KernelApply must never carry the bad row ciphertext, got %s", cmd.Data)
+		}
+	}
+	if !seen {
+		t.Fatalf("no KernelApply carried the healthy subscription credential %s (commands=%d)", f.goodUUID, len(applies))
+	}
+}
+
+// r5p1SyncAgent 是 R5-P2-1 端到端夹具里的 fake agent：挂在 B 节点
+// 上，对所有命令回 success 并录下命令原文，供断言"新凭据真到
+// 达节点"。KernelApply 回 agentKernelState 形态（running + 下
+// 发 hash），KernelStatus 回空计数——与 kernel_baseline_settle
+// 的 inboundMeterMock 同口径。
+type r5p1SyncAgent struct {
+	mu       sync.Mutex
+	commands []cleanupAgentCommand
+}
+
+func (a *r5p1SyncAgent) commandsOfType(commandType string) []cleanupAgentCommand {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []cleanupAgentCommand
+	for _, cmd := range a.commands {
+		if cmd.Type == commandType {
+			out = append(out, cmd)
+		}
+	}
+	return out
+}
+
+// r5p1SyncFixture 是 R5-P2-1 的双节点夹具：A 节点一只坏行（key A
+// 落库后换 key B）配坏订阅，B 节点一只好行配健康订阅；B 节点挂
+// 一只 fake agent（ws 直连面板），如实回 ACK 并录下所有下发命
+// 令。A 节点始终离线——坏订阅在同步里被点名跳过，绝不会向它
+// 下发。
+type r5p1SyncFixture struct {
+	h             *Handler
+	r             *repo.Repository
+	kernelB       *model.NodeKernel
+	badID         int64
+	goodID        int64
+	badSubID      int64
+	goodSubID     int64
+	goodUUID      string
+	badCiphertext string
+	agent         *r5p1SyncAgent
+}
+
+func r5p1SeedSyncCrossNode(t *testing.T) r5p1SyncFixture {
+	t.Helper()
+	r, err := repo.Open(t.TempDir() + "/r5p1-sync.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	ca, err := security.NewAESCrypto("r5p1-test-key-a-0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetInboundSecretCrypto(ca)
+
+	// A 节点：坏行先以 key A 加密落库。
+	nodeA := seedRelayTargetNode(t, r, "r5p1-node-a", "198.51.100.31")
+	kernelA := seedChainKernel(t, r, nodeA, kernel.TypeXray)
+	badRow := seedChainInbound(t, r, kernelA, "r5p1-bad", kernel.Inbound{
+		Protocol: kernel.ProtocolVLESS, Port: 24451,
+		Settings: kernel.Settings{UUID: "11111111-2222-3333-4444-555555555555",
+			EncryptionAuth: kernel.EncryptionAuthX25519, EncryptionMode: kernel.EncryptionModeNative},
+		Transport: kernel.Transport{Type: kernel.TransportTCP},
+		Security:  kernel.Security{Type: kernel.SecurityNone},
+	}, 0)
+	rawBad, err := r.GetNodeInboundRaw(badRow.ID)
+	if err != nil || rawBad == nil {
+		t.Fatalf("read bad row raw: %v", err)
+	}
+	// 换 key B：坏行解不开，之后落库的好行可解开。
+	cb, err := security.NewAESCrypto("r5p1-test-key-b-9876543210fedcba")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetInboundSecretCrypto(cb)
+	if _, err := r.GetNodeInbound(badRow.ID); err == nil {
+		t.Fatal("seeded A row must be undecryptable after the key swap")
+	}
+
+	// B 节点：健康行 + 健康内核。版本钉死为已核实的 25.9.5
+	// （installed_version 含版本号，走 20s 读预算而非 5 分钟
+	// 安装预算；且不触发 "latest" 的 GitHub 查版本列表）。
+	nodeB := seedRelayTargetNode(t, r, "r5p1-node-b", "127.0.0.1")
+	kernelB := seedChainKernel(t, r, nodeB, kernel.TypeXray)
+	if err := r.UpdateNodeKernelFields(kernelB.ID, map[string]interface{}{
+		"version": "25.9.5", "installed_version": "xray 25.9.5",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if kernelB, err = r.GetNodeKernel(kernelB.ID); err != nil || kernelB == nil {
+		t.Fatalf("reload kernel B: %v", err)
+	}
+	goodRow := seedChainInbound(t, r, kernelB, "r5p1-good", kernel.Inbound{
+		Protocol: kernel.ProtocolVLESS, Port: 24452,
+		Settings: kernel.Settings{UUID: "22222222-3333-4444-5555-666666666666",
+			EncryptionAuth: kernel.EncryptionAuthX25519, EncryptionMode: kernel.EncryptionModeNative},
+		Transport: kernel.Transport{Type: kernel.TransportTCP},
+		Security:  kernel.Security{Type: kernel.SecurityNone},
+	}, 0)
+	if _, err := r.GetNodeInbound(goodRow.ID); err != nil {
+		t.Fatalf("good row must decrypt under the current key: %v", err)
+	}
+
+	now := time.Now().UnixMilli()
+	mkSub := func(name, token, uuid, password string, inboundID int64) int64 {
+		s := &model.Subscription{Name: name, Kind: model.SubscriptionShare, Token: token,
+			UUID: uuid, Password: password,
+			InboundIDs: strconv.FormatInt(inboundID, 10), Enabled: 1, CreatedTime: now, UpdatedTime: now}
+		if err := r.SaveSubscription(s); err != nil {
+			t.Fatal(err)
+		}
+		return s.ID
+	}
+	// 坏订阅排在健康订阅前面（ID 更小）：旧口径在坏订阅处
+	// return，健康订阅的月度重置永远轮不到。
+	badSubID := mkSub("r5p1-bad", strings.Repeat("c", 32), "u-r5p1-bad", "p-r5p1-bad", badRow.ID)
+	goodUUID := "33333333-4444-5555-6666-777777777777"
+	goodSubID := mkSub("r5p1-good", strings.Repeat("d", 32), goodUUID, "p-r5p1-good", goodRow.ID)
+	r4p2p4MakeResetDue(t, r, badSubID)
+	r4p2p4MakeResetDue(t, r, goodSubID)
+
+	// B 节点 fake agent：ws 直连面板，回 success 并录命令。
+	const secretB = "r5p1-node-b-secret"
+	server := ws.NewServer(r, "test-jwt-secret")
+	online := make(chan struct{})
+	server.SetNodeOnlineHook(func(int64) { close(online) })
+	serverDone := make(chan struct{})
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		defer close(serverDone)
+		server.ServeHTTP(w, req)
+	}))
+	t.Cleanup(ts.Close)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"?type=1&secret="+secretB, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crypto, err := security.NewAESCrypto(secretB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := &r5p1SyncAgent{}
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		for {
+			_, payload, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			var envelope struct {
+				Encrypted bool   `json:"encrypted"`
+				Data      string `json:"data"`
+			}
+			if err := json.Unmarshal(payload, &envelope); err != nil {
+				t.Errorf("decode command envelope: %v", err)
+				return
+			}
+			if envelope.Encrypted {
+				payload, err = crypto.Decrypt(envelope.Data)
+				if err != nil {
+					t.Errorf("decrypt command: %v", err)
+					return
+				}
+			}
+			var command cleanupAgentCommand
+			if err := json.Unmarshal(payload, &command); err != nil {
+				t.Errorf("decode command: %v", err)
+				return
+			}
+			agent.mu.Lock()
+			agent.commands = append(agent.commands, command)
+			agent.mu.Unlock()
+			resp := map[string]interface{}{"type": command.Type, "requestId": command.RequestID, "success": true}
+			switch command.Type {
+			case "KernelApply":
+				var body struct {
+					Hash string `json:"hash"`
+				}
+				_ = json.Unmarshal(command.Data, &body)
+				resp["data"] = map[string]interface{}{"type": "xray", "running": true,
+					"enabled": true, "version": "v25.9.5", "configHash": body.Hash}
+			case "KernelStatus":
+				resp["data"] = map[string]interface{}{"kernels": []map[string]interface{}{},
+					"nftAvailable": true, "epoch": "e1",
+					"counters": []map[string]interface{}{}, "users": []map[string]interface{}{}}
+			}
+			if err := conn.WriteJSON(resp); err != nil {
+				return
+			}
+		}
+	}()
+	t.Cleanup(func() {
+		_ = conn.Close()
+		<-readerDone
+		<-serverDone
+	})
+	select {
+	case <-online:
+	case <-time.After(3 * time.Second):
+		t.Fatal("fake agent B did not come online")
+	}
+	h := New(r, "unit-test-secret")
+	t.Cleanup(func() { h.StopBackgroundJobs() })
+	h.wsServer = server
+	if _, err := h.wsServer.SendCommand(nodeB, "R5P1Probe", nil, time.Second); err != nil {
+		t.Fatalf("fake agent transport unavailable: %v", err)
+	}
+	return r5p1SyncFixture{h: h, r: r, kernelB: kernelB,
+		badID: badRow.ID, goodID: goodRow.ID,
+		badSubID: badSubID, goodSubID: goodSubID,
+		goodUUID: goodUUID, badCiphertext: rawBad.Settings, agent: agent}
 }
 
 func TestR4P2P4SyncRotatesGoodOriginPastBadRow(t *testing.T) {

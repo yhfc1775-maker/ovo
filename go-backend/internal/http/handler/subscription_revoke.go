@@ -7,10 +7,14 @@
 //
 // Fix (user-chosen option (b)): when a user loses access, revoke the
 // bare credential itself — pause their subscription assignments and
-// rotate each assigned subscription's token (via the existing
-// rotateSubscriptionCredentials, which also rotates the share
-// UUID/password and pushes the kernels, so already-imported configs
-// stop working too). The old token dies immediately, including copies
+// rotate each assigned subscription's token (via the revocation
+// variant rotateSubscriptionCredentialsForRevocation, which also
+// rotates the share UUID/password and pushes the kernels, so
+// already-imported configs stop working too — and, unlike a manual
+// reset, is NOT refused when the subscription touches an
+// undecryptable inbound row: R5-P2-4, the old token dies immediately
+// and the push parks at -1 for the sync loop to retry after the bad
+// row is repaired). The old token dies immediately, including copies
 // the user made before being disabled. Shared-subscription cost, as
 // accepted: co-tenants' old links die as well; they fetch the new token
 // from "我的订阅". Re-enabling the user unpauses the assignments and
@@ -59,7 +63,11 @@ func subscriptionDisplayName(s *model.Subscription) string {
 // persisted, so the old token is dead on the panel, and AppliedActive
 // -1 makes the sync loop retry the push. The push failure is only
 // logged. A persistence failure leaves the assignment's rotation stamp
-// at 0, so the minutely sweep retries it.
+// at 0, so the minutely sweep retries it. A subscription touching an
+// undecryptable inbound row is likewise NOT a failure (R5-P2-4): the
+// revocation rotation bypasses the manual-reset decrypt precheck, the
+// token still rotates, and the push parks at -1 for the sync loop to
+// retry after the bad row is repaired.
 func (h *Handler) rotateSubscriptionTokenForRevocation(subID int64, nowMs int64) (rotated bool, display string) {
 	s, err := h.repo.GetSubscription(subID)
 	if err != nil {
@@ -76,7 +84,7 @@ func (h *Handler) rotateSubscriptionTokenForRevocation(subID int64, nowMs int64)
 		_ = h.repo.MarkSubscriptionTokenRotated(subID, nowMs)
 		return true, display
 	}
-	_, applyErr, err := h.rotateSubscriptionCredentials(s)
+	_, applyErr, err := h.rotateSubscriptionCredentialsForRevocation(s)
 	if err != nil {
 		log.Printf("p2-1 subscription revoke: rotate failed subscription_id=%d name=%q err=%v", subID, s.Name, err)
 		return false, display

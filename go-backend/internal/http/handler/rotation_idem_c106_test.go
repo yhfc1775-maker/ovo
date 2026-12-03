@@ -2,8 +2,8 @@ package handler
 
 import (
 	"strings"
-	"time"
 	"testing"
+	"time"
 
 	"go-backend/internal/kernel"
 	"go-backend/internal/store/model"
@@ -14,7 +14,11 @@ import (
 // （修复前同键第二发仍轮换＝红）。现三面同批接 idemBegin：同键
 // 重发回放首轮回执、凭据不变；无键调用行为不变（仍真轮换）。
 // 轮换族全集已机械核：kernel.Regenerate 唯一调用点＋
-// rotateSubscriptionCredentials 唯二调用点，即此三面，无第四入口。
+// rotateSubscriptionCredentials 两个手动调用点（subscriptionReset、
+// inboundSubInfo reset），即此三面，无第四幂等入口。另有第三个
+// 轮换调用方——安全吊销（rotateSubscriptionCredentialsForRevocation，
+// R5-P2-4，绕开解密预检；非幂等入口，不接 idemBegin，重试由每分钟
+// 轮换扫承担），不在此三面之列。
 
 func c106SubToken(t *testing.T, h *Handler, id int64) string {
 	t.Helper()

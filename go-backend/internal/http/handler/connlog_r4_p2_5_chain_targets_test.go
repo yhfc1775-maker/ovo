@@ -1,8 +1,11 @@
 package handler
 
 import (
+	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go-backend/internal/kernel"
 	"go-backend/internal/security"
@@ -105,9 +108,7 @@ func r4p2p5AssertChainTargets(t *testing.T, got map[int64]bool, want ...int64) {
 }
 
 // (a) 跨节点主测：坏行在 A 节点，B 节点健康内核的链式归属查询
-// 仍须返回正确 ID 关系——这是 P2-7 单测缺失的用例。本测只断言
-// connlogChainTargetInboundIDs 本身；B 核端到端下发另有下游全
-// 表解密读（见本函数末尾注释），不在本处修的范围内。
+// 仍须返回正确 ID 关系——这是 P2-7 单测缺失的用例。
 func TestR4P2P5BadRowOnOtherNodeChainTargetsStillResolve(t *testing.T) {
 	f := r4p2p5SeedCrossNode(t, true)
 
@@ -125,15 +126,27 @@ func TestR4P2P5BadRowOnOtherNodeChainTargetsStillResolve(t *testing.T) {
 	// （其 OutboundID 是明文，原始行照常可读）——两者都在集内。
 	r4p2p5AssertChainTargets(t, ids, f.targetID, f.target2ID)
 
-	// 注意（不在本处修的范围，报给上游定夺）：本函数修好后，B 核
-	// 端到端下发仍会在下游另一处全表解密读停下——
-	// rawActiveUsersByInbound（subscription.go:437）同样用解密版
-	// ListNodeInbounds()，而每库都有的默认活跃分享订阅"我的订
-	// 阅"（SourceAll=1）会触发它；它只消费 ID/CompanionOf/
-	// SourceID（subInboundIDs），与本处同属"只吃 ID 关系却走解
-	// 密全表读"的机制族，但是另一个调用点，需另行定夺，不在本
-	// 修复员"只修这一处"的范围内改动。故此处不断言 B 核端到端
-	// 下发成功，只断言本函数的 ID 关系查询本身已不再被坏行拖垮。
+	// R5-P2-1 端到端：坏行在 A 节点时，B 核健康内核下发必须成功，
+	// 且健康订阅的新凭据须出现在下发 payload 里。旧口径下
+	// rawActiveUsersByInbound（subscription.go）用解密版全表读，
+	// 每次内核下发都在渲染用户集时被同一坏行拖垮——本断言直接钉
+	// 住该缺口，不再只断言本函数的 ID 关系查询。
+	now := time.Now().UnixMilli()
+	goodSub := &model.Subscription{Name: "r4p2-5-good", Kind: model.SubscriptionShare,
+		Token: strings.Repeat("a", 32), UUID: "33333333-4444-5555-6666-777777777777",
+		Password: "r5p1-good-password", InboundIDs: strconv.FormatInt(f.directID, 10),
+		Enabled: 1, CreatedTime: now, UpdatedTime: now}
+	if err := f.r.SaveSubscription(goodSub); err != nil {
+		t.Fatal(err)
+	}
+	payload, _, err := f.h.buildKernelApplyPayload(f.kernelB)
+	if err != nil {
+		t.Fatalf("healthy kernel B push must succeed with a bad row on node A, got %v", err)
+	}
+	raw, _ := json.Marshal(payload)
+	if !strings.Contains(string(raw), goodSub.UUID) {
+		t.Fatalf("kernel B payload must carry the healthy subscription credential %s, got %s", goodSub.UUID, raw)
+	}
 }
 
 // r4p2p5SeedSameNode 是同节点夹具：坏行与健康链（source →

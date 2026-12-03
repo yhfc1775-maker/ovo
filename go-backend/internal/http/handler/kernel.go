@@ -965,7 +965,7 @@ func (h *Handler) kernelControl(w http.ResponseWriter, r *http.Request) {
 			}
 			brokenReferrers = mergeReferrerNames(brokenReferrers, recheckNames)
 		}
-		kernelInboundRows, listErr := h.repo.ListNodeInboundsByKernel(k.ID)
+		kernelInboundRows, listErr := h.repo.ListNodeInboundsByKernelRaw(k.ID)
 		if listErr == nil {
 			for _, row := range kernelInboundRows {
 				h.removeInboundRelays(row.ID)
@@ -3381,6 +3381,13 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	connlogEntries := make([]map[string]interface{}, 0, len(rows))
 	users, err := h.activeUsersByInbound(time.Now())
 	if err != nil {
+		// R5-P2-1：与同核（:3333）/同节点（:3405）两处同口径——
+		// 这步若再报解密失败，回执须点名密钥问题并指去入站页
+		// 坏行表，不得只经 markRepoError 净化成通用错。跳读改
+		// 后该错正常不再出现（坏行已被跳过），此处是纵深防御。
+		if derr := kernelPushDecryptFailureErr(err); derr != nil {
+			return nil, "", derr
+		}
 		return nil, "", markRepoError(err)
 	}
 	// A companion inbound renders only while its origin renders: if the
