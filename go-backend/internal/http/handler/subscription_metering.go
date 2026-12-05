@@ -175,7 +175,10 @@ func (h *Handler) deleteStaleCompanionOf(originID int64) {
 // node enumeration for it; it is removed when its main kernel is
 // deleted (removeStaleCompanionKernel), and meanwhile renders empty.
 func (h *Handler) cleanupStaleCompanions() {
-	rows, err := h.repo.ListCompanionInbounds()
+	// C-REA1-04（同族漏网）：本轮清理只消费 ID/NodeID/CompanionOf
+	//（+ 逐行单行读取源头 KernelID），不消费密钥——走原始行，
+	// 一行坏伴生行不得让整轮清理 return。
+	rows, err := h.repo.ListCompanionInboundsRaw()
 	if err != nil {
 		log.Printf("stale companion cleanup: list companion inbounds: %v", err)
 		return

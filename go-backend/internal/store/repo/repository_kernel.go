@@ -710,6 +710,21 @@ func (r *Repository) ListCompanionInbounds() ([]model.NodeInbound, error) {
 	return rows, nil
 }
 
+// ListCompanionInboundsRaw 读出全部伴生入站行但不解密服务端密钥字段
+// （C-REA1-04 同族漏网：cleanupStaleCompanions 只消费 ID/NodeID/
+// CompanionOf，不消费密钥——走原始行，一行坏伴生行不得让整轮清理
+// return）。调用方绝不得把返回的密文值当成明文使用。
+func (r *Repository) ListCompanionInboundsRaw() ([]model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("repository not initialized")
+	}
+	var rows []model.NodeInbound
+	if err := r.db.Where("companion_of > 0").Order("companion_of ASC, id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 func (r *Repository) CreateNodeInbound(in *model.NodeInbound) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

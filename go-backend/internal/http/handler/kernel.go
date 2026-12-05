@@ -1161,8 +1161,12 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 	// 时 fail-closed 并点名密钥问题是 R2-P2-3 设计的逃生口
 	// （坏行经 /inbound/decrypt-failures 披露、逐行删除后列表
 	// 恢复，见 TestR2P2P3BadInboundDeleteEscapeRestoresList）。
-	// 其余生产调用点均已改走跳读版，本处是唯一留严格版的生产
-	// 调用点。
+	// C-REA2-03：严格版生产调用点除本处外还有两处，均有意保留：
+	// kernel.go:527 回滚守卫（只取 len，删内核是破坏性操作，读
+	// 不到行集就无法证明"零入站"，fail-closed 是安全方向）；
+	// kernel.go:3342 下发渲染（消费解密后密钥，R3-P2-7 要求不推
+	// 缺密钥的半份配置）。其余只消费明文字段的批量读均已改走
+	// 跳读版（C-REA2-01 :3416、C-REA2-02 :4235、C-REA1-04 计量清理）。
 	rows, err := h.repo.ListNodeInbounds(req.Current, req.Size)
 	if err != nil {
 		// R2-P2-3：密钥丢失致列表 fail-closed 时点名密钥问题，不回
@@ -3407,13 +3411,10 @@ func (h *Handler) buildKernelApplyPayloadWith(k *model.NodeKernel, realmOverride
 	// companion kernel's rows are companions only, so a same-kernel map
 	// would be empty and every companion would be skipped.
 	originEnabled := make(map[int64]bool)
-	nodeRows, err := h.repo.ListNodeInboundsByNode(k.NodeID)
+	// C-REA2-01：此处只消费 CompanionOf/Enabled（明文列），不消费密钥——
+	// 走原始行，同节点他核坏行不得堵死本核下发渲染。
+	nodeRows, err := h.repo.ListNodeInboundsByNodeRaw(k.NodeID)
 	if err != nil {
-		// R3-P2-7：同上——同节点他核坏行堵住本次渲染时，回执同
-		// 样点名密钥问题，不报通用"查询节点入站失败"。
-		if derr := kernelPushDecryptFailureErr(err); derr != nil {
-			return nil, "", derr
-		}
 		return nil, "", fmt.Errorf("查询节点入站失败: %w", markRepoError(err))
 	}
 	for _, row := range nodeRows {
@@ -4227,13 +4228,18 @@ type kernelVersionGateError struct{ msg string }
 func (e *kernelVersionGateError) Error() string { return e.msg }
 
 func (h *Handler) checkKernelVersionGates(kernelID int64, kernelType, version string) error {
-	rows, err := h.repo.ListNodeInboundsByKernel(kernelID)
+	// C-REA2-02：版本门只消费版本门明文字段（CertMode/Protocol/
+	// EncryptionEnabled 标志/Method/InplaceUsers/OutboundIPStrategy +
+	// OutboundID），不消费密钥——走原始行，坏行在时换版不得直接
+	// 500。JSON 损坏的行仍由下方 inboundFromModel 跳过并点名。
+	rows, err := h.repo.ListNodeInboundsByKernelRaw(kernelID)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
 		in, err := inboundFromModel(row)
 		if err != nil {
+			log.Printf("checkKernelVersionGates: skipping inbound %d: %v", row.ID, err)
 			continue
 		}
 		if msg := kernelVersionGate(kernel.EffectiveType(kernelType), version, &in); msg != "" {
