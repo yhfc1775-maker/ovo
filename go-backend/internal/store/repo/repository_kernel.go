@@ -173,6 +173,25 @@ func (r *Repository) ListNodePortMuxBindings() ([]model.NodeKernel, []model.Node
 	return kernels, inbounds, nil
 }
 
+// ListNodePortMuxBindingsRaw 与 ListNodePortMuxBindings 同查询但不解密
+// （C-REA1-01）：复用列表/视图只消费 SNI/端口等非密钥列，坏行存在
+// 时列表页不应被同一坏行堵死。消费明文密钥的调用方不得改用本方法。
+func (r *Repository) ListNodePortMuxBindingsRaw() ([]model.NodeKernel, []model.NodeInbound, error) {
+	if r == nil || r.db == nil {
+		return nil, nil, errors.New("repository not initialized")
+	}
+	var kernels []model.NodeKernel
+	var inbounds []model.NodeInbound
+	nodes := r.db.Model(&model.NodePortMux{}).Select("node_id")
+	if err := r.db.Where("node_id IN (?)", nodes).Order("node_id, id").Find(&kernels).Error; err != nil {
+		return nil, nil, err
+	}
+	if err := r.db.Where("node_id IN (?)", nodes).Order("inx, id").Find(&inbounds).Error; err != nil {
+		return nil, nil, err
+	}
+	return kernels, inbounds, nil
+}
+
 func (r *Repository) UpsertNodePortMux(m *model.NodePortMux) error {
 	if r == nil || r.db == nil {
 		return errors.New("repository not initialized")

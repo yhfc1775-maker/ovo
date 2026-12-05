@@ -1791,7 +1791,9 @@ func (h *Handler) nodeUpdate(w http.ResponseWriter, r *http.Request) {
 		} else {
 			refreshFailed, refreshPending = h.refreshInboundWhitelists(dialedIDs)
 		}
-		if nodeInbounds, err := h.repo.ListNodeInboundsByNode(id); err == nil {
+		// C-REA1-01（同族漏网）：此处只消费入站 ID 做中继远端地址
+		// 重同步，不消费密钥——走原始行，坏行不得跳过整节刷新。
+		if nodeInbounds, err := h.repo.ListNodeInboundsByNodeRaw(id); err == nil {
 			for _, inbound := range nodeInbounds {
 				for _, warning := range h.resyncManagedRelayRemoteAddrsForInbound(inbound.ID) {
 					log.Printf("node update: relay remote addr resync node_id=%d inbound_id=%d: %s", id, inbound.ID, warning)

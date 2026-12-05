@@ -223,7 +223,9 @@ func (h *Handler) pickFreeMuxPort(nodeID, excludeInboundID int64, extraForbidden
 		used[mux.Port] = true
 	}
 	hopRanges := make([][2]int, 0)
-	rows, err := h.repo.ListNodeInboundsByNode(nodeID)
+	// C-REA1-01：只消费端口/复用/SNI 等非密钥列，走原始行——一行坏
+	// 密钥不得堵死整节点端口分配。
+	rows, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
 	if err != nil {
 		return 0, markRepoError(err)
 	}
@@ -243,7 +245,10 @@ func (h *Handler) pickFreeMuxPort(nodeID, excludeInboundID int64, extraForbidden
 		// whole range out of the pickable set.
 		in, err := inboundFromModel(row)
 		if err != nil {
-			return 0, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
+			// C-REA1-01：存量 JSON 损坏的行跳过并点名，端口已在上
+			// 面预留，只丢它的跳跃段，不堵死整节点分配。
+			log.Printf("pickFreeMuxPort: skipping inbound %d: %v", row.ID, err)
+			continue
 		}
 		if lo, hi := in.HopRange(); lo > 0 {
 			hopRanges = append(hopRanges, [2]int{lo, hi})
@@ -286,7 +291,9 @@ func (h *Handler) buildNodePortMuxView(nodeID int64) (nodePortMuxView, error) {
 	if err != nil {
 		return nodePortMuxView{}, markRepoError(err)
 	}
-	rows, err := h.repo.ListNodeInboundsByNode(nodeID)
+	// C-REA1-01：只消费 SNI/端口等非密钥列，走原始行——一行坏密
+	// 钥不得堵死整页视图。
+	rows, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
 	if err != nil {
 		return nodePortMuxView{}, markRepoError(err)
 	}
@@ -325,7 +332,10 @@ func nodePortMuxViewFromRows(nodeID int64, mux *model.NodePortMux, kernels []mod
 	for _, row := range rows {
 		in, err := inboundFromModel(row)
 		if err != nil {
-			return nodePortMuxView{}, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
+			// C-REA1-01：存量 JSON 损坏的行跳过并点名，不堵死整页
+			// 视图——复用只消费 SNI/端口等明文字段。
+			log.Printf("nodePortMuxViewFromRows: skipping inbound %d: %v", row.ID, err)
+			continue
 		}
 		kt := kernelTypeByID[row.KernelID]
 		if !inboundEligibleForMux(in, kt, mux) {
@@ -392,7 +402,9 @@ func (h *Handler) nodePortMuxList(w http.ResponseWriter, r *http.Request) {
 	kernelsByNode := make(map[int64][]model.NodeKernel)
 	inboundsByNode := make(map[int64][]model.NodeInbound)
 	if len(rows) > 0 {
-		kernels, inbounds, err := h.repo.ListNodePortMuxBindings()
+		// C-REA1-01：列表页只消费 SNI/端口等非密钥列，走原始行—
+		// 一行坏密钥不得堵死整页列表。
+		kernels, inbounds, err := h.repo.ListNodePortMuxBindingsRaw()
 		if err != nil {
 			respondInternalError(w, "nodePortMuxList bindings", err)
 			return
@@ -530,9 +542,11 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 	for _, k := range kernels {
 		kernelTypeByID[k.ID] = k.KernelType
 	}
-	inbounds, err := h.repo.ListNodeInboundsByNode(req.NodeID)
+	// C-REA1-01：只消费 SNI/端口等非密钥列，走原始行——一行坏密
+	// 钥不得堵死整次保存。
+	inbounds, err := h.repo.ListNodeInboundsByNodeRaw(req.NodeID)
 	if err != nil {
-		log.Printf("nodePortMuxSave: ListNodeInboundsByNode failed: %v", err)
+		log.Printf("nodePortMuxSave: ListNodeInboundsByNodeRaw failed: %v", err)
 		response.WriteJSON(w, response.Err(-2, "Internal error"))
 		return
 	}
@@ -562,8 +576,11 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		for _, row := range inbounds {
 			in, err := inboundFromModel(row)
 			if err != nil {
-				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站 %d 配置无效，请修复后重试", row.ID)))
-				return
+				// C-REA1-01：存量 JSON 损坏的行跳过并点名，不堵死
+				// 整次保存——该行不参与本次 SNI 校验与 MuxPort
+				// 分配，保持原有复用状态。
+				log.Printf("nodePortMuxSave: skipping inbound %d: %v", row.ID, err)
+				continue
 			}
 			kt := kernelTypeByID[row.KernelID]
 			if row.Port == port && networkHasTCP(in.Network()) {
@@ -633,8 +650,10 @@ func (h *Handler) nodePortMuxSave(w http.ResponseWriter, r *http.Request) {
 		for _, row := range inbounds {
 			in, err := inboundFromModel(row)
 			if err != nil {
-				response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("入站 %d 配置无效，请修复后重试", row.ID)))
-				return
+				// C-REA1-01：与启用分支同口径，存量 JSON 损坏的行
+				// 跳过并点名，不堵死整次保存。
+				log.Printf("nodePortMuxSave: skipping inbound %d: %v", row.ID, err)
+				continue
 			}
 			if networkHasTCP(in.Network()) {
 				if prevName, dup := tcpPortOwners[row.Port]; dup {
@@ -781,7 +800,9 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 		kernelByID[k.ID] = k
 	}
 
-	inbounds, err := h.repo.ListNodeInboundsByNode(nodeID)
+	// C-REA1-01：下发载荷只消费 SNI/MuxPort 等非密钥列，走原始行
+	// ——一行坏密钥不得堵死整次下发。
+	inbounds, err := h.repo.ListNodeInboundsByNodeRaw(nodeID)
 	if err != nil {
 		return nil, "", true, markRepoError(err)
 	}
@@ -803,7 +824,10 @@ func (h *Handler) buildNodePortMuxPayload(nodeID int64) (map[string]interface{},
 		}
 		in, err := inboundFromModel(row)
 		if err != nil {
-			return nil, "", true, fmt.Errorf("入站 %d 配置无效，请修复后重试", row.ID)
+			// C-REA1-01：存量 JSON 损坏的行跳过并点名，不堵死整
+			// 次下发——该行的路由不进载荷。
+			log.Printf("buildNodePortMuxPayload: skipping inbound %d: %v", row.ID, err)
+			continue
 		}
 		if !inboundEligibleForMux(in, k.KernelType, mux) {
 			continue
