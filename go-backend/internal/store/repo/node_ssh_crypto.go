@@ -41,8 +41,9 @@ func (r *Repository) SetSSHCredentialCrypto(c *security.AESCrypto) {
 
 // SetSSHCredentialKeySecret 注入节点 SSH 凭据静态加密密钥的原文
 // （P2-2），仅 app.New 在生产路径调用。备份导出含 enc:v1: 凭据时，
-// 原文随备份写出（BackupData.SSHCredentialKey），备份才是自洽可恢
-// 复的；无原文时导出只出密文，并在备份内警告不可独立恢复。
+// 原文只在管理员显式 opt-in（includeKey）时才随备份写出
+// （BackupData.SSHCredentialKey），备份才是自洽可恢复的；默认导
+// 出只出密文，并在备份内警告不可独立恢复（B1-NEW-01）。
 func (r *Repository) SetSSHCredentialKeySecret(secret string) {
 	if r == nil {
 		return
@@ -392,15 +393,18 @@ func (r *Repository) SSHCredentialKeyStatus() (SSHCredentialKeyStatus, error) {
 }
 
 // attachSSHCredentialBackupMeta 给备份打上节点 SSH 凭据的密钥元数据
-// （P2-2 修复②）：备份含 enc:v1: 凭据且本面板持有密钥原文时，把原
-// 文写进备份（BackupData.SSHCredentialKey），备份自洽可恢复；含加
-// 密凭据但无原文时、在降级模式下丢了凭据时，均在备份内留警告（备
-// 份导出是文件下载、无 JSON 回执信封可挂警告，此字段即导出回执），
+// （P2-2 修复②，B1-NEW-01 收紧）：备份含 enc:v1: 凭据时，密钥原
+// 文只在 includeKey 显式 opt-in 时才写进备份
+// （BackupData.SSHCredentialKey）；默认导出（includeKey=false）只
+// 出密文，并在备份内留警告（须随附 ssh_credential_key 文件或逐节
+// 点重新录入），备份文件不再默认与密钥文件同敏感级。含加密凭据
+// 但无原文时、在降级模式下丢了凭据时，同样在备份内留警告（备份
+// 导出是文件下载、无 JSON 回执信封可挂警告，此字段即导出回执），
 // 并在服务端日志点名。警告与日志只含计数与处置，绝不含密钥本体。
 // R2-P2-2：触发条件是“备份含任一 enc:v1: 密文”，SSH 行与入站行
 // 任一有密文即附带密钥——SSH 只在 nftables 节点上才有，只有入
 // 站的面板此前导出的备份带密文却不带密钥，恢复时入站行整批被跳过。
-func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, rows []model.NodeSSHConfigBackup, inboundRows []model.InboundBackup, dropped int) {
+func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, rows []model.NodeSSHConfigBackup, inboundRows []model.InboundBackup, dropped int, includeKey bool) {
 	if backup == nil {
 		return
 	}
@@ -430,11 +434,20 @@ func (r *Repository) attachSSHCredentialBackupMeta(backup *model.BackupData, row
 		backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
 	}
 	if hasEncrypted {
-		if strings.TrimSpace(r.sshCredentialKeySecret) != "" {
-			backup.SSHCredentialKey = r.sshCredentialKeySecret
+		if includeKey {
+			if strings.TrimSpace(r.sshCredentialKeySecret) != "" {
+				backup.SSHCredentialKey = r.sshCredentialKeySecret
+			} else {
+				msg := "备份导出：备份含已加密的节点 SSH 凭据或入站服务端密钥，但当前面板未持有密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
+				log.Printf("WARN SSH_CREDENTIAL_EXPORT_NO_KEY: %s", msg)
+				backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
+			}
 		} else {
-			msg := "备份导出：备份含已加密的节点 SSH 凭据或入站服务端密钥，但当前面板未持有密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
-			log.Printf("WARN SSH_CREDENTIAL_EXPORT_NO_KEY: %s", msg)
+			// B1-NEW-01：默认导出不带密钥原文。密文照常随备份走，
+			// 恢复时须随附密钥文件或重录——警告即导出回执，绝不
+			// 静默丢凭据。
+			msg := "备份导出：备份含已加密的节点 SSH 凭据或入站服务端密钥，但本次导出未附带解密密钥原文，备份无法独立恢复——恢复时须随附 ssh_credential_key 文件，或逐节点重新录入凭据"
+			log.Printf("WARN SSH_CREDENTIAL_EXPORT_KEY_OMITTED: %s", msg)
 			backup.SSHCredentialWarnings = append(backup.SSHCredentialWarnings, msg)
 		}
 	}

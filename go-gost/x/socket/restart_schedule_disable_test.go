@@ -15,7 +15,7 @@ func TestApplyRestartScheduleDisableFailurePreservesUnits(t *testing.T) {
 	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: true, Time: "04:00"}); err != nil {
 		t.Fatal(err)
 	}
-	paths := []string{filepath.Join(restartScheduleUnitDir, restartTimerUnitName), filepath.Join(restartScheduleUnitDir, restartServiceUnitName)}
+	paths := []string{filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent")), filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent"))}
 	before := make([][]byte, len(paths))
 	for i, p := range paths {
 		var err error
@@ -27,7 +27,7 @@ func TestApplyRestartScheduleDisableFailurePreservesUnits(t *testing.T) {
 	*calls = nil
 	oldCommand := tuneCommand
 	tuneCommand = func(ctx context.Context, name string, args ...string) (string, error) {
-		if name == "systemctl" && strings.Join(args, " ") == "disable --now "+restartTimerUnitName {
+		if name == "systemctl" && strings.Join(args, " ") == "disable --now "+restartTimerUnitNameFor("ovo_agent") {
 			return "", errors.New("injected stop failure")
 		}
 		return oldCommand(ctx, name, args...)

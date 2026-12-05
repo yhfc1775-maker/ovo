@@ -163,6 +163,13 @@ func deleteLimiter(ctx *gin.Context) {
 		return
 	}
 
+	// D-NEW-07: refuse while a service still references the limiter
+	// (same rule as the agent WS delete path).
+	if err := config.Global().TrafficLimiterDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.TrafficLimiterRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.TrafficLimiterRegistry(), name, zero, true, func(c *config.Config) error {
 		limiteres := c.Limiters

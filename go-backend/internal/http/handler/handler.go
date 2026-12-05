@@ -65,6 +65,9 @@ type Handler struct {
 	tunnelTLSMu            sync.Mutex
 	tunnelTLSCA            *config.TunnelTLSCA
 	tunnelTLSCommandSender func(nodeID int64, cmdType string, data interface{}, timeout time.Duration) (ws.CommandResult, error)
+	// D-NEW-07 companion：节点命令发送缝（默认 nil 走真实 WS 下发，
+	// 测试可注入假发送方记录命令顺序）。生产恒为 nil。
+	nodeCommandSender func(nodeID int64, commandType string, data interface{}, tolerateExists bool, tolerateNotFound bool) (ws.CommandResult, error)
 	// R18-R3-F1-02：node_tunnel_tls 单行读的测试缝。置位时替代
 	// nodeTunnelTLSWasIssued 内的仓储读，测试用它模拟瞬时读错
 	// （批量就绪集读成功、单行读失败的交错）；生产恒为 nil，走
@@ -853,6 +856,14 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("账号被停用"))
 		return
 	}
+	// B1-NEW-03：过期与停用同口径，拒绝登录、不得再签发 7 天 JWT。
+	// 管理员（RoleID 0）豁免：管理员账号的 ExpTime 是远期值且过
+	// 期不得锁死管理面。判定先于下方 R-MD5 处置：已过期账户本次
+	// 尝试不触发任何存储变更。
+	if user.RoleID != 0 && user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli() {
+		response.WriteJSON(w, response.ErrDefault("账号已过期"))
+		return
+	}
 	if passwordWasLegacy {
 		// R-MD5 sunset：legacy MD5 存储不再验密放行（VerifyPassword
 		// 对 legacy 恒不命中），透明 rehash 就此退役。把账户收口为
@@ -1421,6 +1432,11 @@ func (h *Handler) openAPISubStore(w http.ResponseWriter, r *http.Request) {
 	// 不触发任何存储变更。
 	if user.Status != 1 {
 		response.WriteJSON(w, response.ErrDefault("账号被停用"))
+		return
+	}
+	// B1-NEW-03：与 login 同口径——过期账号不得鉴权（管理员豁免）。
+	if user.RoleID != 0 && user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli() {
+		response.WriteJSON(w, response.ErrDefault("账号已过期"))
 		return
 	}
 	if passwordWasLegacy {
@@ -3141,6 +3157,11 @@ func (h *Handler) verifyCloudflareTurnstile(token, secretKey string) bool {
 
 type backupExportRequest struct {
 	Types []string `json:"types"`
+	// IncludeSSHKey 是 B1-NEW-01 的显式 opt-in：为 true 时备份才附
+	// 带节点 SSH 凭据解密密钥原文（自洽可恢复）；默认 false，备份
+	// 只出密文 + 备份内警告，恢复时须随附 ssh_credential_key 文件
+	// 或逐节点重新录入。
+	IncludeSSHKey bool `json:"includeSSHKey"`
 }
 
 func (h *Handler) backupExport(w http.ResponseWriter, r *http.Request) {
@@ -3162,10 +3183,20 @@ func (h *Handler) backupExport(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	// X-P3-25（L-10-1）：导出绑定请求 ctx，断连即止。
+	// B1-NEW-01：默认导出不带 SSH 凭据解密密钥原文；只有管理员
+	// 显式勾选 includeSSHKey 时才附带。
 	if len(req.Types) == 0 {
-		backup, err = h.repo.ExportAllContext(r.Context())
+		if req.IncludeSSHKey {
+			backup, err = h.repo.ExportAllContextIncludingKey(r.Context())
+		} else {
+			backup, err = h.repo.ExportAllContext(r.Context())
+		}
 	} else {
-		backup, err = h.repo.ExportPartialContext(r.Context(), req.Types)
+		if req.IncludeSSHKey {
+			backup, err = h.repo.ExportPartialContextIncludingKey(r.Context(), req.Types)
+		} else {
+			backup, err = h.repo.ExportPartialContext(r.Context(), req.Types)
+		}
 	}
 
 	if err != nil {

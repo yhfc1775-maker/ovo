@@ -278,6 +278,32 @@ func (h *Handler) loadSubscriptionBackgroundInboundRows() ([]model.NodeInbound, 
 	return rows, skipped, nil
 }
 
+// loadPushInboundRows reads the inbound rows a credential-rotation
+// push renders against, skipping rows whose server secret no longer
+// decrypts under the current key (C-NEW-01): one bad row must not
+// abort the rotation's push set — it only excludes the rows it
+// touches. It also reports whether this subscription touches a
+// skipped row, so the caller can park the push at -1 instead of
+// pushing an incomplete set (R5-P2-4: a touched bad row makes the
+// push set unrenderable, and an empty push would let applyKernels
+// no-op "successfully"). A genuine storage error still fails the
+// read — only decrypt failures are skipped. Every skipped row is
+// named in the log. Pre-read and fallback read share this helper so
+// the two paths cannot drift apart again.
+func (h *Handler) loadPushInboundRows(s *model.Subscription) ([]model.NodeInbound, int64, error) {
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("rotateSubscriptionCredentials: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
+	}
+	if badID, touched := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touched {
+		return rows, badID, nil
+	}
+	return rows, 0, nil
+}
+
 // scopedSubscriptionSamples F2-01: a node's per-user samples book only
 // against subscriptions that node actually serves. The serving set is
 // derived mechanically from the same source the pull/mount faces use —
@@ -2396,17 +2422,17 @@ func (h *Handler) rotateSubscriptionCredentialsMode(s *model.Subscription, skipD
 	// （DB 故障，非解密失败）走旧口径：先落库、后读失败按 applyErr
 	// 停 -1 待 sync 重试（R3-B #1 钉格，见
 	// TestR3BRotateListInboundsFailureParksApplied）。
-	preRows, skipped, preErr := h.repo.ListNodeInboundsSkippingDecryptFailures()
+	preRows, preTouchedBadID, preErr := h.loadPushInboundRows(s)
 	preReadOK := preErr == nil
 	var touchedBadID int64
 	if preReadOK {
-		if badID, touched := subscriptionDecryptTouch(parseIDList(s.InboundIDs), parseIDList(s.SourceIDs), s.SourceAll == 1, skipped); touched {
+		if preTouchedBadID != 0 {
 			if skipDecryptPrecheck {
 				// R5-P2-4：吊销路不拒绝——先记下坏行，落库后下发
 				// 停 -1 待重试（见下）；手动路仍按 R4-P2-2 拒绝。
-				touchedBadID = badID
+				touchedBadID = preTouchedBadID
 			} else {
-				return nil, nil, &subscriptionDecryptRefusal{msg: inboundSecretDecryptMsg(badID) + "；本次重置未执行，旧链接仍有效，新链接未生成"}
+				return nil, nil, &subscriptionDecryptRefusal{msg: inboundSecretDecryptMsg(preTouchedBadID) + "；本次重置未执行，旧链接仍有效，新链接未生成"}
 			}
 		}
 	}
@@ -2438,8 +2464,14 @@ func (h *Handler) rotateSubscriptionCredentialsMode(s *model.Subscription, skipD
 	if preReadOK {
 		rows = preRows
 	} else {
+		// C-NEW-01：下发集兜底读与预读同口径改走跳读（经
+		// loadPushInboundRows）——旧口径全表解密读遇任意坏行整
+		// 单拒绝，该订阅整轮下发停摆；跳读后坏行只影响含它的
+		// 下发集：触到坏行时经 touchedBadID 走下方停 -1 待 sync
+		// 重试（与预读吊销路同处置），没触到时其余行照常下发。
+		// 读库本身失败（DB 故障）仍按 R3-MR-01 漏斗处置。
 		var listErr error
-		rows, listErr = h.repo.ListNodeInbounds()
+		rows, touchedBadID, listErr = h.loadPushInboundRows(s)
 		if listErr != nil {
 			// R3-MR-01：入站读失败时下发集不可知——按下方 push 失败同
 			// 漏斗处置：AppliedActive 停在 -1 待 sync 循环重试、把错误
@@ -2834,9 +2866,17 @@ func (h *Handler) canReadLegacyDefaultSubscription(userID int64, s *model.Subscr
 	if len(assigned) == 0 {
 		return false, nil
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：订阅取用信息只判断已分配入站是否在订阅集内，坏
+	// 行本就读不出、进不了成员集——全表解密读遇坏行直接 500 会
+	// 让有分配的用户打不开订阅；改走跳读，坏行只跳过并点名（触
+	// 到坏行的分配本就无法取用，返回 false 而非 500），真正的
+	// 仓储错误仍返回错误。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		return false, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("canReadLegacyDefaultSubscription: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	member := make(map[int64]bool, len(assigned))
 	for _, id := range h.subAllInboundIDs(s, rows) {

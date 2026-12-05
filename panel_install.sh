@@ -142,7 +142,7 @@ github_download_failure_hint() {
 
 # 脚本版本号：每次修改脚本后递增，确保用户拉到最新版
 # 自更新检查会比对仓库中的最新版本，不一致时自动重拉
-SCRIPT_VERSION="20261203.01"
+SCRIPT_VERSION="20261205.01"
 
 # --- 自更新检查 ---
 # F-006：旧实现从 main 分支 raw 拉脚本、仅比对 SCRIPT_VERSION 字符串就
@@ -1239,7 +1239,8 @@ check_docker() {
     echo "⚠️  未检测到 Docker，正在自动安装..."
     install_docker || {
       echo "错误：Docker 自动安装失败，请手动安装后重试。"
-      echo "  手动安装：curl -fsSL https://get.docker.com | sh"
+      echo "  手动安装（与自动安装同口径：先下载、校验 sha256 再执行；pin 值取自本脚本 DOCKER_INSTALL_SCRIPT_SHA256，切勿直接 curl|sh）："
+      echo "    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh && echo \"${DOCKER_INSTALL_SCRIPT_SHA256}  /tmp/get-docker.sh\" | sha256sum -c - && sh /tmp/get-docker.sh"
       exit 1
     }
     # 安装后重新检测
@@ -4959,10 +4960,205 @@ ensure_compose_trusted_proxy_hops() {
   return 0
 }
 
+# compose_backend_dns_block <compose文件> <dns|dns_search>
+# 抽出 backend 服务块内指定键的整段原文（键行 + 其后的列表续行；
+# 流式/标量形态只有键行本身）。判定收窄在 backend 块内：文件他处
+# 的同名串（注释、其他服务段）不算数（与 hops 助手同口径）。
+compose_backend_dns_block() {
+  local file="$1" key="$2"
+  [[ -f "$file" ]] || return 0
+  awk -v key="$key" '
+    /^  backend:/ { in_backend=1; next }
+    in_backend && /^  [^[:space:]#]/ { exit }
+    in_backend && /^[^[:space:]#]/ { exit }
+    in_backend && $0 ~ "^    " key ":" { in_key=1; print; next }
+    in_key && $0 ~ /^      - / { print; next }
+    in_key { in_key=0 }
+  ' "$file"
+}
+
+# compose_backend_dns_key_count <compose文件> <dns|dns_search>
+# backend 块内指定键的出现次数（结构校验用）；文件缺失时回 0。
+compose_backend_dns_key_count() {
+  local file="$1" key="$2"
+  [[ -f "$file" ]] || { echo 0; return 0; }
+  awk -v key="$key" '
+    BEGIN { n=0 }
+    /^  backend:/ { in_backend=1; next }
+    in_backend && /^  [^[:space:]#]/ { exit }
+    in_backend && /^[^[:space:]#]/ { exit }
+    in_backend && $0 ~ "^    " key ":" { n++ }
+    END { print n+0 }
+  ' "$file"
+}
+
+# compose_backend_dns_anchor <compose文件>
+# 输出 dns 段的插入锚点行号（在其后插入）：backend 的 networks 列
+# 表末行（随版模板的 dns 行即紧跟其后）；无 networks 段时退到
+# image 行；再无则退到 backend 头行；三者皆无时无输出（调用方视
+# 为无法定位、不注入）。
+compose_backend_dns_anchor() {
+  local file="$1"
+  [[ -f "$file" ]] || return 0
+  awk '
+    /^  backend:/ { in_backend=1; backend_line=NR; next }
+    in_backend && /^  [^[:space:]#]/ { in_backend=0; in_net=0 }
+    in_backend && /^[^[:space:]#]/ { in_backend=0; in_net=0 }
+    in_backend && /^    networks:/ { in_net=1; next }
+    in_net && /^      - / { anchor=NR; next }
+    in_net && /^    [^[:space:]#]/ { in_net=0 }
+    in_backend && /^    image:/ { image_line=NR }
+    END {
+      if (anchor) print anchor
+      else if (image_line) print image_line
+      else if (backend_line) print backend_line
+    }
+  ' "$file"
+}
+
+# B3-NEW-01：后端容器固定走公网 DNS（8.8.8.8 / 1.1.1.1），不依赖
+# 宿主 systemd-resolved 存根。Docker 内嵌 DNS（127.0.0.11）默认转
+# 发到宿主 resolv.conf 的 127.0.0.53 存根；该存根不可达时容器内
+# github.com 等域名解析失败，面板“检查更新”与升级下载直接失败
+# （2.1.40 在 094 实测，靠手工给 compose 加 dns: 绕过）。
+# 根因修法（改 /etc/docker/daemon.json 全局默认 DNS）不采用：它
+# 是宿主级 Docker 配置，改动须重启 Docker daemon、会中断宿主全
+# 部容器，且 shell 合并 JSON 有覆盖既有 daemon 配置（镜像加速、
+# 日志等）的风险；compose 的 dns: 只作用于后端容器、无须重启
+# daemon，且面板自升级（Go replaceCompose/preserveComposeDNS）
+# 与本脚本更新路径都会保留存量值。
+# 新版模板已自带标准 dns 行，但定版安装/更新下载的可能是旧版资
+# 产（无此行），故在 compose 落盘前统一确保：backend 缺 dns 才
+# 注入（存量显式值优先于模板缺省，与跳数行同口径），已有则原样
+# 不动。dns_search 只搬存量、无缺省值。
+# best-effort：失败不阻断安装/更新本身（调用点以 || true 承接返
+# 回值），但不许静默——任何降级都向 stderr 点名、原文件逐字保留。
+# 用法：ensure_compose_backend_dns <compose文件> [存量compose文件]
+#   存量文件给了且其 backend 带 dns/dns_search → 存量值优先搬入
+#   （候选模板自带的标准值也不得覆盖手工改过的 DNS）；否则文件已
+#   有 dns 即保留，缺 dns 时注入标准行 dns: [8.8.8.8, 1.1.1.1]。
+ensure_compose_backend_dns() {
+  local file="$1" existing="${2:-}"
+  [[ -f "$file" ]] || return 0
+
+  local want_dns="" want_search="" have_dns="" have_search=""
+  if [[ -n "$existing" && -f "$existing" ]]; then
+    want_dns=$(compose_backend_dns_block "$existing" dns)
+    want_search=$(compose_backend_dns_block "$existing" dns_search)
+  fi
+  have_dns=$(compose_backend_dns_block "$file" dns)
+  have_search=$(compose_backend_dns_block "$file" dns_search)
+
+  # 存量无值时：文件已有即保留，只补缺失的键。
+  if [[ -z "$want_dns" ]]; then
+    want_dns="$have_dns"
+  fi
+  if [[ -z "$want_search" ]]; then
+    want_search="$have_search"
+  fi
+  # 两侧皆无 dns → 注入标准行。
+  if [[ -z "$want_dns" ]]; then
+    want_dns="    dns: [8.8.8.8, 1.1.1.1]"
+  fi
+  # 目标已与期望逐字一致 → 不动文件。
+  if [[ "$have_dns" == "$want_dns" && "$have_search" == "$want_search" ]]; then
+    return 0
+  fi
+
+  local backup tmp tmp2 anchor block
+  backup=$(mktemp) || {
+    echo "⚠️ 无法创建临时文件，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  }
+  if ! cp -p "$file" "$backup"; then
+    rm -f "$backup"
+    echo "⚠️ 无法备份 compose，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  fi
+  tmp=$(mktemp) || {
+    rm -f "$backup"
+    echo "⚠️ 无法创建临时文件，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  }
+  tmp2=$(mktemp) || {
+    rm -f "$backup" "$tmp"
+    echo "⚠️ 无法创建临时文件，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  }
+
+  # 1) 删 backend 块内旧的 dns/dns_search 段（只删这两键，不动他处；
+  #    续行只认缩进更深的列表项，注释与后续键行不受影响）。
+  if ! awk '
+    /^  backend:/ { in_backend=1; print; next }
+    in_backend && /^  [^[:space:]#]/ { in_backend=0 }
+    in_backend && /^[^[:space:]#]/ { in_backend=0 }
+    in_backend && ($0 ~ /^    dns:/ || $0 ~ /^    dns_search:/) { skip=1; next }
+    skip && $0 ~ /^      - / { next }
+    skip { skip=0 }
+    { print }
+  ' "$file" > "$tmp"; then
+    cp -p "$backup" "$file"
+    rm -f "$backup" "$tmp" "$tmp2"
+    echo "⚠️ 解析 compose 失败，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  fi
+
+  # 2) 在锚点后插入期望段（dns 行在前，dns_search 在后）。
+  anchor=$(compose_backend_dns_anchor "$tmp")
+  if [[ -z "$anchor" ]]; then
+    cp -p "$backup" "$file"
+    rm -f "$backup" "$tmp" "$tmp2"
+    echo "⚠️ compose 中找不到 backend 服务，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  fi
+  block="$want_dns"
+  if [[ -n "$want_search" ]]; then
+    block="$block
+$want_search"
+  fi
+  if ! BLOCK="$block" awk -v anchor="$anchor" '
+    NR==anchor { print; print ENVIRON["BLOCK"]; next }
+    { print }
+  ' "$tmp" > "$tmp2"; then
+    cp -p "$backup" "$file"
+    rm -f "$backup" "$tmp" "$tmp2"
+    echo "⚠️ 解析 compose 失败，后端 DNS 补行未执行（$file）" >&2
+    return 1
+  fi
+
+  # 3) 结构校验：backend 内 dns 恰一条、dns_search 至多一条、内容
+  #    与期望逐字一致；不过则恢复原文件。
+  local count_dns count_search problem=""
+  count_dns=$(compose_backend_dns_key_count "$tmp2" dns)
+  count_search=$(compose_backend_dns_key_count "$tmp2" dns_search)
+  if [[ "$count_dns" != "1" ]]; then
+    problem="backend 内 dns 行数为 ${count_dns}（须恰好 1 条）"
+  elif [[ "$count_search" -gt 1 ]]; then
+    problem="backend 内 dns_search 行数为 ${count_search}（至多 1 条）"
+  elif [[ "$(compose_backend_dns_block "$tmp2" dns)" != "$want_dns" ]]; then
+    problem="注入后的 dns 内容与期望不一致"
+  elif [[ -n "$want_search" && "$(compose_backend_dns_block "$tmp2" dns_search)" != "$want_search" ]]; then
+    problem="注入后的 dns_search 内容与期望不一致"
+  fi
+  if [[ -n "$problem" ]]; then
+    cp -p "$backup" "$file"
+    rm -f "$backup" "$tmp" "$tmp2"
+    echo "⚠️ 后端 DNS 补行未通过结构校验（${problem}），已保留原 compose 不变（$file）" >&2
+    return 1
+  fi
+  cat "$tmp2" > "$file"
+  rm -f "$backup" "$tmp" "$tmp2"
+  echo "🌐 已确保后端容器 DNS：${want_dns%%$'\n'*}"
+  return 0
+}
+
 activate_panel_update_files() {
   preserve_compose_networks "$UPDATE_COMPOSE_CANDIDATE" docker-compose.yml
   sed -i 's/${FLMX_/${OVO_/g' "$UPDATE_COMPOSE_CANDIDATE" || return 1
   ensure_compose_trusted_proxy_hops "$UPDATE_COMPOSE_CANDIDATE" || true
+  # B3-NEW-01：与跳数行同点——候选缺 dns 或存量有自定义 dns 时，
+  # 把存量值搬进候选（第二参即存量文件），防脚本更新把手工 DNS 冲掉。
+  ensure_compose_backend_dns "$UPDATE_COMPOSE_CANDIDATE" docker-compose.yml || true
   if ! chmod 0644 "$UPDATE_COMPOSE_CANDIDATE" || ! mv "$UPDATE_COMPOSE_CANDIDATE" docker-compose.yml; then
     echo "❌ 替换 Compose 配置失败"
     return 1
@@ -5879,6 +6075,9 @@ install_panel() {
   # R6-L8-F-01：旧版资产模板可能没有可信代理跳数传递行，落盘前补齐
   # （新版模板自带、此步自动跳过）。
   ensure_compose_trusted_proxy_hops docker-compose.yml || true
+  # B3-NEW-01：旧版资产模板可能没有后端 dns 行，落盘前补齐
+  # （新版模板自带、此步自动跳过；新装无存量可保，只注标准行）。
+  ensure_compose_backend_dns docker-compose.yml || true
   echo "✅ 文件准备完成"
 
   # R18-C4-01: 新装默认 OVO_TRUSTED_PROXIES 不再留空——按本次部署
@@ -6501,6 +6700,9 @@ migrate_to_postgres() {
   # best-effort（|| true）与安装/更新同口径；下载分支刚落盘的
   # compose 也由这一处覆盖，不再单独调用。
   ensure_compose_trusted_proxy_hops docker-compose.yml || true
+  # B3-NEW-01：与跳数行同口径——迁移也须保证后端 dns 行存在
+  # （旧版 compose 缺行即补标准行，已有则原样不动）。
+  ensure_compose_backend_dns docker-compose.yml || true
 
   # 资源名：身份写在 .env 里（五身份键），名字一律从身份键推导。
   # R3-F7-01：健康等待函数（wait_for_postgres_healthy /

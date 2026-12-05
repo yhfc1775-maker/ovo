@@ -82,12 +82,14 @@ func TestSSHCredentialKeyStatusDetectsFreshKeyLoss(t *testing.T) {
 }
 
 func TestNodeSSHExportIncludesKeyAndImportRestoresIt(t *testing.T) {
-	// 源面板（密钥 A）：导出必须把密钥原文带进备份，备份自洽可恢复。
+	// 源面板（密钥 A）：显式 opt-in 导出必须把密钥原文带进备份，
+	// 备份自洽可恢复（B1-NEW-01：默认导出不带密钥，见
+	// TestB1New01BackupDefaultOmitsKeyOptInIncludes）。
 	srcDir := t.TempDir()
 	src := openSSHRepoWithKey(t, filepath.Join(srcDir, "src.db"), testSSHCredentialKey)
 	src.SetSSHCredentialKeySecret(testSSHCredentialKey)
 	seedSSHConfigEncrypted(t, src, 3)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}
@@ -282,7 +284,7 @@ func TestAdoptSSHCredentialKey(t *testing.T) {
 	src := openSSHEncryptedRepo(t, "ssh-adopt-src.db", testSSHCredentialKey)
 	src.SetSSHCredentialKeySecret(testSSHCredentialKey)
 	seedSSHConfigEncrypted(t, src, 3)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}
@@ -336,7 +338,7 @@ func buildR2P21SourceBackup(t *testing.T, now int64) (*Repository, *model.Backup
 			t.Fatalf("CreateNodeInbound: %v", err)
 		}
 	}
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}

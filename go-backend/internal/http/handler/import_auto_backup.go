@@ -198,9 +198,12 @@ func (h *Handler) importAutoBackupNewPath(now time.Time) string {
 }
 
 // saveImportAutoBackup 生成导入前全量快照并落盘（R18-B9-02：带时间戳
-// 的多份保留，最新 3 份）。失败时返回 error，调用方只记警告并继续
-// 导入（O7-010：库已损坏致 ExportAll 失败时，用户正是最需要恢复的
-// 场景，不得中断导入）。日志只记字节数，不记快照内容。
+// 的多份保留，最新 3 份）。B1-NEW-01：自动快照永不带 SSH 凭据解密
+// 密钥原文（ExportAllContext 默认不带密钥），无人值守落盘的快照
+// 不得成为密钥泄露面；恢复该快照时加密凭据须随附密钥文件或重录。
+// 失败时返回 error，调用方只记警告并继续导入（O7-010：库已损坏致
+// ExportAll 失败时，用户正是最需要恢复的场景，不得中断导入）。
+// 日志只记字节数，不记快照内容。
 func (h *Handler) saveImportAutoBackup(ctx context.Context) error {
 	backup, err := h.repo.ExportAllContext(ctx)
 	if err != nil {

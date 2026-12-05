@@ -38,16 +38,18 @@ func (r *Repository) GetUserAuthState(userID int64) (*auth.UserAuthState, error)
 		ID                  int64 `gorm:"column:id"`
 		RoleID              int   `gorm:"column:role_id"`
 		Status              int   `gorm:"column:status"`
+		ExpTime             int64 `gorm:"column:exp_time"`
 		PasswordChangedAt   int64 `gorm:"column:password_changed_at"`
 		TokensRevokedBefore int64 `gorm:"column:tokens_revoked_before"`
 	}
-	if err := r.db.Model(&model.User{}).Select("id", "role_id", "status", "password_changed_at", "tokens_revoked_before").Where("id = ?", userID).First(&user).Error; err != nil {
+	if err := r.db.Model(&model.User{}).Select("id", "role_id", "status", "exp_time", "password_changed_at", "tokens_revoked_before").Where("id = ?", userID).First(&user).Error; err != nil {
 		return nil, normalizeNotFoundErr(err)
 	}
 	return &auth.UserAuthState{
 		ID:                  user.ID,
 		RoleID:              user.RoleID,
 		Status:              user.Status,
+		ExpTime:             user.ExpTime,
 		PasswordChangedAt:   user.PasswordChangedAt,
 		TokensRevokedBefore: user.TokensRevokedBefore,
 	}, nil

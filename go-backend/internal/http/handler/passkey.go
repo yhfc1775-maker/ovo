@@ -405,6 +405,12 @@ func (h *Handler) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("账号不可用"))
 		return
 	}
+	// B1-NEW-03：通行密钥登录与密码登录同口径——过期账号不得签发
+	// token（管理员豁免）。
+	if user.RoleID != 0 && user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli() {
+		response.WriteJSON(w, response.ErrDefault("账号已过期"))
+		return
+	}
 	if max(user.PasswordChangedAt, user.TokensRevokedBefore) != u.watermark {
 		response.WriteJSON(w, response.ErrDefault("账号状态已变更，请重新登录"))
 		return

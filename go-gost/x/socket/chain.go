@@ -189,6 +189,20 @@ func deleteChain(req deleteChainRequest) error {
 
 	name := strings.TrimSpace(req.Chain)
 
+	// D-NEW-07: refuse while referenced. Services capture the chain
+	// object at parse time, so unregistering the name while a service
+	// still names it breaks that service's dials (fail-closed, but
+	// silent and unannounced) instead of deleting anything the user
+	// can see. The check runs before any state changes, so a refusal
+	// leaves runtime and config untouched. Paused services count too:
+	// they are still in the config and would break on resume.
+	// Checked here (config scan) rather than by inspecting running
+	// routers: a router holds a name-resolving wrapper, not the chain
+	// object, so the config is the only place the reference exists.
+	if err := config.Global().ChainDeleteRefusal(name); err != nil {
+		return err
+	}
+
 	// F-A01: snapshot first — Unregister below closes the runtime
 	// chain, so on persist failure the chain must be re-parsed from
 	// the snapshot and the config restored (deleting a chain whose

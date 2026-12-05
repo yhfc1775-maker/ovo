@@ -181,6 +181,15 @@ func deleteLimiter(req deleteLimiterRequest) error {
 
 	name := strings.TrimSpace(req.Limiter)
 
+	// D-NEW-07: refuse while referenced — same mechanism as
+	// deleteChain. The listener/handler captured the limiter object
+	// at parse time, so unregistering the name while a service still
+	// names it leaves the running service enforcing a deleted
+	// limiter. Checked before any state changes.
+	if err := config.Global().TrafficLimiterDeleteRefusal(name); err != nil {
+		return err
+	}
+
 	// F-A01: snapshot + rollback discipline, see deleteChain.
 	originalConfig := config.Global()
 	hadRuntime := registry.TrafficLimiterRegistry().IsRegistered(name)
@@ -336,6 +345,12 @@ func updateConnLimiter(req updateLimiterRequest) error {
 
 func deleteConnLimiter(req deleteLimiterRequest) error {
 	name := strings.TrimSpace(req.Limiter)
+
+	// D-NEW-07: refuse while referenced — same mechanism as
+	// deleteLimiter (conn limiter object captured at parse time).
+	if err := config.Global().ConnLimiterDeleteRefusal(name); err != nil {
+		return err
+	}
 
 	// F-A01: snapshot + rollback discipline, see deleteChain.
 	originalConfig := config.Global()

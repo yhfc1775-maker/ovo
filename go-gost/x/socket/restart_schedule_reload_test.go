@@ -36,7 +36,7 @@ func TestApplyRestartScheduleReloadFailureCanRetry(t *testing.T) {
 			}
 			// The retry can follow an agent restart, so the unfinished
 			// reload must be remembered on disk rather than in memory.
-			pendingPath := filepath.Join(restartScheduleUnitDir, "."+restartTimerUnitName+".reload-pending")
+			pendingPath := filepath.Join(restartScheduleUnitDir, "."+restartTimerUnitNameFor("ovo_agent")+".reload-pending")
 			if _, err := os.Stat(pendingPath); err != nil {
 				t.Errorf("failed reload must leave a durable retry marker: %v", err)
 			}
@@ -57,7 +57,7 @@ func TestApplyRestartScheduleReloadFailureCanRetry(t *testing.T) {
 
 func TestApplyRestartScheduleDisableAbsentClearsReloadMarker(t *testing.T) {
 	stubRestartScheduleEnv(t)
-	pendingPath := filepath.Join(restartScheduleUnitDir, "."+restartTimerUnitName+".reload-pending")
+	pendingPath := filepath.Join(restartScheduleUnitDir, "."+restartTimerUnitNameFor("ovo_agent")+".reload-pending")
 	if err := os.WriteFile(pendingPath, []byte("pending\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestApplyRestartScheduleDisableResumesPartialCleanup(t *testing.T) {
 	stubRestartScheduleEnv(t)
 	// A previous attempt removed the timer but could not remove its
 	// companion service. The manager now truthfully reports no timer.
-	servicePath := filepath.Join(restartScheduleUnitDir, restartServiceUnitName)
+	servicePath := filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent"))
 	if err := os.WriteFile(servicePath, []byte("leftover service"), 0o644); err != nil {
 		t.Fatal(err)
 	}

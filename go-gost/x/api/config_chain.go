@@ -172,6 +172,13 @@ func deleteChain(ctx *gin.Context) {
 		return
 	}
 
+	// D-NEW-07: refuse while a service or resolver still references
+	// the chain (same rule as the agent WS delete path).
+	if err := config.Global().ChainDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.ChainRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.ChainRegistry(), name, zero, true, func(c *config.Config) error {
 		chains := c.Chains

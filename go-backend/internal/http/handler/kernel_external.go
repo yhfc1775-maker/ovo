@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -128,10 +129,17 @@ func (h *Handler) inboundImportPreview(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("一次最多导入 %d 个节点", maxImportNodes)))
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：导入预览只消费外部行的名称与身份键（凭据解密后
+	// 才可比对），坏行本就无法参与去重——全表解密读遇坏行整单
+	// 500 会让导入预览打不开；改走跳读，坏行只跳过并点名，真
+	// 正的仓储错误仍 500。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		respondInternalError(w, "inboundImportPreview", err)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("inboundImportPreview: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	usedNames := make(map[string]bool)
 	usedIdentities := make(map[string]bool)
@@ -271,10 +279,16 @@ func (h *Handler) inboundImport(w http.ResponseWriter, r *http.Request) {
 	externalMu := repo.AcquirePortAllocLock(0)
 	defer repo.ReleasePortAllocLock(externalMu)
 
-	existing, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：导入去重快照与预览同口径改走跳读——坏行的凭据
+	// 解不开、其身份键本就无法参与比对；全表解密读遇坏行整单
+	// 500 会让整批导入失败。真正的仓储错误仍 500。
+	existing, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		respondInternalError(w, "inboundImport", err)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("inboundImport: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	seen := make(map[string]bool)
 	usedNames := make(map[string]bool)
@@ -525,11 +539,17 @@ func (h *Handler) inboundExternalUpdate(w http.ResponseWriter, r *http.Request) 
 	// R4X-007 remote_source 去重门同口径——旧实现 err 被 `err == nil`
 	// 门吞掉后无条件保存，DB 瞬时失败窗口内可改出重复导入行。去重
 	// 是本临界区唯一防线，查不了就不写。
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：去重读改走跳读——fail-closed 只针对真正的仓储错
+	// 误；坏行凭据解不开、其身份键本就无法参与比对，跳过坏行
+	// 不削弱去重（与 remote_source 去重重查同口径）。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		repo.ReleasePortAllocLock(externalMu)
 		respondInternalError(w, "inboundExternalUpdate", err)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("inboundExternalUpdate: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	key := externalRowKey(row)
 	for i := range rows {

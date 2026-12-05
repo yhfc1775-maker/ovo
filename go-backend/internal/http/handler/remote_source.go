@@ -630,11 +630,17 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 	// B4-S3（随 R4X-007 批顺手）：末尾计数查询失败时跳过状态写回——
 	// 旧实现失败时 count 保持 0 仍连同 last_error 清空一并写回，把
 	// 卡片节点数误显 0；跳过写回后保留上轮状态，下轮同步自愈。
-	rowsTail, tailErr := h.repo.ListNodeInbounds()
+	// C-NEW-01：尾计数改走跳读——坏行不再让同步回执多一条「节点
+	// 计数失败」；计数只统计可解密行（坏行凭据解不开、本就无法
+	// 参与同步匹配），真正的仓储错误仍按上口径跳过写回。
+	rowsTail, skipped, tailErr := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if tailErr != nil {
 		log.Printf("remote source %d sync: tail count failed, status write skipped: %v", src.ID, tailErr)
 		res.Errors = append(res.Errors, fmt.Sprintf("同步完成但节点计数失败：%v", batchFailureErr(markRepoError(tailErr))))
 		return res, nil
+	}
+	if len(skipped) > 0 {
+		log.Printf("remote source %d sync: tail count skipped %d undecryptable inbound rows: %v", src.ID, len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	count := 0
 	for _, row := range rowsTail {
@@ -943,10 +949,17 @@ func isLikelyPublicHTTP(rawURL string) bool {
 func (h *Handler) applyRemoteSourceRelayOnly(src *model.RemoteSource) {
 	remoteSourceMu.Lock()
 	defer remoteSourceMu.Unlock()
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：relay-only 应用只改本源外部行的 RelayOnly，坏行
+	// 凭据解不开、本就无法参与本轮应用——全表解密读遇坏行整轮
+	// 跳过只记日志；改走跳读，坏行只跳过并点名，真正的仓储错
+	// 误仍整轮跳过。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		log.Printf("remote source %d relay-only apply list failed: %v", src.ID, err)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("remote source %d relay-only apply: skipped %d undecryptable inbound rows: %v", src.ID, len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	// X04-001：引用方查询共用这份已加载快照（旧实现逐行重载全表）；
 	// 本路径只改 RelayOnly，引用边整轮不变。

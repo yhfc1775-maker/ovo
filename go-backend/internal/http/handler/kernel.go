@@ -1154,6 +1154,15 @@ func (h *Handler) inboundList(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
 		return
 	}
+	// C-NEW-01：此处有意保留严格版 ListNodeInbounds，不改跳读——
+	// (1) 分页在 SQL 层做，跳读版无分页、整表读后内存分页会改
+	// 变页内容与计数口径；(2) 本列表是入站的管理面，跳读会把
+	// 坏行从它自己的管理入口藏起来、管理员再也点不开它；失败
+	// 时 fail-closed 并点名密钥问题是 R2-P2-3 设计的逃生口
+	// （坏行经 /inbound/decrypt-failures 披露、逐行删除后列表
+	// 恢复，见 TestR2P2P3BadInboundDeleteEscapeRestoresList）。
+	// 其余生产调用点均已改走跳读版，本处是唯一留严格版的生产
+	// 调用点。
 	rows, err := h.repo.ListNodeInbounds(req.Current, req.Size)
 	if err != nil {
 		// R2-P2-3：密钥丢失致列表 fail-closed 时点名密钥问题，不回

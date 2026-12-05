@@ -1,11 +1,20 @@
 package auth
 
 type UserAuthState struct {
-	ID                  int64
-	RoleID              int
-	Status              int
+	ID     int64
+	RoleID int
+	Status int
+	// ExpTime 是账号到期毫秒时间戳（0 表示永不过期）。B1-NEW-03：
+	// 登录与 JWT 中间件复核过期，与停用同口径；管理员（RoleID 0）
+	// 豁免，调用方须先判 RoleID。
+	ExpTime             int64
 	PasswordChangedAt   int64
 	TokensRevokedBefore int64
+}
+
+// Expired 判定账号在 nowMs 时是否已过期（ExpTime > 0 且已到）。
+func (s *UserAuthState) Expired(nowMs int64) bool {
+	return s != nil && s.ExpTime > 0 && s.ExpTime <= nowMs
 }
 
 // RevocationWatermark 返回该用户的吊销水位（unix 毫秒）：改密时刻

@@ -2349,13 +2349,29 @@ func (r *Repository) runExportInSnapshot(fn func(txRepo *Repository) error) erro
 }
 
 // ExportAllContext 同 ExportAll，但全部查询绑定 ctx。
+// B1-NEW-01：默认不带 SSH 凭据解密密钥原文（只出密文 + 备份内
+// 警告）；显式 opt-in 见 ExportAllContextIncludingKey。
 func (r *Repository) ExportAllContext(ctx context.Context) (*model.BackupData, error) {
 	return r.withContext(ctx).ExportAll()
 }
 
+// ExportAllContextIncludingKey 同 ExportAllContext，但管理员显式
+// opt-in 时把 SSH 凭据解密密钥原文一并写进备份（自洽可恢复）。
+func (r *Repository) ExportAllContextIncludingKey(ctx context.Context) (*model.BackupData, error) {
+	return r.withContext(ctx).ExportAllIncludingKey()
+}
+
 // ExportPartialContext 同 ExportPartial，但全部查询绑定 ctx。
+// B1-NEW-01：默认不带密钥原文；显式 opt-in 见
+// ExportPartialContextIncludingKey。
 func (r *Repository) ExportPartialContext(ctx context.Context, types []string) (*model.BackupData, error) {
 	return r.withContext(ctx).ExportPartial(types)
+}
+
+// ExportPartialContextIncludingKey 同 ExportPartialContext，但管理
+// 员显式 opt-in 时把 SSH 凭据解密密钥原文一并写进备份。
+func (r *Repository) ExportPartialContextIncludingKey(ctx context.Context, types []string) (*model.BackupData, error) {
+	return r.withContext(ctx).ExportPartialIncludingKey(types)
 }
 
 // ImportContext 同 Import（整单事务语义不变），但事务绑定 ctx：
@@ -2365,9 +2381,21 @@ func (r *Repository) ImportContext(ctx context.Context, backup *model.BackupData
 }
 
 func (r *Repository) ExportAll() (*model.BackupData, error) {
+	return r.exportAllWithKey(false)
+}
+
+// ExportAllIncludingKey 是 ExportAll 的显式 opt-in 变体（B1-NEW-01）：
+// 备份含 enc:v1: 密文且本面板持有密钥原文时，把密钥原文一并写进
+// 备份，备份自洽可恢复；调用方须是管理员已勾选“附带解密密钥”的
+// 导出路径，自动快照等无人值守路径绝不得调用。
+func (r *Repository) ExportAllIncludingKey() (*model.BackupData, error) {
+	return r.exportAllWithKey(true)
+}
+
+func (r *Repository) exportAllWithKey(includeKey bool) (*model.BackupData, error) {
 	var backup *model.BackupData
 	err := r.runExportInSnapshot(func(txRepo *Repository) error {
-		b, err := txRepo.exportAll()
+		b, err := txRepo.exportAll(includeKey)
 		if err != nil {
 			return err
 		}
@@ -2380,7 +2408,7 @@ func (r *Repository) ExportAll() (*model.BackupData, error) {
 	return backup, nil
 }
 
-func (r *Repository) exportAll() (*model.BackupData, error) {
+func (r *Repository) exportAll(includeKey bool) (*model.BackupData, error) {
 	backup := &model.BackupData{Version: "1.0", ExportedAt: unixMilliNow()}
 
 	users, err := r.exportUsers()
@@ -2438,15 +2466,16 @@ func (r *Repository) exportAll() (*model.BackupData, error) {
 	}
 	backup.Inbounds = inbounds
 
-	// P2-2 / R2-P2-2：备份含任一 enc:v1: 密文（SSH 或入站）时把密
-	// 钥原文一并写出（自洽可恢复），降级脱敏与无原文时在备份内警告
-	// 并记日志（见 attachSSHCredentialBackupMeta）。须在入站导出
-	// 之后调用，否则只有入站密文的面板附带不上密钥。
+	// P2-2 / R2-P2-2：备份含任一 enc:v1: 密文（SSH 或入站）时，
+	// B1-NEW-01 起密钥原文只在显式 opt-in（includeKey）时一并写
+	// 出（自洽可恢复），默认只出密文并在备份内警告（见
+	// attachSSHCredentialBackupMeta）。须在入站导出之后调用，否
+	// 则只有入站密文的面板附带不上密钥。
 	var inboundRows []model.InboundBackup
 	if backup.Inbounds != nil {
 		inboundRows = backup.Inbounds.Inbounds
 	}
-	r.attachSSHCredentialBackupMeta(backup, nodeSSHConfigs, inboundRows, dropped)
+	r.attachSSHCredentialBackupMeta(backup, nodeSSHConfigs, inboundRows, dropped, includeKey)
 
 	// O7-001：导出 user_inbound 表（订阅分配关系）
 	userInbounds, err := r.exportUserInbounds()
@@ -2521,12 +2550,22 @@ func validateBackupTypes(types []string) error {
 }
 
 func (r *Repository) ExportPartial(types []string) (*model.BackupData, error) {
+	return r.exportPartialWithKey(types, false)
+}
+
+// ExportPartialIncludingKey 是 ExportPartial 的显式 opt-in 变体
+// （B1-NEW-01），语义同 ExportAllIncludingKey。
+func (r *Repository) ExportPartialIncludingKey(types []string) (*model.BackupData, error) {
+	return r.exportPartialWithKey(types, true)
+}
+
+func (r *Repository) exportPartialWithKey(types []string, includeKey bool) (*model.BackupData, error) {
 	if err := validateBackupTypes(types); err != nil {
 		return nil, err
 	}
 	var backup *model.BackupData
 	err := r.runExportInSnapshot(func(txRepo *Repository) error {
-		b, err := txRepo.exportPartial(types)
+		b, err := txRepo.exportPartial(types, includeKey)
 		if err != nil {
 			return err
 		}
@@ -2539,7 +2578,7 @@ func (r *Repository) ExportPartial(types []string) (*model.BackupData, error) {
 	return backup, nil
 }
 
-func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
+func (r *Repository) exportPartial(types []string, includeKey bool) (*model.BackupData, error) {
 	backup := &model.BackupData{Version: "1.0", ExportedAt: unixMilliNow()}
 	typeSet := make(map[string]bool)
 	for _, t := range types {
@@ -2654,13 +2693,14 @@ func (r *Repository) exportPartial(types []string) (*model.BackupData, error) {
 	}
 	// P2-2 / R2-P2-2：同全量导出，密钥原文/警告随备份走——段末以
 	// 备份终态调用，nodes 与 inbounds 任一段在选即附带（只导
-	// inbounds 时入站密文同样带密钥）。
+	// inbounds 时入站密文同样带密钥）。B1-NEW-01：默认不带密钥原
+	// 文，只在显式 opt-in（includeKey）时附带。
 	if typeSet["nodes"] || typeSet["inbounds"] {
 		var inboundRows []model.InboundBackup
 		if backup.Inbounds != nil {
 			inboundRows = backup.Inbounds.Inbounds
 		}
-		r.attachSSHCredentialBackupMeta(backup, backup.NodeSSHConfigs, inboundRows, sshDropped)
+		r.attachSSHCredentialBackupMeta(backup, backup.NodeSSHConfigs, inboundRows, sshDropped, includeKey)
 	}
 	return backup, nil
 }

@@ -3011,12 +3011,17 @@ func (e *systemUpgradeExecutor) replaceCompose(path string, data []byte) error {
 	// R6-L8-F-01：同一覆写点再保 OVO_TRUSTED_PROXY_HOPS 传递行
 	// （见 ensureComposeTrustedProxyHops）——存量显式值优先搬入，
 	// 两侧皆无则再生模板标准行，防自升级把跳数配置冲回缺失。
+	// B3-NEW-01：同一覆写点再保 backend 的 dns / dns_search
+	// （见 preserveComposeDNS）——存量显式值优先搬入，两侧皆无
+	// dns 则注入标准公网 DNS，防自升级把 094 的手工 DNS 绕过抹掉。
 	if existing, readErr := os.ReadFile(path); readErr == nil {
 		data = preserveComposeNetworks(existing, data)
 		data = bytes.ReplaceAll(data, []byte("${FLMX_"), []byte("${OVO_"))
 		data = ensureComposeTrustedProxyHops(existing, data)
+		data = preserveComposeDNS(existing, data)
 	} else {
 		data = ensureComposeTrustedProxyHops(nil, data)
+		data = preserveComposeDNS(nil, data)
 	}
 	return writeFileAtomicWithMode(path, data, mode)
 }
@@ -3166,6 +3171,90 @@ func ensureComposeTrustedProxyHops(existing, candidate []byte) []byte {
 		candidateEnv.Content = append(candidateEnv.Content,
 			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: item})
 	default:
+		return candidate
+	}
+	out, err := yaml.Marshal(&candidateDoc)
+	if err != nil {
+		return candidate
+	}
+	return out
+}
+
+// composeBackendService 定位 services.backend 映射节点
+// （无此结构返回 nil）。
+func composeBackendService(doc *yaml.Node) *yaml.Node {
+	services := yamlMappingChild(mappingRoot(doc), "services")
+	backend := yamlMappingChild(services, "backend")
+	if backend == nil || backend.Kind != yaml.MappingNode {
+		return nil
+	}
+	return backend
+}
+
+// defaultPanelComposeDNS 是 B3-NEW-01 的缺省面板容器 DNS，与随版
+// compose 模板（docker-compose-v4/v6.yml）backend 服务的 dns 行
+// 逐字一致：8.8.8.8（Google）/ 1.1.1.1（Cloudflare）公网 DNS。
+var defaultPanelComposeDNS = []string{"8.8.8.8", "1.1.1.1"}
+
+// preserveComposeDNS 保证待写入的新 compose 的 backend 服务带 dns
+// （存量如有 dns_search 时一并带上），与 preserveComposeNetworks
+// / ensureComposeTrustedProxyHops 同点兜底（B3-NEW-01）。
+//
+// 背景：2.1.40 实测中 Docker 内嵌 DNS 127.0.0.11 转宿主
+// systemd-resolved 存根 127.0.0.53 失败，094 靠手工给 compose 加
+// dns: [8.8.8.8, 1.1.1.1] 绕过；但面板自升级整份覆写 compose 且
+// 保留清单只有网络段与跳数行，下一次升级会把手工 dns 抹掉、新容
+// 器 DNS 再次失效。规则（存量显式值优先于模板缺省，与跳数行同
+// 口径）：
+//   - 候选已带 dns → 该键原样保留（新版模板自带标准值时即此路）；
+//   - 候选缺 dns、存量带 → 把存量的 dns 整段搬入（值优先于缺省）；
+//   - 两侧皆缺 → 注入标准 dns [8.8.8.8, 1.1.1.1]；
+//   - dns_search 只搬存量、无缺省值（两侧皆无即不注入）。
+// 任一侧解析失败、或候选无 services.backend 结构时，候选原样返
+// 回（不比现状更糟）——存量解析失败时按无存量处理（缺 dns 即注
+// 标准值，与存量文件缺失的分支同口径）。只动 backend 服务：只有
+// 后端容器要访问 GitHub 做版本检查与升级下载，前端/postgres 不需要。
+func preserveComposeDNS(existing, candidate []byte) []byte {
+	var candidateDoc yaml.Node
+	if err := yaml.Unmarshal(candidate, &candidateDoc); err != nil {
+		return candidate
+	}
+	backend := composeBackendService(&candidateDoc)
+	if backend == nil {
+		return candidate
+	}
+	var existingBackend *yaml.Node
+	if len(existing) > 0 {
+		var existingDoc yaml.Node
+		if err := yaml.Unmarshal(existing, &existingDoc); err == nil {
+			existingBackend = composeBackendService(&existingDoc)
+		}
+	}
+	changed := false
+	for _, key := range []string{"dns", "dns_search"} {
+		if yamlMappingChild(backend, key) != nil {
+			continue
+		}
+		var value *yaml.Node
+		if existingBackend != nil {
+			value = yamlMappingChild(existingBackend, key)
+		}
+		if value == nil {
+			if key != "dns" {
+				continue
+			}
+			seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+			for _, ip := range defaultPanelComposeDNS {
+				seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: ip})
+			}
+			value = seq
+		} else {
+			value = cloneYAMLNode(value)
+		}
+		setYAMLMappingValue(backend, key, value)
+		changed = true
+	}
+	if !changed {
 		return candidate
 	}
 	out, err := yaml.Marshal(&candidateDoc)

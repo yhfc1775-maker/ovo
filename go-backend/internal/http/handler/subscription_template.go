@@ -288,10 +288,16 @@ func (h *Handler) subscriptionTemplateCheck(w http.ResponseWriter, r *http.Reque
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：订阅模板渲染只消费行 ID/名称等可解密行，坏行不
+	// 参与渲染——全表解密读遇坏行整单失败会让模板检查直接失败；
+	// 改走跳读，坏行只跳过并点名，真正的仓储错误仍 500。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		respondInternalError(w, "subscriptionTemplateCheck", err)
 		return
+	}
+	if len(skipped) > 0 {
+		log.Printf("subscriptionTemplateCheck: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	// Every node, unprocessed, unless a subscription is picked.
 	nodes := h.subEndpoints(&model.Subscription{SourceAll: 1}, rows)

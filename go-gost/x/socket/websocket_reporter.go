@@ -484,6 +484,11 @@ func (w *WebSocketReporter) connect() error {
 	for i := range candidates {
 		candidates[i] += "&lifecycleGuard=1"
 	}
+	// D-NEW-04: if the claim file was quarantined as corrupt, the
+	// panel must be able to see that replay protection is degraded
+	// (claims recorded before the quarantine are lost for one replay
+	// window). Old panels ignore the unknown parameter.
+	candidates = appendReplayDegradedParam(candidates, w.seenCommands != nil && w.seenCommands.replayDegraded())
 	// C4（Go 核验自报，agent 侧）：握手 query 附带运行中二进制
 	// 本体的 SHA256。面板核验环此前只比自报版本串（声称值），
 	// 落库的期望资产哈希从不消费；带上 binSha 后面板可把「声称
@@ -653,6 +658,20 @@ func buildWebSocketCandidates(addr string, secret string, version string, http i
 	return []string{
 		scheme + "://" + normalizedAddr + query,
 	}
+}
+
+// appendReplayDegradedParam marks handshake candidates with
+// replaydegraded=1 while this process's replay protection is degraded
+// (D-NEW-04: claim file quarantined as corrupt). Pure helper so the
+// wiring is unit-testable without a live panel connection.
+func appendReplayDegradedParam(candidates []string, degraded bool) []string {
+	if !degraded {
+		return candidates
+	}
+	for i := range candidates {
+		candidates[i] += "&replaydegraded=1"
+	}
+	return candidates
 }
 
 func normalizeReporterAddress(addr string) (string, string) {
@@ -1317,11 +1336,16 @@ type seenCommandsFile struct {
 // no longer clears the set. With path empty the set is memory-only
 // (tests, and reporters whose binary directory cannot be resolved).
 type seenCommandIDs struct {
-	mu           sync.Mutex
-	claims       map[string]time.Time // requestId -> claim expiry
-	path         string
-	loadFailed   bool // an existing file could not be read/parsed: fail closed
-	loadLogged   bool
+	mu            sync.Mutex
+	claims        map[string]time.Time // requestId -> claim expiry
+	path          string
+	degradedUntil time.Time // non-zero while replay protection is
+	// degraded: the on-disk claim file was corrupt/unreadable and
+	// was quarantined, so claims recorded in it before the
+	// quarantine are lost (D-NEW-04). The window lasts one full
+	// replay window from the quarantine — after that, any envelope
+	// recorded in the lost file is stale by its own timestamp
+	// anyway, so the degradation has genuinely expired.
 	fullWarnedAt time.Time // full-set refusal log is throttled: a flood
 	// must not turn the loud log itself into a disk-fill.
 }
@@ -1331,22 +1355,38 @@ func newSeenCommandIDs() *seenCommandIDs {
 }
 
 // newPersistentSeenCommandIDs loads the claim set from path (missing
-// file = empty set) and prunes expired claims on load. A present but
-// unreadable/corrupt file marks the set failed-closed: claim() then
-// refuses every non-empty id until the file is repaired, instead of
-// silently starting from an empty set and letting a replay through.
+// file = empty set) and prunes expired claims on load.
+//
+// D-NEW-04: a present but unreadable/corrupt file no longer fails the
+// set closed forever. It is quarantined aside (see
+// quarantineCorruptFile) and the set starts empty with replay
+// protection marked degraded for one replay window. The old behaviour
+// — refuse every command until someone SSHed in to delete the file —
+// had no remote recovery path at all: every command, including any
+// that could have repaired the situation, passes through the claim
+// gate. A restart now heals it, and the panel sees the degradation
+// in the handshake (replaydegraded=1).
+//
+// The load runs under the inter-process exclusive lock so a concurrent
+// persist cannot interleave with the read or with the quarantine
+// rename. The lock is best-effort here: if the lock file cannot even
+// be created (e.g. the directory does not exist yet) the load falls
+// back to a lockless read — all writes are atomic renames, so any
+// snapshot read is consistent, and a missing file is an empty set.
 func newPersistentSeenCommandIDs(path string) *seenCommandIDs {
 	s := &seenCommandIDs{claims: make(map[string]time.Time), path: path}
 	if path == "" {
 		return s
+	}
+	if unlock, err := acquireSeenCommandsLock(path); err == nil {
+		defer unlock()
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return s
 		}
-		s.loadFailed = true
-		fmt.Printf("❌ 重放去重落盘文件无法读取 (%s): %v — 拒绝全部命令直至修复，绝不静默放行\n", path, err)
+		s.quarantineCorruptFile(fmt.Sprintf("无法读取: %v", err))
 		return s
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
@@ -1354,8 +1394,7 @@ func newPersistentSeenCommandIDs(path string) *seenCommandIDs {
 	}
 	var f seenCommandsFile
 	if err := json.Unmarshal(raw, &f); err != nil || f.Version != 1 || f.Claims == nil {
-		s.loadFailed = true
-		fmt.Printf("❌ 重放去重落盘文件已损坏 (%s): %v — 拒绝全部命令直至修复，绝不静默放行\n", path, err)
+		s.quarantineCorruptFile(fmt.Sprintf("解析失败: %v", err))
 		return s
 	}
 	now := time.Now()
@@ -1376,6 +1415,32 @@ func newPersistentSeenCommandIDs(path string) *seenCommandIDs {
 	return s
 }
 
+// quarantineCorruptFile moves a present-but-unusable claim file aside
+// so the agent can start from an empty set instead of refusing every
+// command forever (D-NEW-04). The file is renamed, never deleted, so
+// the lost claims stay available for forensics. The degraded window
+// (see degradedUntil) starts now. Best-effort: if the rename fails
+// the file stays in place and the next restart — or the next persist,
+// which rewrites the file atomically — retries the quarantine.
+func (s *seenCommandIDs) quarantineCorruptFile(reason string) {
+	s.degradedUntil = time.Now().Add(commandReplayWindow)
+	name := fmt.Sprintf("%s.corrupt-%d", s.path, time.Now().UnixNano())
+	if err := os.Rename(s.path, name); err != nil {
+		fmt.Printf("❌ 重放去重落盘文件已损坏 (%s)：%s；隔离重命名失败 (%v)，以空集启动、重放保护已降级 %s\n", s.path, reason, err, commandReplayWindow)
+		return
+	}
+	fmt.Printf("❌ 重放去重落盘文件已损坏 (%s)：%s；已隔离为 %s，以空集启动、重放保护已降级 %s（重启即自愈；面板可见 replaydegraded=1）\n", s.path, reason, name, commandReplayWindow)
+}
+
+// replayDegraded reports whether this process lost claim history to a
+// quarantined corrupt file and the loss window is still open. The
+// panel reads it from the handshake query (replaydegraded=1).
+func (s *seenCommandIDs) replayDegraded() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Now().Before(s.degradedUntil)
+}
+
 // pruneExpiredLocked drops claims whose window has passed. Caller
 // must hold s.mu.
 func (s *seenCommandIDs) pruneExpiredLocked(now time.Time) {
@@ -1386,14 +1451,78 @@ func (s *seenCommandIDs) pruneExpiredLocked(now time.Time) {
 	}
 }
 
+// mergeDiskLocked re-reads the on-disk claim set and unions its live
+// claims into the in-memory map (later expiry wins). Caller must hold
+// s.mu and the inter-process exclusive lock. A missing file merges
+// nothing. A present-but-corrupt file is quarantined (D-NEW-04) and
+// merges nothing — its history is already lost, and the in-memory set
+// is the best record left. Any other read failure is an error:
+// failing closed beats persisting a snapshot that silently drops the
+// other process's claims.
+func (s *seenCommandIDs) mergeDiskLocked(now time.Time) error {
+	raw, err := os.ReadFile(s.path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	var f seenCommandsFile
+	if err := json.Unmarshal(raw, &f); err != nil || f.Version != 1 || f.Claims == nil {
+		s.quarantineCorruptFile(fmt.Sprintf("落盘前重读时解析失败: %v", err))
+		return nil
+	}
+	for id, expiryMilli := range f.Claims {
+		if id == "" || expiryMilli <= 0 {
+			continue
+		}
+		expiry := time.UnixMilli(expiryMilli)
+		if !now.Before(expiry) {
+			continue
+		}
+		if cur, ok := s.claims[id]; !ok || expiry.After(cur) {
+			s.claims[id] = expiry
+		}
+	}
+	return nil
+}
+
 // persistLocked atomically rewrites the on-disk claim set (tmp file
 // 0600 + fsync + rename). Caller must hold s.mu. Memory-only sets
 // are a no-op.
+//
+// D-NEW-04: the whole read-modify-write runs under the inter-process
+// exclusive flock, and the write starts from a fresh re-read merged
+// into the in-memory map (mergeDiskLocked). A bare lock would not be
+// enough: two processes each hold their own in-memory map, so the
+// later writer would still overwrite the earlier writer's claims
+// with its own stale snapshot. The merged set may transiently exceed
+// maxSeenCommandIDs by the other process's live claims; that
+// overshoot is bounded by the other process's own cap and self-heals
+// by expiry pruning, so it is written (and logged) rather than
+// refusing a legitimate command for another process's claims.
+// The D39-04 admission rule is unchanged: claim() still refuses a
+// new claim when the in-memory set is full of live claims.
 func (s *seenCommandIDs) persistLocked(now time.Time) error {
 	if s.path == "" {
 		return nil
 	}
+	unlock, err := acquireSeenCommandsLock(s.path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := s.mergeDiskLocked(now); err != nil {
+		return err
+	}
 	s.pruneExpiredLocked(now)
+	if len(s.claims) > maxSeenCommandIDs && now.Sub(s.fullWarnedAt) >= time.Minute {
+		s.fullWarnedAt = now
+		fmt.Printf("⚠️ 重放去重集合合并后超出上限 (%d > %d)：系另一进程同期写入的未过期 claim，照常落盘，待过期后自然回落\n", len(s.claims), maxSeenCommandIDs)
+	}
 	f := seenCommandsFile{Version: 1, Claims: make(map[string]int64, len(s.claims))}
 	for id, expiry := range s.claims {
 		f.Claims[id] = expiry.UnixMilli()
@@ -1437,23 +1566,22 @@ func (s *seenCommandIDs) persistLocked(now time.Time) error {
 // recorded. If the on-disk write fails, the in-memory claim is rolled
 // back and claim returns false, so the command is rejected with a
 // failure receipt instead of executing unrecorded and becoming
-// replayable after the next restart. Likewise a set whose file failed
-// to load refuses every claim. A full set prunes expired claims and,
-// if still full, refuses the new claim rather than evicting a live
-// one (D39-04).
+// replayable after the next restart. A full set prunes expired claims
+// and, if still full, refuses the new claim rather than evicting a
+// live one (D39-04).
+//
+// D-NEW-04: there is deliberately no load-failure refusal here any
+// more. A corrupt claim file is quarantined at load and the set
+// starts empty with replay protection marked degraded (see
+// newPersistentSeenCommandIDs / replayDegraded) — refusing every
+// command forever had no remote recovery path, and the degraded
+// window is bounded by one replay window anyway.
 func (s *seenCommandIDs) claim(id string, now time.Time) bool {
 	if id == "" {
 		return true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.loadFailed {
-		if !s.loadLogged {
-			s.loadLogged = true
-			fmt.Printf("❌ 拒绝命令 %s：重放去重落盘文件加载失败，无法确认是否重放\n", id)
-		}
-		return false
-	}
 	if expiry, ok := s.claims[id]; ok && now.Before(expiry) {
 		return false
 	}

@@ -952,14 +952,33 @@ func cleanupHostTuningFiles() hostTuningCleanupReport {
 
 	systemd := !uninstallInContainer() && commandExists("systemctl")
 	unitRemoved := false
-	for _, u := range []struct{ path, name string }{
+	// D39-01：定时重启 timer 对按安装派生名删除（与
+	// restartScheduleUnitsForThisInstall 同口径）；旧固定名
+	// 对只在服务内容重启本安装服务时认领删除，属于另一安装
+	// 的旧对不动。二进制名无法识别时（容器形态等）退回只删
+	// 旧固定名对——与修复前行为一致。
+	restartTimerUnit, restartServiceUnit, restartMarker := legacyRestartTimerUnitName, legacyRestartServiceUnitName, legacyRestartReloadMarkerName
+	restartAgentService := ""
+	if units, err := restartScheduleUnitsForThisInstall(); err == nil {
+		restartTimerUnit, restartServiceUnit, restartMarker = units.timer, units.service, units.marker
+		restartAgentService = units.agentService
+	}
+	restartUnits := []struct{ path, name string }{
+		{filepath.Join(restartScheduleUnitDir, restartTimerUnit), restartTimerUnit},
+		{filepath.Join(restartScheduleUnitDir, restartServiceUnit), restartServiceUnit},
+	}
+	if restartTimerUnit != legacyRestartTimerUnitName && legacyRestartPairOwnedBy(restartAgentService) {
+		restartUnits = append(restartUnits,
+			struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName), legacyRestartTimerUnitName},
+			struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName), legacyRestartServiceUnitName},
+		)
+	}
+	for _, u := range append([]struct{ path, name string }{
 		{tuneRPSUnitPath, tuneRPSUnitName},
 		{oldTuneShapeUnitPath, oldTuneShapeUnitName},
 		// 定时重启 timer 对：不随卸载残留（否则已卸载的节点仍会
 		// 每日尝试重启一个不存在的服务）。
-		{filepath.Join(restartScheduleUnitDir, restartTimerUnitName), restartTimerUnitName},
-		{filepath.Join(restartScheduleUnitDir, restartServiceUnitName), restartServiceUnitName},
-	} {
+	}, restartUnits...) {
 		if !exists(u.path) {
 			continue
 		}
@@ -1012,7 +1031,13 @@ func cleanupHostTuningFiles() hostTuningCleanupReport {
 		remove(tuneGaiBackupPath)
 	}
 	remove(tuneRPSScriptPath)
-	remove(filepath.Join(restartScheduleUnitDir, restartReloadMarkerName))
+	// D39-01：删本安装的 reload marker；旧固定名 marker 只在
+	// 旧单元对属于本安装（或安装无法识别、已退回旧名）时删，
+	// 否则是另一安装的重试状态、留着。
+	remove(filepath.Join(restartScheduleUnitDir, restartMarker))
+	if restartMarker != legacyRestartReloadMarkerName && legacyRestartPairOwnedBy(restartAgentService) {
+		remove(filepath.Join(restartScheduleUnitDir, legacyRestartReloadMarkerName))
+	}
 	remove(tuneKernelSnapshotPath)
 	remove(oldTuneConfPath)
 	remove(oldTuneBBRModulePath)

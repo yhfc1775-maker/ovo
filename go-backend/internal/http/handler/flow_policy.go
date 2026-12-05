@@ -161,6 +161,64 @@ func (h *Handler) ensureUserTunnelForwardAllowed(userID int64, tunnelID int64, n
 	return h.ensureUserTunnelForwardAllowedWithReserved(userID, tunnelID, now, 0, 0)
 }
 
+// ensureUserForwardWriteAllowed 是 B1-NEW-03 的过期门（改既有转发
+// 的写操作用）：只查账号与隧道授权的停用/过期，不查流量与数量配
+// 额。forwardUpdate、批量换隧道/重下发、诊断、排序、暂停/删除等
+// 写操作须调它，与新建/恢复调的 ensureUserTunnelForwardAllowed
+// 分工：后者是“转入运行”门（含 Num/流量上限），在原地编辑/重推
+// 上复用会误拦——已在上限边缘的存量转发连改名都会被“数量已达上
+// 限”挡住。管理员（actorRole == 0）豁免：管理员代管过期用户的
+// 转发是管理动作，不受该用户过期限制。过期用户的既有转发本身继
+// 续跑、仅禁止改动，是刻意口径（见 B1-NEW-03），不停服。
+func (h *Handler) ensureUserForwardWriteAllowed(ownerUserID, tunnelID int64, actorRole int, now int64) error {
+	if actorRole == 0 {
+		return nil
+	}
+	if h == nil || h.repo == nil {
+		return errors.New("invalid flow policy context")
+	}
+	if ownerUserID <= 0 {
+		return nil
+	}
+	user, err := h.repo.GetUserByID(ownerUserID)
+	if err != nil {
+		return markRepoError(err)
+	}
+	if user == nil {
+		return errors.New("用户不存在")
+	}
+	if user.Status != 1 {
+		return errors.New("账号已禁用")
+	}
+	if user.ExpTime > 0 && user.ExpTime <= now {
+		return errors.New("账号已过期")
+	}
+	if tunnelID <= 0 {
+		return nil
+	}
+	userTunnelID, _, _, err := h.resolveUserTunnelAndLimiter(ownerUserID, tunnelID)
+	if err != nil {
+		return err
+	}
+	if userTunnelID <= 0 {
+		return nil
+	}
+	policy, err := h.getUserTunnelPolicy(userTunnelID)
+	if err != nil {
+		return err
+	}
+	if policy == nil {
+		return nil
+	}
+	if policy.Status != 1 {
+		return errors.New("该隧道已禁用")
+	}
+	if policy.ExpTime > 0 && policy.ExpTime <= now {
+		return errors.New("该隧道已过期")
+	}
+	return nil
+}
+
 // ensureUserTunnelForwardAllowedWithReserved 是
 // ensureUserTunnelForwardAllowed 的带预留计数变体（R3 B08-002）：
 // reservedUser / reservedUserTunnel 表示同一批量操作中已判定通过、

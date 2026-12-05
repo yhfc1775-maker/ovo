@@ -3910,11 +3910,14 @@ func (h *Handler) cleanupTunnelRuntime(tunnelID int64) error {
 				failures = append(failures, fmt.Errorf("节点 %d DeleteChains 失败: %w", row.NodeID, err))
 			}
 		} else if row.ChainType == 2 {
-			if _, err := h.sendNodeCommand(row.NodeID, "DeleteChains", map[string]interface{}{"chain": chainName}, false, true); err != nil {
-				failures = append(failures, fmt.Errorf("节点 %d DeleteChains 失败: %w", row.NodeID, err))
-			}
+			// D-NEW-07 companion：先删服务、再删 chain，与
+			// rollbackTunnelRuntime 同口径。agent 侧 deleteChain
+			// 有服务引用时拒绝删除，顺序反了会在节点上留孤儿 chain。
 			if _, err := h.sendNodeCommand(row.NodeID, "DeleteService", map[string]interface{}{"services": serviceNames}, false, true); err != nil {
 				failures = append(failures, fmt.Errorf("节点 %d DeleteService 失败: %w", row.NodeID, err))
+			}
+			if _, err := h.sendNodeCommand(row.NodeID, "DeleteChains", map[string]interface{}{"chain": chainName}, false, true); err != nil {
+				failures = append(failures, fmt.Errorf("节点 %d DeleteChains 失败: %w", row.NodeID, err))
 			}
 		} else if row.ChainType == 3 {
 			if _, err := h.sendNodeCommand(row.NodeID, "DeleteService", map[string]interface{}{"services": serviceNames}, false, true); err != nil {
@@ -3980,17 +3983,20 @@ func (h *Handler) cleanupObsoleteTunnelRuntime(tunnelID int64, oldRows, newRows 
 		return
 	}
 	chainName := fmt.Sprintf("chains_%d", tunnelID)
+	// D-NEW-07 companion：先循环删全部服务、再循环删全部 chain，与
+	// rollbackTunnelRuntime 同口径。agent 侧 deleteChain 有服务引用
+	// 时拒绝删除，顺序反了会在节点上留孤儿 chain。
+	serviceNames := tunnelRuntimeServiceNames(tunnelID)
+	for _, nodeID := range removedTunnelRuntimeNodeIDs(oldRows, newRows, tunnelRuntimeNeedsService) {
+		if _, err := h.sendNodeCommand(nodeID, "DeleteService", map[string]interface{}{"services": serviceNames}, false, true); err != nil {
+			log.Printf("cleanupObsoleteTunnelRuntime: delete orphaned services failed node_id=%d tunnel_id=%d services=%v err=%v", nodeID, tunnelID, serviceNames, err)
+		}
+	}
 	for _, nodeID := range removedTunnelRuntimeNodeIDs(oldRows, newRows, tunnelRuntimeNeedsChain) {
 		// W8-R-F203：删除失败不再静默丢弃——点名进日志（节点/
 		// 隧道/链名），否则失势链残留无从发现、无从重对账。
 		if _, err := h.sendNodeCommand(nodeID, "DeleteChains", map[string]interface{}{"chain": chainName}, false, true); err != nil {
 			log.Printf("cleanupObsoleteTunnelRuntime: delete orphaned chain failed node_id=%d tunnel_id=%d chain=%s err=%v", nodeID, tunnelID, chainName, err)
-		}
-	}
-	serviceNames := tunnelRuntimeServiceNames(tunnelID)
-	for _, nodeID := range removedTunnelRuntimeNodeIDs(oldRows, newRows, tunnelRuntimeNeedsService) {
-		if _, err := h.sendNodeCommand(nodeID, "DeleteService", map[string]interface{}{"services": serviceNames}, false, true); err != nil {
-			log.Printf("cleanupObsoleteTunnelRuntime: delete orphaned services failed node_id=%d tunnel_id=%d services=%v err=%v", nodeID, tunnelID, serviceNames, err)
 		}
 	}
 }
@@ -6519,6 +6525,16 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.Err(-2, err.Error()))
 		return
 	}
+	// B1-NEW-03：过期门（前置于隧道授权校验，否则无授权行的过期
+	// 用户会先被“无权限”挡住、过期口径不可观测；目标隧道的授
+	// 权过期另由下方 tunnelID 门复核）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardUpdate: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
+	}
 	oldPorts, err := h.listForwardPorts(id)
 	if err != nil {
 		respondInternalError(w, "forwardUpdate: listForwardPorts failed", err)
@@ -6544,6 +6560,17 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if tunnel.Status != 1 {
 		response.WriteJSON(w, response.ErrDefault("隧道已禁用，无法更新转发"))
+		return
+	}
+	// B1-NEW-03：过期门——过期用户不得改既有转发（目的地址/端口
+	// 等），与新建/恢复同口径。既有转发过期后本身继续跑、仅禁止
+	// 改动，是刻意口径。只查停用/过期，不查配额（见
+	// ensureUserForwardWriteAllowed）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, tunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardUpdate: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 
@@ -6953,7 +6980,7 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 	if id <= 0 {
 		return
 	}
-	forward, _, _, err := h.resolveForwardAccess(r, id)
+	forward, _, actorRole, err := h.resolveForwardAccess(r, id)
 	if err != nil {
 		if errors.Is(err, errForwardNotFound) {
 			// X-P3-28（L-11-3，V-12）：不存在幂等成功。
@@ -6964,6 +6991,15 @@ func (h *Handler) forwardDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	// B1-NEW-03：过期门（收敛方向也与改动同口径，见
+	// ensureUserForwardWriteAllowed）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardDelete: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	// X-P2-3：删库前按 forwardID 反查 relay 的 InboundID，删后刷新白名单
@@ -7196,7 +7232,7 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 	if id <= 0 {
 		return
 	}
-	forward, _, _, err := h.resolveForwardAccess(r, id)
+	forward, _, actorRole, err := h.resolveForwardAccess(r, id)
 	if err != nil {
 		if errors.Is(err, errForwardNotFound) {
 			response.WriteJSON(w, response.ErrDefault("转发不存在"))
@@ -7206,6 +7242,15 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	// B1-NEW-03：过期门（收敛方向也与改动同口径，见
+	// ensureUserForwardWriteAllowed）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardPause: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	// S-05: nftables 模式下暂停必须真正使规则失效。
@@ -7265,7 +7310,8 @@ func (h *Handler) forwardResetFlow(w http.ResponseWriter, r *http.Request) {
 	if id <= 0 {
 		return
 	}
-	if _, _, _, err := h.resolveForwardAccess(r, id); err != nil {
+	forward, _, actorRole, err := h.resolveForwardAccess(r, id)
+	if err != nil {
 		if errors.Is(err, errForwardNotFound) {
 			response.WriteJSON(w, response.ErrDefault("转发不存在"))
 			return
@@ -7274,6 +7320,14 @@ func (h *Handler) forwardResetFlow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	// B1-NEW-03：过期门（流量清零亦属写操作，与改动同口径）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardResetFlow: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	if err := h.repo.ResetForwardFlow(id, time.Now().UnixMilli()); err != nil {
@@ -7404,7 +7458,7 @@ func (h *Handler) forwardDiagnose(w http.ResponseWriter, r *http.Request) {
 	if id <= 0 {
 		return
 	}
-	forward, _, _, err := h.resolveForwardAccess(r, id)
+	forward, _, actorRole, err := h.resolveForwardAccess(r, id)
 	if err != nil {
 		if errors.Is(err, errForwardNotFound) {
 			response.WriteJSON(w, response.ErrDefault("转发不存在"))
@@ -7414,6 +7468,14 @@ func (h *Handler) forwardDiagnose(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		response.WriteJSON(w, response.Err(-2, err.Error()))
+		return
+	}
+	// B1-NEW-03：过期门（诊断亦属写侧操作面，与改动同口径）。
+	if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+		if respondInternalIfRepoError(w, "forwardDiagnose: ensureUserForwardWriteAllowed failed", err) {
+			return
+		}
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), diagnosisRequestTimeout)
@@ -7467,13 +7529,23 @@ func (h *Handler) forwardUpdateOrder(w http.ResponseWriter, r *http.Request) {
 	// 的返回 error（旧实现连同 repo 层一并吞错），写失败即报错；
 	// 此阶段的失败只剩真实 DB 错误，不再有「不存在」形态。
 	for _, f := range req.Forwards {
-		if _, accessErr := h.ensureForwardAccessByActor(actorUserID, actorRole, f.ID); accessErr != nil {
+		forward, accessErr := h.ensureForwardAccessByActor(actorUserID, actorRole, f.ID)
+		if accessErr != nil {
 			if errors.Is(accessErr, errForwardNotFound) {
 				response.WriteJSON(w, response.ErrDefault("转发不存在"))
 			} else if respondInternalIfRepoError(w, "forwardUpdateOrder: ensureForwardAccessByActor failed", accessErr) {
 				// 已按通用文案回执。
 			} else {
 				response.WriteJSON(w, response.Err(-2, accessErr.Error()))
+			}
+			return
+		}
+		// B1-NEW-03：过期门（排序亦属写操作，与改动同口径）。
+		if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+			if respondInternalIfRepoError(w, "forwardUpdateOrder: ensureUserForwardWriteAllowed failed", err) {
+				// 已按通用文案回执。
+			} else {
+				response.WriteJSON(w, response.ErrDefault(err.Error()))
 			}
 			return
 		}
@@ -7555,6 +7627,12 @@ func (h *Handler) forwardBatchDelete(w http.ResponseWriter, r *http.Request) {
 		if accessErr != nil {
 			f++
 			failures = appendBatchFailure(failures, id, "", batchFailureErr(accessErr))
+			continue
+		}
+		// B1-NEW-03：过期门（批量删除亦与改动同口径，逐条记失败）。
+		if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+			f++
+			failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
 			continue
 		}
 		if nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr != nil {
@@ -7722,6 +7800,15 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 				failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
 				continue
 			}
+		} else {
+			// B1-NEW-03：过期门（批量暂停亦与改动同口径；恢复面
+			// 已由上方 ensureUserTunnelForwardAllowedWithReserved
+			// 全门覆盖，不重复判）。
+			if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, now); err != nil {
+				f++
+				failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
+				continue
+			}
 		}
 		nftMode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID)
 		if modeErr != nil {
@@ -7831,6 +7918,13 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 		if accessErr != nil {
 			f++
 			failures = appendBatchFailure(failures, id, "", batchFailureErr(accessErr))
+			continue
+		}
+		// B1-NEW-03：过期门（重下发把服务重新推到节点，与恢复同
+		// 属写操作面，逐条记失败）。
+		if err := h.ensureUserForwardWriteAllowed(forward.UserID, forward.TunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+			f++
+			failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
 			continue
 		}
 		// R3 B08-001：重部署会把转发服务重新下发到节点，与恢复同属
@@ -7943,6 +8037,13 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 		if accessErr != nil {
 			fail++
 			failures = appendBatchFailure(failures, id, "", batchFailureErr(accessErr))
+			continue
+		}
+		// B1-NEW-03：过期门——按目标隧道判（换隧道即在目标隧道
+		// 上重新生效），逐条记失败。
+		if err := h.ensureUserForwardWriteAllowed(forward.UserID, req.TargetTunnelID, actorRole, time.Now().UnixMilli()); err != nil {
+			fail++
+			failures = appendBatchFailure(failures, id, forward.Name, batchFailureErr(err))
 			continue
 		}
 		fwdInboundIDs := h.inboundIDsForForward(id)

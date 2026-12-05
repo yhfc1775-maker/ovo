@@ -562,7 +562,7 @@ func TestInboundSecretsImportWrongKeyAdoptsKeyAndRestores(t *testing.T) {
 			t.Fatalf("CreateNodeInbound: %v", err)
 		}
 	}
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}

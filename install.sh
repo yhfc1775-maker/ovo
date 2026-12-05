@@ -209,6 +209,13 @@ OVO_AGENT_LOGROTATE_FILE="${OVO_AGENT_LOGROTATE_FILE:-/etc/logrotate.d/ovo_agent
 # 收——timer 带 Persistent=true 且处于 enabled 时，卸载后仍会每
 # 日触发已删的 agent 服务（R2-SCR-F05）。做成变量以便测试夹具
 # 改指临时目录（与 OVO_AGENT_LOGROTATE_FILE 同钩子）。
+# D39-01：2.1.41 起单元名按安装派生（ovo-agent-restart-<安装名>
+# .timer/.service），下列四行是 2.1.40 及之前的旧固定名——新逻
+# 辑不再写它们，卸载时仍删（旧对必属本次一并移除的三代布局之
+# 一，见 uninstall_ovo_agent_host_cleanup 第 3) 步注）；派生名
+# 由 OVO_AGENT_RESTART_UNIT_PREFIX + 安装名拼出（见
+# ovo_agent_restart_install_name）。
+OVO_AGENT_RESTART_UNIT_PREFIX="ovo-agent-restart-"
 OVO_AGENT_RESTART_TIMER_FILE="${OVO_AGENT_RESTART_TIMER_FILE:-/etc/systemd/system/ovo-agent-restart.timer}"
 OVO_AGENT_RESTART_SERVICE_FILE="${OVO_AGENT_RESTART_SERVICE_FILE:-/etc/systemd/system/ovo-agent-restart.service}"
 OVO_AGENT_RESTART_TIMER_UNIT="ovo-agent-restart.timer"
@@ -4145,6 +4152,59 @@ ovo_agent_uninstall_write_tuning_defaults() {
   echo "ℹ️ 其中三项 sysctl 已按假定默认值回退（net.ipv4.tcp_congestion_control=cubic、net.core.default_qdisc=pfifo_fast、net.core.rps_sock_flow_entries=0）；若调优前原值不同（如 bbr/fq），因快照缺失/损坏无法自动恢复，请人工核对"
 }
 
+# D39-01 跟进：定时重启单元名按安装派生（go-gost/x/socket/
+# restart_schedule.go 的 restartUnitNamePrefix + 安装名 + 后缀，
+# 安装名即 /etc/<名>/<名> 布局名，如 ovo_agent / flux_agent /
+# flmx_agent）。install.sh 卸载经 uninstall_ovo_agent_host_cleanup
+# 逐布局目录清理，安装名就是目标目录的 basename；与 go-gost 侧
+# agentServiceNameFor 同口径（/etc/<名>/<名> 的布局名，非法字符
+# 洗成 -、首尾 -/. 去掉，见 restartUnitSuffixForInstall）。洗后
+# 为空（目录名只剩非法字符，如 "..."）时返回空串，调用方走 glob
+# 兜底（见第 3) 步）。
+ovo_agent_restart_install_name() {
+  local dir="${1:-}"
+  while [[ "$dir" != "/" && "$dir" == */ ]]; do
+    dir="${dir%/}"
+  done
+  local name="${dir##*/}"
+  [[ -n "$name" ]] || { printf '%s' ""; return 0; }
+  name=$(printf '%s' "$name" | sed -e 's/[^A-Za-z0-9_.-]/-/g' -e 's/^[-.]*//' -e 's/[-.]*$//')
+  printf '%s' "$name"
+}
+
+# ovo_agent_restart_service_targets_install <service 文件> <安装名>：
+# 服务单元内容是否重启该安装的服务（go-gost 侧
+# restartServiceUnitTargetsService 同口径）：认 ExecStart 里的
+# "systemctl restart <安装名>"，名后须是分隔符或行尾——
+# "ovo_agent" 不得误认 "ovo_agent2"。安装名只含字母数字与 -_.
+# 字符（见 ovo_agent_restart_install_name 的洗牌），正则里只需
+# 转义 "."。供 glob 兜底认领归属用。
+ovo_agent_restart_service_targets_install() {
+  local service_file="$1" install_name="$2"
+  [[ -f "$service_file" && -n "$install_name" ]] || return 1
+  local escaped="${install_name//./\\.}"
+  grep -qE "systemctl restart ${escaped}([[:space:]'\"\\.]|$)" "$service_file" 2>/dev/null
+}
+
+# ovo_agent_uninstall_remove_unit <单元文件> <单元名>：disable --now
+# 后删文件（与 uninstall_ovo_agent_host_cleanup 第 3) 步的旧口径
+# 同形：非 systemd 形态只删文件不 disable）。回 0=已删、1=删
+# 除失败、2=文件不存在；回显与旧内联版逐字一致，调用方据返回
+# 码计 unit_removed/failures。
+ovo_agent_uninstall_remove_unit() {
+  local unit_file="$1" unit_name="$2"
+  [[ -e "$unit_file" ]] || return 2
+  if [[ "${SERVICE_MANAGER:-}" == "systemd" ]] && command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now "$unit_name" 2>/dev/null || true
+  fi
+  if rm -f "$unit_file"; then
+    echo "🧹 删除 systemd 单元: $unit_file"
+    return 0
+  fi
+  echo "⚠️ 删除 systemd 单元失败: $unit_file"
+  return 1
+}
+
 # R6-02：脚本卸载与面板自卸载路径（go-gost/x/socket/uninstall.go
 # 的 runAgentUninstall）对齐的宿主清理。面板路径在删安装目录之前
 # 依次：回退调优（restoreTuningForUninstall 走第二代 rollback：
@@ -4317,26 +4377,91 @@ uninstall_ovo_agent_host_cleanup() {
   # qdisc unit 执行安装目录内的整形脚本）；定时重启 timer 对由
   # agent 运行时按面板设置生成（R2-SCR-F05：脚本侧此前漏收，
   # timer 带 Persistent=true、enabled 状态下卸载后仍会每日触
-  # 发已删的 agent 服务）。OpenRC 形态没有这些 unit，文件不存
-  # 在即跳过。
+  # 发已删的 agent 服务）。D39-01 跟进：定时重启单元对除旧固
+  # 定名外，还要删按本安装派生的单元对（ovo-agent-restart-<安
+  # 装名>.timer/.service）——否则残留 timer 每日尝试重启已删服
+  # 务。安装名从目标目录派生（见 ovo_agent_restart_install_name）；
+  # 能确定时精确删本安装的一对（另一安装的派生名绝不动）；无
+  # 法确定时走下面的 glob 兜底。旧固定名对仍无条件删（与修复前
+  # 一致）：install.sh 卸载一次性移除全部三代布局（INSTALL_DIR /
+  # LEGACY2_INSTALL_DIR / LEGACY_INSTALL_DIR），旧对必属其中之
+  # 一；面板自卸载是单安装进程，才按服务内容认领（go-gost 侧
+  # legacyRestartPairOwnedBy），两者口径不同是刻意的。派生名
+  # reload marker 随单元对一并记入 restart_extra_markers，由第
+  # 6) 步随其他宿主文件删除。OpenRC 形态没有这些 unit，文件不
+  # 存在即跳过。
+  local restart_install_name=""
+  restart_install_name=$(ovo_agent_restart_install_name "$target_dir")
+  local restart_unit_dir="${OVO_AGENT_RESTART_TIMER_FILE%/*}"
+  local restart_extra_markers=()
+  local scoped_timer_unit="" scoped_service_unit=""
+  local restart_pairs=()
+  if [[ -n "$restart_install_name" ]]; then
+    scoped_timer_unit="${OVO_AGENT_RESTART_UNIT_PREFIX}${restart_install_name}.timer"
+    scoped_service_unit="${OVO_AGENT_RESTART_UNIT_PREFIX}${restart_install_name}.service"
+    restart_pairs+=("$restart_unit_dir/$scoped_timer_unit|$scoped_timer_unit" "$restart_unit_dir/$scoped_service_unit|$scoped_service_unit")
+    restart_extra_markers+=("$restart_unit_dir/.${scoped_timer_unit}.reload-pending")
+  fi
   local unit_removed=0
-  local unit_pair="" unit_file="" unit_name=""
-  for unit_pair in "$OVO_TUNING_RPS_UNIT_FILE|$OVO_TUNING_RPS_UNIT" "$OVO_TUNING_QDISC_UNIT_FILE|$OVO_TUNING_QDISC_UNIT" "$OVO_AGENT_RESTART_TIMER_FILE|$OVO_AGENT_RESTART_TIMER_UNIT" "$OVO_AGENT_RESTART_SERVICE_FILE|$OVO_AGENT_RESTART_SERVICE_UNIT"; do
+  local unit_pair="" unit_file="" unit_name="" unit_rc=0
+  for unit_pair in "$OVO_TUNING_RPS_UNIT_FILE|$OVO_TUNING_RPS_UNIT" "$OVO_TUNING_QDISC_UNIT_FILE|$OVO_TUNING_QDISC_UNIT" "$OVO_AGENT_RESTART_TIMER_FILE|$OVO_AGENT_RESTART_TIMER_UNIT" "$OVO_AGENT_RESTART_SERVICE_FILE|$OVO_AGENT_RESTART_SERVICE_UNIT" "${restart_pairs[@]}"; do
     unit_file="${unit_pair%%|*}"
     unit_name="${unit_pair##*|}"
-    if [[ -e "$unit_file" ]]; then
-      if [[ "${SERVICE_MANAGER:-}" == "systemd" ]] && command -v systemctl >/dev/null 2>&1; then
-        systemctl disable --now "$unit_name" 2>/dev/null || true
-      fi
-      if rm -f "$unit_file"; then
-        echo "🧹 删除 systemd 单元: $unit_file"
-        unit_removed=1
-      else
-        failures=$((failures + 1))
-        echo "⚠️ 删除 systemd 单元失败: $unit_file"
-      fi
+    unit_rc=0
+    ovo_agent_uninstall_remove_unit "$unit_file" "$unit_name" || unit_rc="$?"
+    if [[ "$unit_rc" -eq 0 ]]; then
+      unit_removed=1
+    elif [[ "$unit_rc" -eq 1 ]]; then
+      failures=$((failures + 1))
     fi
   done
+  if [[ -z "$restart_install_name" ]]; then
+    # 安装名无法确定时的兜底：glob 单元目录下的派生名单元对。
+    # glob 本身分不清归属——同机两个 agent 共存时，卸载其中一
+    # 个绝不能删另一个的单元；因此 glob 到的每一对只在服务文件
+    # 内容证明它重启的是本次卸载正在移除的安装（INSTALL_DIR /
+    # LEGACY2_INSTALL_DIR / LEGACY_INSTALL_DIR 三个布局名之一）
+    # 时才删，内容认不出主的（或 service 文件缺失的）一律不动。
+    # 安装名能确定时走上面的精确删除，绝不进 glob。
+    local glob_timer="" glob_base="" glob_service="" glob_known="" known_install=""
+    local glob_removed=0
+    for glob_timer in "$restart_unit_dir"/ovo-agent-restart-*.timer; do
+      [[ -e "$glob_timer" ]] || continue
+      glob_base="${glob_timer##*/}"
+      glob_base="${glob_base%.timer}"
+      glob_service="$restart_unit_dir/$glob_base.service"
+      [[ -e "$glob_service" ]] || continue
+      glob_known=""
+      for known_install in "${INSTALL_DIR##*/}" "${LEGACY2_INSTALL_DIR##*/}" "${LEGACY_INSTALL_DIR##*/}"; do
+        [[ -n "$known_install" ]] || continue
+        if ovo_agent_restart_service_targets_install "$glob_service" "$known_install"; then
+          glob_known="$known_install"
+          break
+        fi
+      done
+      [[ -n "$glob_known" ]] || continue
+      glob_removed=0
+      unit_rc=0
+      ovo_agent_uninstall_remove_unit "$glob_timer" "${glob_base}.timer" || unit_rc="$?"
+      if [[ "$unit_rc" -eq 0 ]]; then
+        unit_removed=1
+        glob_removed=1
+      elif [[ "$unit_rc" -eq 1 ]]; then
+        failures=$((failures + 1))
+      fi
+      unit_rc=0
+      ovo_agent_uninstall_remove_unit "$glob_service" "${glob_base}.service" || unit_rc="$?"
+      if [[ "$unit_rc" -eq 0 ]]; then
+        unit_removed=1
+        glob_removed=1
+      elif [[ "$unit_rc" -eq 1 ]]; then
+        failures=$((failures + 1))
+      fi
+      if [[ "$glob_removed" -eq 1 ]]; then
+        restart_extra_markers+=("$restart_unit_dir/.${glob_base}.timer.reload-pending")
+      fi
+    done
+  fi
   if [[ "$unit_removed" -eq 1 && "${SERVICE_MANAGER:-}" == "systemd" ]] && command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload 2>/dev/null || true
   fi
@@ -4383,8 +4508,12 @@ uninstall_ovo_agent_host_cleanup() {
   # 二代 TL-02 快照尽力恢复（快照文件已在第 2 步消费删除，不在
   # 本步清单内）；无快照的二代存量已按面板路径同口径回退标题
   # 默认值并点名其余键，未恢复的运行时值保留至重启。
+  # D39-01 跟进：末尾的旧固定名 reload marker 之外，还要删本安
+  # 装派生名单元对的 marker（restart_extra_markers，第 3) 步
+  # 按安装名精确记入、glob 兜底按认领到的 timer 记入）；旧对
+  # marker 仍无条件删（与第 3) 步旧对口径一致）。
   local host_file=""
-  for host_file in "$OVO_TUNING_KERNEL_CONF" "$OVO_TUNING_LIMITS_CONF" "$OVO_TUNING_BBR_CONF" "$OVO_TUNING_RPS_SCRIPT" "$OVO_TUNING_SYSCTL_CONF" "$OVO_TUNING_BBR_MODULE_FILE" "${OVO_AGENT_RESTART_TIMER_FILE%/*}/.${OVO_AGENT_RESTART_TIMER_UNIT}.reload-pending"; do
+  for host_file in "$OVO_TUNING_KERNEL_CONF" "$OVO_TUNING_LIMITS_CONF" "$OVO_TUNING_BBR_CONF" "$OVO_TUNING_RPS_SCRIPT" "$OVO_TUNING_SYSCTL_CONF" "$OVO_TUNING_BBR_MODULE_FILE" "${OVO_AGENT_RESTART_TIMER_FILE%/*}/.${OVO_AGENT_RESTART_TIMER_UNIT}.reload-pending" "${restart_extra_markers[@]}"; do
     if [[ -e "$host_file" ]]; then
       if rm -f "$host_file"; then
         echo "🧹 删除调优宿主文件: $host_file"

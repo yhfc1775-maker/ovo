@@ -50,19 +50,19 @@ func TestValidateRestartScheduleSetting(t *testing.T) {
 }
 
 func TestRenderRestartTimerUnit(t *testing.T) {
-	body := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "04:30", JitterMinutes: 30})
+	body := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "04:30", JitterMinutes: 30}, restartServiceUnitNameFor("ovo_agent"))
 	for _, want := range []string{
 		"OnCalendar=*-*-* 04:30:00",
 		"RandomizedDelaySec=1800",
 		"Persistent=true",
-		"Unit=ovo-agent-restart.service",
+		"Unit=ovo-agent-restart-ovo_agent.service",
 		"WantedBy=timers.target",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("timer unit missing %q:\n%s", want, body)
 		}
 	}
-	zero := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "00:00", JitterMinutes: 0})
+	zero := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "00:00", JitterMinutes: 0}, restartServiceUnitNameFor("ovo_agent"))
 	if strings.Contains(zero, "RandomizedDelaySec") {
 		t.Fatalf("zero jitter must omit RandomizedDelaySec:\n%s", zero)
 	}
@@ -70,7 +70,7 @@ func TestRenderRestartTimerUnit(t *testing.T) {
 		t.Fatalf("timer unit missing midnight calendar:\n%s", zero)
 	}
 	// 显式 daily 与空 mode（旧面板）渲染逐字一致。
-	daily := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "04:30", JitterMinutes: 30, Mode: "daily"})
+	daily := renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "04:30", JitterMinutes: 30, Mode: "daily"}, restartServiceUnitNameFor("ovo_agent"))
 	if daily != body {
 		t.Fatalf("explicit daily mode must render the pre-mode unit:\n%s\n---\n%s", daily, body)
 	}
@@ -81,14 +81,14 @@ func TestRenderRestartTimerUnit(t *testing.T) {
 	// 后重触发；删掉任一路都须红。
 	iv := renderRestartTimerUnit(restartScheduleSetting{
 		Enabled: true, Time: "04:30", JitterMinutes: 10, Mode: "interval", IntervalMinutes: 120,
-	})
+	}, restartServiceUnitNameFor("ovo_agent"))
 	for _, want := range []string{
 		"OnBootSec=120min",
 		"OnUnitActiveSec=120min",
 		"OnActiveSec=120min",
 		"RandomizedDelaySec=600",
 		"Persistent=true",
-		"Unit=ovo-agent-restart.service",
+		"Unit=ovo-agent-restart-ovo_agent.service",
 		"WantedBy=timers.target",
 	} {
 		if !strings.Contains(iv, want) {
@@ -100,7 +100,7 @@ func TestRenderRestartTimerUnit(t *testing.T) {
 	}
 	ivZero := renderRestartTimerUnit(restartScheduleSetting{
 		Enabled: true, Time: "04:30", JitterMinutes: 0, Mode: "interval", IntervalMinutes: 60,
-	})
+	}, restartServiceUnitNameFor("ovo_agent"))
 	if strings.Contains(ivZero, "RandomizedDelaySec") {
 		t.Fatalf("zero jitter must omit RandomizedDelaySec in interval mode:\n%s", ivZero)
 	}
@@ -187,19 +187,19 @@ func TestApplyRestartScheduleEnableIdempotentThenDisable(t *testing.T) {
 	if err := applyRestartSchedule(ctx, s); err != nil {
 		t.Fatalf("enable: %v", err)
 	}
-	timerPath := filepath.Join(restartScheduleUnitDir, restartTimerUnitName)
-	servicePath := filepath.Join(restartScheduleUnitDir, restartServiceUnitName)
+	timerPath := filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))
+	servicePath := filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent"))
 	timerBody, err := os.ReadFile(timerPath)
 	if err != nil {
 		t.Fatalf("timer unit not written: %v", err)
 	}
-	if string(timerBody) != renderRestartTimerUnit(s) {
+	if string(timerBody) != renderRestartTimerUnit(s, restartServiceUnitNameFor("ovo_agent")) {
 		t.Fatalf("timer unit content mismatch:\n%s", timerBody)
 	}
 	if _, err := os.Stat(servicePath); err != nil {
 		t.Fatalf("service unit not written: %v", err)
 	}
-	if countCall(*calls, "daemon-reload") != 1 || countCall(*calls, "enable --now "+restartTimerUnitName) != 1 {
+	if countCall(*calls, "daemon-reload") != 1 || countCall(*calls, "enable --now "+restartTimerUnitNameFor("ovo_agent")) != 1 {
 		t.Fatalf("expected one daemon-reload and one enable, got %v", *calls)
 	}
 
@@ -233,7 +233,7 @@ func TestApplyRestartScheduleEnableIdempotentThenDisable(t *testing.T) {
 			t.Fatalf("unit %s must be removed after disable", p)
 		}
 	}
-	if countCall(*calls, "disable --now "+restartTimerUnitName) != 1 {
+	if countCall(*calls, "disable --now "+restartTimerUnitNameFor("ovo_agent")) != 1 {
 		t.Fatalf("expected timer disable, got %v", *calls)
 	}
 
@@ -249,7 +249,7 @@ func TestApplyRestartScheduleEnableIdempotentThenDisable(t *testing.T) {
 func TestApplyRestartScheduleIntervalAndModeSwitch(t *testing.T) {
 	calls := stubRestartScheduleEnv(t)
 	ctx := context.Background()
-	timerPath := filepath.Join(restartScheduleUnitDir, restartTimerUnitName)
+	timerPath := filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))
 
 	iv := restartScheduleSetting{Enabled: true, Time: "04:00", JitterMinutes: 10, Mode: "interval", IntervalMinutes: 120}
 	if err := applyRestartSchedule(ctx, iv); err != nil {
@@ -259,10 +259,10 @@ func TestApplyRestartScheduleIntervalAndModeSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("timer unit not written: %v", err)
 	}
-	if string(body) != renderRestartTimerUnit(iv) {
+	if string(body) != renderRestartTimerUnit(iv, restartServiceUnitNameFor("ovo_agent")) {
 		t.Fatalf("interval timer content mismatch:\n%s", body)
 	}
-	if countCall(*calls, "enable --now "+restartTimerUnitName) != 1 {
+	if countCall(*calls, "enable --now "+restartTimerUnitNameFor("ovo_agent")) != 1 {
 		t.Fatalf("expected one timer enable, got %v", *calls)
 	}
 	// 目录里只能有这一对单元（模式切换不留影子 timer）。
@@ -272,7 +272,7 @@ func TestApplyRestartScheduleIntervalAndModeSwitch(t *testing.T) {
 	}
 	unitFiles := 0
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "ovo-agent-restart.") {
+		if strings.HasPrefix(e.Name(), "ovo-agent-restart-") {
 			unitFiles++
 		}
 	}
@@ -290,7 +290,7 @@ func TestApplyRestartScheduleIntervalAndModeSwitch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("timer unit missing after switch: %v", err)
 	}
-	if string(body) != renderRestartTimerUnit(daily) || strings.Contains(string(body), "OnUnitActiveSec") {
+	if string(body) != renderRestartTimerUnit(daily, restartServiceUnitNameFor("ovo_agent")) || strings.Contains(string(body), "OnUnitActiveSec") {
 		t.Fatalf("daily switch must replace the timer content:\n%s", body)
 	}
 	if countCall(*calls, "daemon-reload") != 1 {
@@ -355,7 +355,7 @@ func TestApplyRestartScheduleRefusesSelfManaged(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "手动运行") {
 		t.Fatalf("refusal must name the manual-run install, got: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(restartScheduleUnitDir, restartTimerUnitName)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))); !os.IsNotExist(err) {
 		t.Fatal("refused enable must not write the timer unit")
 	}
 	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"}); err != nil {
@@ -377,14 +377,14 @@ func TestApplyRestartScheduleRemovesServiceWhenTimerWriteFails(t *testing.T) {
 		dir := t.TempDir()
 		restartScheduleUnitDir = dir
 		// Block the timer write: its path is a directory.
-		if err := os.MkdirAll(filepath.Join(dir, restartTimerUnitName), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, restartTimerUnitNameFor("ovo_agent")), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		err := applyRestartSchedule(context.Background(), setting)
 		if err == nil {
 			t.Fatalf("attempt %d: apply must fail when the timer path is a directory", i)
 		}
-		if _, serr := os.Stat(filepath.Join(dir, restartServiceUnitName)); !os.IsNotExist(serr) {
+		if _, serr := os.Stat(filepath.Join(dir, restartServiceUnitNameFor("ovo_agent"))); !os.IsNotExist(serr) {
 			t.Fatalf("attempt %d: a failed apply left the service unit behind (half-installed pair)", i)
 		}
 	}
@@ -402,12 +402,12 @@ func TestApplyRestartScheduleRestoresExistingServiceWhenTimerWriteFails(t *testi
 	setting := restartScheduleSetting{Enabled: true, Time: "04:00", JitterMinutes: 0}
 	dir := restartScheduleUnitDir
 	oldContent := "[Unit]\nDescription=OLD restart service\n\n[Service]\nType=oneshot\nExecStart=/bin/systemctl restart flux_agent.service\n"
-	servicePath := filepath.Join(dir, restartServiceUnitName)
+	servicePath := filepath.Join(dir, restartServiceUnitNameFor("ovo_agent"))
 	if err := os.WriteFile(servicePath, []byte(oldContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// Block the timer write: its path is a directory.
-	if err := os.MkdirAll(filepath.Join(dir, restartTimerUnitName), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, restartTimerUnitNameFor("ovo_agent")), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	err := applyRestartSchedule(context.Background(), setting)

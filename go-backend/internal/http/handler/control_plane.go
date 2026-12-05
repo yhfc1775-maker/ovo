@@ -1169,6 +1169,11 @@ func (h *Handler) applyNodeProtocolChange(nodeID int64, httpVal, tlsVal, socksVa
 }
 
 func (h *Handler) sendNodeCommand(nodeID int64, commandType string, data interface{}, tolerateExists bool, tolerateNotFound bool) (ws.CommandResult, error) {
+	// D-NEW-07 companion：测试缝置位时走假发送方（记录命令顺序），
+	// 生产恒为 nil，走真实 WS 下发。
+	if h != nil && h.nodeCommandSender != nil {
+		return h.nodeCommandSender(nodeID, commandType, data, tolerateExists, tolerateNotFound)
+	}
 	return h.sendNodeCommandWithTimeout(nodeID, commandType, data, defaultNodeCommandTimeout, tolerateExists, tolerateNotFound)
 }
 

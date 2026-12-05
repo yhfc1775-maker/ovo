@@ -46,6 +46,17 @@ services:
       - ./:/opt/ovo-panel
     networks:
       - gost-network
+    # B3-NEW-01: 后端容器固定走公网 DNS，不依赖宿主 systemd-resolved
+    # 存根。Docker 内嵌 DNS（127.0.0.11）默认转发到宿主 resolv.conf
+    # 的 127.0.0.53 存根；该存根不可达时容器内 github.com 等域名解
+    # 析失败，面板“检查更新”与升级下载直接失败（2.1.40 在 094 实
+    # 测）。根因修法（改 /etc/docker/daemon.json 全局默认 DNS）须
+    # 重启 Docker daemon、会中断宿主全部容器且可能覆盖既有 daemon
+    # 配置，故不采用；本行只作用于后端容器。面板自升级与脚本更新
+    # 都会保留存量 dns（replaceCompose/preserveComposeDNS、
+    # panel_install.sh 的 ensure_compose_backend_dns），手工改过
+    # 的 DNS 不会被升级冲掉。
+    dns: [8.8.8.8, 1.1.1.1]
     stop_grace_period: 30s
     stop_signal: SIGTERM
     healthcheck:

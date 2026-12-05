@@ -454,9 +454,15 @@ func (h *Handler) shadowTLSUDPWarningsForForward(forward *forwardRecord) []strin
 // shadowTLSShadowsocksInbounds returns the stored ShadowTLS-fronted
 // Shadowsocks inbound rows (the UDP-drop shape).
 func (h *Handler) shadowTLSShadowsocksInbounds() ([]model.NodeInbound, error) {
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：ShadowTLS 警告扫描只消费行协议与安全类型，坏行
+	// 不参与扫描——全表解密读遇坏行整单失败会让警告面整体失明；
+	// 改走跳读，坏行只跳过并点名，真正的仓储错误仍整单返回。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		return nil, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("shadowTLS scan: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	out := make([]model.NodeInbound, 0, len(rows))
 	for i := range rows {
@@ -667,10 +673,17 @@ func (h *Handler) proxyProtocolSendWarningsForForward(forward *forwardRecord) []
 			addInbound(row)
 		}
 	}
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：proxy-send 守卫是建议性检查，坏行不参与目标匹
+	// 配——全表解密读遇坏行失败只记日志后 return warnings，守卫
+	// 静默失明；改走跳读，坏行只跳过并点名，真正的仓储错误仍
+	// 只记日志、不阻断同步。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		log.Printf("proxy-send guard: list inbounds failed: %v", err)
 		return warnings
+	}
+	if len(skipped) > 0 {
+		log.Printf("proxy-send guard: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	if len(rows) == 0 {
 		return warnings

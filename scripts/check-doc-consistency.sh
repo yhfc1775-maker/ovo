@@ -108,6 +108,15 @@
 #      以 fd00:dead:beef 字面量判别部署是否 v6 世代，该锚须与
 #      docker-compose-v6.yml 的 IPv6 子网前缀逐字一致；模板改
 #      子网后存量 v6 部署更新时会误判为 v4、下载错世代 compose。
+#   36. 裸管道安装指导语门（A-NEW-01 常设门）：panel_install.sh /
+#      install.sh / doc / skills 不得出现未经校验的 curl|sh /
+#      curl|bash（及 wget 同型）安装指导——用户最可能照抄的恰是
+#      安装失败时打印的手动命令，旧提示直接教 curl -fsSL
+#      https://get.docker.com | sh，与 F-050「下载→pin 校验→通
+#      过才执行」立场自相矛盾。下载后校验再执行本地文件的写法
+#      （| sha256sum -c - && sh /tmp/...）不在此限；shell 注释行
+#      （F-050 对旧实现的说明、A3-05 的管道执行注记）只描述旧实
+#      现、不是教用户跑，排除在外。
 #
 # 退出码：0 = 全部硬检查通过；1 = 存在不一致。只读，不修改任何文件。
 set -u
@@ -767,6 +776,21 @@ else
     note_ok "R18-A4-04：proxy 套件测试定义与调用普查一致（定义 $a4_n_defs 个＝调用 $a4_n_calls 个，无重复/漏注册）"
   fi
   rm -rf "$a4_census_tmp"
+fi
+
+# ── 36. 裸管道安装指导语门（A-NEW-01 常设门）
+# 用户最可能照抄的恰是安装失败时打印的手动命令：旧提示直接教
+# curl -fsSL https://get.docker.com | sh，以 root 执行未经校验
+# 的上游脚本，与本仓库 F-050「下载→pin 校验→通过才执行」的立
+# 场自相矛盾。扫描面：两安装脚本＋ doc/ ＋ skills/；shell 注释
+# 行排除（F-050 注释与 A3-05 注释只是在描述旧实现，不是教用户
+# 跑）；校验后执行本地文件的写法（| sha256sum -c - && sh
+# /tmp/...）不在此限——管道目标是 sha256sum 不是 shell。
+A36_BAD=$( { grep -nE '(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?([A-Za-z0-9_./-]*/)?(sh|bash)([[:space:]]|$|"|;)' panel_install.sh install.sh 2>/dev/null; grep -rnE '(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?([A-Za-z0-9_./-]*/)?(sh|bash)([[:space:]]|$|"|;)' --include='*.md' --include='*.html' doc/ skills/ 2>/dev/null; } | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true )
+if [ -n "$A36_BAD" ]; then
+  note_fail "A-NEW-01：存在未经校验的管道安装指导语（curl|sh / curl|bash 或 wget 同型，须改为下载→sha256 校验→再执行）：$(echo "$A36_BAD" | head -3 | tr '\n' ';')"
+else
+  note_ok "A-NEW-01：安装脚本与文档中无未经校验的管道安装指导语（curl|sh / curl|bash / wget 同型）"
 fi
 
 echo "----"

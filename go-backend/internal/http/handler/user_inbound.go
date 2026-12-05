@@ -251,6 +251,15 @@ func (h *Handler) getMyInbounds(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("未登录"))
 		return
 	}
+	// B1-NEW-03：与 F1 拉订阅口径一致——过期用户不给新签 v2 sig。
+	// 管理员豁免（与登录/中间件同口径）。
+	if user, uerr := h.repo.GetUserByID(userID); uerr != nil {
+		respondInternalError(w, "getMyInbounds: GetUserByID failed", uerr)
+		return
+	} else if user != nil && user.RoleID != 0 && user.ExpTime > 0 && user.ExpTime <= time.Now().UnixMilli() {
+		response.WriteJSON(w, response.ErrDefault("账号已过期"))
+		return
+	}
 	// K-002: 可选 token 参数（前端把将要拼接的订阅 token 一并提交），
 	// 以便签发与该 token 绑定的 v2 签名；缺省时绑定默认订阅 token。
 	var mineReq struct {

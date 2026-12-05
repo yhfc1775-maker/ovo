@@ -203,8 +203,12 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		chain.LoggerRouterOption(listenerLogger),
 	}
 	if !ignoreChain {
+		listenerChain, err := chainGroup(cfg.Listener.Chain, cfg.Listener.ChainGroup)
+		if err != nil {
+			return nil, fmt.Errorf("service %q: listener chain: %w", cfg.Name, err)
+		}
 		routerOpts = append(routerOpts,
-			chain.ChainRouterOption(chainGroup(cfg.Listener.Chain, cfg.Listener.ChainGroup)),
+			chain.ChainRouterOption(listenerChain),
 		)
 	}
 
@@ -368,8 +372,12 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		chain.LoggerRouterOption(handlerLogger),
 	}
 	if !ignoreChain {
+		handlerChain, err := chainGroup(cfg.Handler.Chain, cfg.Handler.ChainGroup)
+		if err != nil {
+			return nil, fmt.Errorf("service %q: handler chain: %w", cfg.Name, err)
+		}
 		routerOpts = append(routerOpts,
-			chain.ChainRouterOption(chainGroup(cfg.Handler.Chain, cfg.Handler.ChainGroup)),
+			chain.ChainRouterOption(handlerChain),
 		)
 	}
 
@@ -558,23 +566,41 @@ func parseForwarder(cfg *config.ForwarderConfig, log logger.Logger) (hop.Hop, er
 	return hop_parser.ParseHop(&hc, log)
 }
 
-func chainGroup(name string, group *config.ChainGroupConfig) chain.Chainer {
+// chainGroup resolves a service's configured chain(s) to a chainer.
+//
+// D-NEW-07: a configured chain name that is not registered is an
+// error, not a nil chain. The registry's Get returns a lazy wrapper
+// that is never nil for a non-empty name, so the old nil check could
+// never fire — and a missing chain only surfaced later as an "empty
+// route" on every dial, with the service left listening but broken.
+// Failing here makes the service fail to parse (create/update/resume
+// and startup load all report the missing chain by name) instead of
+// silently degrading. No chain configured at all still yields
+// (nil, nil): that is the legitimate direct-dial case.
+func chainGroup(name string, group *config.ChainGroupConfig) (chain.Chainer, error) {
 	var chains []chain.Chainer
 	var sel selector.Selector[chain.Chainer]
 
-	if c := registry.ChainRegistry().Get(name); c != nil {
-		chains = append(chains, c)
+	if strings.TrimSpace(name) != "" {
+		if !registry.ChainRegistry().IsRegistered(name) {
+			return nil, fmt.Errorf("chain %q not found (deleted or never created); refusing to fall back to direct dial", name)
+		}
+		chains = append(chains, registry.ChainRegistry().Get(name))
 	}
 	if group != nil {
 		for _, s := range group.Chains {
-			if c := registry.ChainRegistry().Get(s); c != nil {
-				chains = append(chains, c)
+			if strings.TrimSpace(s) == "" {
+				continue
 			}
+			if !registry.ChainRegistry().IsRegistered(s) {
+				return nil, fmt.Errorf("chain %q not found (deleted or never created); refusing to fall back to direct dial", s)
+			}
+			chains = append(chains, registry.ChainRegistry().Get(s))
 		}
 		sel = selector_parser.ParseChainSelector(group.Selector)
 	}
 	if len(chains) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	if sel == nil {
@@ -582,5 +608,5 @@ func chainGroup(name string, group *config.ChainGroupConfig) chain.Chainer {
 	}
 
 	return xchain.NewChainGroup(chains...).
-		WithSelector(sel)
+		WithSelector(sel), nil
 }

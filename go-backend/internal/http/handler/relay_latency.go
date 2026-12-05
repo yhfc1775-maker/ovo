@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -333,9 +334,15 @@ func (h *Handler) probeRelayLatency(ctx context.Context, ids []int64, fullReplac
 	if err != nil {
 		return nil, err
 	}
-	inbounds, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：中继延迟计算只消费行 ID 与名称（landing 映射），
+	// 坏行不参与——全表解密读遇坏行整单失败会丢掉整轮延迟计算；
+	// 改走跳读，坏行只跳过并点名，真正的仓储错误仍整单返回。
+	inbounds, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		return nil, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("probeRelayLatency: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	landing := make(map[int64]string, len(inbounds))
 	for _, in := range inbounds {

@@ -359,6 +359,9 @@ export default function ConfigPage() {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exportSelectorOpen, setExportSelectorOpen] = useState(false);
+  // B1-NEW-01：默认导出不带节点 SSH 凭据解密密钥原文；勾选才附带
+  // （备份文件将可独立恢复全部凭据，与密钥文件同等敏感，请勿外发）。
+  const [exportIncludeSSHKey, setExportIncludeSSHKey] = useState(false);
   const [importSelectorOpen, setImportSelectorOpen] = useState(false);
   const [importFileName, setImportFileName] = useState("");
   // 待确认的导入内容：选文件只解析暂存，必须经确认框才真正执行导入
@@ -1549,7 +1552,7 @@ export default function ConfigPage() {
     }
     setExporting(true);
     try {
-      await exportBackup(exportTypes);
+      await exportBackup(exportTypes, exportIncludeSSHKey);
       toast.success("导出成功");
       setExportSelectorOpen(false);
     } catch (error) {
@@ -2362,7 +2365,8 @@ export default function ConfigPage() {
               选择要导出的数据类型，导出为 JSON 格式文件
             </p>
             <p className="text-sm text-foreground">
-              备份文件内含节点 SSH 凭据的解密密钥（有加密凭据时），与备份文件同等敏感，请勿外发；旧备份若无此密钥，恢复后须逐节点重新录入 SSH 凭据。
+              默认导出不带节点 SSH 凭据的解密密钥（备份内只有密文，恢复时须随附 ssh_credential_key
+              文件或逐节点重新录入凭据）；勾选“附带解密密钥”后备份文件将可独立恢复全部凭据，与密钥文件同等敏感，请勿外发。
             </p>
             <p className="text-xs font-semibold text-foreground">
               当前已选 {exportTypes.length} / {BACKUP_TYPE_VALUES.length}
@@ -2453,6 +2457,18 @@ export default function ConfigPage() {
               <ModalHeader>选择导出内容</ModalHeader>
               <ModalBody>
                 {renderTypeSelection("导出内容", exportTypes, setExportTypes)}
+                <label className="flex cursor-pointer items-start gap-3 pt-2">
+                  <Checkbox
+                    color="primary"
+                    isSelected={exportIncludeSSHKey}
+                    size="md"
+                    onValueChange={setExportIncludeSSHKey}
+                  />
+                  <span className="text-sm text-foreground">
+                    附带解密密钥（备份文件将可独立恢复全部节点 SSH
+                    凭据与入站服务端密钥，请勿外发）
+                  </span>
+                </label>
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>

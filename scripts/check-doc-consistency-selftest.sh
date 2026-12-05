@@ -58,6 +58,10 @@
 # docker-build.yml 面板校验同时改坏后必须两门同报 R18-A2-11 与
 # R18-A4-02，且 §35 的 note 行仍在（旧实现把 §34/§35 嵌进 §33
 # 的 else，§33 一红即静默跳过两门；单点变异测不到）。
+# A-NEW-01 扩围：变体 32 覆盖 §36（裸管道安装指导语门），
+# check_docker 的手动安装提示回退为裸 curl|sh 后必须被 §36 抓
+# 红并点名 A-NEW-01。变异只改管道目标（| sha256sum -c - && sh
+# /tmp/... → | sh），落点断言防静默空转。
 # FIX-GATE-CALIB 改钉（R2-GATE-02）：上文 55/153、59/149 均为历史
 # 标定记录（出处见各重标定提交），不再是变体 8 的写死锚点——变体
 # 8 改为运行时从镜像内 ci-build.yml 机械读现行标记值（其后标记又
@@ -300,5 +304,16 @@ grep -q "R18-A4-04" "$TMP/v31.log" || {
   echo "FAIL: variant 31: §35 did not run (R18-A4-04 note missing — §34/§35 still nested under §33?)"; sed 's/^/    /' "$TMP/v31.log"; exit 1; }
 cp "$ROOT/docker-compose-v6.yml" "$MIR/docker-compose-v6.yml"
 cp "$ROOT/.github/workflows/docker-build.yml" "$MIR/.github/workflows/docker-build.yml"
+
+echo "== variant 32: check_docker manual-install hint reverts to bare curl|sh must FAIL and name it (§36, A-NEW-01) =="
+sed -i 's/| sha256sum -c - && sh \/tmp\/get-docker.sh/| sh/' "$MIR/panel_install.sh"
+grep -q 'get.docker.com -o /tmp/get-docker.sh && echo.*| sh' "$MIR/panel_install.sh" || {
+  echo "FAIL: variant 32 mutation did not land (verified-install hint anchor drifted)"; exit 1; }
+if run_gate "$TMP/v32.log"; then
+  echo "FAIL: variant 32 was not caught"; exit 1
+fi
+grep -q "A-NEW-01" "$TMP/v32.log" && echo "OK: variant 32 caught and named" || {
+  echo "FAIL: variant 32 caught but the drift was not named"; sed 's/^/    /' "$TMP/v32.log"; exit 1; }
+cp "$ROOT/panel_install.sh" "$MIR/panel_install.sh"
 
 echo "SELFTEST PASS"

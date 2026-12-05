@@ -3828,6 +3828,113 @@ test_uninstall_ovo_agent_cleans_restart_pair_and_logs() (
   ! grep -q '删除日志文件:' "$out2" || fail "R2-P2-04: second pass must not claim removals"
 )
 
+# D39-01 跟进：install.sh 卸载须回收按安装派生的定时重启单元
+# 对（ovo-agent-restart-<安装名>.timer/.service）与其 reload
+# marker，只删旧固定名会让残留 timer 每日尝试重启已删服务。
+# 精确臂：INSTALL_DIR=/etc/ovo_agent 时删 ovo_agent 派生对与
+# marker，旧固定名对照删；同机另一安装（flux_agent）的派生对
+# 与 marker 一律不动。glob 兜底臂：目标目录名洗后为空（安装名
+# 无法确定）时，只删服务内容证明重启的是本次卸载正在移除的安
+# 装（ovo_agent）的那对，认不出主的（other_agent、无 service
+# 文件）一律不动。
+test_uninstall_ovo_agent_host_cleanup_cleans_scoped_restart_units() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/install.sh"
+
+  SERVICE_MANAGER="systemd"
+  SERVER_ADDR=""
+
+  local work
+  work=$(mktemp -d)
+  OVO_TUNING_SYSCTL_CONF="$work/sysctl.d/99-ovo-tuning.conf"
+  OVO_TUNING_SYSCTL_CONF_LEGACY="$work/sysctl.d/99-flvx-tuning.conf"
+  OVO_TUNING_BBR_MODULE_FILE="$work/modules-load.d/ovo-bbr.conf"
+  OVO_TUNING_QDISC_UNIT_FILE="$work/systemd/ovo-tuning-qdisc.service"
+  OVO_TUNING_RPS_UNIT_FILE="$work/systemd/ovo-tuning-rps.service"
+  OVO_TUNING_KERNEL_CONF="$work/sysctl.d/99-network-performance.conf"
+  OVO_TUNING_KERNEL_SNAPSHOT="$work/ovo-tuning-kernel-sysctls.json"
+  OVO_TUNING_GAI_CONF="$work/gai.conf"
+  OVO_TUNING_GAI_BACKUP="$work/gai.conf.bak"
+  OVO_TUNING_LIMITS_CONF="$work/limits.conf"
+  OVO_TUNING_BBR_CONF="$work/bbr.conf"
+  OVO_TUNING_RPS_SCRIPT="$work/ovo-tuning-rps.sh"
+  OVO_PROC_SYS_DIR="$work/proc/sys"
+  mkdir -p "$work/systemd" "$work/etc"
+
+  local systemctl_calls="$work/systemctl-calls"
+  : > "$systemctl_calls"
+  systemctl() { echo "$*" >> "$systemctl_calls"; return 0; }
+  nft() { cat >/dev/null; return 0; }
+  iptables() { return 1; }
+
+  # 精确臂：目标安装 ovo_agent（派生对 + marker 待删），同机
+  # 另一安装 flux_agent 的派生对 + marker 必须保留。
+  INSTALL_DIR="$work/etc/ovo_agent"
+  OVO_AGENT_RESTART_TIMER_FILE="$work/systemd/ovo-agent-restart.timer"
+  OVO_AGENT_RESTART_SERVICE_FILE="$work/systemd/ovo-agent-restart.service"
+  mkdir -p "$INSTALL_DIR"
+  echo '[Unit]' > "$OVO_AGENT_RESTART_TIMER_FILE"
+  echo '[Unit]' > "$OVO_AGENT_RESTART_SERVICE_FILE"
+  echo 'pending' > "$work/systemd/.ovo-agent-restart.timer.reload-pending"
+  printf "[Service]\nExecStart=/bin/sh -c 'exec /bin/systemctl restart ovo_agent'\n" > "$work/systemd/ovo-agent-restart-ovo_agent.service"
+  echo '[Timer]' > "$work/systemd/ovo-agent-restart-ovo_agent.timer"
+  echo 'pending' > "$work/systemd/.ovo-agent-restart-ovo_agent.timer.reload-pending"
+  printf "[Service]\nExecStart=/bin/sh -c 'exec /bin/systemctl restart flux_agent'\n" > "$work/systemd/ovo-agent-restart-flux_agent.service"
+  echo '[Timer]' > "$work/systemd/ovo-agent-restart-flux_agent.timer"
+  echo 'pending' > "$work/systemd/.ovo-agent-restart-flux_agent.timer.reload-pending"
+
+  local rc="0" out
+  out=$(mktemp)
+  uninstall_ovo_agent_host_cleanup "$INSTALL_DIR" >"$out" 2>&1 || rc="$?"
+  assert_equals "0" "$rc" "D39-01: scoped restart cleanup should succeed"
+  [[ ! -e "$OVO_AGENT_RESTART_TIMER_FILE" ]] || fail "D39-01: legacy restart timer should be removed"
+  [[ ! -e "$OVO_AGENT_RESTART_SERVICE_FILE" ]] || fail "D39-01: legacy restart service should be removed"
+  [[ ! -e "$work/systemd/.ovo-agent-restart.timer.reload-pending" ]] || fail "D39-01: legacy reload marker should be removed"
+  [[ ! -e "$work/systemd/ovo-agent-restart-ovo_agent.timer" ]] || fail "D39-01: scoped restart timer should be removed"
+  [[ ! -e "$work/systemd/ovo-agent-restart-ovo_agent.service" ]] || fail "D39-01: scoped restart service should be removed"
+  [[ ! -e "$work/systemd/.ovo-agent-restart-ovo_agent.timer.reload-pending" ]] || fail "D39-01: scoped reload marker should be removed"
+  [[ -e "$work/systemd/ovo-agent-restart-flux_agent.timer" ]] || fail "D39-01: another install's scoped timer must be kept"
+  [[ -e "$work/systemd/ovo-agent-restart-flux_agent.service" ]] || fail "D39-01: another install's scoped service must be kept"
+  [[ -e "$work/systemd/.ovo-agent-restart-flux_agent.timer.reload-pending" ]] || fail "D39-01: another install's scoped marker must be kept"
+  grep -q 'disable --now ovo-agent-restart-ovo_agent.timer' "$systemctl_calls" || \
+    fail "D39-01: scoped timer should be disabled before removal"
+  grep -q 'disable --now ovo-agent-restart-ovo_agent.service' "$systemctl_calls" || \
+    fail "D39-01: scoped service should be disabled before removal"
+  if grep -q 'disable --now ovo-agent-restart-flux_agent' "$systemctl_calls"; then
+    fail "D39-01: another install's scoped units must not be disabled"
+  fi
+
+  # glob 兜底臂：目标目录名 "..." 洗后为空，安装名无法确定。
+  # 单元目录改指第二处；只有内容证明重启 ovo_agent 的那对可删。
+  local unit2="$work/systemd2"
+  mkdir -p "$unit2" "$work/..."
+  OVO_AGENT_RESTART_TIMER_FILE="$unit2/ovo-agent-restart.timer"
+  OVO_AGENT_RESTART_SERVICE_FILE="$unit2/ovo-agent-restart.service"
+  echo '[Unit]' > "$OVO_AGENT_RESTART_TIMER_FILE"
+  echo '[Unit]' > "$OVO_AGENT_RESTART_SERVICE_FILE"
+  printf "[Service]\nExecStart=/bin/sh -c 'exec /bin/systemctl restart ovo_agent'\n" > "$unit2/ovo-agent-restart-ovo_agent.service"
+  echo '[Timer]' > "$unit2/ovo-agent-restart-ovo_agent.timer"
+  echo 'pending' > "$unit2/.ovo-agent-restart-ovo_agent.timer.reload-pending"
+  printf "[Service]\nExecStart=/bin/sh -c 'exec /bin/systemctl restart other_agent'\n" > "$unit2/ovo-agent-restart-other_agent.service"
+  echo '[Timer]' > "$unit2/ovo-agent-restart-other_agent.timer"
+  echo 'pending' > "$unit2/.ovo-agent-restart-other_agent.timer.reload-pending"
+  echo '[Timer]' > "$unit2/ovo-agent-restart-nocontent.timer"
+
+  rc="0"
+  uninstall_ovo_agent_host_cleanup "$work/..." >"$out" 2>&1 || rc="$?"
+  assert_equals "0" "$rc" "D39-01: glob-fallback cleanup should succeed"
+  [[ ! -e "$unit2/ovo-agent-restart-ovo_agent.timer" ]] || fail "D39-01: glob fallback should remove the owned scoped timer"
+  [[ ! -e "$unit2/ovo-agent-restart-ovo_agent.service" ]] || fail "D39-01: glob fallback should remove the owned scoped service"
+  [[ ! -e "$unit2/.ovo-agent-restart-ovo_agent.timer.reload-pending" ]] || fail "D39-01: glob fallback should remove the owned scoped marker"
+  [[ -e "$unit2/ovo-agent-restart-other_agent.timer" ]] || fail "D39-01: glob fallback must keep an unowned scoped timer"
+  [[ -e "$unit2/ovo-agent-restart-other_agent.service" ]] || fail "D39-01: glob fallback must keep an unowned scoped service"
+  [[ -e "$unit2/.ovo-agent-restart-other_agent.timer.reload-pending" ]] || fail "D39-01: glob fallback must keep an unowned scoped marker"
+  [[ -e "$unit2/ovo-agent-restart-nocontent.timer" ]] || fail "D39-01: glob fallback must keep a scoped timer without its service file"
+  if grep -q 'disable --now ovo-agent-restart-other_agent' "$systemctl_calls"; then
+    fail "D39-01: glob fallback must not disable an unowned scoped unit"
+  fi
+)
+
 # R6-02：宿主清理逐项尽力而为——nft 删除失败只告警并逐项列明，
 # 不中断其余卸载步骤；清理函数对已清状态重复执行幂等无失败。
 # H1-05（组网定式⑤ 代码面落地）：ensure_small_host_swap 格族——
@@ -8702,6 +8809,183 @@ YAML
     || fail "RB3-01: validation must accept a well-formed injected compose"
 )
 
+test_ensure_compose_backend_dns_injects_default() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cat > "$work/docker-compose.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.2
+    environment:
+      DB_TYPE: sqlite
+    networks:
+      - gost-network
+  frontend:
+    image: example/frontend:1.9.2
+YAML
+
+  ensure_compose_backend_dns "$work/docker-compose.yml"
+
+  grep -qF 'dns: [8.8.8.8, 1.1.1.1]' "$work/docker-compose.yml" \
+    || fail "B3-NEW-01: compose without dns must gain the standard public-DNS line"
+  assert_equals "1" "$(grep -c '^    dns:' "$work/docker-compose.yml")" \
+    "B3-NEW-01: dns line must be injected exactly once"
+  # 注入位置须在 backend 的 networks 列表之后（随版模板同位）。
+  local net_line dns_line
+  net_line=$(grep -n 'gost-network' "$work/docker-compose.yml" | cut -d: -f1)
+  dns_line=$(grep -n '^    dns:' "$work/docker-compose.yml" | cut -d: -f1)
+  [[ "$dns_line" -gt "$net_line" ]] \
+    || fail "B3-NEW-01: injected dns line must follow the backend networks list"
+
+  # 幂等：再跑一次不得重复注入、文件逐字不变。
+  cp "$work/docker-compose.yml" "$work/before.yml"
+  ensure_compose_backend_dns "$work/docker-compose.yml"
+  cmp -s "$work/before.yml" "$work/docker-compose.yml" \
+    || fail "B3-NEW-01: ensure must be idempotent once dns is present"
+)
+
+test_ensure_compose_backend_dns_keeps_existing() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cat > "$work/docker-compose.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.3
+    networks:
+      - gost-network
+    dns: [8.8.8.8, 1.1.1.1]
+YAML
+  cp "$work/docker-compose.yml" "$work/before.yml"
+
+  ensure_compose_backend_dns "$work/docker-compose.yml"
+
+  cmp -s "$work/before.yml" "$work/docker-compose.yml" \
+    || fail "B3-NEW-01: a compose already carrying dns must pass through unchanged"
+)
+
+test_ensure_compose_backend_dns_preserves_existing_custom() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cat > "$work/candidate.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.3
+    environment:
+      DB_TYPE: sqlite
+    networks:
+      - gost-network
+  frontend:
+    image: example/frontend:1.9.3
+YAML
+  cat > "$work/existing.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.2
+    networks:
+      - gost-network
+    dns: [223.5.5.5]
+    dns_search:
+      - example.internal
+YAML
+
+  ensure_compose_backend_dns "$work/candidate.yml" "$work/existing.yml"
+
+  # 存量自定义值优先：候选不得被注标准行，存量两段须逐字搬入。
+  grep -qF 'dns: [223.5.5.5]' "$work/candidate.yml" \
+    || fail "B3-NEW-01: existing custom dns must be carried into the candidate"
+  grep -qF 'dns_search:' "$work/candidate.yml" \
+    || fail "B3-NEW-01: existing dns_search must be carried into the candidate"
+  grep -qF 'example.internal' "$work/candidate.yml" \
+    || fail "B3-NEW-01: existing dns_search entries must be carried into the candidate"
+  if grep -qF '8.8.8.8' "$work/candidate.yml"; then
+    fail "B3-NEW-01: the standard dns must not overwrite an existing custom dns"
+  fi
+)
+
+test_ensure_compose_backend_dns_existing_wins_over_candidate() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cat > "$work/candidate.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.3
+    networks:
+      - gost-network
+    dns: [8.8.8.8, 1.1.1.1]
+  frontend:
+    image: example/frontend:1.9.3
+YAML
+  cat > "$work/existing.yml" <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.2
+    networks:
+      - gost-network
+    dns:
+      - 223.5.5.5
+      - 223.6.6.6
+YAML
+
+  ensure_compose_backend_dns "$work/candidate.yml" "$work/existing.yml"
+
+  # 候选自带标准行、存量是块列表自定义值：存量须替换候选值。
+  grep -qF -- '- 223.5.5.5' "$work/candidate.yml" \
+    || fail "B3-NEW-01: existing block-form dns must replace the candidate standard dns"
+  grep -qF -- '- 223.6.6.6' "$work/candidate.yml" \
+    || fail "B3-NEW-01: all existing dns entries must be carried over"
+  if grep -qF '8.8.8.8' "$work/candidate.yml"; then
+    fail "B3-NEW-01: the candidate standard dns must not survive when existing has a custom dns"
+  fi
+  assert_equals "1" "$(grep -c '^    dns:' "$work/candidate.yml")" \
+    "B3-NEW-01: exactly one dns key may remain after replacement"
+)
+
+test_ensure_compose_backend_dns_no_backend_keeps_original() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cat > "$work/docker-compose.yml" <<'YAML'
+services:
+  frontend:
+    image: example/frontend:1.9.2
+YAML
+  cp "$work/docker-compose.yml" "$work/before.yml"
+
+  # 无 backend 服务即无法定位：须返回非零、向 stderr 点名、原文件逐字保留。
+  local rc=0
+  ensure_compose_backend_dns "$work/docker-compose.yml" 2>"$work/stderr.txt" || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
+    fail "B3-NEW-01: a compose without a backend service must make ensure return nonzero"
+  fi
+  grep -qi 'DNS' "$work/stderr.txt" \
+    || fail "B3-NEW-01: the degradation must be announced on stderr"
+  cmp -s "$work/before.yml" "$work/docker-compose.yml" \
+    || fail "B3-NEW-01: a failed ensure must leave the original compose byte-identical"
+)
+
+test_shipped_compose_templates_carry_dns() (
+  set -euo pipefail
+  local tpl
+  for tpl in "$ROOT_DIR/docker-compose-v4.yml" "$ROOT_DIR/docker-compose-v6.yml"; do
+    grep -qF 'dns: [8.8.8.8, 1.1.1.1]' "$tpl" \
+      || fail "B3-NEW-01: shipped template $tpl must carry the backend dns line with 8.8.8.8/1.1.1.1"
+  done
+)
+
 test_shipped_compose_templates_carry_hops_line() (
   set -euo pipefail
   local tpl
@@ -8866,6 +9150,48 @@ YAML
     || fail "R6-L8-F-01: self-upgrade overwrite must keep the OVO_TRUSTED_PROXY_HOPS line"
   grep -q "example/backend:1.9.3" docker-compose.yml \
     || fail "R6-L8-F-01: update candidate content must otherwise be written"
+)
+
+test_activate_panel_update_files_keeps_dns() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work
+  work=$(mktemp -d)
+  cd "$work"
+  printf 'FLUX_VERSION=1.9.2\nJWT_SECRET=x\n' > .env
+  # 存量 compose 带自定义 dns；候选是无此行的旧版资产——覆写后该
+  # 值必须仍在（不得被模板标准行覆盖），不得被整份覆写冲掉。
+  cat > docker-compose.yml <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.2
+    environment:
+      DB_TYPE: sqlite
+    networks:
+      - gost-network
+    dns: [223.5.5.5]
+YAML
+  cat > candidate.yml <<'YAML'
+services:
+  backend:
+    image: example/backend:1.9.3
+    environment:
+      DB_TYPE: sqlite
+      SERVER_ADDR: :6365
+YAML
+
+  UPDATE_COMPOSE_CANDIDATE="$work/candidate.yml"
+  LATEST_VERSION="1.9.3"
+  activate_panel_update_files
+
+  grep -qF 'dns: [223.5.5.5]' docker-compose.yml \
+    || fail "B3-NEW-01: self-upgrade overwrite must keep the existing custom dns"
+  if grep -qF '8.8.8.8' docker-compose.yml; then
+    fail "B3-NEW-01: the standard dns must not overwrite the existing custom dns on update"
+  fi
+  grep -q "example/backend:1.9.3" docker-compose.yml \
+    || fail "B3-NEW-01: update candidate content must otherwise be written"
 )
 
 test_get_deployed_panel_version_parses_image_tag() (
@@ -16103,6 +16429,7 @@ test_uninstall_ovo_agent_refuses_unowned_agent
 test_uninstall_ovo_agent_menu_guard_pass_forms
 test_uninstall_ovo_agent_cleans_host_tuning_residue
 test_uninstall_ovo_agent_cleans_restart_pair_and_logs
+test_uninstall_ovo_agent_host_cleanup_cleans_scoped_restart_units
 test_install_small_host_swap_creates_when_tiny_and_swapless
 test_install_small_host_swap_keeps_existing_swap
 test_install_small_host_swap_skips_large_memory
@@ -16194,6 +16521,13 @@ test_validate_panel_compose_content_accepts_shipped_templates
 test_validate_panel_compose_content_rejects_bad_files
 test_validate_panel_update_compose_uses_content_validation
 test_activate_panel_update_files_keeps_hops_line
+test_ensure_compose_backend_dns_injects_default
+test_ensure_compose_backend_dns_keeps_existing
+test_ensure_compose_backend_dns_preserves_existing_custom
+test_ensure_compose_backend_dns_existing_wins_over_candidate
+test_ensure_compose_backend_dns_no_backend_keeps_original
+test_shipped_compose_templates_carry_dns
+test_activate_panel_update_files_keeps_dns
 test_pgloader_command_file_terminated
 test_panel_migrate_preprocess_drops_fold_index_and_v5_record
 test_tcpkill_missing_warns_instead_of_silent

@@ -18,7 +18,17 @@ import (
 // 面板是设置的权威源，经 "SetRestartSchedule" 命令下发
 // {enabled, time, jitterMinutes}（interval 模式再加
 // {mode, intervalMinutes}）；本文件把设置落成一对 systemd
-// 单元（ovo-agent-restart.service + .timer）持久化执行：
+// 单元持久化执行，单元名按安装派生（D39-01）：
+// ovo-agent-restart-<安装名>.timer/.service，其中安装名与
+// 服务单元内容里的重启目标同口径——agentServiceNameFor（二
+// 进制路径），即 ovo_agent / flux_agent / flmx_agent 等布局
+// 名；nft 表按安装哈希隔离是同类做法，本处用安装名而不用哈
+// 希，因为重启目标本身就是安装名、可读性更重要。
+// 固定名 ovo-agent-restart.timer/.service 是 2.1.40 及之前
+// 的旧名：apply/disable/uninstall 认领归属时只认服务内容里
+// ExecStart 重启本安装服务的旧对（见 legacyRestartPairOwnedBy），
+// 认领到的迁移为派生名（见 migrateLegacyRestartUnits），认
+// 领不到的（属于另一安装）一律不动。
 //   - daily 模式：timer 的 OnCalendar 按节点本机时间每日触发；
 //   - interval 模式：timer 以 OnBootSec＋OnUnitActiveSec＋
 //     OnActiveSec 每 intervalMinutes 分钟触发——首次在开机/
@@ -45,9 +55,15 @@ import (
 // 空 mode 按 daily 读，行为与引入模式前一致。
 
 const (
-	restartTimerUnitName            = "ovo-agent-restart.timer"
-	restartServiceUnitName          = "ovo-agent-restart.service"
-	restartReloadMarkerName         = "." + restartTimerUnitName + ".reload-pending"
+	// D39-01：旧固定名单元（2.1.40 及之前）。新逻辑不再写它们，
+	// 只在迁移/卸载时按归属认领（见 legacyRestartPairOwnedBy）。
+	legacyRestartTimerUnitName    = "ovo-agent-restart.timer"
+	legacyRestartServiceUnitName  = "ovo-agent-restart.service"
+	legacyRestartReloadMarkerName = "." + legacyRestartTimerUnitName + ".reload-pending"
+	// restartUnitNamePrefix + <安装名> + .timer/.service 是本安
+	// 装的单元名；安装名取自 agentServiceNameFor，与服务单元
+	// 内容里的重启目标同口径。
+	restartUnitNamePrefix           = "ovo-agent-restart-"
 	restartScheduleMaxJitterMinutes = 720
 	restartModeDaily                = "daily"
 	restartModeInterval             = "interval"
@@ -55,11 +71,146 @@ const (
 	restartIntervalMaxMinutes       = 10080
 )
 
+// restartUnitSuffixForInstall 把安装名洗成 systemd 单元名合法
+// 字符（字母数字与 -_.）：安装名本就来自 /etc/<名>/<名> 布局，
+// 正常只有字母数字与下划线；洗牌是防御——绝不因怪名写出非法
+// 单元名或撞上别的安装。
+func restartUnitSuffixForInstall(installName string) string {
+	var b strings.Builder
+	for _, r := range installName {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-' || r == '_' || r == '.':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	s := strings.Trim(b.String(), "-.")
+	if s == "" {
+		return agentInstallName
+	}
+	return s
+}
+
+func restartTimerUnitNameFor(installName string) string {
+	return restartUnitNamePrefix + restartUnitSuffixForInstall(installName) + ".timer"
+}
+
+func restartServiceUnitNameFor(installName string) string {
+	return restartUnitNamePrefix + restartUnitSuffixForInstall(installName) + ".service"
+}
+
+func restartReloadMarkerNameFor(installName string) string {
+	return "." + restartTimerUnitNameFor(installName) + ".reload-pending"
+}
+
+// restartScheduleUnits 是一次 apply/disable/uninstall 要碰的
+// 全部派生名，外加它们归属的安装服务名。
+type restartScheduleUnits struct {
+	timer        string
+	service      string
+	marker       string
+	agentService string
+}
+
+// restartScheduleUnitsFor 按 agentServiceNameFor 的口径，从二
+// 进制路径派生本安装的单元名（与服务单元内容里的重启目标同
+// 一个安装名）。
+func restartScheduleUnitsFor(binaryPath string) restartScheduleUnits {
+	install := agentServiceNameFor(binaryPath)
+	return restartScheduleUnits{
+		timer:        restartTimerUnitNameFor(install),
+		service:      restartServiceUnitNameFor(install),
+		marker:       restartReloadMarkerNameFor(install),
+		agentService: install,
+	}
+}
+
+// restartScheduleUnitsForThisInstall 从本进程的二进制路径派生
+// 单元名；二进制名无法识别时报错，调用方不得猜一个安装。
+func restartScheduleUnitsForThisInstall() (restartScheduleUnits, error) {
+	binaryPath, err := resolveAgentBinaryPath()
+	if err != nil {
+		return restartScheduleUnits{}, err
+	}
+	return restartScheduleUnitsFor(binaryPath), nil
+}
+
+// restartServiceUnitTargetsService 报告一个重启服务单元的内
+// 容是否重启 agentService：认 ExecStart 里的
+// "systemctl restart <服务名>"，且名后须是分隔符/结尾——
+// "ovo_agent" 不得误认 "ovo_agent2"。
+func restartServiceUnitTargetsService(body []byte, agentService string) bool {
+	needle := "systemctl restart " + agentService
+	s := string(body)
+	for {
+		i := strings.Index(s, needle)
+		if i < 0 {
+			return false
+		}
+		rest := s[i+len(needle):]
+		if rest == "" {
+			return true
+		}
+		switch rest[0] {
+		case ' ', '\t', '\n', '\r', '\'', '"', '.':
+			return true
+		}
+		s = rest
+	}
+}
+
+// legacyRestartPairOwnedBy 报告磁盘上的旧固定名单元对是否属
+// 于 agentService：只认服务单元内容——它的 ExecStart 重启的
+// 是谁的服务，旧对就是谁的。服务文件缺失/内容不认主时一律
+// 判不属于（timer 的 Unit= 指向共享的旧服务名，无法单独归
+// 属），调用方不得动它。
+func legacyRestartPairOwnedBy(agentService string) bool {
+	body, err := os.ReadFile(filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName))
+	if err != nil {
+		return false
+	}
+	return restartServiceUnitTargetsService(body, agentService)
+}
+
+// migrateLegacyRestartUnits 把属于 agentService 的旧固定名单
+// 元对迁移掉：先 disable --now 旧 timer（文件不存在时跳过
+// 这步），再删旧 timer/service/reload marker 三件。调用方
+// 在成功后自行 daemon-reload（返回 removed=true 时）。旧对
+// 不属于本安装时什么都不做、返回 false, nil。调用前提是派
+// 生名单元已就位（enable 路径）或正在清理（disable/uninstall
+// 路径），绝不在新计划落定前拆旧计划。
+func migrateLegacyRestartUnits(ctx context.Context, agentService string) (removed bool, err error) {
+	if !legacyRestartPairOwnedBy(agentService) {
+		return false, nil
+	}
+	legacyTimerPath := filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName)
+	if _, statErr := os.Stat(legacyTimerPath); statErr == nil {
+		if _, err := tuneCommand(ctx, "systemctl", "disable", "--now", legacyRestartTimerUnitName); err != nil {
+			return false, fmt.Errorf("停用旧定时重启 timer 失败: %w", err)
+		}
+	} else if !os.IsNotExist(statErr) {
+		return false, fmt.Errorf("读取旧定时重启 timer 失败: %w", statErr)
+	}
+	for _, p := range []string{
+		legacyTimerPath,
+		filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName),
+		filepath.Join(restartScheduleUnitDir, legacyRestartReloadMarkerName),
+	} {
+		if err := os.Remove(p); err == nil {
+			removed = true
+		} else if !os.IsNotExist(err) {
+			return removed, fmt.Errorf("删除旧定时重启单元失败 %s: %w", p, err)
+		}
+	}
+	return removed, nil
+}
+
 var restartScheduleUnitDir = "/etc/systemd/system"
 
 // --- IL-NU-01：升级锁（timer 与升级的互斥） ---
 //
-// ovo-agent-restart.service 是无条件的 oneshot restart：升级
+// restartScheduleUnitsFor(binaryPath).service 是无条件的 oneshot restart：升级
 // 下载（最长 240s）或换版健康检查窗口内撞上 timer 触发，agent
 // 会被中途重启——下载变幽灵升级、健康检查误判回滚。锁文件是
 // 互斥点：
@@ -170,7 +321,9 @@ func renderRestartServiceUnit(agentServiceName string) string {
 }
 
 // renderRestartTimerUnit renders the timer for the setting's
-// mode. The jitter is a systemd RandomizedDelaySec window: the
+// mode. serviceUnit is this install's scoped service unit name
+// (restartServiceUnitNameFor) — the timer must point at its own
+// install's service, never the shared legacy name.
 // trigger fires uniformly at random between the nominal time and
 // that time plus the window. A zero window omits the line
 // entirely.
@@ -183,7 +336,7 @@ func renderRestartServiceUnit(agentServiceName string) string {
 // of the timer unit itself — the T07 deadlock guard (see the
 // file header). Monotonic triggers never fire retroactively,
 // so downtime produces no catch-up burst.
-func renderRestartTimerUnit(s restartScheduleSetting) string {
+func renderRestartTimerUnit(s restartScheduleSetting, serviceUnit string) string {
 	body := "[Unit]\n" +
 		"Description=OVO scheduled agent restart timer\n\n" +
 		"[Timer]\n"
@@ -198,7 +351,7 @@ func renderRestartTimerUnit(s restartScheduleSetting) string {
 		body += fmt.Sprintf("RandomizedDelaySec=%d\n", s.JitterMinutes*60)
 	}
 	body += "Persistent=true\n" +
-		"Unit=" + restartServiceUnitName + "\n\n" +
+		"Unit=" + serviceUnit + "\n\n" +
 		"[Install]\n" +
 		"WantedBy=timers.target\n"
 	return body
@@ -228,17 +381,31 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 	if err := validateRestartScheduleSetting(s); err != nil {
 		return err
 	}
-	timerPath := filepath.Join(restartScheduleUnitDir, restartTimerUnitName)
-	servicePath := filepath.Join(restartScheduleUnitDir, restartServiceUnitName)
-	reloadPath := filepath.Join(restartScheduleUnitDir, restartReloadMarkerName)
+	// D39-01：写、读、删、disable 全链路只碰本安装派生出的单
+	// 元名；另一安装的单元（派生名不同）与不属于本安装的旧
+	// 固定名单元一律不动。二进制名无法识别时 disable 退回旧
+	// 固定名（关开关不得因认不出安装而卡住，见下）；enable
+	// 仍须先认出安装（resolveAgentBinaryPath 报错即拒绝）。
+	units, unitsErr := restartScheduleUnitsForThisInstall()
+	legacyFallback := false
+	if unitsErr != nil {
+		if s.Enabled {
+			return unitsErr
+		}
+		units = restartScheduleUnits{timer: legacyRestartTimerUnitName, service: legacyRestartServiceUnitName, marker: legacyRestartReloadMarkerName}
+		legacyFallback = true
+	}
+	timerPath := filepath.Join(restartScheduleUnitDir, units.timer)
+	servicePath := filepath.Join(restartScheduleUnitDir, units.service)
+	reloadPath := filepath.Join(restartScheduleUnitDir, units.marker)
 
 	if !s.Enabled {
-		// 关闭：停用并删除两件单元。无 systemd 的环境里不可能装过
+		// 关闭：停用并删除本安装的两件单元。无 systemd 的环境里不可能装过
 		// timer，直接成功返回（不让关开关这条路被环境卡住）。
 		if InContainer() || !commandExists("systemctl") {
 			return nil
 		}
-		if _, err := tuneCommand(ctx, "systemctl", "disable", "--now", restartTimerUnitName); err != nil {
+		if _, err := tuneCommand(ctx, "systemctl", "disable", "--now", units.timer); err != nil {
 			// A failed stop may leave the timer armed. Keep its units for
 			// retry rather than reporting a successful disable. An absent
 			// timer is safe only when systemd also confirms it is inactive;
@@ -246,7 +413,7 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 			_, timerErr := os.Stat(timerPath)
 			absent := false
 			if os.IsNotExist(timerErr) {
-				state, _ := tuneCommand(ctx, "systemctl", "show", "--property=LoadState", "--property=ActiveState", restartTimerUnitName)
+				state, _ := tuneCommand(ctx, "systemctl", "show", "--property=LoadState", "--property=ActiveState", units.timer)
 				state = "\n" + strings.TrimSpace(state) + "\n"
 				absent = strings.Contains(state, "\nLoadState=not-found\n") && strings.Contains(state, "\nActiveState=inactive\n")
 			}
@@ -264,6 +431,16 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 		}
 		if err := os.Remove(reloadPath); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("清理定时重启 reload 状态失败: %w", err)
+		}
+		// D39-01 迁移：关开关时属于本安装的旧固定名单元对也一
+		// 并认领删除（否则它会继续按旧时刻重启本服务）；属于
+		// 另一安装的旧对不在认领范围，migrate 内部会放过。
+		if !legacyFallback {
+			legacyRemoved, err := migrateLegacyRestartUnits(ctx, units.agentService)
+			if err != nil {
+				return err
+			}
+			removed = removed || legacyRemoved
 		}
 		if removed {
 			if _, err := tuneCommand(ctx, "systemctl", "daemon-reload"); err != nil {
@@ -288,6 +465,14 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 		return fmt.Errorf("定时重启需要 agent 运行在服务管理下（/etc/ovo_agent 或 /etc/flux_agent 安装），当前为手动运行的安装，无法定时重启")
 	}
 	agentService := agentServiceNameFor(binaryPath)
+	units = restartScheduleUnitsFor(binaryPath)
+	timerPath = filepath.Join(restartScheduleUnitDir, units.timer)
+	servicePath = filepath.Join(restartScheduleUnitDir, units.service)
+	reloadPath = filepath.Join(restartScheduleUnitDir, units.marker)
+	// D39-01 迁移口径：磁盘上的旧固定名单元对若属于本安装
+	// （服务内容重启本服务），新计划落定并启用后就拆掉它；
+	// 属于另一安装的旧对不动——它仍是对方的在用计划。
+	legacyOwned := legacyRestartPairOwnedBy(agentService)
 	changed := false
 	// Fixed order (R18-D2-08): service first, then timer. The
 	// old map iteration wrote them in random order, so a failed
@@ -308,7 +493,7 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 		serviceExisted = true
 	}
 	serviceBody := renderRestartServiceUnit(agentService)
-	timerBody := renderRestartTimerUnit(s)
+	timerBody := renderRestartTimerUnit(s, units.service)
 	prevTimer, timerReadErr := os.ReadFile(timerPath)
 	if !serviceExisted || string(prevService) != serviceBody || timerReadErr != nil || string(prevTimer) != timerBody {
 		// Persist the reload obligation before touching either unit. If
@@ -351,16 +536,34 @@ func applyRestartSchedule(ctx context.Context, s restartScheduleSetting) error {
 		if err := os.Remove(reloadPath); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("清理定时重启 reload 状态失败: %w", err)
 		}
-	} else {
+	} else if !legacyOwned {
 		// IL-NU-01：单元内容无变化时不再 enable --now。重连
 		// 补发与显式保存走同一条命令；无变化的重推若每次都
 		// enable --now，节点上手工停用的 timer 会在每次重连
 		// 时被复活（Lightsail 教训）。设置真变更时单元必变，
 		// 仍正常 enable；首次下发单元必新建，同样不受影响。
+		// 例外：旧固定名单元对属于本安装时仍须往下走迁移，
+		// 不能在这里提前返回。
 		return nil
 	}
-	if _, err := tuneCommand(ctx, "systemctl", "enable", "--now", restartTimerUnitName); err != nil {
-		return fmt.Errorf("启用定时重启 timer 失败: %w", err)
+	if changed {
+		if _, err := tuneCommand(ctx, "systemctl", "enable", "--now", units.timer); err != nil {
+			return fmt.Errorf("启用定时重启 timer 失败: %w", err)
+		}
+	}
+	// D39-01 迁移：派生名计划已就位（或早已就位），再拆属于
+	// 本安装的旧固定名单元对——拆完须再 reload 一次，否则
+	// systemd 仍按已删的旧 timer 文件触发。
+	if legacyOwned {
+		legacyRemoved, err := migrateLegacyRestartUnits(ctx, agentService)
+		if err != nil {
+			return err
+		}
+		if legacyRemoved {
+			if _, err := tuneCommand(ctx, "systemctl", "daemon-reload"); err != nil {
+				return fmt.Errorf("systemctl daemon-reload 失败: %w", err)
+			}
+		}
 	}
 	return nil
 }

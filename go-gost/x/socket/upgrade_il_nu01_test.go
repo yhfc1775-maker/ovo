@@ -105,7 +105,7 @@ func TestILNU01ApplyRestartScheduleSkipsEnableWhenUnchanged(t *testing.T) {
 	if err := applyRestartSchedule(ctx, s); err != nil {
 		t.Fatalf("enable: %v", err)
 	}
-	if countCall(*calls, "enable --now "+restartTimerUnitName) != 1 {
+	if countCall(*calls, "enable --now "+restartTimerUnitNameFor("ovo_agent")) != 1 {
 		t.Fatalf("first apply must enable once, got %v", *calls)
 	}
 	// 同设置重推（面板重连补发）：单元无变化时不得再次
@@ -115,7 +115,7 @@ func TestILNU01ApplyRestartScheduleSkipsEnableWhenUnchanged(t *testing.T) {
 	if err := applyRestartSchedule(ctx, s); err != nil {
 		t.Fatalf("re-apply: %v", err)
 	}
-	if countCall(*calls, "enable --now "+restartTimerUnitName) != 0 {
+	if countCall(*calls, "enable --now "+restartTimerUnitNameFor("ovo_agent")) != 0 {
 		t.Fatalf("unchanged re-apply must not re-enable the timer, got %v", *calls)
 	}
 	if countCall(*calls, "daemon-reload") != 0 {
@@ -126,7 +126,7 @@ func TestILNU01ApplyRestartScheduleSkipsEnableWhenUnchanged(t *testing.T) {
 	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: true, Time: "05:00", JitterMinutes: 0}); err != nil {
 		t.Fatalf("change: %v", err)
 	}
-	if countCall(*calls, "enable --now "+restartTimerUnitName) != 1 {
+	if countCall(*calls, "enable --now "+restartTimerUnitNameFor("ovo_agent")) != 1 {
 		t.Fatalf("changed setting must enable again, got %v", *calls)
 	}
 }

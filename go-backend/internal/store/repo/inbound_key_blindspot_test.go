@@ -64,12 +64,12 @@ func seedBlindspotInboundPanel(t *testing.T, r *Repository, now int64) {
 }
 
 func TestInboundOnlyExportCarriesKey(t *testing.T) {
-	// ① 只有入站密文、无 SSH 行：全量导出必须附带密钥原文，否
-	// 则新面板恢复时入站行整批被跳过。
+	// ① 只有入站密文、无 SSH 行：显式 opt-in 的全量导出必须附带密钥原文，否
+	// 则新面板恢复时入站行整批被跳过（B1-NEW-01：默认导出不带密钥）。
 	now := time.Now().UnixMilli()
 	src := openBlindspotRepo(t, "bs-exp-src.db", testSSHCredentialKey)
 	seedBlindspotInboundPanel(t, src, now)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}
@@ -91,12 +91,12 @@ func TestInboundOnlyExportCarriesKey(t *testing.T) {
 }
 
 func TestInboundOnlyPartialExportCarriesKey(t *testing.T) {
-	// ② 只选 inbounds 段导出：即使源面板有 SSH 行也不应漏带密钥；
+	// ② 只选 inbounds 段导出（显式 opt-in）：即使源面板有 SSH 行也不应漏带密钥；
 	// 此处源面板连 SSH 行都没有，只导 inbounds 段仍须带密钥。
 	now := time.Now().UnixMilli()
 	src := openBlindspotRepo(t, "bs-part-src.db", testSSHCredentialKey)
 	seedBlindspotInboundPanel(t, src, now)
-	backup, err := src.ExportPartial([]string{"inbounds"})
+	backup, err := src.ExportPartialIncludingKey([]string{"inbounds"})
 	if err != nil {
 		t.Fatalf("ExportPartial: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestInboundOnlyPartialImportAdoptsKey(t *testing.T) {
 	now := time.Now().UnixMilli()
 	src := openBlindspotRepo(t, "bs-imp-src.db", testSSHCredentialKey)
 	seedBlindspotInboundPanel(t, src, now)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestInboundOnlyImportNodesSegmentDoesNotAdoptKey(t *testing.T) {
 	now := time.Now().UnixMilli()
 	src := openBlindspotRepo(t, "bs-scope-src.db", testSSHCredentialKey)
 	seedBlindspotInboundPanel(t, src, now)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}

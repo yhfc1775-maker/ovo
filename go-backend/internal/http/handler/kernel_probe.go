@@ -250,9 +250,15 @@ func probeErrorText(err error) string {
 // inbound_down alert streak.
 func (h *Handler) probeExternalInbounds(ctx context.Context, ids []int64, round probeRoundKind) (map[int64]externalProbe, error) {
 	started := time.Now().UnixNano()
-	rows, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：外部入站探测只消费行 ID/外部标记与地址，坏行不
+	// 参与本轮探测——全表解密读遇坏行整单失败会丢掉整轮探测；改
+	// 走跳读，坏行只跳过并点名，真正的仓储错误仍整单返回。
+	rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		return nil, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("probeExternalInbounds: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	want := make(map[int64]bool, len(ids))
 	for _, id := range ids {
@@ -388,10 +394,16 @@ func (h *Handler) inboundProbe(w http.ResponseWriter, r *http.Request) {
 	}
 	ids := req.IDs
 	if len(ids) == 0 {
-		rows, err := h.repo.ListNodeInbounds()
+		// C-NEW-01：空 ids 全量取外部入站与 probeExternalInbounds
+		// 同口径改走跳读——坏行不参与本轮探测、不直接 500；真正
+		// 的仓储错误仍 500。
+		rows, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 		if err != nil {
 			respondInternalError(w, "inboundProbe", err)
 			return
+		}
+		if len(skipped) > 0 {
+			log.Printf("inboundProbe: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 		}
 		for i := range rows {
 			if isExternalInbound(&rows[i]) {

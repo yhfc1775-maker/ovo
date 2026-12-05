@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"go-backend/internal/auth"
 	"go-backend/internal/http/response"
@@ -64,6 +65,17 @@ func JWT(opts AuthOptions) func(http.Handler) http.Handler {
 				}
 				state, err := opts.GetUserAuthState(userID)
 				if err != nil || state == nil || state.Status != 1 || state.RoleID != claims.RoleID || state.TokenStale(claims.IatMs) {
+					if allowsOptionalAuth(r.URL.Path) {
+						next.ServeHTTP(w, r)
+						return
+					}
+					response.WriteJSON(w, response.Err(401, "无效的token或token已过期"))
+					return
+				}
+				// B1-NEW-03：过期与停用同口径——过期后已签发的 7 天
+				// JWT 立即失效。管理员（RoleID 0）豁免：管理员账号
+				// 的 ExpTime 是远期值且过期不得锁死管理面。
+				if state.RoleID != 0 && state.Expired(time.Now().UnixMilli()) {
 					if allowsOptionalAuth(r.URL.Path) {
 						next.ServeHTTP(w, r)
 						return

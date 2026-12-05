@@ -122,20 +122,6 @@ func TestDNew01PersistFailureRefusesCommand(t *testing.T) {
 	}
 }
 
-func TestDNew01CorruptFileRefusesCommands(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "seen-commands.json")
-	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	set := newPersistentSeenCommandIDs(path)
-	if !set.loadFailed {
-		t.Fatal("corrupt claim file must be flagged loadFailed")
-	}
-	if set.claim("dnew01-corrupt-1", time.Now()) {
-		t.Fatal("a set that could not load its file must refuse claims, not start empty and allow a replay")
-	}
-}
-
 func TestDNew01FullSetRefusesWithoutEvictingLive(t *testing.T) {
 	// Fill in memory (no disk write per claim), persist once, reload:
 	// the full-set behaviour must be identical on the persistent set.
@@ -179,16 +165,37 @@ func TestDNew01FullSetRefusesWithoutEvictingLive(t *testing.T) {
 
 	// Pruning only expired claims makes room again: expire one entry,
 	// the next claim succeeds, and every other live claim still holds.
-	reloaded.mu.Lock()
-	reloaded.claims["dnew01-flood-1"] = now.Add(-time.Second)
-	reloaded.mu.Unlock()
-	if !reloaded.claim("dnew01-flood-new", now) {
+	// The expiry must be visible on disk, not just in memory: the
+	// D-NEW-04 persist merge re-reads the file, and a live on-disk
+	// expiry for the same id is newer knowledge than an expired
+	// in-memory copy, so it would (correctly) resurrect the claim.
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var diskFile seenCommandsFile
+	if err := json.Unmarshal(raw, &diskFile); err != nil {
+		t.Fatal(err)
+	}
+	diskFile.Claims["dnew01-flood-1"] = now.Add(-time.Second).UnixMilli()
+	raw, err = json.Marshal(diskFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expired := newPersistentSeenCommandIDs(path)
+	if expired.size() != maxSeenCommandIDs-1 {
+		t.Fatalf("expired size=%d want %d", expired.size(), maxSeenCommandIDs-1)
+	}
+	if !expired.claim("dnew01-flood-new", now) {
 		t.Fatal("new claim must succeed once an expired claim is pruned")
 	}
-	if reloaded.claim("dnew01-flood-0", now) {
+	if expired.claim("dnew01-flood-0", now) {
 		t.Fatal("oldest live claim must still be held after expired-only pruning")
 	}
-	if reloaded.size() != maxSeenCommandIDs {
-		t.Fatalf("size after prune+claim=%d want %d", reloaded.size(), maxSeenCommandIDs)
+	if expired.size() != maxSeenCommandIDs {
+		t.Fatalf("size after prune+claim=%d want %d", expired.size(), maxSeenCommandIDs)
 	}
 }

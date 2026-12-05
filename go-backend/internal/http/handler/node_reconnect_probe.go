@@ -187,9 +187,15 @@ func (h *Handler) reconnectProbeTargets(nodes []int64) (reconnectProbeSet, error
 			out.latencyNodes = append(out.latencyNodes, id)
 		}
 	}
-	inbounds, err := h.repo.ListNodeInbounds()
+	// C-NEW-01：重连探测只消费行 ID/节点/外部标记，坏行不参与——
+	// 全表解密读遇坏行整单失败会丢掉整批重连节点的再探测；改走
+	// 跳读，坏行只跳过并点名，真正的仓储错误仍整单返回。
+	inbounds, skipped, err := h.repo.ListNodeInboundsSkippingDecryptFailures()
 	if err != nil {
 		return out, err
+	}
+	if len(skipped) > 0 {
+		log.Printf("node reconnect probe: skipped %d undecryptable inbound rows: %v", len(skipped), subscriptionSkippedDecryptIDs(skipped))
 	}
 	landingNode := make(map[int64]int64, len(inbounds))
 	for i := range inbounds {

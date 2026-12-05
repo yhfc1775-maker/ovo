@@ -234,7 +234,12 @@ func TestCleanupHostTuningFilesIdempotentOnCleanState(t *testing.T) {
 func TestCleanupHostTuningFilesRemovesRestartReloadMarker(t *testing.T) {
 	stubHostCleanupTree(t)
 	stubLegacyFootprint(t, false)
-	marker := filepath.Join(restartScheduleUnitDir, restartReloadMarkerName)
+	// D39-01：marker 已按安装派生——把二进制锚到 ovo_agent
+	// 安装，清理才能认出并删掉本安装的 marker。
+	oldExe := uninstallBinaryPath
+	uninstallBinaryPath = func() (string, error) { return "/etc/ovo_agent/ovo_agent", nil }
+	t.Cleanup(func() { uninstallBinaryPath = oldExe })
+	marker := filepath.Join(restartScheduleUnitDir, restartReloadMarkerNameFor("ovo_agent"))
 	writeHostFile(t, marker)
 	if report := cleanupHostTuningFiles(); len(report.Failed) != 0 {
 		t.Fatalf("cleanup restart reload marker: %+v", report)

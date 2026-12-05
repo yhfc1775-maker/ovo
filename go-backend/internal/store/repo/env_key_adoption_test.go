@@ -144,7 +144,7 @@ func TestFileKeyAdoptSSHCredentialKeyStillAdopts(t *testing.T) {
 	src := openSSHEncryptedRepo(t, "r3p23-adopt-src.db", testSSHCredentialKey)
 	src.SetSSHCredentialKeySecret(testSSHCredentialKey)
 	seedSSHConfigEncrypted(t, src, 3)
-	backup, err := src.ExportAll()
+	backup, err := src.ExportAllIncludingKey()
 	if err != nil {
 		t.Fatalf("ExportAll: %v", err)
 	}

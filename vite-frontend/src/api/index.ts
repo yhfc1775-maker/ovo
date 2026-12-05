@@ -725,12 +725,12 @@ export interface BackupTypes {
   passkeys?: boolean;
 }
 
-export const exportBackup = async (types: string[] = []) => {
+export const exportBackup = async (types: string[] = [], includeSSHKey = false) => {
   const token = window.localStorage.getItem("token");
 
   const response = await axios.post(
     resolveApiPath("/backup/export"),
-    { types },
+    { types, includeSSHKey },
     {
       headers: {
         Authorization: token,
