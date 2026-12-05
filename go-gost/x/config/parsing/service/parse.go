@@ -566,6 +566,25 @@ func parseForwarder(cfg *config.ForwarderConfig, log logger.Logger) (hop.Hop, er
 	return hop_parser.ParseHop(&hc, log)
 }
 
+// ChainNotFoundError is returned by chainGroup when a service names a
+// chain that is not registered.
+//
+// D-NEW-07: the fail-closed behaviour is unchanged — ParseService still
+// fails for a missing chain (see dnew07_failclosed_test.go), and the
+// message text is identical. The typed error only makes the failure
+// machine-readable so the loader can tell a missing-chain parse
+// failure apart from every other parse failure: at load time a service
+// that references a deleted chain is skipped (loudly logged) instead
+// of failing the whole config load and taking the agent down with it,
+// while any other parse error still fails the load.
+type ChainNotFoundError struct {
+	Chain string
+}
+
+func (e *ChainNotFoundError) Error() string {
+	return fmt.Sprintf("chain %q not found (deleted or never created); refusing to fall back to direct dial", e.Chain)
+}
+
 // chainGroup resolves a service's configured chain(s) to a chainer.
 //
 // D-NEW-07: a configured chain name that is not registered is an
@@ -583,7 +602,7 @@ func chainGroup(name string, group *config.ChainGroupConfig) (chain.Chainer, err
 
 	if strings.TrimSpace(name) != "" {
 		if !registry.ChainRegistry().IsRegistered(name) {
-			return nil, fmt.Errorf("chain %q not found (deleted or never created); refusing to fall back to direct dial", name)
+			return nil, &ChainNotFoundError{Chain: name}
 		}
 		chains = append(chains, registry.ChainRegistry().Get(name))
 	}
@@ -593,7 +612,7 @@ func chainGroup(name string, group *config.ChainGroupConfig) (chain.Chainer, err
 				continue
 			}
 			if !registry.ChainRegistry().IsRegistered(s) {
-				return nil, fmt.Errorf("chain %q not found (deleted or never created); refusing to fall back to direct dial", s)
+				return nil, &ChainNotFoundError{Chain: s}
 			}
 			chains = append(chains, registry.ChainRegistry().Get(s))
 		}

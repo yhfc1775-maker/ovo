@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"errors"
 	"fmt"
 	"io"
 
@@ -380,6 +381,21 @@ func register(cfg *config.Config) error {
 		}
 		svc, err := service_parser.ParseService(svcCfg)
 		if err != nil {
+			// D-NEW-07 leftover: a service that references a chain
+			// which no longer exists must not take the whole agent
+			// down at startup. The on-disk config may predate the
+			// delete-time refusal, so a poisoned entry can still be
+			// sitting in gost.json — and before this fix it made the
+			// entire config load fail, leaving the agent in a fatal
+			// restart loop. Skip just that service, loudly, and load
+			// the rest. The fail-closed parse itself is untouched:
+			// ParseService still errors for a missing chain, and any
+			// other parse error still fails the load.
+			var notFound *service_parser.ChainNotFoundError
+			if errors.As(err, &notFound) {
+				logger.Default().Errorf("skipping service %q: references missing chain %q (deleted or never created); service will not be loaded", svcCfg.Name, notFound.Chain)
+				continue
+			}
 			// R17-C: name the service — the raw error is usually a bare
 			// bind failure ("address already in use") with no indication
 			// of which service (or duplicated service) caused it.
