@@ -76,7 +76,15 @@ func Reload(cfg *config.Config, run func(*config.Config) error) error {
 		for name := range registry.ServiceRegistry().GetAll() {
 			unloadService(name)
 		}
-		if rollbackErr := apply(previous, run); rollbackErr != nil {
+		// D42-02: the rollback restores the previous config LENIENTLY.
+		// The new config must pass strict Load (that is what failed
+		// the reload), but the previous config is the last-known-good
+		// runtime state — it was already proven loadable at cold
+		// start, leniently if it contains a skipped line. Restoring
+		// it strictly would fail on exactly that line and leave the
+		// agent with no services at all; restoring it leniently
+		// reproduces the state that was running before the reload.
+		if rollbackErr := applyLenient(previous, run); rollbackErr != nil {
 			return fmt.Errorf("reload failed: %w; restore previous config failed: %v", err, rollbackErr)
 		}
 		return fmt.Errorf("reload failed (previous config restored): %w", err)
@@ -87,6 +95,16 @@ func Reload(cfg *config.Config, run func(*config.Config) error) error {
 
 func apply(cfg *config.Config, run func(*config.Config) error) error {
 	if err := Load(cfg); err != nil {
+		return err
+	}
+	return run(cfg)
+}
+
+// applyLenient is apply for the rollback path: same as apply, but the
+// config loads leniently (see Reload above). Only the rollback uses
+// it; new configs always go through strict apply.
+func applyLenient(cfg *config.Config, run func(*config.Config) error) error {
+	if err := LoadLenient(cfg); err != nil {
 		return err
 	}
 	return run(cfg)

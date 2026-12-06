@@ -1,10 +1,12 @@
 package loader_test
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-gost/x/config"
 	"github.com/go-gost/x/config/loader"
@@ -297,4 +299,61 @@ func TestD42_02LenientStartsWithOnlyTypedSkips(t *testing.T) {
 	if registry.ServiceRegistry().Get("d42-ghost-only") != nil {
 		t.Fatal("ghost-chain service must have been skipped")
 	}
+}
+
+// A failed reload must roll back to the previous config even when
+// that config only loads leniently: the previous config is the
+// last-known-good runtime state, proven loadable at cold start.
+// Restoring it strictly would fail on the skipped line and leave
+// the agent with no services (caught by real-machine verification
+// on 094: "restore previous config failed: unknown listener").
+func TestD42_02ReloadRollsBackToLenientPrevious(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	prev := &config.Config{
+		Log: &config.LogConfig{Output: logFile, Format: "text"},
+		Services: []*config.ServiceConfig{
+			{Name: "d42-prev-good", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "tcp"}},
+			{Name: "d42-prev-bad", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "invalid-listener"}},
+		},
+	}
+	unlock := config.LockMutation()
+	defer unlock()
+	original := config.Global()
+	defer config.Set(original)
+	if err := loader.LoadLenient(prev); err != nil {
+		t.Fatalf("LoadLenient(previous) must succeed, got: %v", err)
+	}
+	addr := registry.ServiceRegistry().Get("d42-prev-good").Addr().String()
+	prev.Services[0].Addr = addr
+	config.Set(prev)
+	serve := func(*config.Config) error {
+		for _, svc := range registry.ServiceRegistry().GetAll() {
+			go svc.Serve()
+		}
+		return nil
+	}
+	serve(prev)
+	replacement := &config.Config{
+		Log: &config.LogConfig{Output: logFile, Format: "text"},
+		Services: []*config.ServiceConfig{
+			{Name: "d42-prev-good", Addr: addr, Handler: &config.HandlerConfig{Type: "handler-does-not-exist"}, Listener: &config.ListenerConfig{Type: "tcp"}},
+		},
+	}
+	err := loader.Reload(replacement, serve)
+	if err == nil {
+		t.Fatal("expected reload failure for the bad-handler replacement")
+	}
+	if strings.Contains(err.Error(), "restore previous config failed") {
+		t.Fatalf("rollback must restore the leniently-loaded previous config, got: %v", err)
+	}
+	restored := registry.ServiceRegistry().Get("d42-prev-good")
+	if restored == nil || restored.Addr().String() != addr {
+		t.Fatal("previous service was not restored on its original port")
+	}
+	conn, err := net.DialTimeout("tcp", addr, time.Second)
+	if err != nil {
+		t.Fatalf("restored listener unavailable: %v", err)
+	}
+	conn.Close()
 }
