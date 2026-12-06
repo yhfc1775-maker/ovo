@@ -171,6 +171,13 @@ func deleteHop(ctx *gin.Context) {
 		return
 	}
 
+	// D41-06: refuse while a chain still references the hop (same
+	// rule as deleteChain for chains, deleteLimiter for limiters).
+	if err := config.Global().HopDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.HopRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.HopRegistry(), name, zero, true, func(c *config.Config) error {
 		hops := c.Hops

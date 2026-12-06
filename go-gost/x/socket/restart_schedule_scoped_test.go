@@ -208,3 +208,154 @@ func TestRestartServiceUnitTargetsServiceBoundary(t *testing.T) {
 		t.Fatal("flux_agent service unit must not be recognised as ovo_agent's")
 	}
 }
+
+// D41-01(a)：/tmp/ovo_agent 非布局副本下发关开关，在用安装
+// （/etc/ovo_agent，服务管理）的单元必须还在——副本按二进制
+// 名派生出的单元名与在用安装同名，disable 不得按名删。
+func TestApplyRestartScheduleDisableFromScratchCopyLeavesLiveUnits(t *testing.T) {
+	calls := stubRestartScheduleEnv(t)
+	ctx := context.Background()
+	setBinary := func(path string) {
+		oldExe := uninstallBinaryPath
+		uninstallBinaryPath = func() (string, error) { return path, nil }
+		t.Cleanup(func() { uninstallBinaryPath = oldExe })
+	}
+	// 在用安装先启用 03:15。
+	setBinary("/etc/ovo_agent/ovo_agent")
+	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: true, Time: "03:15", JitterMinutes: 0}); err != nil {
+		t.Fatalf("enable live install: %v", err)
+	}
+	ovoTimer := filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))
+	ovoSvc := filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent"))
+	timerBefore, err := os.ReadFile(ovoTimer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svcBefore, err := os.ReadFile(ovoSvc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// /tmp 手工副本下发关开关：必须拒绝，在用安装的单元原封不动。
+	*calls = nil
+	setBinary("/tmp/ovo_agent/ovo_agent")
+	err = applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"})
+	if err == nil {
+		t.Fatal("disable from a scratch copy must be refused")
+	}
+	if !strings.Contains(err.Error(), "手动运行") || !strings.Contains(err.Error(), "在用安装") {
+		t.Fatalf("refusal must name the manual-run copy and the in-use install, got: %v", err)
+	}
+	if body, _ := os.ReadFile(ovoTimer); string(body) != string(timerBefore) {
+		t.Fatalf("live timer must survive a scratch copy's disable:\n%s", body)
+	}
+	if body, _ := os.ReadFile(ovoSvc); string(body) != string(svcBefore) {
+		t.Fatalf("live service must survive a scratch copy's disable:\n%s", body)
+	}
+	if countCall(*calls, "disable --now "+restartTimerUnitNameFor("ovo_agent")) != 0 {
+		t.Fatalf("scratch disable must never disable the live timer, got %v", *calls)
+	}
+	if countCall(*calls, "daemon-reload") != 0 {
+		t.Fatalf("refused disable must not daemon-reload, got %v", *calls)
+	}
+}
+
+// D41-01(b)：名字不可识别的副本下发关开关，旧固定名单元必须
+// 还在——D39-01 的旧固定名退回口会无归属删掉另一安装的旧计划，
+// 认不出安装时宁可拒绝。
+func TestApplyRestartScheduleDisableFromUnrecognizedCopyLeavesLegacyUnits(t *testing.T) {
+	calls := stubRestartScheduleEnv(t)
+	ctx := context.Background()
+	setBinary := func(path string) {
+		oldExe := uninstallBinaryPath
+		uninstallBinaryPath = func() (string, error) { return path, nil }
+		t.Cleanup(func() { uninstallBinaryPath = oldExe })
+	}
+	// 在用安装启用派生名计划，旧固定名单元对也属于它。
+	setBinary("/etc/ovo_agent/ovo_agent")
+	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: true, Time: "03:15", JitterMinutes: 0}); err != nil {
+		t.Fatalf("enable live install: %v", err)
+	}
+	legacyTimer := filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName)
+	legacySvc := filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName)
+	if err := os.WriteFile(legacySvc, []byte(renderRestartServiceUnit("ovo_agent")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacyTimer, []byte(renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "04:00"}, legacyRestartServiceUnitName)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// 名字不可识别的副本下发关开关：必须拒绝，派生名与旧固定名单元都在。
+	*calls = nil
+	setBinary("/opt/other/tool")
+	err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"})
+	if err == nil {
+		t.Fatal("disable from an unrecognized install must be refused")
+	}
+	if !strings.Contains(err.Error(), "在用安装") {
+		t.Fatalf("refusal must point at the in-use install, got: %v", err)
+	}
+	for _, p := range []string{
+		filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent")),
+		filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent")),
+		legacyTimer, legacySvc,
+	} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("unit %s must survive an unrecognized copy's disable: %v", p, err)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("refused disable must not call systemctl at all, got %v", *calls)
+	}
+}
+
+// D41-01：派生名单元删前校验内容——磁盘上的派生名服务文件若
+// 重启另一安装的服务（被另一安装占用/掉包），服务管理下的本
+// 安装下发关开关也不得删它；timer 指向另一安装的服务单元时
+// 同样拒绝。
+func TestApplyRestartScheduleDisableRefusesForeignDerivedUnits(t *testing.T) {
+	calls := stubRestartScheduleEnv(t)
+	ctx := context.Background()
+	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: true, Time: "03:15", JitterMinutes: 0}); err != nil {
+		t.Fatalf("enable: %v", err)
+	}
+	ovoTimer := filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))
+	ovoSvc := filepath.Join(restartScheduleUnitDir, restartServiceUnitNameFor("ovo_agent"))
+	// 派生名服务文件被另一安装的内容占用：重启 flux_agent。
+	if err := os.WriteFile(ovoSvc, []byte(renderRestartServiceUnit("flux_agent")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	*calls = nil
+	err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"})
+	if err == nil {
+		t.Fatal("disable must refuse a derived unit whose service restarts another install")
+	}
+	if !strings.Contains(err.Error(), "flux_agent") {
+		t.Fatalf("refusal must name the other install, got: %v", err)
+	}
+	for _, p := range []string{ovoTimer, ovoSvc} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("foreign derived unit %s must survive a refused disable: %v", p, err)
+		}
+	}
+	if countCall(*calls, "disable --now "+restartTimerUnitNameFor("ovo_agent")) != 0 {
+		t.Fatalf("refused disable must not disable the timer, got %v", *calls)
+	}
+	// 服务文件恢复为本安装内容、timer 指向另一安装的服务单元时同样拒绝。
+	if err := os.WriteFile(ovoSvc, []byte(renderRestartServiceUnit("ovo_agent")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ovoTimer, []byte(renderRestartTimerUnit(restartScheduleSetting{Enabled: true, Time: "03:15"}, restartServiceUnitNameFor("flux_agent"))), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	*calls = nil
+	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"}); err == nil {
+		t.Fatal("disable must refuse a derived timer pointing at another install's service")
+	}
+	for _, p := range []string{ovoTimer, ovoSvc} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("foreign-pointing derived unit %s must survive a refused disable: %v", p, err)
+		}
+	}
+	if countCall(*calls, "disable --now "+restartTimerUnitNameFor("ovo_agent")) != 0 {
+		t.Fatalf("refused disable must not disable the timer, got %v", *calls)
+	}
+}

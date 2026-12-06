@@ -57,6 +57,37 @@ func (p *parser) Parse() (*config.Config, error) {
 		}
 	}
 
+	cfg, err := p.mergeCmdAndLoad(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return p.applyOverrides(cfg), nil
+}
+
+// ParseWithoutFile builds a config from CLI services/nodes and env/flag
+// overrides only, without reading any file from disk.
+//
+// D41-03: the degraded startup path uses it after a corrupt persisted
+// config has been quarantined (and no usable backup exists), so the
+// agent can still come up with an empty forwarding plane and let the
+// panel reconnect and push a fresh config, instead of Fatal-looping.
+func ParseWithoutFile() (*config.Config, error) {
+	return defaultParser.parseWithoutFile()
+}
+
+func (p *parser) parseWithoutFile() (*config.Config, error) {
+	cfg := &config.Config{}
+	cmdCfg, err := cmd.BuildConfigFromCmd(p.args.Services, p.args.Nodes)
+	if err != nil {
+		return nil, err
+	}
+	cfg = mergeConfig(cfg, cmdCfg)
+	return p.applyOverrides(cfg), nil
+}
+
+// mergeCmdAndLoad merges CLI services/nodes into cfg, then loads the
+// default config file when nothing else supplied one.
+func (p *parser) mergeCmdAndLoad(cfg *config.Config) (*config.Config, error) {
 	cmdCfg, err := cmd.BuildConfigFromCmd(p.args.Services, p.args.Nodes)
 	if err != nil {
 		return nil, err
@@ -68,7 +99,11 @@ func (p *parser) Parse() (*config.Config, error) {
 			return nil, err
 		}
 	}
+	return cfg, nil
+}
 
+// applyOverrides applies env vars and CLI flags on top of cfg.
+func (p *parser) applyOverrides(cfg *config.Config) *config.Config {
 	if v := os.Getenv("GOST_LOGGER_LEVEL"); v != "" {
 		cfg.Log = &config.LogConfig{
 			Level: v,
@@ -151,7 +186,7 @@ func (p *parser) Parse() (*config.Config, error) {
 		}
 	}
 
-	return cfg, nil
+	return cfg
 }
 
 func mergeConfig(cfg1, cfg2 *config.Config) *config.Config {

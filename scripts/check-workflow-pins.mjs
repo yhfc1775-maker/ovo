@@ -53,12 +53,12 @@ const root =
   process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), "..");
 const wfDir = join(root, ".github", "workflows");
 
-// A4-02 普查下限：实测基线 48 处（2026-11-05：SHA 钉版 47＋仓内
-// 本地 1）。旧实现只看 failures 是否为空——提取面整体失效（目录
+// A4-02 普查下限：实测基线 56 处（2026-12-06：SHA 钉版 55＋仓内
+// 本地 1，含 docker-pin-freshness.yml 新增的 checkout 1 处）。旧实现只看 failures 是否为空——提取面整体失效（目录
 // 为空、正则将来被改坏、uses 换新写法）时 total=0 也照样 PASS，
 // 是谓真空过。本下限与 K11-COUNT 同口径：合法增减 uses: 时同步
 // 调整此数并在提交信息里写明；低于下限按前提失效 exit 2。
-const USES_FLOOR = 48;
+const USES_FLOOR = 56;
 
 const failures = [];
 const premiseFailures = [];

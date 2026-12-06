@@ -171,6 +171,13 @@ func deleteResolver(ctx *gin.Context) {
 		return
 	}
 
+	// D41-06: refuse while a service still references the resolver
+	// (same rule as deleteChain for chains).
+	if err := config.Global().ResolverDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.ResolverRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.ResolverRegistry(), name, zero, true, func(c *config.Config) error {
 		resolvers := c.Resolvers

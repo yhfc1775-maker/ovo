@@ -2,6 +2,8 @@ package chain
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/go-gost/core/chain"
 	"github.com/go-gost/core/hop"
 	"github.com/go-gost/core/logger"
@@ -12,6 +14,25 @@ import (
 	mdx "github.com/go-gost/x/metadata"
 	"github.com/go-gost/x/registry"
 )
+
+// HopNotFoundError is returned by ParseChain when a chain references a
+// hop (by name, no inline nodes) that is not registered.
+//
+// D41-05: same shape as ChainNotFoundError (D-NEW-07) in
+// parsing/service. The registry's Get returns a lazy wrapper that is
+// never nil for a non-empty name, so without this check a missing hop
+// only surfaced later as a nil Select on every dial, with the chain
+// left in place but unable to route. Failing here makes the chain
+// fail to parse (and the loader skip it loudly) instead of silently
+// degrading. An inline hop (nodes or plugin present) is a definition,
+// not a reference, and is unaffected.
+type HopNotFoundError struct {
+	Hop string
+}
+
+func (e *HopNotFoundError) Error() string {
+	return fmt.Sprintf("hop %q not found (deleted or never created); refusing to build the chain without its hop", e.Hop)
+}
 
 func ParseChain(cfg *config.ChainConfig, log logger.Logger) (chain.Chainer, error) {
 	if cfg == nil {
@@ -53,6 +74,15 @@ func ParseChain(cfg *config.ChainConfig, log logger.Logger) (chain.Chainer, erro
 			}
 			owned = true
 		} else {
+			// D41-05: a reference to a hop that is not registered
+			// is an error, not a lazy wrapper whose Select returns
+			// nil (see HopNotFoundError).
+			if strings.TrimSpace(ch.Name) == "" {
+				continue
+			}
+			if !registry.HopRegistry().IsRegistered(ch.Name) {
+				return nil, &HopNotFoundError{Hop: ch.Name}
+			}
 			hop = registry.HopRegistry().Get(ch.Name)
 		}
 		if hop != nil {

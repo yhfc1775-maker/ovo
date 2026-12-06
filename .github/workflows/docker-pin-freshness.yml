@@ -1,0 +1,32 @@
+name: Docker Installer Pin Freshness
+
+# A-NEW-02: get.docker.com 上游脚本随时可变，panel_install.sh 里
+# 的 DOCKER_INSTALL_SCRIPT_SHA256 一过期，verified 安装路径即死
+# （2026-12-06 实测：pin 7f966774… 已过期，上游现值 c9e2607b…）。
+# 本 job 每周取上游现值与 pin 比对，不符即红；只挂 schedule 与
+# workflow_dispatch，不跟 push/pull_request，绝不因上游漂移红掉
+# 无关推送的 CI。
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-docker-pin:
+    name: Check get.docker.com pin freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Compare upstream installer hash with pinned value
+        run: |
+          pin=$(grep -m1 '^DOCKER_INSTALL_SCRIPT_SHA256=' panel_install.sh | sed 's/^[^=]*=//; s/"//g')
+          actual=$(curl -fsSL https://get.docker.com | sha256sum | awk '{print $1}')
+          if [ "$actual" != "$pin" ]; then
+            echo "::error::Docker installer pin is stale: pinned $pin, upstream $actual — update DOCKER_INSTALL_SCRIPT_SHA256 in panel_install.sh (re-fetch with: curl -fsSL https://get.docker.com | sha256sum)"
+            exit 1
+          fi
+          echo "Docker installer pin is fresh: $actual"

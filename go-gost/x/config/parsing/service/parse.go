@@ -11,6 +11,7 @@ import (
 	"github.com/go-gost/core/chain"
 	"github.com/go-gost/core/handler"
 	"github.com/go-gost/core/hop"
+	"github.com/go-gost/core/limiter/traffic"
 	"github.com/go-gost/core/listener"
 	"github.com/go-gost/core/logger"
 	"github.com/go-gost/core/observer"
@@ -193,6 +194,18 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		"kind": "listener",
 	})
 
+	// D41-05: a configured resolver that is not registered is an
+	// error, not a lazy wrapper that fails every lookup with
+	// ErrInvalid. Same fail-closed shape as D-NEW-07 chains: the
+	// service fails to parse (and the loader skips it loudly) instead
+	// of starting up with a router that can never resolve. No
+	// resolver configured at all still yields a nil resolver: the
+	// legitimate system-default case. Hosts stay unchecked: a missing
+	// hosts mapping is harmless (no match = no rewrite).
+	if strings.TrimSpace(cfg.Resolver) != "" && !registry.ResolverRegistry().IsRegistered(cfg.Resolver) {
+		return nil, fmt.Errorf("service %q: %w", cfg.Name, &ResolverNotFoundError{Resolver: cfg.Resolver})
+	}
+
 	routerOpts := []chain.RouterOption{
 		chain.TimeoutRouterOption(dialTimeout),
 		chain.InterfaceRouterOption(ifce),
@@ -230,7 +243,10 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 
 	var trafficLimiter listener.Option
 	if cfg.Limiter != "" {
-		lim := resolveTrafficLimiter(cfg.Limiter)
+		lim, err := resolveTrafficLimiter(cfg.Limiter, "traffic limiter")
+		if err != nil {
+			return nil, fmt.Errorf("service %q: %w", cfg.Name, err)
+		}
 		trafficLimiter = listener.TrafficLimiterOption(
 			cache_limiter.NewCachedTrafficLimiter(
 				lim,
@@ -241,6 +257,15 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		)
 	}
 
+	// D41-02: a conn limiter that is not registered is an error, not
+	// a lazy wrapper whose Limiter returns nil (i.e. no connection
+	// limiting at all). Same fail-closed shape as the traffic limiter
+	// above.
+	connLim, err := resolveConnLimiter(cfg.CLimiter)
+	if err != nil {
+		return nil, fmt.Errorf("service %q: %w", cfg.Name, err)
+	}
+
 	listenOpts := []listener.Option{
 		listener.AddrOption(cfg.Addr),
 		listener.RouterOption(listenerRouter),
@@ -248,7 +273,7 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		listener.AuthOption(auth_parser.Info(cfg.Listener.Auth)),
 		listener.TLSConfigOption(tlsConfig),
 		listener.AdmissionOption(xadmission.AdmissionGroup(admissions...)),
-		listener.ConnLimiterOption(resolveConnLimiter(cfg.CLimiter)),
+		listener.ConnLimiterOption(connLim),
 		listener.ServiceOption(cfg.Name),
 		listener.ProxyProtocolOption(ppv),
 		listener.StatsOption(pStats),
@@ -386,6 +411,18 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		handlerRouter.SetDialTargetGuard(xbypass.PinNoPrivateDialTarget)
 	}
 
+	// D41-02: the handler-side traffic limiter gets the same
+	// fail-closed treatment as the listener-side one (resolveSingle
+	// keeps the inline-spec exception: a bare byte quantity such as
+	// "1024" is a legal inline limit, not a registry name).
+	var handlerLim traffic.TrafficLimiter
+	if strings.TrimSpace(cfg.Handler.Limiter) != "" {
+		handlerLim, err = resolveSingleTrafficLimiter(cfg.Handler.Limiter, "handler limiter")
+		if err != nil {
+			return nil, fmt.Errorf("service %q: %w", cfg.Name, err)
+		}
+	}
+
 	var h handler.Handler
 	if rf := registry.HandlerRegistry().Get(cfg.Handler.Type); rf != nil {
 		h = rf(
@@ -395,7 +432,7 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 			handler.BypassOption(xbypass.BypassGroup(bypass_parser.List(cfg.Bypass, cfg.Bypasses...)...)),
 			handler.TLSConfigOption(tlsConfig),
 			handler.RateLimiterOption(registry.RateLimiterRegistry().Get(cfg.RLimiter)),
-			handler.TrafficLimiterOption(registry.TrafficLimiterRegistry().Get(cfg.Handler.Limiter)),
+			handler.TrafficLimiterOption(handlerLim),
 			handler.ObserverOption(registry.ObserverRegistry().Get(cfg.Handler.Observer)),
 			handler.RecordersOption(recorders...),
 			handler.LoggerOption(handlerLogger),
@@ -583,6 +620,25 @@ type ChainNotFoundError struct {
 
 func (e *ChainNotFoundError) Error() string {
 	return fmt.Sprintf("chain %q not found (deleted or never created); refusing to fall back to direct dial", e.Chain)
+}
+
+// ResolverNotFoundError is returned by ParseService when a service
+// names a resolver that is not registered.
+//
+// D41-05: same shape as ChainNotFoundError (D-NEW-07). The registry's
+// Get returns a lazy wrapper that is never nil for a non-empty name,
+// so without this check a missing resolver only surfaced later as an
+// ErrInvalid on every lookup, with the service left listening but
+// unable to resolve anything. Failing here makes the service fail to
+// parse (and the loader skip it loudly) instead of silently
+// degrading. No resolver configured at all is still the legitimate
+// system-default case.
+type ResolverNotFoundError struct {
+	Resolver string
+}
+
+func (e *ResolverNotFoundError) Error() string {
+	return fmt.Sprintf("resolver %q not found (deleted or never created); refusing to run the service without its resolver", e.Resolver)
 }
 
 // chainGroup resolves a service's configured chain(s) to a chainer.

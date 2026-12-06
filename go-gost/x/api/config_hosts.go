@@ -163,6 +163,13 @@ func deleteHosts(ctx *gin.Context) {
 		return
 	}
 
+	// D41-06: refuse while a service still references the hosts entry
+	// (same rule as deleteChain for chains).
+	if err := config.Global().HostsDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.HostsRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.HostsRegistry(), name, zero, true, func(c *config.Config) error {
 		hosts := c.Hosts

@@ -142,7 +142,7 @@ github_download_failure_hint() {
 
 # 脚本版本号：每次修改脚本后递增，确保用户拉到最新版
 # 自更新检查会比对仓库中的最新版本，不一致时自动重拉
-SCRIPT_VERSION="20261205.01"
+SCRIPT_VERSION="20261206.01"
 
 # --- 自更新检查 ---
 # F-006：旧实现从 main 分支 raw 拉脚本、仅比对 SCRIPT_VERSION 字符串就
@@ -1240,7 +1240,7 @@ check_docker() {
     install_docker || {
       echo "错误：Docker 自动安装失败，请手动安装后重试。"
       echo "  手动安装（与自动安装同口径：先下载、校验 sha256 再执行；pin 值取自本脚本 DOCKER_INSTALL_SCRIPT_SHA256，切勿直接 curl|sh）："
-      echo "    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh && echo \"${DOCKER_INSTALL_SCRIPT_SHA256}  /tmp/get-docker.sh\" | sha256sum -c - && sh /tmp/get-docker.sh"
+      echo "    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh && echo \"${OVO_DOCKER_INSTALL_SHA256:-$DOCKER_INSTALL_SCRIPT_SHA256}  /tmp/get-docker.sh\" | sha256sum -c - && sh /tmp/get-docker.sh"
       exit 1
     }
     # 安装后重新检测
@@ -1271,14 +1271,15 @@ check_docker() {
 }
 
 # F-050: Docker 官方安装脚本的 pin 校验值（get.docker.com 脚本，
-# 2026-10-21 实测抓取计算；官方脚本变更后须人工更新此值）。旧实现
+# 2026-12-06 实测抓取计算；官方脚本变更后须人工更新此值，或等
+# 每周定时 CI（docker-pin-freshness.yml）报红后更新）。旧实现
 # curl|sh 不经任何校验以 root 执行，与本文件对自家资产的 fail-closed
 # 标准双标。现改为：下载到临时文件 → sha256 与 pin 值比对 → 通过才
 # 执行；校验不过/无校验值/缺 sha256sum 一律不执行，回退系统包管理器
 # 签名通道。阿里云镜像脚本暂无可信 pin 值（其 URL 2026-10-21 实测
 # 404），默认不执行；确需使用时经 OVO_DOCKER_INSTALL_SHA256 显式
 # 提供该来源脚本的 sha256（该变量对两个来源都可覆盖 pin 值）。
-DOCKER_INSTALL_SCRIPT_SHA256="7f966774378d94acf1817eb1aba213c21b576d01d1ee2f0656fe36e75ffa1258"
+DOCKER_INSTALL_SCRIPT_SHA256="c9e2607b313b7a208027fa225b9d0454e72c9ff4cd0e2c5f7a9edd8eb6a890e4"
 
 run_verified_installer_script() {
   local url="$1"
@@ -1309,6 +1310,8 @@ run_verified_installer_script() {
   if [[ "$actual" != "$expected" ]]; then
     rm -f "$tmp"
     echo "❌ 安装脚本校验失败（期望 $expected，实际 $actual），拒绝执行: $url"
+    echo "   可能原因：官方脚本已更新、内置 pin 值过期（上游随时可变）。请重新抓取最新 pin 值并更新脚本中的 DOCKER_INSTALL_SCRIPT_SHA256："
+    echo "   curl -fsSL $url | sha256sum"
     return 1
   fi
   echo "✅ 安装脚本校验通过: $url"

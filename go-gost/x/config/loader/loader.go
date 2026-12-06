@@ -359,6 +359,18 @@ func register(cfg *config.Config) error {
 		}
 		c, err := chain_parser.ParseChain(chainCfg, logger.Default())
 		if err != nil {
+			// D41-05: a chain that references a deleted hop must not
+			// fail the whole load at startup (same leftover shape as
+			// the D-NEW-07 ghost chain: the on-disk config may predate
+			// the delete-time refusal). Skip just that chain, loudly,
+			// and load the rest. Services naming the skipped chain
+			// are skipped in turn by the ChainNotFoundError branch
+			// below. Any other chain parse error still fails the load.
+			var hopNotFound *chain_parser.HopNotFoundError
+			if errors.As(err, &hopNotFound) {
+				logger.Default().Errorf("skipping chain %q: references missing hop %q (deleted or never created); chain will not be loaded", chainCfg.Name, hopNotFound.Hop)
+				continue
+			}
 			return err
 		}
 		if err := registry.ChainRegistry().Register(chainCfg.Name, c); err != nil {
@@ -392,8 +404,23 @@ func register(cfg *config.Config) error {
 			// ParseService still errors for a missing chain, and any
 			// other parse error still fails the load.
 			var notFound *service_parser.ChainNotFoundError
-			if errors.As(err, &notFound) {
+			var limiterNotFound *service_parser.LimiterNotFoundError
+			var resolverNotFound *service_parser.ResolverNotFoundError
+			switch {
+			case errors.As(err, &notFound):
 				logger.Default().Errorf("skipping service %q: references missing chain %q (deleted or never created); service will not be loaded", svcCfg.Name, notFound.Chain)
+				continue
+			case errors.As(err, &limiterNotFound):
+				// D41-02: same skip-loudly shape as the ghost chain
+				// above — a service naming a deleted limiter must not
+				// fail the whole load, and must not start unlimited.
+				logger.Default().Errorf("skipping service %q: references missing %s %q (deleted or never created); service will not be loaded", svcCfg.Name, limiterNotFound.Kind, limiterNotFound.Name)
+				continue
+			case errors.As(err, &resolverNotFound):
+				// D41-05: same skip-loudly shape for a deleted
+				// resolver — a service that can never resolve must
+				// not fail the whole load, and must not start broken.
+				logger.Default().Errorf("skipping service %q: references missing resolver %q (deleted or never created); service will not be loaded", svcCfg.Name, resolverNotFound.Resolver)
 				continue
 			}
 			// R17-C: name the service — the raw error is usually a bare

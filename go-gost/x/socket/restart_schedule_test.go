@@ -358,8 +358,13 @@ func TestApplyRestartScheduleRefusesSelfManaged(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(restartScheduleUnitDir, restartTimerUnitNameFor("ovo_agent"))); !os.IsNotExist(err) {
 		t.Fatal("refused enable must not write the timer unit")
 	}
-	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"}); err != nil {
-		t.Fatalf("disable must still apply for a self-managed agent: %v", err)
+	// D41-01：disable 与 enable 同口径——手工副本没有自己的单
+	// 元可关（它派生出的单元名与在用安装同名，删了就是拆在用
+	// 安装的计划），直接拒绝，不删任何东西。
+	if err := applyRestartSchedule(ctx, restartScheduleSetting{Enabled: false, Time: "03:15"}); err == nil {
+		t.Fatal("self-managed agent must refuse to disable the restart timer")
+	} else if !strings.Contains(err.Error(), "手动运行") {
+		t.Fatalf("disable refusal must name the manual-run install, got: %v", err)
 	}
 }
 

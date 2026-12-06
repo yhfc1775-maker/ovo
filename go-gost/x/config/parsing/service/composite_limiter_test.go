@@ -29,7 +29,10 @@ func TestResolveTrafficLimiterComposesCommaSeparatedNames(t *testing.T) {
 		t.Fatalf("register rule limiter: %v", err)
 	}
 
-	lim := resolveTrafficLimiter(totalName + "," + ruleName)
+	lim, err := resolveTrafficLimiter(totalName+","+ruleName, "traffic limiter")
+	if err != nil {
+		t.Fatalf("resolveTrafficLimiter: %v", err)
+	}
 	if lim == nil {
 		t.Fatalf("expected composite traffic limiter")
 	}
@@ -59,7 +62,10 @@ func TestResolveConnLimiterComposesCommaSeparatedNames(t *testing.T) {
 		t.Fatalf("register rule conn limiter: %v", err)
 	}
 
-	lim := resolveConnLimiter(totalName + "," + ruleName)
+	lim, err := resolveConnLimiter(totalName + "," + ruleName)
+	if err != nil {
+		t.Fatalf("resolveConnLimiter: %v", err)
+	}
 	if lim == nil {
 		t.Fatalf("expected composite conn limiter")
 	}

@@ -768,6 +768,76 @@ test_panel_installer_script_curl_uses_timeouts() (
   grep -q -- '--retry-max-time' "$log" || fail "R18-A1-03: the installer-script curl must cap total retry time (--retry-max-time 120, single-leg 120s is not a total bound)"
 )
 
+# A-NEW-02（2.1.41 全量审计）：run_verified_installer_script 校验
+# 失败时不能只报期望/实际就走人——最常见根因是上游脚本已更新、
+# 内置 pin 过期；必须点名 pin 可能过期并给出重取 pin 的命令，
+# 且绝不执行未通过校验的脚本。
+test_verified_installer_script_mismatch_names_stale_pin() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local marker
+  marker=$(mktemp)
+  rm -f "$marker"
+  export FIXTURE_MARKER="$marker"
+  curl() {
+    local output=""
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "-o" ]]; then
+        output="$2"
+        shift 2
+        continue
+      fi
+      shift
+    done
+    printf 'touch "$FIXTURE_MARKER"\n' > "$output"
+    return 0
+  }
+
+  local wrong out rc="0"
+  wrong="0000000000000000000000000000000000000000000000000000000000000000"
+  out=$(run_verified_installer_script "https://get.docker.com" "$wrong" 2>&1) || rc="$?"
+  assert_equals "1" "$rc" "A-NEW-02: checksum mismatch must fail closed"
+  [[ ! -e "$marker" ]] || fail "A-NEW-02: the unverified installer script must not be executed"
+  grep -q 'pin 值过期' <<< "$out" || fail "A-NEW-02: mismatch output must name the stale-pin possibility"
+  grep -qF 'curl -fsSL https://get.docker.com | sha256sum' <<< "$out" || fail "A-NEW-02: mismatch output must give the command to re-fetch the pin"
+)
+
+# A41-NEW-02（2.1.41 全量审计，同族 P3）：check_docker 的手动安
+# 装提示须印生效值——install_docker 实际用
+# OVO_DOCKER_INSTALL_SHA256 覆盖后的值，提示印内置 pin 会让用户
+# 按错误的值校验。桩掉 install_docker 使其失败，并以 sentinel
+# 覆盖 pin，断言提示行印 sentinel、不印内置 pin。
+test_check_docker_manual_hint_prints_effective_pin() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  # 让 docker / docker-compose 在 command -v 下均不可见，迫使
+  # check_docker 走自动安装分支；install_docker 桩失败，触发手
+  # 动安装提示。command 桩只拦截这两项查询，其余透传 builtin。
+  command() {
+    if [[ "${1:-}" == "-v" && ("${2:-}" == "docker" || "${2:-}" == "docker-compose") ]]; then
+      return 1
+    fi
+    builtin command "$@"
+  }
+  install_docker() { return 1; }
+
+  local builtin_pin log out rc="0"
+  builtin_pin=$(grep -m1 '^DOCKER_INSTALL_SCRIPT_SHA256=' "$ROOT_DIR/panel_install.sh" | sed 's/^[^=]*=//; s/"//g')
+  export OVO_DOCKER_INSTALL_SHA256="override-pin-sentinel-41a"
+  log=$(mktemp)
+  # check_docker 以 exit 1 收场（失败分支的 exit 只许终结这层显式
+  # 子 shell，$( ) 里的 || true 拦不住 exit，见 A1-02 邻测同型写法）。
+  ( check_docker >"$log" 2>&1 ) || rc="$?"
+  assert_equals "1" "$rc" "A41-NEW-02: check_docker must fail when install_docker fails"
+  out=$(cat "$log")
+  grep -qF 'override-pin-sentinel-41a' <<< "$out" || fail "A41-NEW-02: the manual install hint must print the effective (override) pin"
+  if grep -qF "$builtin_pin" <<< "$out"; then
+    fail "A41-NEW-02: the manual install hint must not print the built-in pin when an override is set"
+  fi
+)
+
 # PAT（2.1.21）：gh_curl 只在直连（前缀为空）且 token 在位时附加
 # Authorization header with Bearer；代理前缀与无 token 时一律不带。
 test_gh_curl_sends_token_only_on_direct() (
@@ -16781,6 +16851,8 @@ test_panel_pin_no_live_read_no_volume_key
 test_ensure_panel_install_id_backfills_only_when_missing
 test_panel_download_routed_total_budget
 test_panel_installer_script_curl_uses_timeouts
+test_verified_installer_script_mismatch_names_stale_pin
+test_check_docker_manual_hint_prints_effective_pin
 test_gh_curl_sends_token_only_on_direct
 test_load_github_token_reads_token_file_and_env
 test_panel_probe_route_sends_token_only_on_direct

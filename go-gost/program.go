@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -71,7 +73,18 @@ func (p *program) Start() (err error) {
 	}()
 	cfg, err := parser.Parse()
 	if err != nil {
-		return err
+		// D41-03: a whole-file corrupt gost.json must not Fatal-loop
+		// the agent (systemd Restart=on-failure, panel unreachable,
+		// all forwarding down until someone SSHes in). Recover
+		// instead: quarantine the file, restore from gost.json.bak
+		// when usable, else start with an empty config so the WS
+		// reporter still comes up and the panel can push a fresh
+		// config. Any other startup failure still returns err and
+		// Fatal-s in main as before.
+		cfg, err = recoverCorruptPersistedConfig(err)
+		if err != nil {
+			return err
+		}
 	}
 
 	// R17-A: 存量毒化 gost.json 自愈（见 healPersistedConfig；R2-A01-001 补齐全部 17 类，R18-F03 扩展
@@ -124,6 +137,181 @@ func (p *program) Start() (err error) {
 	}()
 
 	return nil
+}
+
+// D41-03: whole-file corrupt persisted config recovery.
+//
+// The in-row self-heal (healPersistedConfig) only works once the file
+// parses into a Config. When gost.json itself is broken (JSON syntax
+// damage, wrong field type, power-loss empty file), parser.Parse fails
+// before heal ever runs and the agent used to Fatal-loop forever.
+// Recovery, in order:
+//
+//  1. Quarantine the corrupt file aside (never delete it — it stays
+//     available for forensics), using the D-NEW-04 naming convention
+//     (<path>.corrupt-<unixnano>, cf. seen-commands quarantine in
+//     x/socket/websocket_reporter.go).
+//  2. Try gost.json.bak: when it parses, start from it and restore it
+//     as the live gost.json, so the next boot reads it directly.
+//  3. Otherwise start with an empty config (parser.ParseWithoutFile:
+//     CLI/env overrides only, no disk read) and materialize a valid
+//     empty gost.json, so the next boot parses cleanly.
+//
+// Either degraded outcome still starts the WS reporter below (Start
+// continues normally), which is the recovery path: the panel can
+// reconnect and push a fresh config. The degradation is reported by
+// loud Error logs naming it explicitly — the handshake-parameter
+// alternative (replaydegraded=1 style) would need the socket package,
+// which is out of this lane's scope.
+//
+// The original error is returned unchanged when there is no persisted
+// file to recover from (e.g. first boot with no gost.json yet, inline
+// -C JSON, a directory in place of the file): those are not whole-file
+// corruption, and non-config startup failures still Fatal in main.
+func recoverCorruptPersistedConfig(parseErr error) (*config.Config, error) {
+	path := corruptConfigPath()
+	if path == "" {
+		return nil, parseErr
+	}
+	if st, err := os.Stat(path); err != nil || st.IsDir() {
+		return nil, parseErr
+	}
+
+	quarantineCorruptConfigFile(path, parseErr.Error())
+
+	if bakCfg, ok := tryBackupConfig(path); ok {
+		pointPersistedConfigAt(path)
+		if err := config.PersistNow(bakCfg); err != nil {
+			logger.Default().Warnf("D41-03: 配置已损坏，已用备份恢复，但把备份写回 %s 失败: %v（本次启动仍用备份配置，面板下发后会重新落盘）", path, err)
+		}
+		logger.Default().Errorf("D41-03: 配置已损坏（%v），已隔离损坏文件并已用备份恢复，转发已按备份配置加载", parseErr)
+		return bakCfg, nil
+	}
+
+	cfg, err := parser.ParseWithoutFile()
+	if err != nil {
+		return nil, parseErr
+	}
+	pointPersistedConfigAt(path)
+	if err := config.PersistNow(cfg); err != nil {
+		logger.Default().Warnf("D41-03: 配置已损坏，空配置启动，但把空配置写回 %s 失败: %v（面板下发后会重新落盘）", path, err)
+	}
+	logger.Default().Errorf("D41-03: 配置已损坏（%v），已隔离损坏文件，无可用备份，空配置启动、转发未加载，等待面板重新下发配置", parseErr)
+	return cfg, nil
+}
+
+// corruptConfigPath resolves the persisted config file the failed
+// Parse attempted: the explicit -C path when one was given (inline
+// -C JSON has no file), otherwise the file viper resolved on its
+// search paths for the default Load.
+func corruptConfigPath() string {
+	if f := strings.TrimSpace(cfgFile); f != "" && !strings.HasPrefix(f, "{") {
+		return f
+	}
+	return config.ConfigFileUsed()
+}
+
+// pointPersistedConfigAt makes the recovered file the persisted config
+// in force: runtime persistence (config.PersistPath) and the loader's
+// resolved file (viper) must both name it, or a later SIGHUP reload
+// would read the quarantined path or the .bak instead.
+func pointPersistedConfigAt(path string) {
+	config.SetPersistPath(path)
+	config.SetLoadedConfigFile(path)
+}
+
+// quarantineCorruptConfigFile renames a present-but-unusable config
+// file aside, never deleting it. Best effort: when the rename fails
+// the file stays in place and the next boot retries the quarantine.
+// Returns the quarantine name, or "" when the rename failed.
+func quarantineCorruptConfigFile(path, reason string) string {
+	name := fmt.Sprintf("%s.corrupt-%d", path, time.Now().UnixNano())
+	if err := os.Rename(path, name); err != nil {
+		logger.Default().Errorf("D41-03: 配置文件已损坏 (%s)：%s；隔离重命名失败 (%v)，本次启动仍按降级路径继续，下次启动重试隔离", path, reason, err)
+		return ""
+	}
+	logger.Default().Errorf("D41-03: 配置文件已损坏 (%s)：%s；已隔离为 %s", path, reason, name)
+	return name
+}
+
+// tryBackupConfig parses path+".bak" when it exists. A backup that
+// fails to parse is quarantined aside as well (same naming convention) so a
+// broken backup is not retried on every boot. It reports only
+// whether a usable backup config was produced. A backup that cannot
+// even be staged for parsing (e.g. unwritable directory) is left in
+// place, not quarantined: the backup itself may be fine.
+func tryBackupConfig(path string) (*config.Config, bool) {
+	bakPath := path + ".bak"
+	raw, err := os.ReadFile(bakPath)
+	if err != nil {
+		return nil, false
+	}
+	staged, err := stageBackupForParse(bakPath, raw)
+	if err != nil {
+		logger.Default().Errorf("D41-03: 配置备份 %s 无法暂存解析 (%v)，改为空配置启动（备份文件保留，未隔离）", bakPath, err)
+		return nil, false
+	}
+	defer os.Remove(staged)
+	cfg, err := parseWithCfgFile(staged)
+	if err != nil {
+		logger.Default().Errorf("D41-03: 配置备份 %s 也已损坏 (%v)，已隔离，改为空配置启动", bakPath, err)
+		quarantineCorruptConfigFile(bakPath, err.Error())
+		return nil, false
+	}
+	return cfg, true
+}
+
+// stageBackupForParse stages a backup file under a parseable extension
+// and returns the staged path. Viper derives the config type from the
+// file extension, and ".bak" is not a supported type, so the backup
+// cannot be parsed in place. The extension is sniffed from the
+// content: our writer emits JSON (leading "{"), a hand-edited YAML
+// backup starts with a key. The staged file is ephemeral and removed
+// by the caller after parsing.
+func stageBackupForParse(bakPath string, raw []byte) (string, error) {
+	ext := "yaml"
+	if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
+		ext = "json"
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(bakPath), ".gost-restore-*."+ext)
+	if err != nil {
+		return "", err
+	}
+	if _, err := tmp.Write(raw); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	return tmp.Name(), nil
+}
+
+// parseWithCfgFile re-parses with CfgFile temporarily pointed at path,
+// then restores the parser's original arguments so later Parse calls
+// (e.g. SIGHUP reload) read the live config file again.
+func parseWithCfgFile(path string) (*config.Config, error) {
+	parser.Init(parser.Args{
+		CfgFile:     path,
+		Services:    services,
+		Nodes:       nodes,
+		Debug:       debug,
+		Trace:       trace,
+		ApiAddr:     apiAddr,
+		MetricsAddr: metricsAddr,
+	})
+	defer parser.Init(parser.Args{
+		CfgFile:     cfgFile,
+		Services:    services,
+		Nodes:       nodes,
+		Debug:       debug,
+		Trace:       trace,
+		ApiAddr:     apiAddr,
+		MetricsAddr: metricsAddr,
+	})
+	return parser.Parse()
 }
 
 // loopbackOnlyAddr rewrites a listen address to 127.0.0.1,

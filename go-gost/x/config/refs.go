@@ -164,6 +164,90 @@ func (c *Config) ServicesReferencingConnLimiter(name string) []string {
 	return out
 }
 
+// ChainsReferencingHop returns the names of the chains whose hop list
+// references the hop by name.
+//
+// D41-06: reference form only — an inline hop entry (nodes or plugin
+// present) defines its own hop under that name and does not reference
+// the registry hop, even though it carries the same Name field. The
+// branch condition mirrors ParseChain (parsing/chain): nodes or
+// plugin present means definition, otherwise reference.
+func (c *Config) ChainsReferencingHop(name string) []string {
+	if c == nil || strings.TrimSpace(name) == "" {
+		return nil
+	}
+	name = strings.TrimSpace(name)
+	seen := map[string]bool{}
+	var out []string
+	for _, cc := range c.Chains {
+		if cc == nil {
+			continue
+		}
+		for _, hc := range cc.Hops {
+			if hc == nil {
+				continue
+			}
+			if hc.Nodes == nil && hc.Plugin == nil && strings.TrimSpace(hc.Name) == name {
+				if !seen[cc.Name] {
+					seen[cc.Name] = true
+					out = append(out, cc.Name)
+				}
+				break
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ServicesReferencingResolver returns the names of the services whose
+// resolver names the resolver. (D41-06.)
+func (c *Config) ServicesReferencingResolver(name string) []string {
+	if c == nil || strings.TrimSpace(name) == "" {
+		return nil
+	}
+	name = strings.TrimSpace(name)
+	seen := map[string]bool{}
+	var out []string
+	for _, sc := range c.Services {
+		if sc == nil {
+			continue
+		}
+		if strings.TrimSpace(sc.Resolver) == name {
+			if !seen[sc.Name] {
+				seen[sc.Name] = true
+				out = append(out, sc.Name)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ServicesReferencingHosts returns the names of the services whose
+// hosts mapper names the hosts entry. (D41-06.)
+func (c *Config) ServicesReferencingHosts(name string) []string {
+	if c == nil || strings.TrimSpace(name) == "" {
+		return nil
+	}
+	name = strings.TrimSpace(name)
+	seen := map[string]bool{}
+	var out []string
+	for _, sc := range c.Services {
+		if sc == nil {
+			continue
+		}
+		if strings.TrimSpace(sc.Hosts) == name {
+			if !seen[sc.Name] {
+				seen[sc.Name] = true
+				out = append(out, sc.Name)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // splitLimiterRefs splits a comma-separated limiter reference list
 // the same way the service parser does (parsing/service
 // splitLimiterNames): empty parts are dropped, the rest trimmed.
@@ -214,4 +298,34 @@ func (c *Config) ConnLimiterDeleteRefusal(name string) error {
 		return nil
 	}
 	return fmt.Errorf("conn limiter %q is still in use by service(s): %s; delete the service(s) first", name, strings.Join(services, ", "))
+}
+
+// HopDeleteRefusal is ChainDeleteRefusal for hops: refuse while any
+// chain still references the hop by name. (D41-06.)
+func (c *Config) HopDeleteRefusal(name string) error {
+	chains := c.ChainsReferencingHop(name)
+	if len(chains) == 0 {
+		return nil
+	}
+	return fmt.Errorf("hop %q is still in use by chain(s): %s; delete the chain(s) first", name, strings.Join(chains, ", "))
+}
+
+// ResolverDeleteRefusal is ChainDeleteRefusal for resolvers: refuse
+// while any service still names the resolver. (D41-06.)
+func (c *Config) ResolverDeleteRefusal(name string) error {
+	services := c.ServicesReferencingResolver(name)
+	if len(services) == 0 {
+		return nil
+	}
+	return fmt.Errorf("resolver %q is still in use by service(s): %s; delete the service(s) first", name, strings.Join(services, ", "))
+}
+
+// HostsDeleteRefusal is ChainDeleteRefusal for hosts mappings: refuse
+// while any service still names the hosts entry. (D41-06.)
+func (c *Config) HostsDeleteRefusal(name string) error {
+	services := c.ServicesReferencingHosts(name)
+	if len(services) == 0 {
+		return nil
+	}
+	return fmt.Errorf("hosts %q is still in use by service(s): %s; delete the service(s) first", name, strings.Join(services, ", "))
 }
