@@ -239,6 +239,12 @@ func TestCleanupHostTuningFilesRemovesRestartReloadMarker(t *testing.T) {
 	oldExe := uninstallBinaryPath
 	uninstallBinaryPath = func() (string, error) { return "/etc/ovo_agent/ovo_agent", nil }
 	t.Cleanup(func() { uninstallBinaryPath = oldExe })
+	// D41-01 相邻缺口修复后，卸载路删重启单元须先认服务管理：
+	// 锚到服务管理安装须把布局服务桩为在位，否则 marker 会被
+	// 当成无归属单元跳过。
+	oldSvc := agentLayoutServiceExists
+	agentLayoutServiceExists = func(name string) bool { return true }
+	t.Cleanup(func() { agentLayoutServiceExists = oldSvc })
 	marker := filepath.Join(restartScheduleUnitDir, restartReloadMarkerNameFor("ovo_agent"))
 	writeHostFile(t, marker)
 	if report := cleanupHostTuningFiles(); len(report.Failed) != 0 {

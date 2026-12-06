@@ -129,16 +129,6 @@ func restartScheduleUnitsFor(binaryPath string) restartScheduleUnits {
 	}
 }
 
-// restartScheduleUnitsForThisInstall 从本进程的二进制路径派生
-// 单元名；二进制名无法识别时报错，调用方不得猜一个安装。
-func restartScheduleUnitsForThisInstall() (restartScheduleUnits, error) {
-	binaryPath, err := resolveAgentBinaryPath()
-	if err != nil {
-		return restartScheduleUnits{}, err
-	}
-	return restartScheduleUnitsFor(binaryPath), nil
-}
-
 // restartServiceUnitTargetsService 报告一个重启服务单元的内
 // 容是否重启 agentService：认 ExecStart 里的
 // "systemctl restart <服务名>"，且名后须是分隔符/结尾——

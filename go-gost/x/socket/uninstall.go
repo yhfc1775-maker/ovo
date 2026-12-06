@@ -952,26 +952,75 @@ func cleanupHostTuningFiles() hostTuningCleanupReport {
 
 	systemd := !uninstallInContainer() && commandExists("systemctl")
 	unitRemoved := false
-	// D39-01：定时重启 timer 对按安装派生名删除（与
-	// restartScheduleUnitsForThisInstall 同口径）；旧固定名
-	// 对只在服务内容重启本安装服务时认领删除，属于另一安装
-	// 的旧对不动。二进制名无法识别时（容器形态等）退回只删
-	// 旧固定名对——与修复前行为一致。
-	restartTimerUnit, restartServiceUnit, restartMarker := legacyRestartTimerUnitName, legacyRestartServiceUnitName, legacyRestartReloadMarkerName
-	restartAgentService := ""
-	if units, err := restartScheduleUnitsForThisInstall(); err == nil {
-		restartTimerUnit, restartServiceUnit, restartMarker = units.timer, units.service, units.marker
-		restartAgentService = units.agentService
+	// D41-01 同口径：卸载路删定时重启单元前先认安装、再做内容
+	// 归属认领——
+	//   - 二进制名无法识别时不删任何重启单元：旧固定名退回口
+	//     会无归属删掉另一安装的在用计划（D41-01 已在 disable
+	//     路关掉同一口子，卸载路是相邻缺口）；
+	//   - 手工副本（非服务管理安装）没有自己的单元：按二进制
+	//     名派生出的单元名与在用安装同名，删的是别人的计划；
+	//   - 服务管理安装删派生名单元前校验服务文件内容归属
+	//     （checkRestartDerivedUnitsOwnedBy），内容被另一安装
+	//     占用时不删。
+	// 旧固定名单元对只走内容认领（legacyRestartPairOwnedBy）——
+	// 它的归属由服务内容单独证明；但认安装这一步过不去时（无
+	// 法识别/手工副本）旧对也不删，因为内容无法区分同名另一安
+	// 装的旧计划。拒绝删除时，若盘面上有重启单元/ marker 残留，
+	// 记入 Skipped 并点名原因；盘面干净时不记（卸载报告在干净
+	// 盘面须为空）。
+	var restartUnits []struct{ path, name string }
+	restartMarker := ""
+	legacyMarker := false
+	restartRefused := ""
+	var restartCandidates []string
+	binaryPath, resolveErr := resolveAgentBinaryPath()
+	switch {
+	case resolveErr != nil:
+		restartRefused = fmt.Sprintf("无法识别当前 agent 安装（%v），归属不明", resolveErr)
+		restartCandidates = []string{
+			filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName),
+			filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName),
+			filepath.Join(restartScheduleUnitDir, legacyRestartReloadMarkerName),
+		}
+	case !agentInstallServiceManaged(binaryPath):
+		restartRefused = "当前为手动运行的安装（无服务管理），派生名单元属于在用安装"
+		units := restartScheduleUnitsFor(binaryPath)
+		restartCandidates = []string{
+			filepath.Join(restartScheduleUnitDir, units.timer),
+			filepath.Join(restartScheduleUnitDir, units.service),
+			filepath.Join(restartScheduleUnitDir, units.marker),
+			filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName),
+			filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName),
+			filepath.Join(restartScheduleUnitDir, legacyRestartReloadMarkerName),
+		}
+	default:
+		units := restartScheduleUnitsFor(binaryPath)
+		if err := checkRestartDerivedUnitsOwnedBy(units); err != nil {
+			restartRefused = err.Error()
+			restartCandidates = []string{
+				filepath.Join(restartScheduleUnitDir, units.timer),
+				filepath.Join(restartScheduleUnitDir, units.service),
+				filepath.Join(restartScheduleUnitDir, units.marker),
+			}
+		} else {
+			restartUnits = append(restartUnits,
+				struct{ path, name string }{filepath.Join(restartScheduleUnitDir, units.timer), units.timer},
+				struct{ path, name string }{filepath.Join(restartScheduleUnitDir, units.service), units.service},
+			)
+			restartMarker = units.marker
+		}
+		if legacyRestartPairOwnedBy(units.agentService) {
+			restartUnits = append(restartUnits,
+				struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName), legacyRestartTimerUnitName},
+				struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName), legacyRestartServiceUnitName},
+			)
+			legacyMarker = true
+		}
 	}
-	restartUnits := []struct{ path, name string }{
-		{filepath.Join(restartScheduleUnitDir, restartTimerUnit), restartTimerUnit},
-		{filepath.Join(restartScheduleUnitDir, restartServiceUnit), restartServiceUnit},
-	}
-	if restartTimerUnit != legacyRestartTimerUnitName && legacyRestartPairOwnedBy(restartAgentService) {
-		restartUnits = append(restartUnits,
-			struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartTimerUnitName), legacyRestartTimerUnitName},
-			struct{ path, name string }{filepath.Join(restartScheduleUnitDir, legacyRestartServiceUnitName), legacyRestartServiceUnitName},
-		)
+	for _, p := range restartCandidates {
+		if exists(p) {
+			rep.Skipped = append(rep.Skipped, fmt.Sprintf("%s（定时重启单元归属未确认：%s，不删）", p, restartRefused))
+		}
 	}
 	for _, u := range append([]struct{ path, name string }{
 		{tuneRPSUnitPath, tuneRPSUnitName},
@@ -1031,11 +1080,13 @@ func cleanupHostTuningFiles() hostTuningCleanupReport {
 		remove(tuneGaiBackupPath)
 	}
 	remove(tuneRPSScriptPath)
-	// D39-01：删本安装的 reload marker；旧固定名 marker 只在
-	// 旧单元对属于本安装（或安装无法识别、已退回旧名）时删，
+	// D39-01/D41-01：删本安装的 reload marker——只有派生名单元
+	// 在删时才删；旧固定名 marker 只在旧单元对被认领删除时删，
 	// 否则是另一安装的重试状态、留着。
-	remove(filepath.Join(restartScheduleUnitDir, restartMarker))
-	if restartMarker != legacyRestartReloadMarkerName && legacyRestartPairOwnedBy(restartAgentService) {
+	if restartMarker != "" {
+		remove(filepath.Join(restartScheduleUnitDir, restartMarker))
+	}
+	if legacyMarker {
 		remove(filepath.Join(restartScheduleUnitDir, legacyRestartReloadMarkerName))
 	}
 	remove(tuneKernelSnapshotPath)
