@@ -67,13 +67,38 @@ func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 		}
 	}
 
+	// logger.Default() is nil until the host process registers one
+	// (gost's main does so at startup). A caller that never called
+	// SetDefault must not panic here (R9-B-01): fall back to a
+	// no-op logger. Acquired before the nameserver loop: the nil
+	// skip below logs through it (P2-2).
+	log := logger.Default()
+	if log == nil {
+		log = xlogger.Nop()
+	}
+
 	var nameservers []xresolver.NameServer
-	for _, server := range cfg.Nameservers {
+	for i, server := range cfg.Nameservers {
+		// P2-2: a null nameserver entry (on-disk JSON null read
+		// back as a nil *NameserverConfig) is skipped loudly,
+		// never dereferenced. The old code only nil-checked the
+		// entry inside the chain branch and dereferenced
+		// server.Addr below, so one null entry panicked the agent
+		// on every startup: StripNilConfigItems only strips
+		// top-level nils, and JSON null is valid so the whole-file
+		// corrupt-config isolation never fired — a crash loop with
+		// nobody cleaning the file. The entry stays in the
+		// persisted file and is skipped again on every parse, so
+		// it can never crash-loop.
+		if server == nil {
+			log.Warnf("skipping nil nameserver entry at index %d in resolver %q (persisted null entry); resolver keeps the remaining nameservers", i, cfg.Name)
+			continue
+		}
 		// R1-C (C-R1-04): a configured nameserver chain that is not
 		// registered is an error, not a lazy wrapper that fails
 		// every dial (same fail-closed shape as chainGroup,
 		// D-NEW-07).
-		if server != nil && strings.TrimSpace(server.Chain) != "" && !registry.ChainRegistry().IsRegistered(server.Chain) {
+		if strings.TrimSpace(server.Chain) != "" && !registry.ChainRegistry().IsRegistered(server.Chain) {
 			return nil, &ChainNotFoundError{Chain: server.Chain}
 		}
 		nameservers = append(nameservers, xresolver.NameServer{
@@ -87,15 +112,6 @@ func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 			Async:    server.Async,
 			Only:     server.Only,
 		})
-	}
-
-	// logger.Default() is nil until the host process registers one
-	// (gost's main does so at startup). A caller that never called
-	// SetDefault must not panic here (R9-B-01): fall back to a
-	// no-op logger.
-	log := logger.Default()
-	if log == nil {
-		log = xlogger.Nop()
 	}
 
 	return xresolver.NewResolver(

@@ -2,6 +2,7 @@ package net
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 
@@ -38,8 +39,16 @@ func Resolve(ctx context.Context, network, addr string, r resolver.Resolver, hos
 	if r != nil {
 		ips, err := r.Resolve(ctx, network, host)
 		if err != nil {
-			if err == resolver.ErrInvalid {
-				return addr, nil
+			if errors.Is(err, resolver.ErrInvalid) {
+				// P2-1: the resolver was configured but is gone
+				// (unregistered after the hop/chain holding this
+				// wrapper was built). Fail closed: returning the
+				// unresolved hostname would let the dialer fall
+				// back to system DNS, silently bypassing the
+				// configured resolver. A nil resolver (r == nil)
+				// is still the legitimate direct case and keeps
+				// returning addr untouched below.
+				return "", fmt.Errorf("resolver: configured resolver is no longer available: %w", resolver.ErrInvalid)
 			}
 			log.Error(err)
 		}

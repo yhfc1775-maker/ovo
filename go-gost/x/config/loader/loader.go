@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/go-gost/core/logger"
+	"github.com/go-gost/core/resolver"
 	"github.com/go-gost/x/config"
 	"github.com/go-gost/x/config/parsing"
 	admission_parser "github.com/go-gost/x/config/parsing/admission"
@@ -135,6 +136,33 @@ func (l *loader) Load(cfg *config.Config) error {
 	return nil
 }
 
+// parseResolverSafe parses one resolver config, converting a panic
+// inside the parse into a skip decision instead of crashing the
+// agent (P2-2 backstop): a resolver whose parse panics — e.g. a
+// poisoned on-disk entry the parser did not anticipate — must be
+// isolated loudly like a ChainNotFoundError, never Fatal-loop the
+// agent. The startup/SIGHUP/API-reload paths all funnel through
+// Load, so this one recover covers every load path; the API's
+// create/update resolver path is separately covered by gin.Recovery
+// (x/api/api.go). The parse func is a parameter so tests can drive
+// the panic path with a stub; production passes
+// resolver_parser.ParseResolver.
+func parseResolverSafe(cfg *config.ResolverConfig, parse func(*config.ResolverConfig) (resolver.Resolver, error)) (r resolver.Resolver, err error, panicked bool) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			name := ""
+			if cfg != nil {
+				name = cfg.Name
+			}
+			r = nil
+			err = fmt.Errorf("resolver %q panicked during parse: %v", name, rec)
+			panicked = true
+		}
+	}()
+	r, err = parse(cfg)
+	return r, err, false
+}
+
 func register(cfg *config.Config) error {
 	if cfg == nil {
 		return nil
@@ -222,7 +250,18 @@ func register(cfg *config.Config) error {
 		if resolverCfg == nil {
 			return fmt.Errorf("resolver config is nil")
 		}
-		r, err := resolver_parser.ParseResolver(resolverCfg)
+		r, err, panicked := parseResolverSafe(resolverCfg, resolver_parser.ParseResolver)
+		if panicked {
+			// P2-2 backstop: a resolver whose parse panics is
+			// isolated like a missing-chain resolver (skip loudly,
+			// load the rest) instead of killing the agent on
+			// every boot. The parse itself must not panic for any
+			// known input after the ParseResolver nil skip; this
+			// is the defence for inputs the parser did not
+			// anticipate.
+			logger.Default().Errorf("skipping resolver %q: %v; resolver will not be loaded", resolverCfg.Name, err)
+			continue
+		}
 		if err != nil {
 			// R1-C (C-R1-04): a resolver whose nameserver
 			// references a deleted chain must not fail the whole
