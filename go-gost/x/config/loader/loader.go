@@ -271,8 +271,17 @@ func register(cfg *config.Config) error {
 			// loudly, and load the rest. Any other resolver parse
 			// error still fails the load.
 			var chainNotFound *resolver_parser.ChainNotFoundError
+			var noUsableNameserver *resolver_parser.NoUsableNameserverError
 			if errors.As(err, &chainNotFound) {
 				logger.Default().Errorf("skipping resolver %q: references missing chain %q (deleted or never created); resolver will not be loaded", resolverCfg.Name, chainNotFound.Chain)
+				continue
+			}
+			// R4-P3-03: a resolver whose nameservers are all nil
+			// must be skipped loudly like a missing-chain resolver,
+			// not fail the whole load — a poisoned on-disk entry
+			// must never take the agent down at startup.
+			if errors.As(err, &noUsableNameserver) {
+				logger.Default().Errorf("skipping resolver %q: %d nameserver(s) configured but none usable (all entries are nil); resolver will not be loaded", resolverCfg.Name, noUsableNameserver.Entries)
 				continue
 			}
 			return err

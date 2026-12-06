@@ -36,6 +36,15 @@ func Resolve(ctx context.Context, network, addr string, r resolver.Resolver, hos
 		}
 	}
 
+	if ip := net.ParseIP(host); ip != nil {
+		// R4-P3-02: an IP literal needs no DNS resolution. Return it
+		// untouched without consulting the resolver, so a dead
+		// (unregistered) resolver on a hop does not block dialing a
+		// node addressed by IP literal. Hosts mapping above still
+		// wins for literals that are explicitly mapped.
+		return addr, nil
+	}
+
 	if r != nil {
 		ips, err := r.Resolve(ctx, network, host)
 		if err != nil {

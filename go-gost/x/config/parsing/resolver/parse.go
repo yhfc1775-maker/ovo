@@ -38,6 +38,26 @@ func (e *ChainNotFoundError) Error() string {
 	return fmt.Sprintf("chain %q not found (deleted or never created); refusing to build the resolver without its nameserver chain", e.Chain)
 }
 
+// NoUsableNameserverError is returned by ParseResolver when a
+// resolver configured nameservers, but every entry was nil and was
+// skipped (P2-2), leaving zero usable nameservers.
+//
+// R4-P3-03: same fail-closed shape as ChainNotFoundError (C-R1-04).
+// Building the resolver anyway would register an empty resolver
+// whose Resolve returns (nil, nil) and looks healthy in the panel
+// while every lookup silently fails. A resolver with no nameservers
+// configured at all (empty list) is still the legitimate case and
+// is NOT this error — only "entries were configured but none
+// survived the nil skip" fails here.
+type NoUsableNameserverError struct {
+	Resolver string
+	Entries  int
+}
+
+func (e *NoUsableNameserverError) Error() string {
+	return fmt.Sprintf("resolver %q has %d nameserver(s) configured but none usable (all entries are nil); refusing to build an empty resolver", e.Resolver, e.Entries)
+}
+
 func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 	if cfg == nil {
 		return nil, nil
@@ -112,6 +132,18 @@ func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 			Async:    server.Async,
 			Only:     server.Only,
 		})
+	}
+
+	// R4-P3-03: entries were configured but every one was nil and
+	// skipped above, so zero usable nameservers remain. Do not
+	// build an empty resolver: its Resolve returns (nil, nil) and
+	// it registers as healthy while every lookup silently fails.
+	// An empty list (nothing configured at all) is untouched — it
+	// keeps the existing behaviour; only "configured but none
+	// survived" fails. The loader skips this resolver loudly, in
+	// the same shape as ChainNotFoundError.
+	if len(cfg.Nameservers) > 0 && len(nameservers) == 0 {
+		return nil, &NoUsableNameserverError{Resolver: cfg.Name, Entries: len(cfg.Nameservers)}
 	}
 
 	return xresolver.NewResolver(

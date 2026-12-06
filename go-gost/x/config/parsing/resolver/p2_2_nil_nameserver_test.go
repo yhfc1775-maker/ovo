@@ -16,6 +16,7 @@ package resolver
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -111,16 +112,29 @@ func TestP22ParseResolverNilNameserverSkipped(t *testing.T) {
 }
 
 func TestP22ParseResolverAllNilNameservers(t *testing.T) {
+	// R4-P3-03 (supersedes the P2-2-era assertion here, which
+	// accepted an all-nil resolver as a built empty resolver):
+	// entries were configured but every one was nil, so zero
+	// usable nameservers remain — ParseResolver must refuse with
+	// a named error instead of building an empty resolver whose
+	// Resolve returns (nil, nil) while looking healthy.
 	cfg := &config.ResolverConfig{
 		Name:        "p2-2-all-nil",
 		Nameservers: []*config.NameserverConfig{nil, nil},
 	}
 	r, err := ParseResolver(cfg)
-	if err != nil {
-		t.Fatalf("ParseResolver with all-nil nameservers returned error: %v", err)
+	if r != nil {
+		t.Fatalf("ParseResolver with all-nil nameservers returned a resolver; want none: %v", r)
 	}
-	if r == nil {
-		t.Fatal("ParseResolver with all-nil nameservers returned nil resolver")
+	if err == nil {
+		t.Fatal("ParseResolver with all-nil nameservers returned nil error; want *NoUsableNameserverError")
+	}
+	var noUsable *NoUsableNameserverError
+	if !errors.As(err, &noUsable) {
+		t.Fatalf("expected *NoUsableNameserverError, got %T %v", err, err)
+	}
+	if noUsable.Resolver != "p2-2-all-nil" || noUsable.Entries != 2 {
+		t.Fatalf("expected error naming resolver p2-2-all-nil with 2 entries, got %+v", noUsable)
 	}
 }
 

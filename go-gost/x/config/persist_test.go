@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestReadFileSetsPersistPath(t *testing.T) {
@@ -156,5 +158,55 @@ func TestWriteConfigFileBackupSkipsUnparseable(t *testing.T) {
 	}
 	if !bytes.Equal(got, yamlCfg) {
 		t.Fatalf(".bak = %s, want the yaml bytes verbatim", got)
+	}
+}
+
+// D41-03 follow-up (CI blocker): the backup read must never block on a
+// non-regular config path. The lifecycle test starts the agent with a
+// FIFO config path on purpose; before this fix, the first persist
+// (AddService) hung forever in backupConfigFile — os.ReadFile opens a
+// FIFO O_RDONLY and waits for a writer that never comes — and the panel
+// never got its response back. The write itself runs in a goroutine
+// with a timeout so a regression hangs this test, not the suite.
+func TestWriteConfigFileSkipsNonRegularFile(t *testing.T) {
+	originalPath := persistPath
+	originalEnabled := persistEnable
+	persistPath = ""
+	persistEnable = false
+	t.Cleanup(func() {
+		persistPath = originalPath
+		persistEnable = originalEnabled
+	})
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gost.json")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatalf("mkfifo: %v", err)
+	}
+
+	cfg := &Config{Services: []*ServiceConfig{{Name: "svc-a"}}}
+	done := make(chan error, 1)
+	go func() { done <- writeConfigFile(path, cfg) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("writeConfigFile over FIFO: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("writeConfigFile over FIFO did not return within 10s (backup read blocked on the FIFO)")
+	}
+
+	// The FIFO entry was replaced by a regular file holding the new
+	// config, and no .bak was created — there was no previous good
+	// config to preserve.
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat live file: %v", err)
+	}
+	if !fi.Mode().IsRegular() {
+		t.Fatalf("live file mode = %v, want a regular file", fi.Mode())
+	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatalf("FIFO path produced a .bak (err=%v)", err)
 	}
 }

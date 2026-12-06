@@ -172,7 +172,20 @@ func writeConfigFile(path string, cfg *Config) error {
 // last good backup with corrupt bytes would destroy the very
 // recovery the backup exists for. A backup failure is returned so
 // the caller can warn; it must never block the new write.
+//
+// Only a regular file holds a previous good config worth backing
+// up. Anything else (a FIFO, a socket, a device) must be skipped
+// before any read: os.ReadFile opens O_RDONLY, and opening a FIFO
+// for reading waits for a writer that may never come. The first
+// config persist after startup hung exactly that way whenever the
+// agent was started with a FIFO config path (the lifecycle test
+// does this on purpose), and the panel never got its AddService
+// response back.
 func backupConfigFile(path string) error {
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() {
+		return nil
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil
