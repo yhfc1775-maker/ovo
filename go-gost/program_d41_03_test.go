@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-gost/core/logger"
 	"github.com/go-gost/x/config"
@@ -246,6 +248,79 @@ func TestProgramStartCorruptPersistedConfig(t *testing.T) {
 		assertD4103DegradedUp(t, dir, livePath)
 	})
 
+	t.Run("explicit -C good file with bad -L fails without quarantine", func(t *testing.T) {
+		// B-R1-04: a CLI/parameter error (bad -L) must fail fast and
+		// never quarantine the good persisted config. Before the fix
+		// any parser.Parse error triggered the D41-03 recovery, so
+		// the good gost.json was renamed aside and the agent came up
+		// with an empty config.
+		dir := t.TempDir()
+		livePath := filepath.Join(dir, "gost.json")
+		good := []byte(`{"log": {"level": "debug"}}`)
+		if err := os.WriteFile(livePath, good, 0o644); err != nil {
+			t.Fatalf("write good gost.json: %v", err)
+		}
+		setupD4103Globals(t, livePath)
+		services = []string{"tcp://host/%zz"} // invalid URL escape: Norm fails
+		parser.Init(parser.Args{CfgFile: livePath, Services: services})
+		p := &program{startReporter: func() reporter { return &stubD4103Reporter{} }}
+		if err := p.Start(); err == nil {
+			_ = p.Stop()
+			t.Fatalf("program.Start succeeded with a bad -L argument, want the parse error")
+		}
+		after, err := os.ReadFile(livePath)
+		if err != nil {
+			t.Fatalf("good gost.json unreadable after failed start: %v", err)
+		}
+		if !bytes.Equal(good, after) {
+			t.Fatalf("good gost.json was modified by a failed start: before %q, after %q", good, after)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read dir: %v", err)
+		}
+		for _, e := range entries {
+			if strings.Contains(e.Name(), ".corrupt-") {
+				t.Fatalf("quarantine file %s created for a good config on a CLI error", e.Name())
+			}
+		}
+	})
+
+	t.Run("explicit -C good file with bad -F fails without quarantine", func(t *testing.T) {
+		// B-R1-04 (-F variant): an empty node spec fails Norm with
+		// ErrInvalidCmd; the good persisted config must survive.
+		dir := t.TempDir()
+		livePath := filepath.Join(dir, "gost.json")
+		good := []byte(`{"log": {"level": "debug"}}`)
+		if err := os.WriteFile(livePath, good, 0o644); err != nil {
+			t.Fatalf("write good gost.json: %v", err)
+		}
+		setupD4103Globals(t, livePath)
+		nodes = []string{""}
+		parser.Init(parser.Args{CfgFile: livePath, Nodes: nodes})
+		p := &program{startReporter: func() reporter { return &stubD4103Reporter{} }}
+		if err := p.Start(); err == nil {
+			_ = p.Stop()
+			t.Fatalf("program.Start succeeded with a bad -F argument, want the parse error")
+		}
+		after, err := os.ReadFile(livePath)
+		if err != nil {
+			t.Fatalf("good gost.json unreadable after failed start: %v", err)
+		}
+		if !bytes.Equal(good, after) {
+			t.Fatalf("good gost.json was modified by a failed start: before %q, after %q", good, after)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read dir: %v", err)
+		}
+		for _, e := range entries {
+			if strings.Contains(e.Name(), ".corrupt-") {
+				t.Fatalf("quarantine file %s created for a good config on a CLI error", e.Name())
+			}
+		}
+	})
+
 	t.Run("missing file still fails", func(t *testing.T) {
 		dir := t.TempDir()
 		livePath := filepath.Join(dir, "gost.json") // does not exist
@@ -259,4 +334,35 @@ func TestProgramStartCorruptPersistedConfig(t *testing.T) {
 			t.Fatalf("missing gost.json was created by a failed start (err=%v)", err)
 		}
 	})
+}
+
+// TestQuarantineCorruptConfigRetention (B-R1-03): quarantining the
+// same base config 5 times in a row must leave only the newest 3
+// .corrupt-* files behind, not accumulate forever.
+func TestQuarantineCorruptConfigRetention(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gost.json")
+	savedLogger := logger.Default()
+	logger.SetDefault(xlogger.NewLogger())
+	t.Cleanup(func() {
+		if savedLogger != nil {
+			logger.SetDefault(savedLogger)
+		}
+	})
+	for i := 0; i < 5; i++ {
+		if err := os.WriteFile(path, []byte("{{{ not json"), 0o644); err != nil {
+			t.Fatalf("write corrupt gost.json: %v", err)
+		}
+		if got := quarantineCorruptConfigFile(path, "test corruption"); got == "" {
+			t.Fatalf("quarantine %d: rename failed", i+1)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	matches, err := filepath.Glob(path + ".corrupt-*")
+	if err != nil {
+		t.Fatalf("glob: %v", err)
+	}
+	if len(matches) != 3 {
+		t.Fatalf("after 5 quarantines %d .corrupt-* files remain, want 3 (newest only): %v", len(matches), matches)
+	}
 }

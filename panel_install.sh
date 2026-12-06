@@ -142,7 +142,7 @@ github_download_failure_hint() {
 
 # 脚本版本号：每次修改脚本后递增，确保用户拉到最新版
 # 自更新检查会比对仓库中的最新版本，不一致时自动重拉
-SCRIPT_VERSION="20261206.01"
+SCRIPT_VERSION="20261206.02"
 
 # --- 自更新检查 ---
 # F-006：旧实现从 main 分支 raw 拉脚本、仅比对 SCRIPT_VERSION 字符串就
@@ -1239,7 +1239,7 @@ check_docker() {
     echo "⚠️  未检测到 Docker，正在自动安装..."
     install_docker || {
       echo "错误：Docker 自动安装失败，请手动安装后重试。"
-      echo "  手动安装（与自动安装同口径：先下载、校验 sha256 再执行；pin 值取自本脚本 DOCKER_INSTALL_SCRIPT_SHA256，切勿直接 curl|sh）："
+      echo "  手动安装（与自动安装同口径：先下载、校验 sha256 再执行；pin 值为当前生效值，切勿直接 curl|sh）："
       echo "    curl -fsSL https://get.docker.com -o /tmp/get-docker.sh && echo \"${OVO_DOCKER_INSTALL_SHA256:-$DOCKER_INSTALL_SCRIPT_SHA256}  /tmp/get-docker.sh\" | sha256sum -c - && sh /tmp/get-docker.sh"
       exit 1
     }
@@ -1284,6 +1284,12 @@ DOCKER_INSTALL_SCRIPT_SHA256="c9e2607b313b7a208027fa225b9d0454e72c9ff4cd0e2c5f7a
 run_verified_installer_script() {
   local url="$1"
   local expected="$2"
+  # A-R1-02：第三参为值来源（builtin | override，缺省 builtin）。
+  # 失配提示须按来源分别指路——覆盖值生效时再称“内置 pin 过期、
+  # 更新脚本中的 DOCKER_INSTALL_SCRIPT_SHA256”，用户改了内置 pin
+  # 也救不了下次运行（覆盖值照旧失配）。只改措辞与参数传递，
+  # 校验逻辑不变。
+  local pin_source="${3:-builtin}"
   if [[ -z "$expected" ]]; then
     echo "⚠️ 未配置该来源的脚本校验值，跳过脚本安装: $url"
     return 1
@@ -1309,8 +1315,13 @@ run_verified_installer_script() {
   actual=$(sha256sum "$tmp" | awk '{print $1}')
   if [[ "$actual" != "$expected" ]]; then
     rm -f "$tmp"
-    echo "❌ 安装脚本校验失败（期望 $expected，实际 $actual），拒绝执行: $url"
-    echo "   可能原因：官方脚本已更新、内置 pin 值过期（上游随时可变）。请重新抓取最新 pin 值并更新脚本中的 DOCKER_INSTALL_SCRIPT_SHA256："
+    if [[ "$pin_source" == "override" ]]; then
+      echo "❌ 安装脚本校验失败（期望 $expected（覆盖值，来自 OVO_DOCKER_INSTALL_SHA256），实际 $actual），拒绝执行: $url"
+      echo "   可能原因：官方脚本已更新、覆盖值过期（上游随时可变）。请重新抓取最新 pin 值并更新 OVO_DOCKER_INSTALL_SHA256："
+    else
+      echo "❌ 安装脚本校验失败（期望 $expected（内置 pin），实际 $actual），拒绝执行: $url"
+      echo "   可能原因：官方脚本已更新、内置 pin 值过期（上游随时可变）。请重新抓取最新 pin 值并更新脚本中的 DOCKER_INSTALL_SCRIPT_SHA256："
+    fi
     echo "   curl -fsSL $url | sha256sum"
     return 1
   fi
@@ -1346,14 +1357,20 @@ install_docker() {
   # 国内服务器可设置 DOCKER_MIRROR=aliyun 使用阿里云镜像加速
   local docker_url="https://get.docker.com"
   local docker_script_sha="$DOCKER_INSTALL_SCRIPT_SHA256"
+  local docker_script_sha_source="builtin"
   if [ "${DOCKER_MIRROR:-}" = "aliyun" ]; then
     docker_url="https://mirrors.aliyun.com/docker-ce/linux/docker-install.sh"
     docker_script_sha=""
   fi
-  docker_script_sha="${OVO_DOCKER_INSTALL_SHA256:-$docker_script_sha}"
+  # A-R1-02：覆盖值生效时把来源一并传给校验函数，失配提示按来源
+  # 分别指路（值本身仍是同一条赋值，校验逻辑不变）。
+  if [ -n "${OVO_DOCKER_INSTALL_SHA256:-}" ]; then
+    docker_script_sha="$OVO_DOCKER_INSTALL_SHA256"
+    docker_script_sha_source="override"
+  fi
 
   if command -v curl &> /dev/null; then
-    if run_verified_installer_script "$docker_url" "$docker_script_sha"; then
+    if run_verified_installer_script "$docker_url" "$docker_script_sha" "$docker_script_sha_source"; then
       echo "✅ Docker 安装完成"
       # 启动并设置开机自启
       start_docker_daemon

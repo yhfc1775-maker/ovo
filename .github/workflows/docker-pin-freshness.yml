@@ -23,8 +23,16 @@ jobs:
 
       - name: Compare upstream installer hash with pinned value
         run: |
-          pin=$(grep -m1 '^DOCKER_INSTALL_SCRIPT_SHA256=' panel_install.sh | sed 's/^[^=]*=//; s/"//g')
-          actual=$(curl -fsSL https://get.docker.com | sha256sum | awk '{print $1}')
+          set -euo pipefail
+          pin=$(grep -m1 '^DOCKER_INSTALL_SCRIPT_SHA256=' panel_install.sh | sed 's/^[^=]*=//; s/"//g') || { echo "::error::未在 panel_install.sh 中找到 DOCKER_INSTALL_SCRIPT_SHA256"; exit 1; }
+          # A-R1-01：pipefail 下 curl 失败即整条管道失败——下载失败
+          # 与 pin 过期分开报：无 pipefail 时失败下载的空内容哈希
+          # e3b0c442… 会被误报成 pin 过期，维护者照提示改 pin 后
+          # 所有新机 Docker 官方脚本安装都会校验失败。
+          if ! actual=$(curl -fsSL --retry 3 --retry-delay 2 --max-time 60 https://get.docker.com | sha256sum | awk '{print $1}'); then
+            echo "::error::Docker 官方安装脚本下载失败，pin 未核对（非 pin 过期）：请检查网络后重新运行"
+            exit 1
+          fi
           if [ "$actual" != "$pin" ]; then
             echo "::error::Docker installer pin is stale: pinned $pin, upstream $actual — update DOCKER_INSTALL_SCRIPT_SHA256 in panel_install.sh (re-fetch with: curl -fsSL https://get.docker.com | sha256sum)"
             exit 1

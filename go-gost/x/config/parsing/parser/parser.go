@@ -40,6 +40,20 @@ type parser struct {
 	args Args
 }
 
+// FileError marks a failure to read or parse a persisted config file
+// on disk: an explicit -C file (Config.ReadFile) or the viper-discovered
+// default file (Config.Load). It is distinct from CLI/parameter errors
+// (bad -L/-F via BuildConfigFromCmd) and from inline -C JSON errors,
+// which involve no file at all. Only a FileError may trigger the D41-03
+// corrupt-config recovery: a parameter error must fail fast and never
+// quarantine a good config file (B-R1-04).
+type FileError struct {
+	Err error
+}
+
+func (e *FileError) Error() string { return e.Err.Error() }
+func (e *FileError) Unwrap() error { return e.Err }
+
 func (p *parser) Parse() (*config.Config, error) {
 	cfg := &config.Config{}
 
@@ -52,7 +66,7 @@ func (p *parser) Parse() (*config.Config, error) {
 			}
 		} else {
 			if err := cfg.ReadFile(cfgFile); err != nil {
-				return nil, err
+				return nil, &FileError{Err: err}
 			}
 		}
 	}
@@ -96,7 +110,7 @@ func (p *parser) mergeCmdAndLoad(cfg *config.Config) (*config.Config, error) {
 
 	if len(cfg.Services) == 0 && p.args.ApiAddr == "" && cfg.API == nil {
 		if err := cfg.Load(); err != nil {
-			return nil, err
+			return nil, &FileError{Err: err}
 		}
 	}
 	return cfg, nil

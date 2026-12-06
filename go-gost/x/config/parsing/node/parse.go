@@ -26,6 +26,31 @@ import (
 	"github.com/go-gost/x/routing"
 )
 
+// ResolverNotFoundError is returned by ParseNode when a node names a
+// resolver that is not registered.
+//
+// R1-C (C-R1-03): same shape as ResolverNotFoundError (D41-05) in
+// parsing/service. The registry's Get returns a lazy wrapper that is
+// never nil for a non-empty name, so without this check a missing
+// resolver only surfaced later as an ErrInvalid on every lookup,
+// with the node left in place but unable to resolve anything.
+// Failing here makes the node fail to parse (and the loader skip its
+// hop/chain/service loudly) instead of silently degrading. No
+// resolver configured at all is still the legitimate
+// system-default case. This covers nodes of chain inline hops and of
+// top-level hops alike: ParseHop copies a hop-level Resolver into
+// nodes that lack one, so a hop-level reference is checked here too.
+// (The type lives here rather than reusing the service package's:
+// node cannot import service — service imports hop, which imports
+// node.)
+type ResolverNotFoundError struct {
+	Resolver string
+}
+
+func (e *ResolverNotFoundError) Error() string {
+	return fmt.Sprintf("resolver %q not found (deleted or never created); refusing to build the node without its resolver", e.Resolver)
+}
+
 func ParseNode(hop string, cfg *config.NodeConfig, log logger.Logger) (*chain.Node, error) {
 	if cfg == nil {
 		return nil, nil
@@ -170,6 +195,14 @@ func ParseNode(hop string, cfg *config.NodeConfig, log logger.Logger) (*chain.No
 		chain.NetnsTransportOption(cfg.Netns),
 		chain.SockOptsTransportOption(sockOpts),
 	)
+
+	// R1-C (C-R1-03): a configured resolver that is not registered
+	// is an error, not a lazy wrapper that fails every lookup with
+	// ErrInvalid (same fail-closed shape as the service-level
+	// resolver check, D41-05).
+	if strings.TrimSpace(cfg.Resolver) != "" && !registry.ResolverRegistry().IsRegistered(cfg.Resolver) {
+		return nil, &ResolverNotFoundError{Resolver: cfg.Resolver}
+	}
 
 	opts := []chain.NodeOption{
 		chain.TransportNodeOption(tr),

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/go-gost/core/logger"
 	"github.com/go-gost/x/config"
@@ -17,6 +18,7 @@ import (
 	ingress_parser "github.com/go-gost/x/config/parsing/ingress"
 	limiter_parser "github.com/go-gost/x/config/parsing/limiter"
 	logger_parser "github.com/go-gost/x/config/parsing/logger"
+	node_parser "github.com/go-gost/x/config/parsing/node"
 	observer_parser "github.com/go-gost/x/config/parsing/observer"
 	recorder_parser "github.com/go-gost/x/config/parsing/recorder"
 	resolver_parser "github.com/go-gost/x/config/parsing/resolver"
@@ -198,6 +200,23 @@ func register(cfg *config.Config) error {
 	for name := range registry.ResolverRegistry().GetAll() {
 		registry.ResolverRegistry().Unregister(name)
 	}
+	// R1-C (C-R1-04): resolvers are parsed before chains (hops and
+	// chains both need resolvers registered first), so a nameserver
+	// chain that only exists in the config being loaded is not in
+	// the registry yet. Seed the registry with lazy wrappers for
+	// every chain name in this config so ParseResolver's
+	// IsRegistered check sees config-defined chains; the chain
+	// section below unregisters all of these seeds and registers
+	// the real parsed chains. A chain that fails to parse there
+	// leaves its resolver with the same dead wrapper it had before
+	// this check existed. On reload the old chains are still
+	// registered here, so the seed is a no-op duplicate.
+	for _, chainCfg := range cfg.Chains {
+		if chainCfg == nil || strings.TrimSpace(chainCfg.Name) == "" {
+			continue
+		}
+		_ = registry.ChainRegistry().Register(chainCfg.Name, registry.ChainRegistry().Get(chainCfg.Name))
+	}
 	for _, resolverCfg := range cfg.Resolvers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if resolverCfg == nil {
@@ -205,6 +224,18 @@ func register(cfg *config.Config) error {
 		}
 		r, err := resolver_parser.ParseResolver(resolverCfg)
 		if err != nil {
+			// R1-C (C-R1-04): a resolver whose nameserver
+			// references a deleted chain must not fail the whole
+			// load at startup (same leftover shape as the ghost
+			// chain/service: the on-disk config may predate the
+			// delete-time refusal). Skip just that resolver,
+			// loudly, and load the rest. Any other resolver parse
+			// error still fails the load.
+			var chainNotFound *resolver_parser.ChainNotFoundError
+			if errors.As(err, &chainNotFound) {
+				logger.Default().Errorf("skipping resolver %q: references missing chain %q (deleted or never created); resolver will not be loaded", resolverCfg.Name, chainNotFound.Chain)
+				continue
+			}
 			return err
 		}
 		if err := registry.ResolverRegistry().Register(resolverCfg.Name, r); err != nil {
@@ -339,6 +370,19 @@ func register(cfg *config.Config) error {
 		}
 		hop, err := hop_parser.ParseHop(hopCfg, logger.Default())
 		if err != nil {
+			// R1-C (C-R1-03): a hop whose node names a deleted
+			// resolver must not fail the whole load at startup
+			// (same leftover shape as the ghost chain/service:
+			// the on-disk config may predate the delete-time
+			// refusal). Skip just that hop, loudly, and load the
+			// rest. Chains naming the skipped hop are skipped in
+			// turn by the HopNotFoundError branch below. Any other
+			// hop parse error still fails the load.
+			var resolverNotFound *node_parser.ResolverNotFoundError
+			if errors.As(err, &resolverNotFound) {
+				logger.Default().Errorf("skipping hop %q: references missing resolver %q (deleted or never created); hop will not be loaded", hopCfg.Name, resolverNotFound.Resolver)
+				continue
+			}
 			return err
 		}
 		if err := registry.HopRegistry().Register(hopCfg.Name, hop); err != nil {
@@ -369,6 +413,13 @@ func register(cfg *config.Config) error {
 			var hopNotFound *chain_parser.HopNotFoundError
 			if errors.As(err, &hopNotFound) {
 				logger.Default().Errorf("skipping chain %q: references missing hop %q (deleted or never created); chain will not be loaded", chainCfg.Name, hopNotFound.Hop)
+				continue
+			}
+			// R1-C (C-R1-03): same skip-loudly shape for a chain
+			// whose inline hop node names a deleted resolver.
+			var resolverNotFound *node_parser.ResolverNotFoundError
+			if errors.As(err, &resolverNotFound) {
+				logger.Default().Errorf("skipping chain %q: references missing resolver %q (deleted or never created); chain will not be loaded", chainCfg.Name, resolverNotFound.Resolver)
 				continue
 			}
 			return err
@@ -406,6 +457,8 @@ func register(cfg *config.Config) error {
 			var notFound *service_parser.ChainNotFoundError
 			var limiterNotFound *service_parser.LimiterNotFoundError
 			var resolverNotFound *service_parser.ResolverNotFoundError
+			var hopNotFound *chain_parser.HopNotFoundError
+			var nodeResolverNotFound *node_parser.ResolverNotFoundError
 			switch {
 			case errors.As(err, &notFound):
 				logger.Default().Errorf("skipping service %q: references missing chain %q (deleted or never created); service will not be loaded", svcCfg.Name, notFound.Chain)
@@ -421,6 +474,17 @@ func register(cfg *config.Config) error {
 				// resolver — a service that can never resolve must
 				// not fail the whole load, and must not start broken.
 				logger.Default().Errorf("skipping service %q: references missing resolver %q (deleted or never created); service will not be loaded", svcCfg.Name, resolverNotFound.Resolver)
+				continue
+			case errors.As(err, &hopNotFound):
+				// R1-C (C-R1-02): same skip-loudly shape for a
+				// service forwarding through a deleted hop.
+				logger.Default().Errorf("skipping service %q: references missing hop %q (deleted or never created); service will not be loaded", svcCfg.Name, hopNotFound.Hop)
+				continue
+			case errors.As(err, &nodeResolverNotFound):
+				// R1-C (C-R1-03): same skip-loudly shape for a
+				// service whose forwarder inline node names a
+				// deleted resolver.
+				logger.Default().Errorf("skipping service %q: references missing resolver %q (deleted or never created); service will not be loaded", svcCfg.Name, nodeResolverNotFound.Resolver)
 				continue
 			}
 			// R17-C: name the service — the raw error is usually a bare

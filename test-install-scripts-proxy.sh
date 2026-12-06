@@ -803,6 +803,48 @@ test_verified_installer_script_mismatch_names_stale_pin() (
   grep -qF 'curl -fsSL https://get.docker.com | sha256sum' <<< "$out" || fail "A-NEW-02: mismatch output must give the command to re-fetch the pin"
 )
 
+# A-R1-02（复审 1，A lane）：run_verified_installer_script 失配时
+# 若生效值来自 OVO_DOCKER_INSTALL_SHA256 覆盖，提示必须指覆盖
+# 变量、不得指内置 pin；否则用户按提示去改脚本里的内置 pin，
+# 下次运行覆盖值照旧失配、等于没修。内置来源时仍须指内置 pin
+# （见 test_verified_installer_script_mismatch_names_stale_pin）。
+test_verified_installer_script_mismatch_override_names_env_var() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local marker
+  marker=$(mktemp)
+  rm -f "$marker"
+  export FIXTURE_MARKER="$marker"
+  curl() {
+    local output=""
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "-o" ]]; then
+        output="$2"
+        shift 2
+        continue
+      fi
+      shift
+    done
+    printf 'touch "$FIXTURE_MARKER"\n' > "$output"
+    return 0
+  }
+
+  local wrong out rc="0"
+  wrong="0000000000000000000000000000000000000000000000000000000000000000"
+  out=$(run_verified_installer_script "https://get.docker.com" "$wrong" "override" 2>&1) || rc="$?"
+  assert_equals "1" "$rc" "A-R1-02: checksum mismatch with override pin must fail closed"
+  [[ ! -e "$marker" ]] || fail "A-R1-02: the unverified installer script must not be executed"
+  grep -qF 'OVO_DOCKER_INSTALL_SHA256' <<< "$out" || fail "A-R1-02: override mismatch output must name the OVO_DOCKER_INSTALL_SHA256 variable"
+  grep -qF '覆盖值' <<< "$out" || fail "A-R1-02: override mismatch output must label the expected value as the override value"
+  if grep -qF '内置 pin' <<< "$out"; then
+    fail "A-R1-02: override mismatch output must not blame the built-in pin"
+  fi
+  if grep -qF '脚本中的 DOCKER_INSTALL_SCRIPT_SHA256' <<< "$out"; then
+    fail "A-R1-02: override mismatch output must not tell the user to update the built-in pin in the script"
+  fi
+)
+
 # A41-NEW-02（2.1.41 全量审计，同族 P3）：check_docker 的手动安
 # 装提示须印生效值——install_docker 实际用
 # OVO_DOCKER_INSTALL_SHA256 覆盖后的值，提示印内置 pin 会让用户
@@ -836,6 +878,13 @@ test_check_docker_manual_hint_prints_effective_pin() (
   if grep -qF "$builtin_pin" <<< "$out"; then
     fail "A41-NEW-02: the manual install hint must not print the built-in pin when an override is set"
   fi
+  # A-R1-02（复审 1）：措辞面——提示语不得再把 pin 值说成取自本
+  # 脚本内置 pin（覆盖生效时与印出的覆盖值自相矛盾），须称当前
+  # 生效值。
+  if grep -qF '取自本脚本 DOCKER_INSTALL_SCRIPT_SHA256' <<< "$out"; then
+    fail "A-R1-02: the manual install hint must not claim the pin comes from the built-in DOCKER_INSTALL_SCRIPT_SHA256 when an override is in effect"
+  fi
+  grep -qF '当前生效值' <<< "$out" || fail "A-R1-02: the manual install hint must describe the pin as the currently effective value"
 )
 
 # PAT（2.1.21）：gh_curl 只在直连（前缀为空）且 token 在位时附加
@@ -16852,6 +16901,7 @@ test_ensure_panel_install_id_backfills_only_when_missing
 test_panel_download_routed_total_budget
 test_panel_installer_script_curl_uses_timeouts
 test_verified_installer_script_mismatch_names_stale_pin
+test_verified_installer_script_mismatch_override_names_env_var
 test_check_docker_manual_hint_prints_effective_pin
 test_gh_curl_sends_token_only_on_direct
 test_load_github_token_reads_token_file_and_env

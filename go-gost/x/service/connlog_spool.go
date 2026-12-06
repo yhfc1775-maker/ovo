@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/go-gost/x/config"
 )
 
 // 入站连接日志可靠上报 spool（U2）：形态与纪律全仿流量 spool v2
@@ -133,6 +135,11 @@ func ConfigureConnlogSpool(dir, identity string) error {
 		quarantine := fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix())
 		if renErr := os.Rename(path, quarantine); renErr == nil {
 			fmt.Printf("⚠️ 连接日志 spool 文件损坏，已留证至 %s 并新建 spool（其中未报事件已丢失）: %v\n", quarantine, err)
+			// B-R1-03: repeated corruption must not accumulate
+			// quarantine files forever — keep only the newest few.
+			config.PruneQuarantinedFiles(quarantine, config.MaxQuarantinedFiles, func(msg string) {
+				fmt.Println(msg)
+			})
 			spool, err = openConnlogSpool(path)
 		}
 		if err != nil {

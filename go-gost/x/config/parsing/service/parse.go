@@ -28,6 +28,7 @@ import (
 	admission_parser "github.com/go-gost/x/config/parsing/admission"
 	auth_parser "github.com/go-gost/x/config/parsing/auth"
 	bypass_parser "github.com/go-gost/x/config/parsing/bypass"
+	chain_parser "github.com/go-gost/x/config/parsing/chain"
 	hop_parser "github.com/go-gost/x/config/parsing/hop"
 	logger_parser "github.com/go-gost/x/config/parsing/logger"
 	selector_parser "github.com/go-gost/x/config/parsing/selector"
@@ -423,6 +424,18 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		}
 	}
 
+	// R1-C (C-R1-01): a rate limiter has no inline spec form, so
+	// every name must be registered. Without this check the
+	// registry's Get returns a wrapper whose Limiter() is nil and
+	// every handler's checkRateLimit lets the connection through,
+	// so a service naming a deleted rate limiter silently runs
+	// unlimited. Fail here so the loader can skip the service
+	// loudly instead (same shape as the traffic/conn limiters
+	// above, D41-02).
+	if strings.TrimSpace(cfg.RLimiter) != "" && !registry.RateLimiterRegistry().IsRegistered(cfg.RLimiter) {
+		return nil, fmt.Errorf("service %q: %w", cfg.Name, &LimiterNotFoundError{Kind: "rate limiter", Name: cfg.RLimiter})
+	}
+
 	var h handler.Handler
 	if rf := registry.HandlerRegistry().Get(cfg.Handler.Type); rf != nil {
 		h = rf(
@@ -555,6 +568,12 @@ func parseForwarder(cfg *config.ForwarderConfig, log logger.Logger) (hop.Hop, er
 		hopName = cfg.Name
 	}
 	if hopName != "" {
+		// R1-C (C-R1-02): same fail-closed shape as ParseChain
+		// (D41-05): a missing hop is an error, not a lazy wrapper
+		// whose Select returns nil on every forward.
+		if !registry.HopRegistry().IsRegistered(hopName) {
+			return nil, &chain_parser.HopNotFoundError{Hop: hopName}
+		}
 		return registry.HopRegistry().Get(hopName), nil
 	}
 

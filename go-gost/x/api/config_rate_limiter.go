@@ -163,6 +163,13 @@ func deleteRateLimiter(ctx *gin.Context) {
 		return
 	}
 
+	// R1-C (C-R1-01): refuse while a service still references the
+	// rate limiter (same rule as deleteLimiter for traffic limiters).
+	if err := config.Global().RateLimiterDeleteRefusal(name); err != nil {
+		writeError(ctx, NewError(http.StatusBadRequest, ErrCodeInvalid, err.Error()))
+		return
+	}
+
 	var zero = registry.RateLimiterRegistry().Get(name)
 	if !commitNamedConfig(ctx, registry.RateLimiterRegistry(), name, zero, true, func(c *config.Config) error {
 		limiteres := c.RLimiters

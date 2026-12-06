@@ -1430,6 +1430,11 @@ func (s *seenCommandIDs) quarantineCorruptFile(reason string) {
 		return
 	}
 	fmt.Printf("❌ 重放去重落盘文件已损坏 (%s)：%s；已隔离为 %s，以空集启动、重放保护已降级 %s（重启即自愈；面板可见 replaydegraded=1）\n", s.path, reason, name, commandReplayWindow)
+	// B-R1-03: repeated corruption must not accumulate quarantine
+	// files forever — keep only the newest few.
+	config.PruneQuarantinedFiles(name, config.MaxQuarantinedFiles, func(msg string) {
+		fmt.Println(msg)
+	})
 }
 
 // replayDegraded reports whether this process lost claim history to a

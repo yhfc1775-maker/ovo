@@ -228,3 +228,26 @@ func TestDNew04DualWriterConcurrentClaimsNotLost(t *testing.T) {
 		t.Fatalf("concurrent merged claim set size=%d want %d", reloaded.size(), 2*perProcess)
 	}
 }
+
+// TestDNew04QuarantineRetentionKeepsNewestThree (B-R1-03):
+// quarantining the same seen-commands file 5 times must leave only
+// the newest 3 .corrupt-* files behind.
+func TestDNew04QuarantineRetentionKeepsNewestThree(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "seen-commands.json")
+	set := &seenCommandIDs{claims: make(map[string]time.Time), path: path}
+	for i := 0; i < 5; i++ {
+		if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		set.quarantineCorruptFile("test corruption")
+		time.Sleep(2 * time.Millisecond)
+	}
+	matches, err := filepath.Glob(path + ".corrupt-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 3 {
+		t.Fatalf("after 5 quarantines %d .corrupt-* files remain, want 3 (newest only): %v", len(matches), matches)
+	}
+}

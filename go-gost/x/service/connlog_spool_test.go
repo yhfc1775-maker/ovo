@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -365,5 +367,32 @@ func TestConnlogSweepStaleOpen(t *testing.T) {
 	// ttl <= 0：不清道夫。
 	if swept := st.sweepStaleOpen(0, now); swept != 0 {
 		t.Fatalf("disabled sweep = %d, want 0", swept)
+	}
+}
+
+// TestConnlogSpoolQuarantineRetentionKeepsNewestThree (B-R1-03):
+// corrupting the connlog spool 5 times in a row must leave only the
+// newest 3 .corrupt-* files behind. The spool quarantine name uses
+// whole-second granularity, so iterations sleep past a second
+// boundary to get distinct names.
+func TestConnlogSpoolQuarantineRetentionKeepsNewestThree(t *testing.T) {
+	dir := t.TempDir()
+	identity := "retention-test-identity"
+	path := filepath.Join(dir, connlogSpoolFileName(identity))
+	for i := 0; i < 5; i++ {
+		if err := os.WriteFile(path, []byte("{{{ not json"), 0o644); err != nil {
+			t.Fatalf("write corrupt spool: %v", err)
+		}
+		if err := ConfigureConnlogSpool(dir, identity); err != nil {
+			t.Fatalf("ConfigureConnlogSpool %d: %v", i+1, err)
+		}
+		time.Sleep(1100 * time.Millisecond)
+	}
+	matches, err := filepath.Glob(path + ".corrupt-*")
+	if err != nil {
+		t.Fatalf("glob: %v", err)
+	}
+	if len(matches) != 3 {
+		t.Fatalf("after 5 corruptions %d .corrupt-* files remain, want 3 (newest only): %v", len(matches), matches)
 	}
 }

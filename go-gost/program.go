@@ -73,6 +73,15 @@ func (p *program) Start() (err error) {
 	}()
 	cfg, err := parser.Parse()
 	if err != nil {
+		// D41-03 recovery applies only to a corrupt persisted file
+		// (B-R1-04): a CLI/parameter error (bad -L/-F) or an inline
+		// -C JSON error must fail fast and never quarantine the good
+		// config file — otherwise a typo on the command line renames
+		// a healthy gost.json aside and the agent comes up empty.
+		var fileErr *parser.FileError
+		if !errors.As(err, &fileErr) {
+			return err
+		}
 		// D41-03: a whole-file corrupt gost.json must not Fatal-loop
 		// the agent (systemd Restart=on-failure, panel unreachable,
 		// all forwarding down until someone SSHes in). Recover
@@ -231,6 +240,11 @@ func quarantineCorruptConfigFile(path, reason string) string {
 		return ""
 	}
 	logger.Default().Errorf("D41-03: 配置文件已损坏 (%s)：%s；已隔离为 %s", path, reason, name)
+	// B-R1-03: repeated corruption must not accumulate quarantine
+	// files forever — keep only the newest few.
+	config.PruneQuarantinedFiles(name, config.MaxQuarantinedFiles, func(msg string) {
+		logger.Default().Warnf("%s", msg)
+	})
 	return name
 }
 

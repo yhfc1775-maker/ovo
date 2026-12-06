@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"crypto/tls"
+	"fmt"
 	"net"
 	"strings"
 
@@ -14,6 +15,28 @@ import (
 	xresolver "github.com/go-gost/x/resolver"
 	resolver_plugin "github.com/go-gost/x/resolver/plugin"
 )
+
+// ChainNotFoundError is returned by ParseResolver when a nameserver
+// names a chain that is not registered.
+//
+// R1-C (C-R1-04): same shape as ChainNotFoundError (D-NEW-07) in
+// parsing/service. The registry's Get returns a lazy wrapper that is
+// never nil for a non-empty name, so without this check a missing
+// chain only surfaced later as a failed dial on every lookup, with
+// the resolver left in place but unable to resolve anything through
+// that nameserver. Failing here makes the resolver fail to parse
+// (and the loader skip it loudly) instead of silently degrading. No
+// chain configured at all is still the legitimate direct-dial case.
+// (The type lives here rather than reusing the service package's:
+// resolver cannot import service — service-adjacent parsers import
+// resolver, not the other way round.)
+type ChainNotFoundError struct {
+	Chain string
+}
+
+func (e *ChainNotFoundError) Error() string {
+	return fmt.Sprintf("chain %q not found (deleted or never created); refusing to build the resolver without its nameserver chain", e.Chain)
+}
 
 func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 	if cfg == nil {
@@ -46,6 +69,13 @@ func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 
 	var nameservers []xresolver.NameServer
 	for _, server := range cfg.Nameservers {
+		// R1-C (C-R1-04): a configured nameserver chain that is not
+		// registered is an error, not a lazy wrapper that fails
+		// every dial (same fail-closed shape as chainGroup,
+		// D-NEW-07).
+		if server != nil && strings.TrimSpace(server.Chain) != "" && !registry.ChainRegistry().IsRegistered(server.Chain) {
+			return nil, &ChainNotFoundError{Chain: server.Chain}
+		}
 		nameservers = append(nameservers, xresolver.NameServer{
 			Addr:     server.Addr,
 			Chain:    registry.ChainRegistry().Get(server.Chain),
