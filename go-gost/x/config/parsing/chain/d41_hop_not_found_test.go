@@ -33,6 +33,10 @@ func TestD41ParseChainMissingHopErrors(t *testing.T) {
 		if !errors.As(err, &notFound) || notFound.Hop != "d41-missing-hop" {
 			t.Fatalf("expected *HopNotFoundError naming d41-missing-hop, got %T %v", err, err)
 		}
+		// B-R2-01: the chain path must say "chain", never "forwarder".
+		if !strings.Contains(err.Error(), "chain") || strings.Contains(err.Error(), "forwarder") {
+			t.Fatalf("chain-path error must say chain, not forwarder, got %q", err.Error())
+		}
 	}
 }
 

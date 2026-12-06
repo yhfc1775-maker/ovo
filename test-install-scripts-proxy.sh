@@ -887,6 +887,234 @@ test_check_docker_manual_hint_prints_effective_pin() (
   grep -qF '当前生效值' <<< "$out" || fail "A-R1-02: the manual install hint must describe the pin as the currently effective value"
 )
 
+# A-R2-01（复审 2）：docker-pin-freshness job 的 run 块此前没有任何
+# 落盘测试钉住——set -euo pipefail、下载失败与 pin 过期分流报错、
+# curl --retry 全是复审 1 才加的行为，删掉任一行 CI 仍全绿，直到
+# 某次网络抖动才以一句错的"pin 过期"误导维护者去改 pin。本用例
+# 从 workflow YAML 原文逐字抽取 run 块（不手抄副本，断言对原文
+# 生效），以 PATH 前置的桩 curl 跑它：下载失败必须走"下载失败，
+# pin 未核对"分支、不得报 pin 过期；上游变化必须报 pin 过期；
+# 一致时必须放行。
+test_docker_pin_freshness_run_block() (
+  set -euo pipefail
+  local workflow="$ROOT_DIR/.github/workflows/docker-pin-freshness.yml"
+  local work run_block stub_dir curl_log
+  work=$(mktemp -d)
+  stub_dir="$work/bin"
+  mkdir -p "$stub_dir" "$work/case"
+  curl_log="$work/curl-args.log"
+
+  # 逐字抽取：定位 "run: |" 行，其后连续 10 空格缩进的行即 run 块
+  # 本体（去 10 空格缩进）；首个非缩进行即块结束。
+  run_block="$work/freshness-run.sh"
+  awk '
+    /^ *run: \|$/ { inblock=1; next }
+    inblock == 1 && /^          / { print substr($0, 11); next }
+    inblock == 1 && /^$/ { print ""; next }
+    inblock == 1 { exit }
+  ' "$workflow" > "$run_block"
+  [[ -s "$run_block" ]] || fail "A-R2-01: could not extract the run block from docker-pin-freshness.yml"
+  bash -n "$run_block" || fail "A-R2-01: the extracted run block must parse"
+  grep -qF 'set -euo pipefail' "$run_block" || fail "A-R2-01: the freshness run block must contain set -euo pipefail"
+  grep -qF -- '--retry 3' "$run_block" || fail "A-R2-01: the freshness curl must carry --retry 3"
+  grep -qF '下载失败' "$run_block" || fail "A-R2-01: the freshness run block must have a distinct download-failure error"
+  grep -qF '非 pin 过期' "$run_block" || fail "A-R2-01: the download-failure error must say the pin was not checked (non pin-stale)"
+  grep -qF 'pin is stale' "$run_block" || fail "A-R2-01: the freshness run block must have a distinct stale-pin error"
+
+  # 桩 curl：行为由 CURL_MODE 选，调用参数记入 CURL_LOG。
+  cat > "$stub_dir/curl" <<'STUB_EOF'
+#!/bin/bash
+echo "curl $*" >> "${CURL_LOG:-/dev/null}"
+case "${CURL_MODE:-}" in
+  fail) echo "curl: (6) Could not resolve host: get.docker.com" >&2; exit 6 ;;
+  serve-fixed) printf 'fake-docker-installer-v1\n' ;;
+  serve-other) printf 'fake-docker-installer-v2-CHANGED\n' ;;
+  *) echo "stub curl: unknown CURL_MODE ${CURL_MODE:-}" >&2; exit 99 ;;
+esac
+STUB_EOF
+  chmod +x "$stub_dir/curl"
+
+  local fixed_sha other_sha empty_sha
+  fixed_sha=$(printf 'fake-docker-installer-v1\n' | sha256sum | awk '{print $1}')
+  other_sha=$(printf 'fake-docker-installer-v2-CHANGED\n' | sha256sum | awk '{print $1}')
+  # 空内容哈希：无 pipefail 时下载失败会把它当成上游现值误报 pin 过期。
+  empty_sha="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+  # 在 $work/case 下以给定 pin 行 + 桩 curl 模式跑一遍抽取出的
+  # run 块，输出落 $work/case/out.txt，stdout 只回退出码。
+  run_freshness_case() {
+    local pin_line="$1" mode="$2" rc="0"
+    printf 'DOCKER_INSTALL_SCRIPT_SHA256="%s"\n' "$pin_line" > "$work/case/panel_install.sh"
+    : > "$curl_log"
+    ( cd "$work/case" && CURL_MODE="$mode" CURL_LOG="$curl_log" PATH="$stub_dir:$PATH" bash "$run_block" >"$work/case/out.txt" 2>&1 ) || rc="$?"
+    printf '%s' "$rc"
+  }
+
+  local out rc
+  # (a) 下载失败 → 报"下载失败，pin 未核对"，不得报 pin 过期，
+  # 不得把空内容哈希当成上游现值。
+  rc=$(run_freshness_case "$fixed_sha" fail)
+  out=$(cat "$work/case/out.txt")
+  assert_equals "1" "$rc" "A-R2-01: download failure must exit non-zero"
+  grep -qF '下载失败' <<< "$out" || fail "A-R2-01: download failure must report a download failure"
+  grep -qF '非 pin 过期' <<< "$out" || fail "A-R2-01: download failure must say the pin was not checked (non pin-stale)"
+  if grep -qF 'stale' <<< "$out"; then
+    fail "A-R2-01: download failure must not report a stale pin"
+  fi
+  if grep -qF "$empty_sha" <<< "$out"; then
+    fail "A-R2-01: the empty-content hash must never be presented as the upstream value"
+  fi
+  # (b) 上游变化 → 报 pin 过期，并同时印出 pinned 与 upstream。
+  rc=$(run_freshness_case "$fixed_sha" serve-other)
+  out=$(cat "$work/case/out.txt")
+  assert_equals "1" "$rc" "A-R2-01: upstream change must exit non-zero"
+  grep -qF 'pin is stale' <<< "$out" || fail "A-R2-01: upstream change must report a stale pin"
+  grep -qF "pinned $fixed_sha, upstream $other_sha" <<< "$out" || fail "A-R2-01: the stale message must carry both the pinned and upstream hashes"
+  # (c) 一致 → 放行。
+  rc=$(run_freshness_case "$fixed_sha" serve-fixed)
+  out=$(cat "$work/case/out.txt")
+  assert_equals "0" "$rc" "A-R2-01: a matching pin must exit zero"
+  grep -qF 'pin is fresh' <<< "$out" || fail "A-R2-01: a matching pin must report fresh"
+  # 桩 curl 的实际调用须带齐重试参数（不只文本里写着）。
+  for flag in "--retry 3" "--retry-delay 2" "--max-time 60"; do
+    grep -qF -- "$flag" "$curl_log" || fail "A-R2-01: the freshness curl must be invoked with $flag"
+  done
+  # (d) pin 行缺失 → 守卫报错，与下载/过期两条分支都不同。
+  printf '# no pin line here\n' > "$work/case/panel_install.sh"
+  rc="0"
+  ( cd "$work/case" && CURL_MODE=serve-fixed CURL_LOG="$curl_log" PATH="$stub_dir:$PATH" bash "$run_block" >"$work/case/out.txt" 2>&1 ) || rc="$?"
+  out=$(cat "$work/case/out.txt")
+  assert_equals "1" "$rc" "A-R2-01: a missing pin line must exit non-zero"
+  grep -qF '未在 panel_install.sh 中找到' <<< "$out" || fail "A-R2-01: a missing pin line must hit the guard error"
+)
+
+# A-R2-01（复审 2）：install_docker 把 pin 来源（第三参）传给
+# run_verified_installer_script 的接线此前只有复审 2 的临时探针
+# 验过、未落盘——既有用例只直接调校验函数并显式传 "override"，
+# 不证明 install_docker 真会传；删回两参调用 CI 仍全绿。本用例
+# 桩 curl 写固定内容、包管理器桩失败、守护进程桩空转，走
+# install_docker 本体验六条分支：覆盖值失配、内置失配、
+# aliyun+覆盖失配、aliyun 无覆盖、空覆盖值、覆盖值正确成功。
+test_install_docker_passes_pin_source_to_verifier() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+
+  local work marker calls_log log
+  work=$(mktemp -d)
+  marker="$work/marker"
+  calls_log="$work/calls.log"
+  log="$work/out.txt"
+  export FIXTURE_MARKER="$marker"
+  export CALLS_LOG="$calls_log"
+
+  export FIXED_CONTENT='fake-docker-installer-v1
+'
+  local fixed_sha wrong
+  fixed_sha=$(printf '%s' "$FIXED_CONTENT" | sha256sum | awk '{print $1}')
+  wrong="0000000000000000000000000000000000000000000000000000000000000000"
+
+  curl() {
+    local output=""
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == "-o" ]]; then output="$2"; shift 2; continue; fi
+      shift
+    done
+    if [[ -n "$output" ]]; then printf '%s' "$FIXED_CONTENT" > "$output"; return 0; fi
+    command curl "$@"
+  }
+  apt-get() { echo "apt-get $*" >> "$CALLS_LOG"; return 1; }
+  dnf() { echo "dnf $*" >> "$CALLS_LOG"; return 1; }
+  yum() { echo "yum $*" >> "$CALLS_LOG"; return 1; }
+  apk() { echo "apk $*" >> "$CALLS_LOG"; return 1; }
+  start_docker_daemon() { echo "start_docker_daemon $*" >> "$CALLS_LOG"; return 0; }
+
+  local out rc="0"
+  # (a) 覆盖值失配 → 指覆盖变量、称"覆盖值过期"，绝口不提内置 pin。
+  export OVO_DOCKER_INSTALL_SHA256="$wrong"
+  unset DOCKER_MIRROR
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "1" "$rc" "A-R2-01: install_docker with a wrong override pin must fail"
+  grep -qF 'OVO_DOCKER_INSTALL_SHA256' <<< "$out" || fail "A-R2-01: override mismatch via install_docker must name OVO_DOCKER_INSTALL_SHA256"
+  grep -qF '覆盖值过期' <<< "$out" || fail "A-R2-01: override mismatch via install_docker must blame the stale override value"
+  if grep -qF '内置 pin' <<< "$out"; then
+    fail "A-R2-01: override mismatch via install_docker must not blame the built-in pin"
+  fi
+  if grep -qF '脚本中的 DOCKER_INSTALL_SCRIPT_SHA256' <<< "$out"; then
+    fail "A-R2-01: override mismatch via install_docker must not tell the user to update the built-in pin"
+  fi
+  grep -qF '尝试系统包管理器' <<< "$out" || fail "A-R2-01: install_docker must still fall back to the package manager after a failed script install"
+  # (b) 无覆盖、内置失配 → 称"内置 pin"、指脚本内 pin，绝口不提覆盖变量。
+  unset OVO_DOCKER_INSTALL_SHA256
+  unset DOCKER_MIRROR
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "1" "$rc" "A-R2-01: install_docker with a wrong built-in pin must fail"
+  grep -qF '内置 pin' <<< "$out" || fail "A-R2-01: built-in mismatch via install_docker must blame the built-in pin"
+  grep -qF '脚本中的 DOCKER_INSTALL_SCRIPT_SHA256' <<< "$out" || fail "A-R2-01: built-in mismatch via install_docker must tell the user to update the pin in the script"
+  if grep -qF 'OVO_DOCKER_INSTALL_SHA256' <<< "$out"; then
+    fail "A-R2-01: built-in mismatch via install_docker must not name the override variable"
+  fi
+  # (c) aliyun 镜像 + 覆盖值失配 → 来源仍是覆盖值，提示里的 URL
+  # 是 aliyun 镜像地址（重取命令口径与实际来源一致）。
+  export OVO_DOCKER_INSTALL_SHA256="$wrong" DOCKER_MIRROR=aliyun
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "1" "$rc" "A-R2-01: install_docker with aliyun and a wrong override pin must fail"
+  grep -qF 'OVO_DOCKER_INSTALL_SHA256' <<< "$out" || fail "A-R2-01: aliyun+override mismatch via install_docker must name OVO_DOCKER_INSTALL_SHA256"
+  grep -qF 'mirrors.aliyun.com/docker-ce/linux/docker-install.sh' <<< "$out" || fail "A-R2-01: aliyun+override mismatch must point at the aliyun mirror URL"
+  if grep -qF '内置 pin' <<< "$out"; then
+    fail "A-R2-01: aliyun+override mismatch via install_docker must not blame the built-in pin"
+  fi
+  # (d) aliyun、无覆盖 → 期望值为空，"未配置该来源的脚本校验值"，
+  # 不是校验失败（与修复前行为一致）。
+  unset OVO_DOCKER_INSTALL_SHA256
+  export DOCKER_MIRROR=aliyun
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "1" "$rc" "A-R2-01: install_docker with aliyun and no override pin must fail"
+  grep -qF '未配置该来源的脚本校验值' <<< "$out" || fail "A-R2-01: aliyun without an override must report the missing pin value"
+  if grep -qF '校验失败' <<< "$out"; then
+    fail "A-R2-01: aliyun without an override must not report a checksum failure"
+  fi
+  # (e) 覆盖值设为空串 → 与未设同义：直连走 builtin，aliyun 仍"未配置"。
+  export OVO_DOCKER_INSTALL_SHA256=""
+  unset DOCKER_MIRROR
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "1" "$rc" "A-R2-01: install_docker with an empty override pin must fail"
+  grep -qF '内置 pin' <<< "$out" || fail "A-R2-01: an empty override must behave like no override (built-in branch)"
+  if grep -qF 'OVO_DOCKER_INSTALL_SHA256' <<< "$out"; then
+    fail "A-R2-01: an empty override must never name the override variable"
+  fi
+  export DOCKER_MIRROR=aliyun
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  grep -qF '未配置该来源的脚本校验值' <<< "$out" || fail "A-R2-01: aliyun with an empty override must stay unconfigured, like the old code"
+  # (f) 覆盖值正确 → 安装成功，桩脚本被执行，守护进程被启动。
+  FIXED_CONTENT='touch "$FIXTURE_MARKER"
+'
+  fixed_sha=$(printf '%s' "$FIXED_CONTENT" | sha256sum | awk '{print $1}')
+  export OVO_DOCKER_INSTALL_SHA256="$fixed_sha"
+  unset DOCKER_MIRROR
+  rm -f "$marker"
+  : > "$calls_log"
+  rc="0"
+  ( install_docker >"$log" 2>&1 ) || rc="$?"
+  out=$(cat "$log")
+  assert_equals "0" "$rc" "A-R2-01: install_docker with a correct override pin must succeed"
+  [[ -e "$marker" ]] || fail "A-R2-01: the verified installer script must be executed on the success path"
+  grep -qF '安装脚本校验通过' <<< "$out" || fail "A-R2-01: the success path must report the checksum passing"
+  grep -q 'start_docker_daemon' "$calls_log" || fail "A-R2-01: the success path must start the Docker daemon"
+  unset OVO_DOCKER_INSTALL_SHA256
+)
+
 # PAT（2.1.21）：gh_curl 只在直连（前缀为空）且 token 在位时附加
 # Authorization header with Bearer；代理前缀与无 token 时一律不带。
 test_gh_curl_sends_token_only_on_direct() (
@@ -16903,6 +17131,8 @@ test_panel_installer_script_curl_uses_timeouts
 test_verified_installer_script_mismatch_names_stale_pin
 test_verified_installer_script_mismatch_override_names_env_var
 test_check_docker_manual_hint_prints_effective_pin
+test_docker_pin_freshness_run_block
+test_install_docker_passes_pin_source_to_verifier
 test_gh_curl_sends_token_only_on_direct
 test_load_github_token_reads_token_file_and_env
 test_panel_probe_route_sends_token_only_on_direct

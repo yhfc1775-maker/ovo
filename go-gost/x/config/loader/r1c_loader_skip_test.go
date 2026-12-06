@@ -141,3 +141,99 @@ func TestR1CLoaderSkipsGhostRateLimiterForwarderHopNodeResolverChain(t *testing.
 		}
 	}
 }
+
+// R2-C (C-R2-01): C-R1-04's leftover — a chain that is in the
+// config but fails to parse (here: its hop is missing, and its
+// inline hop node names a missing resolver) is skipped by the chain
+// section, but the resolver that references it was already loaded
+// with the seeded lazy wrapper, whose Route then returns nil: the
+// resolver looks alive while every lookup fails. The loader must
+// re-check resolvers after the chain section and skip, loudly, any
+// resolver naming a skipped chain — while a resolver whose chain
+// parsed fine keeps loading.
+func TestR2CLoaderSkipsResolverReferencingFailedChain(t *testing.T) {
+	unlock := config.LockMutation()
+	defer unlock()
+	original := config.Global()
+	defer config.Set(original)
+	defer func() {
+		for _, name := range []string{"r2-bad-chain", "r2-bad-chain-resolver", "r2-good-chain"} {
+			registry.ChainRegistry().Unregister(name)
+		}
+		for _, name := range []string{"res-bad", "res-bad-resolver", "res-good-chain", "res-plain"} {
+			registry.ResolverRegistry().Unregister(name)
+		}
+	}()
+	logFile := filepath.Join(t.TempDir(), "gost.log")
+	relayNode := func(name string) *config.NodeConfig {
+		return &config.NodeConfig{
+			Name:      name,
+			Addr:      "127.0.0.1:1",
+			Connector: &config.ConnectorConfig{Type: "relay"},
+			Dialer:    &config.DialerConfig{Type: "tcp"},
+		}
+	}
+	cfg := &config.Config{
+		Log: &config.LogConfig{Output: logFile, Format: "text"},
+		Resolvers: []*config.ResolverConfig{
+			{Name: "res-bad", Nameservers: []*config.NameserverConfig{{Addr: "127.0.0.1:53", Chain: "r2-bad-chain"}}},
+			{Name: "res-bad-resolver", Nameservers: []*config.NameserverConfig{{Addr: "127.0.0.1:53", Chain: "r2-bad-chain-resolver"}}},
+			{Name: "res-good-chain", Nameservers: []*config.NameserverConfig{{Addr: "127.0.0.1:53", Chain: "r2-good-chain"}}},
+			{Name: "res-plain", Nameservers: []*config.NameserverConfig{{Addr: "127.0.0.1:53"}}},
+		},
+		Chains: []*config.ChainConfig{
+			// Hop "r2-missing-hop" is never defined: ParseChain fails
+			// with HopNotFoundError and the loader skips this chain.
+			{Name: "r2-bad-chain", Hops: []*config.HopConfig{{Name: "r2-missing-hop"}}},
+			// Inline hop node names a missing resolver: ParseChain
+			// fails with ResolverNotFoundError and the loader skips
+			// this chain.
+			{Name: "r2-bad-chain-resolver", Hops: []*config.HopConfig{{Name: "h", Nodes: []*config.NodeConfig{{
+				Name: "node", Addr: "127.0.0.1:1",
+				Connector: &config.ConnectorConfig{Type: "relay"},
+				Dialer:    &config.DialerConfig{Type: "tcp"},
+				Resolver:  "r2-missing-resolver",
+			}}}}},
+			{Name: "r2-good-chain", Hops: []*config.HopConfig{{Name: "h", Nodes: []*config.NodeConfig{relayNode("node")}}}},
+		},
+	}
+	if err := loader.Load(cfg); err != nil {
+		t.Fatalf("Load with failed chains must succeed, got: %v", err)
+	}
+	if registry.ChainRegistry().IsRegistered("r2-bad-chain") {
+		t.Fatal("chain referencing a missing hop must have been skipped")
+	}
+	if registry.ChainRegistry().IsRegistered("r2-bad-chain-resolver") {
+		t.Fatal("chain whose node references a missing resolver must have been skipped")
+	}
+	if !registry.ChainRegistry().IsRegistered("r2-good-chain") {
+		t.Fatal("good chain was not loaded")
+	}
+	if registry.ResolverRegistry().IsRegistered("res-bad") {
+		t.Fatal("resolver whose nameserver chain failed to parse (missing hop) must have been skipped")
+	}
+	if registry.ResolverRegistry().IsRegistered("res-bad-resolver") {
+		t.Fatal("resolver whose nameserver chain failed to parse (missing resolver) must have been skipped")
+	}
+	if !registry.ResolverRegistry().IsRegistered("res-good-chain") {
+		t.Fatal("resolver whose nameserver chain parsed fine was not loaded (legal reference must not be killed)")
+	}
+	if !registry.ResolverRegistry().IsRegistered("res-plain") {
+		t.Fatal("plain resolver was not loaded")
+	}
+
+	data, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("read log file: %v", err)
+	}
+	for _, want := range []string{
+		"r2-bad-chain", "r2-missing-hop",
+		"r2-bad-chain-resolver", "r2-missing-resolver",
+		"res-bad", "res-bad-resolver",
+		"skipping chain", "skipping resolver",
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("expected skip log to mention %q, log was:\n%s", want, string(data))
+		}
+	}
+}

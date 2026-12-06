@@ -572,7 +572,7 @@ func parseForwarder(cfg *config.ForwarderConfig, log logger.Logger) (hop.Hop, er
 		// (D41-05): a missing hop is an error, not a lazy wrapper
 		// whose Select returns nil on every forward.
 		if !registry.HopRegistry().IsRegistered(hopName) {
-			return nil, &chain_parser.HopNotFoundError{Hop: hopName}
+			return nil, &chain_parser.HopNotFoundError{Hop: hopName, Kind: "forwarder"}
 		}
 		return registry.HopRegistry().Get(hopName), nil
 	}

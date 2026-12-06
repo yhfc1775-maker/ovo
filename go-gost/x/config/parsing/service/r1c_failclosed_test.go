@@ -121,6 +121,12 @@ func TestR1CParseServiceMissingForwarderHopFails(t *testing.T) {
 		if !errors.As(err, &notFound) || notFound.Hop != "r1c-missing-hop" {
 			t.Fatalf("expected *chain.HopNotFoundError naming r1c-missing-hop, got %T %v", err, err)
 		}
+		// B-R2-01: the forwarder path must say "forwarder", never
+		// "chain" — the old wording made the log read as if a chain
+		// were broken when it was this service's forwarder.
+		if !strings.Contains(err.Error(), "forwarder") || strings.Contains(err.Error(), "chain") {
+			t.Fatalf("forwarder-path error must say forwarder, not chain, got %q", err.Error())
+		}
 	}
 
 	// Missing forwarder hop (deprecated Name form): same shape.
@@ -132,6 +138,9 @@ func TestR1CParseServiceMissingForwarderHopFails(t *testing.T) {
 		var notFound *chain_parser.HopNotFoundError
 		if !errors.As(err, &notFound) || notFound.Hop != "r1c-missing-hop-name" {
 			t.Fatalf("expected *chain.HopNotFoundError naming r1c-missing-hop-name, got %T %v", err, err)
+		}
+		if !strings.Contains(err.Error(), "forwarder") || strings.Contains(err.Error(), "chain") {
+			t.Fatalf("forwarder-path error (Name form) must say forwarder, not chain, got %q", err.Error())
 		}
 	}
 

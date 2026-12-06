@@ -16,7 +16,8 @@ import (
 )
 
 // HopNotFoundError is returned by ParseChain when a chain references a
-// hop (by name, no inline nodes) that is not registered.
+// hop (by name, no inline nodes) that is not registered. ParseService
+// reuses it for a service forwarder that references a missing hop.
 //
 // D41-05: same shape as ChainNotFoundError (D-NEW-07) in
 // parsing/service. The registry's Get returns a lazy wrapper that is
@@ -26,11 +27,23 @@ import (
 // fail to parse (and the loader skip it loudly) instead of silently
 // degrading. An inline hop (nodes or plugin present) is a definition,
 // not a reference, and is unaffected.
+//
+// Kind names the referencing shape so the message says what actually
+// failed: "chain" (ParseChain) or "forwarder" (parseForwarder). Empty
+// means "chain", the original wording.
 type HopNotFoundError struct {
-	Hop string
+	Hop  string
+	Kind string
 }
 
 func (e *HopNotFoundError) Error() string {
+	// B-R2-01: the forwarder path reuses this type, but the old
+	// message always said "chain", misleading anyone reading the
+	// log into thinking a chain was broken when it was a service
+	// forwarder that could not find its hop.
+	if e.Kind == "forwarder" {
+		return fmt.Sprintf("hop %q not found (deleted or never created); refusing to build the forwarder without its hop", e.Hop)
+	}
 	return fmt.Sprintf("hop %q not found (deleted or never created); refusing to build the chain without its hop", e.Hop)
 }
 
@@ -81,7 +94,7 @@ func ParseChain(cfg *config.ChainConfig, log logger.Logger) (chain.Chainer, erro
 				continue
 			}
 			if !registry.HopRegistry().IsRegistered(ch.Name) {
-				return nil, &HopNotFoundError{Hop: ch.Name}
+				return nil, &HopNotFoundError{Hop: ch.Name, Kind: "chain"}
 			}
 			hop = registry.HopRegistry().Get(ch.Name)
 		}

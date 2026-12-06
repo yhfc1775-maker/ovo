@@ -125,14 +125,17 @@ func connlogSpoolFileName(identity string) string {
 // ConfigureConnlogSpool 在服务启动前选定 spool 文件（按身份隔
 // 离）。与流量 spool 的关键口径差异：连接日志是纯旁路，初始化
 // 失败绝不拒绝 agent 启动——存量文件损坏时先把损坏文件改名留
-// 证（.corrupt-<unix>）再建新 spool 并点名告警，丢失的只是无法
+// 证（.corrupt-<unixnano>）再建新 spool 并点名告警，丢失的只是无法
 // 解析的历史未报事件且痕迹可见；仅当连新文件都建不出来时才返
 // 回错误，调用方记日志后上报器自动回退内存 spool。
 func ConfigureConnlogSpool(dir, identity string) error {
 	path := filepath.Join(dir, connlogSpoolFileName(identity))
 	spool, err := openConnlogSpool(path)
 	if err != nil {
-		quarantine := fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix())
+		// D-R2-02: UnixNano, not Unix — two corruptions inside the
+		// same second used to overwrite each other (os.Rename
+		// replaces the target), losing the first piece of evidence.
+		quarantine := fmt.Sprintf("%s.corrupt-%d", path, time.Now().UnixNano())
 		if renErr := os.Rename(path, quarantine); renErr == nil {
 			fmt.Printf("⚠️ 连接日志 spool 文件损坏，已留证至 %s 并新建 spool（其中未报事件已丢失）: %v\n", quarantine, err)
 			// B-R1-03: repeated corruption must not accumulate

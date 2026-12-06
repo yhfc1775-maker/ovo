@@ -396,6 +396,13 @@ func register(cfg *config.Config) error {
 	for name := range registry.ChainRegistry().GetAll() {
 		registry.ChainRegistry().Unregister(name)
 	}
+	// R2-C (C-R2-01): chains skipped below leave resolvers that were
+	// seeded with their lazy wrapper holding a dead wrapper (its
+	// Route returns nil once the seed is unregistered here and the
+	// chain is never re-registered). Record the skipped names so the
+	// resolver re-check after this section can skip those resolvers,
+	// loudly, in the same shape as C-R1-04.
+	skippedChains := map[string]bool{}
 	for _, chainCfg := range cfg.Chains {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if chainCfg == nil {
@@ -413,6 +420,7 @@ func register(cfg *config.Config) error {
 			var hopNotFound *chain_parser.HopNotFoundError
 			if errors.As(err, &hopNotFound) {
 				logger.Default().Errorf("skipping chain %q: references missing hop %q (deleted or never created); chain will not be loaded", chainCfg.Name, hopNotFound.Hop)
+				skippedChains[chainCfg.Name] = true
 				continue
 			}
 			// R1-C (C-R1-03): same skip-loudly shape for a chain
@@ -420,6 +428,7 @@ func register(cfg *config.Config) error {
 			var resolverNotFound *node_parser.ResolverNotFoundError
 			if errors.As(err, &resolverNotFound) {
 				logger.Default().Errorf("skipping chain %q: references missing resolver %q (deleted or never created); chain will not be loaded", chainCfg.Name, resolverNotFound.Resolver)
+				skippedChains[chainCfg.Name] = true
 				continue
 			}
 			return err
@@ -429,6 +438,43 @@ func register(cfg *config.Config) error {
 				_ = closer.Close()
 			}
 			return err
+		}
+	}
+
+	// R2-C (C-R2-01): a resolver whose nameserver chain was in this
+	// config but failed to parse above still holds the seeded lazy
+	// wrapper from the R1-C pre-seed loop — the seed was unregistered
+	// here and the chain never re-registered, so the wrapper's Route
+	// returns nil and the resolver looks alive in the panel while
+	// every lookup fails (same symptom as C-R1-04, only the trigger
+	// differs: "chain failed to parse" instead of "chain deleted").
+	// Re-check the resolvers loaded before the chain section: any
+	// resolver naming a skipped chain is unregistered, loudly, in
+	// the same skip shape as C-R1-04. Only chains skipped above are
+	// considered, so a resolver whose chain parsed fine is untouched
+	// — the pre-seed logic itself is not changed. This runs before
+	// the service section, so a service naming the skipped resolver
+	// is in turn skipped by the D41-05 branch below.
+	if len(skippedChains) > 0 {
+		for _, resolverCfg := range cfg.Resolvers {
+			if resolverCfg == nil {
+				continue
+			}
+			var deadChain string
+			for _, server := range resolverCfg.Nameservers {
+				if server == nil || strings.TrimSpace(server.Chain) == "" {
+					continue
+				}
+				if skippedChains[server.Chain] {
+					deadChain = server.Chain
+					break
+				}
+			}
+			if deadChain == "" {
+				continue
+			}
+			registry.ResolverRegistry().Unregister(resolverCfg.Name)
+			logger.Default().Errorf("skipping resolver %q: references chain %q that failed to parse and was not loaded; resolver will not be loaded", resolverCfg.Name, deadChain)
 		}
 	}
 

@@ -321,6 +321,46 @@ func TestProgramStartCorruptPersistedConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("explicit -C good file with bad inline -C JSON fails without quarantine", func(t *testing.T) {
+		// D-R2-03 (P3-3): an inline -C JSON error is a bare err
+		// (parser.go:61-64), not a FileError, so like bad -L/-F it
+		// must fail fast and never quarantine the good persisted
+		// config. If a later refactor wrapped it in FileError, the
+		// good gost.json would be silently renamed aside and the
+		// agent would come up empty.
+		dir := t.TempDir()
+		livePath := filepath.Join(dir, "gost.json")
+		good := []byte(`{"log": {"level": "debug"}}`)
+		if err := os.WriteFile(livePath, good, 0o644); err != nil {
+			t.Fatalf("write good gost.json: %v", err)
+		}
+		setupD4103Globals(t, livePath)
+		// Starts with "{" and ends with "}", so the parser treats
+		// it as inline JSON — but it is not valid JSON.
+		parser.Init(parser.Args{CfgFile: `{"log": }`})
+		p := &program{startReporter: func() reporter { return &stubD4103Reporter{} }}
+		if err := p.Start(); err == nil {
+			_ = p.Stop()
+			t.Fatalf("program.Start succeeded with bad inline -C JSON, want the parse error")
+		}
+		after, err := os.ReadFile(livePath)
+		if err != nil {
+			t.Fatalf("good gost.json unreadable after failed start: %v", err)
+		}
+		if !bytes.Equal(good, after) {
+			t.Fatalf("good gost.json was modified by a failed start: before %q, after %q", good, after)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read dir: %v", err)
+		}
+		for _, e := range entries {
+			if strings.Contains(e.Name(), ".corrupt-") {
+				t.Fatalf("quarantine file %s created for a good config on an inline -C JSON error", e.Name())
+			}
+		}
+	})
+
 	t.Run("missing file still fails", func(t *testing.T) {
 		dir := t.TempDir()
 		livePath := filepath.Join(dir, "gost.json") // does not exist

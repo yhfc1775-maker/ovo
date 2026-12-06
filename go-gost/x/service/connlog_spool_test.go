@@ -373,8 +373,8 @@ func TestConnlogSweepStaleOpen(t *testing.T) {
 // TestConnlogSpoolQuarantineRetentionKeepsNewestThree (B-R1-03):
 // corrupting the connlog spool 5 times in a row must leave only the
 // newest 3 .corrupt-* files behind. The spool quarantine name uses
-// whole-second granularity, so iterations sleep past a second
-// boundary to get distinct names.
+// nanosecond granularity (D-R2-02), so back-to-back corruptions get
+// distinct names with no cross-second sleep.
 func TestConnlogSpoolQuarantineRetentionKeepsNewestThree(t *testing.T) {
 	dir := t.TempDir()
 	identity := "retention-test-identity"
@@ -386,7 +386,6 @@ func TestConnlogSpoolQuarantineRetentionKeepsNewestThree(t *testing.T) {
 		if err := ConfigureConnlogSpool(dir, identity); err != nil {
 			t.Fatalf("ConfigureConnlogSpool %d: %v", i+1, err)
 		}
-		time.Sleep(1100 * time.Millisecond)
 	}
 	matches, err := filepath.Glob(path + ".corrupt-*")
 	if err != nil {
