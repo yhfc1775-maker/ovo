@@ -80,7 +80,12 @@ func TestAuditParserResourceOwnershipClosesWholeBatch(t *testing.T) {
 				cfg.Hops = append(cfg.Hops, nil)
 			}
 			parsed, err := ParseChain(cfg, xlogger.Nop())
-			if mode == "success" {
+			// D42-01: a nil hop is no longer a batch failure — it is
+			// skipped loudly inside ParseChain and the chain loads
+			// with the remaining hops, so "nil-hop" belongs with
+			// "success" here: parse must succeed and the chain must
+			// own (and close exactly once) the good hop's resources.
+			if mode == "success" || mode == "nil-hop" {
 				if err != nil {
 					t.Fatal(err)
 				}

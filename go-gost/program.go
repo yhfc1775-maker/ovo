@@ -107,7 +107,7 @@ func (p *program) Start() (err error) {
 		os.Exit(0)
 	}
 
-	if err := loader.Load(cfg); err != nil {
+	if err := loader.LoadLenient(cfg); err != nil {
 		return err
 	}
 
@@ -254,8 +254,21 @@ func quarantineCorruptConfigFile(path, reason string) string {
 // whether a usable backup config was produced. A backup that cannot
 // even be staged for parsing (e.g. unwritable directory) is left in
 // place, not quarantined: the backup itself may be fine.
+//
+// D42-03: a non-regular .bak (FIFO, socket, device) is refused
+// before any read — os.ReadFile opens O_RDONLY, and opening a FIFO
+// for reading waits for a writer that may never come, which would
+// hang recovery boot. Same check as the backup write side
+// (backupConfigFile). A non-regular .bak is not a damaged backup:
+// it is left in place, not quarantined.
 func tryBackupConfig(path string) (*config.Config, bool) {
 	bakPath := path + ".bak"
+	if fi, err := os.Stat(bakPath); err != nil {
+		return nil, false
+	} else if !fi.Mode().IsRegular() {
+		logger.Default().Errorf("D42-03: 配置备份 %s 不是常规文件（类型 %v），跳过备份恢复，改为空配置启动（备份文件保留，未隔离）", bakPath, fi.Mode())
+		return nil, false
+	}
 	raw, err := os.ReadFile(bakPath)
 	if err != nil {
 		return nil, false
@@ -570,9 +583,11 @@ func (p *program) reloadConfig() error {
 // 若含重复服务名，loader.Load 会在第二个同名服务处失败（监听器 eager 绑定报
 // address already in use，或 Register 报 registry: duplicate object）；其余
 // 命名类别同名时同样在第二个同名项的 Register 处报 registry: duplicate
-// object——任一分支都使 program.Start 直接返回错误、agent 退出，故先去重
-// （保留首次出现）再加载；去重后把清理过的配置重新落盘，否则下次启动仍会读
-// 到毒化文件。去重了哪些名以 Warn 日志按类写明。落盘失败只告警、不阻塞启动
+// object——D42-02 之后只有 Register 重复分支在两条路径上都致命（program.Start
+// 直接返回错误、agent 退出）；同地址绑定失败分支在冷启动（LoadLenient）改为
+// 跳过该服务并点名、其余照常加载，重载（Reload）仍失败并回滚到上一份配置，
+// 故先去重（保留首次出现）再加载仍是必需的；去重后把清理过的配置重新落盘，
+// 否则下次启动仍会读到毒化文件。去重了哪些名以 Warn 日志按类写明。落盘失败只告警、不阻塞启动
 // （下次启动会再次自愈）。各类各调一次 Heal*、各落盘一次（毒化多类时每类
 // 一次原子写；最终落盘文件含全部类别的愈合结果）。去重之后再剪无引用
 // conn limiter（R20-F04，见 config.PruneUnreferencedCLimiters）：存量孤儿

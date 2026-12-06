@@ -39,6 +39,15 @@ func Load(cfg *config.Config) error {
 	return defaultLoader.Load(cfg)
 }
 
+// LoadLenient is the cold-start entry point: like Load, but a
+// single-line parse error in the resolver, hop, chain or service
+// section is skipped loudly instead of failing the load. Only
+// program.Start uses it; Reload keeps strict Load so a bad line
+// still fails the reload and the previous config is restored.
+func LoadLenient(cfg *config.Config) error {
+	return defaultLoader.LoadLenient(cfg)
+}
+
 // unloadService 注销服务前先把其 stats 里尚未被周期采样换出的尾
 // 量交进全局流量管理器：换代/回滚卸载旧服务时旧 stats 对象随服务
 // 一并丢弃，不先 FlushTraffic 则每被换代服务最后一截（不足一个
@@ -115,6 +124,23 @@ func applyIdleWindow(cfg *config.Config) {
 }
 
 func (l *loader) Load(cfg *config.Config) error {
+	return l.load(cfg, false)
+}
+
+// LoadLenient loads cfg like Load, but a single-line parse error in
+// the resolver, hop, chain or service section is skipped loudly
+// (ERROR log naming the line and the cause) instead of failing the
+// load. Only program.Start (cold start) uses it: there is no
+// previous config to roll back to, so one poisoned line must not
+// take the whole agent down (D42-02). Reload (SIGHUP / API) keeps
+// using strict Load, so a bad line still fails the reload and the
+// previous config is restored — a panel push with one bad service
+// must come back as a failure, not a silent drop.
+func (l *loader) LoadLenient(cfg *config.Config) error {
+	return l.load(cfg, true)
+}
+
+func (l *loader) load(cfg *config.Config, lenient bool) error {
 	applyIdleWindow(cfg)
 
 	logCfg := cfg.Log
@@ -125,12 +151,36 @@ func (l *loader) Load(cfg *config.Config) error {
 
 	tlsCfg, err := parsing.BuildDefaultTLSConfig(cfg.TLS)
 	if err != nil {
+		// D42-02: deliberately NOT skipped — this is the global
+		// default TLS config, not a single config line; a bad one
+		// poisons every service, so it still fails the load.
 		return err
 	}
 	parsing.SetDefaultTLSConfig(tlsCfg)
 
-	if err := register(cfg); err != nil {
+	if skippedGeneric, err := register(cfg, lenient); err != nil {
 		return err
+	} else if lenient && skippedGeneric > 0 {
+		// D42-02 guard: leniency is per-line, not a blanket
+		// swallow. If a generic (malformed, non-typed) skip
+		// happened and no service could be loaded while
+		// services were configured, the config is unusable
+		// and the agent must not start and advertise a ready
+		// node — TestAgentStartupAndFailedReloadPreservePanelRules
+		// pins this ("startup errors must exit"). Typed-only
+		// skips (e.g. every service referencing a deleted
+		// chain) still start empty: the config is well-formed
+		// but stale, and the panel must be able to reconnect
+		// and push a fresh one (D-NEW-07).
+		want := 0
+		for _, svc := range cfg.Services {
+			if svc != nil {
+				want++
+			}
+		}
+		if want > 0 && len(registry.ServiceRegistry().GetAll()) == 0 {
+			return fmt.Errorf("D42-02: cold start skipped %d single-line parse error(s) but no service could be loaded; refusing to start with an unusable config", skippedGeneric)
+		}
 	}
 
 	return nil
@@ -163,9 +213,37 @@ func parseResolverSafe(cfg *config.ResolverConfig, parse func(*config.ResolverCo
 	return r, err, false
 }
 
-func register(cfg *config.Config) error {
+// register parses every config section into its registry.
+//
+// D42-02: when lenient is true (cold start only, via LoadLenient),
+// a single-line parse error in the resolver, hop, chain or service
+// section is skipped loudly (ERROR log naming the line and the
+// cause) and the rest of the config still loads — on cold start
+// there is no previous config to roll back to, so one poisoned line
+// must not take the whole agent down. When lenient is false
+// (Reload: SIGHUP / API), those same errors fail the load so the
+// caller rolls back to the previous config — a panel push with one
+// bad service must come back as a failure, not a silent drop
+// (TestAgentStartupAndFailedReloadPreservePanelRules pins this).
+// This is the same skip-loudly family as D-NEW-07, D41-02, D41-05,
+// C-R1-0x, C-R2-01 and P2-1/P2-2, extended from the NotFound typed
+// errors to every Parse* error in those four sections — but only in
+// lenient mode. The parsers themselves stay fail-closed.
+//
+// Deliberately NOT skipped in either mode (still fail the load):
+//   - BuildDefaultTLSConfig failure (in Load above): the global
+//     default TLS config, not a single line — a bad one poisons
+//     every service.
+//   - Registry Register duplicate errors: the self-heal pass
+//     (HealPersistedConfig) already dedupes 17 kinds before the
+//     loader runs, so a duplicate reaching here is structural.
+//   - Nil config items ("X config is nil"): the self-heal pass
+//     (StripNilConfigItems) already strips them first, so one
+//     reaching here means the heal was bypassed and must fail
+//     loudly instead of being silently dropped.
+func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 	if cfg == nil {
-		return nil
+		return 0, nil
 	}
 
 	for name := range registry.LoggerRegistry().GetAll() {
@@ -175,10 +253,10 @@ func register(cfg *config.Config) error {
 		// R19-F02: nil 项显式报错（与 services 的 "service config is nil"
 		// 同口径），不得 panic；落盘毒化文件由启动自愈先剥离 nil。
 		if loggerCfg == nil {
-			return fmt.Errorf("logger config is nil")
+			return 0, fmt.Errorf("logger config is nil")
 		}
 		if err := registry.LoggerRegistry().Register(loggerCfg.Name, logger_parser.ParseLogger(loggerCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -188,10 +266,10 @@ func register(cfg *config.Config) error {
 	for _, autherCfg := range cfg.Authers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if autherCfg == nil {
-			return fmt.Errorf("auther config is nil")
+			return 0, fmt.Errorf("auther config is nil")
 		}
 		if err := registry.AutherRegistry().Register(autherCfg.Name, auth_parser.ParseAuther(autherCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -201,10 +279,10 @@ func register(cfg *config.Config) error {
 	for _, admissionCfg := range cfg.Admissions {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if admissionCfg == nil {
-			return fmt.Errorf("admission config is nil")
+			return 0, fmt.Errorf("admission config is nil")
 		}
 		if err := registry.AdmissionRegistry().Register(admissionCfg.Name, admission_parser.ParseAdmission(admissionCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -214,10 +292,10 @@ func register(cfg *config.Config) error {
 	for _, bypassCfg := range cfg.Bypasses {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if bypassCfg == nil {
-			return fmt.Errorf("bypass config is nil")
+			return 0, fmt.Errorf("bypass config is nil")
 		}
 		if err := registry.BypassRegistry().Register(bypassCfg.Name, bypass_parser.ParseBypass(bypassCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	// FIX2-C #8: built-in bypasses (ovo-no-private) must survive the
@@ -248,7 +326,7 @@ func register(cfg *config.Config) error {
 	for _, resolverCfg := range cfg.Resolvers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if resolverCfg == nil {
-			return fmt.Errorf("resolver config is nil")
+			return 0, fmt.Errorf("resolver config is nil")
 		}
 		r, err, panicked := parseResolverSafe(resolverCfg, resolver_parser.ParseResolver)
 		if panicked {
@@ -268,8 +346,7 @@ func register(cfg *config.Config) error {
 			// load at startup (same leftover shape as the ghost
 			// chain/service: the on-disk config may predate the
 			// delete-time refusal). Skip just that resolver,
-			// loudly, and load the rest. Any other resolver parse
-			// error still fails the load.
+			// loudly, and load the rest.
 			var chainNotFound *resolver_parser.ChainNotFoundError
 			var noUsableNameserver *resolver_parser.NoUsableNameserverError
 			if errors.As(err, &chainNotFound) {
@@ -284,10 +361,25 @@ func register(cfg *config.Config) error {
 				logger.Default().Errorf("skipping resolver %q: %d nameserver(s) configured but none usable (all entries are nil); resolver will not be loaded", resolverCfg.Name, noUsableNameserver.Entries)
 				continue
 			}
-			return err
+			// D42-02 (lenient/cold-start only): any other
+			// single-line ParseResolver error is skipped loudly
+			// in the same shape — on cold start there is no
+			// previous config to roll back to, so one bad
+			// resolver must not take the whole agent down.
+			// The fail-closed parse itself is untouched:
+			// ParseResolver still errors, the loader just
+			// isolates the bad line instead of failing the
+			// load. In strict mode (Reload) the error fails
+			// the load so the caller rolls back.
+			if lenient {
+				genericSkips++
+				logger.Default().Errorf("skipping resolver %q: %v; resolver will not be loaded", resolverCfg.Name, err)
+				continue
+			}
+			return 0, err
 		}
 		if err := registry.ResolverRegistry().Register(resolverCfg.Name, r); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -297,10 +389,10 @@ func register(cfg *config.Config) error {
 	for _, hostsCfg := range cfg.Hosts {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if hostsCfg == nil {
-			return fmt.Errorf("hosts config is nil")
+			return 0, fmt.Errorf("hosts config is nil")
 		}
 		if err := registry.HostsRegistry().Register(hostsCfg.Name, hosts_parser.ParseHostMapper(hostsCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -310,10 +402,10 @@ func register(cfg *config.Config) error {
 	for _, ingressCfg := range cfg.Ingresses {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if ingressCfg == nil {
-			return fmt.Errorf("ingress config is nil")
+			return 0, fmt.Errorf("ingress config is nil")
 		}
 		if err := registry.IngressRegistry().Register(ingressCfg.Name, ingress_parser.ParseIngress(ingressCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -323,10 +415,10 @@ func register(cfg *config.Config) error {
 	for _, routerCfg := range cfg.Routers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if routerCfg == nil {
-			return fmt.Errorf("router config is nil")
+			return 0, fmt.Errorf("router config is nil")
 		}
 		if err := registry.RouterRegistry().Register(routerCfg.Name, router_parser.ParseRouter(routerCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -336,10 +428,10 @@ func register(cfg *config.Config) error {
 	for _, sdCfg := range cfg.SDs {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if sdCfg == nil {
-			return fmt.Errorf("sd config is nil")
+			return 0, fmt.Errorf("sd config is nil")
 		}
 		if err := registry.SDRegistry().Register(sdCfg.Name, sd_parser.ParseSD(sdCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -349,10 +441,10 @@ func register(cfg *config.Config) error {
 	for _, observerCfg := range cfg.Observers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if observerCfg == nil {
-			return fmt.Errorf("observer config is nil")
+			return 0, fmt.Errorf("observer config is nil")
 		}
 		if err := registry.ObserverRegistry().Register(observerCfg.Name, observer_parser.ParseObserver(observerCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -362,10 +454,10 @@ func register(cfg *config.Config) error {
 	for _, recorderCfg := range cfg.Recorders {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if recorderCfg == nil {
-			return fmt.Errorf("recorder config is nil")
+			return 0, fmt.Errorf("recorder config is nil")
 		}
 		if err := registry.RecorderRegistry().Register(recorderCfg.Name, recorder_parser.ParseRecorder(recorderCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -375,10 +467,10 @@ func register(cfg *config.Config) error {
 	for _, limiterCfg := range cfg.Limiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
-			return fmt.Errorf("limiter config is nil")
+			return 0, fmt.Errorf("limiter config is nil")
 		}
 		if err := registry.TrafficLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseTrafficLimiter(limiterCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -388,10 +480,10 @@ func register(cfg *config.Config) error {
 	for _, limiterCfg := range cfg.CLimiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
-			return fmt.Errorf("conn limiter config is nil")
+			return 0, fmt.Errorf("conn limiter config is nil")
 		}
 		if err := registry.ConnLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseConnLimiter(limiterCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -401,10 +493,10 @@ func register(cfg *config.Config) error {
 	for _, limiterCfg := range cfg.RLimiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
-			return fmt.Errorf("rate limiter config is nil")
+			return 0, fmt.Errorf("rate limiter config is nil")
 		}
 		if err := registry.RateLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseRateLimiter(limiterCfg)); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
@@ -414,7 +506,7 @@ func register(cfg *config.Config) error {
 	for _, hopCfg := range cfg.Hops {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if hopCfg == nil {
-			return fmt.Errorf("hop config is nil")
+			return 0, fmt.Errorf("hop config is nil")
 		}
 		hop, err := hop_parser.ParseHop(hopCfg, logger.Default())
 		if err != nil {
@@ -424,20 +516,30 @@ func register(cfg *config.Config) error {
 			// the on-disk config may predate the delete-time
 			// refusal). Skip just that hop, loudly, and load the
 			// rest. Chains naming the skipped hop are skipped in
-			// turn by the HopNotFoundError branch below. Any other
-			// hop parse error still fails the load.
+			// turn by the HopNotFoundError branch below.
 			var resolverNotFound *node_parser.ResolverNotFoundError
 			if errors.As(err, &resolverNotFound) {
 				logger.Default().Errorf("skipping hop %q: references missing resolver %q (deleted or never created); hop will not be loaded", hopCfg.Name, resolverNotFound.Resolver)
 				continue
 			}
-			return err
+			// D42-02 (lenient/cold-start only): any other
+			// single-line ParseHop error is skipped loudly in
+			// the same shape — see the resolver section above
+			// for why one bad line must not fail the whole
+			// load on cold start. In strict mode (Reload) the
+			// error fails the load so the caller rolls back.
+			if lenient {
+				genericSkips++
+				logger.Default().Errorf("skipping hop %q: %v; hop will not be loaded", hopCfg.Name, err)
+				continue
+			}
+			return 0, err
 		}
 		if err := registry.HopRegistry().Register(hopCfg.Name, hop); err != nil {
 			if closer, ok := hop.(io.Closer); ok {
 				_ = closer.Close()
 			}
-			return err
+			return 0, err
 		}
 	}
 
@@ -454,7 +556,7 @@ func register(cfg *config.Config) error {
 	for _, chainCfg := range cfg.Chains {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if chainCfg == nil {
-			return fmt.Errorf("chain config is nil")
+			return 0, fmt.Errorf("chain config is nil")
 		}
 		c, err := chain_parser.ParseChain(chainCfg, logger.Default())
 		if err != nil {
@@ -464,7 +566,7 @@ func register(cfg *config.Config) error {
 			// the delete-time refusal). Skip just that chain, loudly,
 			// and load the rest. Services naming the skipped chain
 			// are skipped in turn by the ChainNotFoundError branch
-			// below. Any other chain parse error still fails the load.
+			// below.
 			var hopNotFound *chain_parser.HopNotFoundError
 			if errors.As(err, &hopNotFound) {
 				logger.Default().Errorf("skipping chain %q: references missing hop %q (deleted or never created); chain will not be loaded", chainCfg.Name, hopNotFound.Hop)
@@ -479,13 +581,31 @@ func register(cfg *config.Config) error {
 				skippedChains[chainCfg.Name] = true
 				continue
 			}
-			return err
+			// D42-02 (lenient/cold-start only): any other
+			// single-line ParseChain error is skipped loudly in
+			// the same shape — see the resolver section above
+			// for why one bad line must not fail the whole load
+			// on cold start. The name is recorded in
+			// skippedChains like the typed branches: a resolver
+			// whose nameserver chain was this chain still holds
+			// the seeded lazy wrapper, and the C-R2-01 re-check
+			// below must unregister it instead of leaving a dead
+			// resolver that looks alive. In strict mode
+			// (Reload) the error fails the load so the caller
+			// rolls back.
+			if lenient {
+				genericSkips++
+				logger.Default().Errorf("skipping chain %q: %v; chain will not be loaded", chainCfg.Name, err)
+				skippedChains[chainCfg.Name] = true
+				continue
+			}
+			return 0, err
 		}
 		if err := registry.ChainRegistry().Register(chainCfg.Name, c); err != nil {
 			if closer, ok := c.(io.Closer); ok {
 				_ = closer.Close()
 			}
-			return err
+			return 0, err
 		}
 	}
 
@@ -531,7 +651,7 @@ func register(cfg *config.Config) error {
 	}
 	for _, svcCfg := range cfg.Services {
 		if svcCfg == nil {
-			return fmt.Errorf("service config is nil")
+			return 0, fmt.Errorf("service config is nil")
 		}
 		if paused, _ := svcCfg.Metadata["paused"].(bool); paused {
 			continue
@@ -546,8 +666,7 @@ func register(cfg *config.Config) error {
 			// entire config load fail, leaving the agent in a fatal
 			// restart loop. Skip just that service, loudly, and load
 			// the rest. The fail-closed parse itself is untouched:
-			// ParseService still errors for a missing chain, and any
-			// other parse error still fails the load.
+			// ParseService still errors for a missing chain.
 			var notFound *service_parser.ChainNotFoundError
 			var limiterNotFound *service_parser.LimiterNotFoundError
 			var resolverNotFound *service_parser.ResolverNotFoundError
@@ -581,10 +700,31 @@ func register(cfg *config.Config) error {
 				logger.Default().Errorf("skipping service %q: references missing resolver %q (deleted or never created); service will not be loaded", svcCfg.Name, nodeResolverNotFound.Resolver)
 				continue
 			}
+			// D42-02 (lenient/cold-start only): any other
+			// single-line ParseService error is skipped loudly
+			// in the same shape — one bad service must not fail
+			// the whole load on cold start, where there is no
+			// previous config to roll back to. This covers
+			// unknown listener/handler types and listen bind
+			// failures ("address already in use"): a failed
+			// ParseService leaves no half-bound listener behind —
+			// ParseService binds only inside ln.Init, errors
+			// before Init bind nothing, and every error path
+			// after Init runs its deferred ln.Close (plus the
+			// handler and owned-closer cleanups), so skipping the
+			// service leaks no socket. The error is still named
+			// with the service (R17-C) in the skip log. In
+			// strict mode (Reload) the error fails the load so
+			// the caller rolls back.
+			if lenient {
+				genericSkips++
+				logger.Default().Errorf("skipping service %q: %v; service will not be loaded", svcCfg.Name, fmt.Errorf("parse service %q: %w", svcCfg.Name, err))
+				continue
+			}
 			// R17-C: name the service — the raw error is usually a bare
 			// bind failure ("address already in use") with no indication
 			// of which service (or duplicated service) caused it.
-			return fmt.Errorf("parse service %q: %w", svcCfg.Name, err)
+			return 0, fmt.Errorf("parse service %q: %w", svcCfg.Name, err)
 		}
 		if svc != nil {
 			// R17-C: name the service in the duplicate error — a bare
@@ -592,10 +732,10 @@ func register(cfg *config.Config) error {
 			// match against the poisoned gost.json (R17-X-01).
 			if err := registry.ServiceRegistry().Register(svcCfg.Name, svc); err != nil {
 				svc.Close()
-				return fmt.Errorf("register service %q: %w", svcCfg.Name, err)
+				return 0, fmt.Errorf("register service %q: %w", svcCfg.Name, err)
 			}
 		}
 	}
 
-	return nil
+	return genericSkips, nil
 }
