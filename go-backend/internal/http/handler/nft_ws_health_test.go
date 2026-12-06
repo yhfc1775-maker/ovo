@@ -9,14 +9,14 @@ import (
 // WS kernel-table health tests (R3A-NEW-1 / C NEW-1): the agent's
 // nft table (ovo_kernel_*) is a different table from the SSH
 // forward table (ovo), so their failures are independent signals
-// sharing one health row. The WS error text carries the
-// nftWsReadErrorPrefix provenance: the SSH success path must not
-// clear a WS-caused streak, and the WS success path must not clear
-// an SSH-caused one — otherwise a healthy SSH round would reset the
-// WS streak every 30s and the alert would never reach threshold.
+// sharing one health row. The WS error is the typed nftWsReadError
+// (EF-NEW-12): the SSH success path must not clear a WS-caused
+// streak, and the WS success path must not clear an SSH-caused one
+// — otherwise a healthy SSH round would reset the WS streak every
+// 30s and the alert would never reach threshold.
 
 func wsReadErr() error {
-	return errors.New(nftWsReadErrorPrefix + "Error: No such file or directory")
+	return newNftWsReadError("Error: No such file or directory")
 }
 
 // TestIngestNodeNftablesStatusReadError pins that an agent counter

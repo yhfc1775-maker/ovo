@@ -188,7 +188,7 @@ func newNotifier() *notifier {
 			Transport: notifyTransport(),
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= 5 {
-					return errors.New("通知地址重定向次数过多")
+					return newNotifyValidationError("通知地址重定向次数过多")
 				}
 				if err := validateNotifyURL(req.URL.String()); err != nil {
 					return err
@@ -887,16 +887,17 @@ func (n *notifier) post(ctx context.Context, url string, body []byte) (int, []by
 	if err != nil {
 		// AUDIT-R26 (LAD26-017): URL 解析错误含完整 URL（可能带 bot token），
 		// 脱敏后返回，与下方 client.Do() 错误处理一致。
-		return 0, nil, errors.New("通知地址无效")
+		return 0, nil, newNotifyValidationError("通知地址无效")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := n.client.Do(req)
 	if err != nil {
 		// AUDIT-R27 (OBS27-001): CheckRedirect 返回的 validateNotifyURL 错误
-		// 不含 URL/token（"通知地址..." 系列），应透出而非脱敏，便于管理员排查。
+		// 不含 URL/token（notifyValidationError 类型），应透出而非脱敏，便于管理员排查。
 		// 其余 Do 错误可能含 URL（含 bot token），继续脱敏。
 		// 注意：不能用 url.Error 类型断言，因参数名 url 遮蔽了 net/url 包；
-		// 改用错误链消息匹配（validateNotifyURL 错误均为"通知地址"开头）。
+		// 改用类型判定（isNotifyValidationErrorInChain / errors.As），
+		// 不再扫 "通知地址" 文案前缀（EF-NEW-12）。
 		if isNotifyValidationErrorInChain(err) {
 			// 从错误链中提取原始的校验错误
 			for e := err; e != nil; e = errors.Unwrap(e) {
@@ -917,11 +918,24 @@ func (n *notifier) post(ctx context.Context, url string, body []byte) (int, []by
 	return resp.StatusCode, raw, nil
 }
 
-// isNotifyValidationError 判断是否为 validateNotifyURL 返回的校验错误。
-// 这类错误信息不含 URL/token（均为"通知地址..."固定文案），可安全透出。
+// notifyValidationError 是类型化的通知地址校验失败（EF-NEW-12）：
+// validateNotifyURL 与通知拨号守卫（notifyDialContext）产出它，
+// 其文案恒不含 URL/token，可安全透出给管理员。isNotifyValidationError
+// 改判此类型，不再扫 "通知地址" 文案前缀——校验文案一改写，透出／
+// 遮蔽不再翻转。Error() 文案与旧 "通知地址…" 固定文案逐字一致。
+type notifyValidationError struct{ msg string }
+
+func (e *notifyValidationError) Error() string { return e.msg }
+
+func newNotifyValidationError(msg string) error {
+	return &notifyValidationError{msg: msg}
+}
+
+// isNotifyValidationError 判断是否为通知地址校验错误（类型判定）。
+// 这类错误信息不含 URL/token，可安全透出。
 func isNotifyValidationError(err error) bool {
-	msg := err.Error()
-	return strings.HasPrefix(msg, "通知地址")
+	var ve *notifyValidationError
+	return errors.As(err, &ve)
 }
 
 // isNotifyValidationErrorInChain 检查错误链中是否包含通知校验错误。
@@ -970,12 +984,12 @@ func notifyDialContext(ctx context.Context, network, addr string) (net.Conn, err
 	} else {
 		ips, err = notifyLookupIPContext(ctx, "ip", host)
 		if err != nil || len(ips) == 0 {
-			return nil, fmt.Errorf("通知地址无法解析: %s", host)
+			return nil, newNotifyValidationError(fmt.Sprintf("通知地址无法解析: %s", host))
 		}
 	}
 	for _, ip := range ips {
 		if d := netguard.Judge(ip, netguard.PolicyHardDenyOnly, false); !d.Allowed {
-			return nil, errors.New("通知地址指向云元数据服务，已拒绝")
+			return nil, newNotifyValidationError("通知地址指向云元数据服务，已拒绝")
 		}
 	}
 	dialer := &net.Dialer{Timeout: notifySendTimeout}
@@ -1003,14 +1017,14 @@ func notifyDialContext(ctx context.Context, network, addr string) (net.Conn, err
 func validateNotifyURL(rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return errors.New("通知地址无效")
+		return newNotifyValidationError("通知地址无效")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("通知地址 scheme 不支持: %s", u.Scheme)
+		return newNotifyValidationError(fmt.Sprintf("通知地址 scheme 不支持: %s", u.Scheme))
 	}
 	host := u.Hostname()
 	if host == "" {
-		return errors.New("通知地址主机为空")
+		return newNotifyValidationError("通知地址主机为空")
 	}
 	// IP 字面量直接检查；域名解析后逐 IP 检查（fail-closed）。
 	var ips []net.IP
@@ -1019,12 +1033,12 @@ func validateNotifyURL(rawURL string) error {
 	} else {
 		ips, err = notifyLookupIP(host)
 		if err != nil || len(ips) == 0 {
-			return fmt.Errorf("通知地址无法解析: %s", host)
+			return newNotifyValidationError(fmt.Sprintf("通知地址无法解析: %s", host))
 		}
 	}
 	for _, ip := range ips {
 		if isMetadataAddress(ip) {
-			return errors.New("通知地址指向云元数据服务，已拒绝")
+			return newNotifyValidationError("通知地址指向云元数据服务，已拒绝")
 		}
 	}
 	return nil

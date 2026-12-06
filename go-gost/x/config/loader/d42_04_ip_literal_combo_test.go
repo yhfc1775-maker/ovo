@@ -21,9 +21,9 @@
 //	     unresolved hostname (which would let the dialer fall
 //	     back to system DNS).
 //
-// The two dial legs share one hop and one dead wrapper, so the
-// test proves the bypass is per-address (IP literal), not a
-// live resolver, and the fail-closed is per-address (domain),
+// The three dial legs share one hop and one dead wrapper, so the
+// test proves the bypass is per-address (IP literal, v4 and v6),
+// not a live resolver, and the fail-closed is per-address (domain),
 // not a broken hop.
 package loader_test
 
@@ -86,6 +86,26 @@ func TestD4204LoaderTriggerIPLiteralCombo(t *testing.T) {
 		}
 	}()
 
+	// D42B-03: a second real listener on the IPv6 loopback, so
+	// the IPv6-literal leg proves an actual dial too — the
+	// xnet.Resolve literal short-circuit (resovle.go:39-46) is
+	// net.ParseIP-based and version-agnostic, and the loader
+	// test previously covered only the IPv4 literal.
+	ln6, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		t.Fatalf("listen for IPv6-literal node: %v", err)
+	}
+	defer ln6.Close()
+	go func() {
+		for {
+			c, err := ln6.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+
 	logFile := filepath.Join(t.TempDir(), "gost.log")
 	ipNode := p32RelayNode("ip-node")
 	ipNode.Addr = ln.Addr().String() // IP literal: 127.0.0.1:<port>
@@ -93,6 +113,9 @@ func TestD4204LoaderTriggerIPLiteralCombo(t *testing.T) {
 	dnsNode := p32RelayNode("dns-node")
 	dnsNode.Addr = "node.example.test:443" // domain: needs the resolver
 	dnsNode.Resolver = "d42-res"
+	ip6Node := p32RelayNode("ip6-node")
+	ip6Node.Addr = ln6.Addr().String() // IPv6 literal: [::1]:<port>
+	ip6Node.Resolver = "d42-res"
 	cfg := &config.Config{
 		Log: &config.LogConfig{Output: logFile, Format: "text"},
 		Resolvers: []*config.ResolverConfig{
@@ -104,7 +127,7 @@ func TestD4204LoaderTriggerIPLiteralCombo(t *testing.T) {
 			{Name: "d42-res", Nameservers: []*config.NameserverConfig{{Addr: "127.0.0.1:53", Chain: "d42-bad-chain"}}},
 		},
 		Hops: []*config.HopConfig{
-			{Name: "d42-hop", Nodes: []*config.NodeConfig{ipNode, dnsNode}},
+			{Name: "d42-hop", Nodes: []*config.NodeConfig{ipNode, dnsNode, ip6Node}},
 		},
 		Chains: []*config.ChainConfig{
 			{Name: "d42-bad-chain", Hops: []*config.HopConfig{{Name: "d42-missing-hop"}}},
@@ -139,23 +162,30 @@ func TestD4204LoaderTriggerIPLiteralCombo(t *testing.T) {
 
 	h := registry.HopRegistry().Get("d42-hop")
 	nl, ok := h.(corehop.NodeList)
-	if !ok || len(nl.Nodes()) != 2 {
-		t.Fatalf("d42-hop must expose exactly its two nodes after Load, got ok=%v n=%d", ok, len(nl.Nodes()))
+	if !ok || len(nl.Nodes()) != 3 {
+		t.Fatalf("d42-hop must expose exactly its three nodes after Load, got ok=%v n=%d", ok, len(nl.Nodes()))
 	}
 	nodes := nl.Nodes()
 	ipWrapper := nodes[0].Options().Resolver
 	dnsWrapper := nodes[1].Options().Resolver
+	ip6Wrapper := nodes[2].Options().Resolver
 	if ipWrapper == nil {
 		t.Fatal("d42-hop IP-literal node must hold a resolver wrapper after Load")
 	}
 	if dnsWrapper == nil {
 		t.Fatal("d42-hop domain node must hold a resolver wrapper after Load")
 	}
+	if ip6Wrapper == nil {
+		t.Fatal("d42-hop IPv6-literal node must hold a resolver wrapper after Load")
+	}
 	if nodes[0].Addr != ln.Addr().String() {
 		t.Fatalf("IP-literal node must keep its configured address, got %q want %q", nodes[0].Addr, ln.Addr().String())
 	}
 	if nodes[1].Addr != "node.example.test:443" {
 		t.Fatalf("domain node must keep its configured address, got %q", nodes[1].Addr)
+	}
+	if nodes[2].Addr != ln6.Addr().String() {
+		t.Fatalf("IPv6-literal node must keep its configured address, got %q want %q", nodes[2].Addr, ln6.Addr().String())
 	}
 
 	ctx := context.Background()
@@ -193,6 +223,26 @@ func TestD4204LoaderTriggerIPLiteralCombo(t *testing.T) {
 		t.Fatalf("dial of the resolved IP-literal address %q must connect, got: %v", addr, err)
 	}
 	_ = conn.Close()
+
+	// Assertion (3b) — D42B-03: the IPv6-literal node on the SAME
+	// dead hop dials fine too. net.ParseIP accepts the ::1
+	// literal, so the same short-circuit returns it untouched
+	// without consulting the dead resolver, and the resolved
+	// address is a real, dialable endpoint.
+	addr, err = xnet.Resolve(ctx, "tcp", nodes[2].Addr, ip6Wrapper, nil, xlogger.Nop())
+	if err != nil {
+		t.Fatalf("dial of the IPv6-literal node through the dead hop must succeed, got: %v", err)
+	}
+	if addr != ln6.Addr().String() {
+		t.Fatalf("IPv6-literal dial must return the literal untouched, got %q want %q", addr, ln6.Addr().String())
+	}
+	dialCtx6, cancel6 := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel6()
+	conn6, err := (&net.Dialer{}).DialContext(dialCtx6, "tcp", addr)
+	if err != nil {
+		t.Fatalf("dial of the resolved IPv6-literal address %q must connect, got: %v", addr, err)
+	}
+	_ = conn6.Close()
 
 	// Assertion (4): the skips were loud, naming the chain and
 	// the resolver.

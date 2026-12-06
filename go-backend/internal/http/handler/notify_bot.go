@@ -233,7 +233,7 @@ func (h *Handler) telegramBotGet(ctx context.Context, url string) (int, []byte, 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return 0, nil, errors.New("通知地址无效")
+		return 0, nil, newNotifyValidationError("通知地址无效")
 	}
 	resp, err := telegramBotHTTPClient(h.notifier.client).Do(req)
 	if err != nil {

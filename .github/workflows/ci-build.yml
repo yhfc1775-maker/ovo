@@ -39,7 +39,7 @@ jobs:
         run: python3 scripts/check-release-workflows-selftest.py
 
       - name: Test Alpine bootstrap and OpenRC lifecycle
-        run: docker run --rm -v "$PWD:/workspace:ro" alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f sh /workspace/test-install-scripts-alpine.sh
+        run: docker run --rm -v "$PWD:/workspace:ro" alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f sh /workspace/test-install-scripts-alpine.sh
 
   frontend:
     name: Build Frontend
@@ -271,7 +271,7 @@ jobs:
         # Digest-pinned per A4-03 and guarded by the workflow-pins
         # container census (workflow image: surface, R2-01-03);
         # same digest as the compose files.
-        image: postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
         env:
           POSTGRES_USER: flux_test
           POSTGRES_PASSWORD: flux_test_pass

@@ -5364,7 +5364,11 @@ func (h *Handler) tunnelDiagnose(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.ErrDefault("隧道不存在"))
 			return
 		}
-		if strings.Contains(err.Error(), "不完整") {
+		// EF-NEW-12：配置不完整改走哨兵判型（生产处见
+		// prepareTunnelDiagnosis / prepareForwardDiagnosis）。
+		// 与上一分支不同：上一分支（"不存在"，EF-NEW-09 项）
+		// 不属本 lane，维持原样。
+		if errors.Is(err, errTunnelConfigIncomplete) {
 			response.WriteJSON(w, response.ErrDefault("隧道配置不完整"))
 			return
 		}
@@ -7352,7 +7356,7 @@ func (h *Handler) ensureTunnelEnabledForForward(tunnelID int64) error {
 		if isRepoError(err) {
 			return err
 		}
-		return errors.New("隧道不存在")
+		return errTunnelNotFound
 	}
 	if tunnel.Status != 1 {
 		return errors.New("隧道已禁用")

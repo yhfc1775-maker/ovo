@@ -22,6 +22,14 @@ const (
 
 var (
 	errInvalidTunnelDeleteTarget = errors.New("invalid tunnel delete target")
+
+	// EF-NEW-12：replace 目标校验的定型业务错误哨兵。Error()
+	// 文本与旧 errors.New 文案逐字一致，判型一律走 errors.Is，
+	// 不再扫文案；与 errInvalidTunnelDeleteTarget（目标为空）
+	// 同族，后者沿用 == 判型。
+	errTunnelDeleteTargetSame     = errors.New("目标隧道不能与当前隧道相同")
+	errTunnelDeleteTargetNotFound = errors.New("目标隧道不存在")
+	errTunnelDeleteTargetDisabled = errors.New("目标隧道已禁用")
 )
 
 type tunnelDeleteForwardPreviewItem struct {
@@ -154,11 +162,14 @@ func (h *Handler) tunnelBatchDeletePreview(w http.ResponseWriter, r *http.Reques
 
 	preview, err := h.buildTunnelBatchDeletePreview(req.IDs)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+		// EF-NEW-12：改走哨兵判型；回执用定型文案，不再原样
+		// 回显 err（仓储原文不得进回执）。buildTunnelBatchDeletePreview
+		// 目前逐条收集失败、顶层恒返回 nil，此分支为纵深防御。
+		if errors.Is(err, errTunnelNotFound) {
+			response.WriteJSON(w, response.ErrDefault("隧道不存在"))
 			return
 		}
-		response.WriteJSON(w, response.Err(-2, err.Error()))
+		respondInternalError(w, "tunnelBatchDeletePreview", err)
 		return
 	}
 
@@ -198,19 +209,20 @@ func (h *Handler) tunnelDeleteWithForwards(w http.ResponseWriter, r *http.Reques
 			response.WriteJSON(w, response.ErrDefault("目标隧道不能为空"))
 			return
 		}
-		if strings.Contains(err.Error(), "目标隧道不能与当前隧道相同") {
+		// EF-NEW-12：四支文案匹配改走哨兵判型（errors.Is）。
+		if errors.Is(err, errTunnelDeleteTargetSame) {
 			response.WriteJSON(w, response.ErrDefault("目标隧道不能与当前隧道相同"))
 			return
 		}
-		if strings.Contains(err.Error(), "目标隧道不存在") {
+		if errors.Is(err, errTunnelDeleteTargetNotFound) {
 			response.WriteJSON(w, response.ErrDefault("目标隧道不存在"))
 			return
 		}
-		if strings.Contains(err.Error(), "目标隧道已禁用") {
+		if errors.Is(err, errTunnelDeleteTargetDisabled) {
 			response.WriteJSON(w, response.ErrDefault("目标隧道已禁用"))
 			return
 		}
-		if strings.Contains(err.Error(), "隧道不存在") {
+		if errors.Is(err, errTunnelNotFound) {
 			response.WriteJSON(w, response.ErrDefault("隧道不存在"))
 			return
 		}
@@ -533,7 +545,7 @@ func validateTunnelDeleteReplaceTarget(tunnelID, targetTunnelID int64) error {
 		return errInvalidTunnelDeleteTarget
 	}
 	if targetTunnelID == tunnelID {
-		return errors.New("目标隧道不能与当前隧道相同")
+		return errTunnelDeleteTargetSame
 	}
 	return nil
 }
@@ -551,10 +563,10 @@ func (h *Handler) validateTunnelDeleteReplaceTargetFull(tunnelID, targetTunnelID
 		if isRepoError(err) {
 			return err
 		}
-		return errors.New("目标隧道不存在")
+		return errTunnelDeleteTargetNotFound
 	}
 	if targetTunnel.Status != 1 {
-		return errors.New("目标隧道已禁用")
+		return errTunnelDeleteTargetDisabled
 	}
 	return nil
 }
@@ -568,10 +580,10 @@ func (h *Handler) processTunnelDeleteReplaceAction(tunnelID, targetTunnelID int6
 		if isRepoError(err) {
 			return tunnelDeleteWithForwardsResult{}, nil, err
 		}
-		return tunnelDeleteWithForwardsResult{}, nil, errors.New("目标隧道不存在")
+		return tunnelDeleteWithForwardsResult{}, nil, errTunnelDeleteTargetNotFound
 	}
 	if targetTunnel.Status != 1 {
-		return tunnelDeleteWithForwardsResult{}, nil, errors.New("目标隧道已禁用")
+		return tunnelDeleteWithForwardsResult{}, nil, errTunnelDeleteTargetDisabled
 	}
 
 	plans, failures, err := h.planTunnelDeleteForwardMigrations(tunnelID, targetTunnelID)

@@ -176,20 +176,29 @@ func (l *loader) load(cfg *config.Config, lenient bool) error {
 	}
 	parsing.SetDefaultTLSConfig(tlsCfg)
 
-	if skippedGeneric, err := register(cfg, lenient); err != nil {
+	if skippedServiceGeneric, err := register(cfg, lenient); err != nil {
 		return err
-	} else if lenient && skippedGeneric > 0 {
+	} else if lenient && skippedServiceGeneric > 0 {
 		// D42-02 guard: leniency is per-line, not a blanket
 		// swallow. If a generic (malformed, non-typed) skip
-		// happened and no service could be loaded while
-		// services were configured, the config is unusable
-		// and the agent must not start and advertise a ready
-		// node — TestAgentStartupAndFailedReloadPreservePanelRules
+		// happened in the SERVICE section and no service could
+		// be loaded while services were configured, the config
+		// is unusable and the agent must not start and advertise
+		// a ready node — TestAgentStartupAndFailedReloadPreservePanelRules
 		// pins this ("startup errors must exit"). Typed-only
 		// skips (e.g. every service referencing a deleted
 		// chain) still start empty: the config is well-formed
 		// but stale, and the panel must be able to reconnect
 		// and push a fresh one (D-NEW-07).
+		// D42B-02: ONLY service-section generic skips count
+		// here. A generic skip in the resolver/hop/chain
+		// section says nothing about why zero services loaded:
+		// all services paused (skipped before ParseService) or
+		// all services typed-skipped (ghost chain) plus one bad
+		// hop line must still start empty — otherwise the
+		// guard refuses a cold start the panel can no longer
+		// fix (paused services cannot be unpaused while the
+		// agent Fatal-loops and loses panel contact).
 		want := 0
 		for _, svc := range cfg.Services {
 			if svc != nil {
@@ -197,7 +206,7 @@ func (l *loader) load(cfg *config.Config, lenient bool) error {
 			}
 		}
 		if want > 0 && len(registry.ServiceRegistry().GetAll()) == 0 {
-			return fmt.Errorf("D42-02: cold start skipped %d single-line parse error(s) but no service could be loaded; refusing to start with an unusable config", skippedGeneric)
+			return fmt.Errorf("D42-02: cold start skipped %d single-line parse error(s) in the service section but no service could be loaded; refusing to start with an unusable config", skippedServiceGeneric)
 		}
 	}
 
@@ -259,7 +268,7 @@ func parseResolverSafe(cfg *config.ResolverConfig, parse func(*config.ResolverCo
 //     (StripNilConfigItems) already strips them first, so one
 //     reaching here means the heal was bypassed and must fail
 //     loudly instead of being silently dropped.
-func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
+func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err error) {
 	if cfg == nil {
 		return 0, nil
 	}
@@ -390,7 +399,11 @@ func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 			// load. In strict mode (Reload) the error fails
 			// the load so the caller rolls back.
 			if lenient {
-				genericSkips++
+				// D42B-02: NOT counted — only service-section
+				// generic skips feed the D42-02 cold-start
+				// guard in load(); a bad resolver/hop/chain
+				// line must not refuse a start whose services
+				// were all paused or typed-skipped.
 				logger.Default().Errorf("skipping resolver %q: %v; resolver will not be loaded", resolverCfg.Name, err)
 				continue
 			}
@@ -547,7 +560,9 @@ func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 			// load on cold start. In strict mode (Reload) the
 			// error fails the load so the caller rolls back.
 			if lenient {
-				genericSkips++
+				// D42B-02: NOT counted — see the resolver
+				// section above; only service-section generic
+				// skips feed the D42-02 cold-start guard.
 				logger.Default().Errorf("skipping hop %q: %v; hop will not be loaded", hopCfg.Name, err)
 				continue
 			}
@@ -612,7 +627,9 @@ func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 			// (Reload) the error fails the load so the caller
 			// rolls back.
 			if lenient {
-				genericSkips++
+				// D42B-02: NOT counted — see the resolver
+				// section above; only service-section generic
+				// skips feed the D42-02 cold-start guard.
 				logger.Default().Errorf("skipping chain %q: %v; chain will not be loaded", chainCfg.Name, err)
 				skippedChains[chainCfg.Name] = true
 				continue
@@ -735,7 +752,11 @@ func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 			// strict mode (Reload) the error fails the load so
 			// the caller rolls back.
 			if lenient {
-				genericSkips++
+				// D42B-02: this is the ONLY generic-skip count
+				// that feeds the D42-02 cold-start guard in
+				// load() — a service skipped for its own
+				// malformed line, not a bad resolver/hop/chain.
+				serviceGenericSkips++
 				logger.Default().Errorf("skipping service %q: %v; service will not be loaded", svcCfg.Name, fmt.Errorf("parse service %q: %w", svcCfg.Name, err))
 				continue
 			}
@@ -755,5 +776,5 @@ func register(cfg *config.Config, lenient bool) (genericSkips int, err error) {
 		}
 	}
 
-	return genericSkips, nil
+	return serviceGenericSkips, nil
 }

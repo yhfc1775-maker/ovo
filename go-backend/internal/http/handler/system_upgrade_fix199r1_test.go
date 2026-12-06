@@ -292,6 +292,8 @@ case "$*" in
   *"com.docker.compose.project"*) echo "ovo-panel"; exit 0 ;;
   *"NetworkSettings.Networks"*) echo "gost-network"; exit 0 ;;
   "ps -a"*) exit 0 ;;
+  "volume ls"*sqlite_data*) echo "sqlite_data"; exit 0 ;;
+  "volume ls"*) exit 0 ;;
   "volume inspect"*) exit 0 ;;
 esac
 exit 0
@@ -306,6 +308,8 @@ case "$*" in
   *"com.docker.compose.project"*) echo "ovo-panel"; exit 0 ;;
   *"NetworkSettings.Networks"*) echo "gost-network"; exit 0 ;;
   "ps -a"*) exit 0 ;;
+  "volume ls"*sqlite_data*) echo "sqlite_data"; exit 0 ;;
+  "volume ls"*) exit 0 ;;
   "volume inspect"*) exit 0 ;;
 esac
 exit 0

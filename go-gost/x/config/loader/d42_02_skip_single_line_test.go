@@ -301,6 +301,57 @@ func TestD42_02LenientStartsWithOnlyTypedSkips(t *testing.T) {
 	}
 }
 
+// D42B-02 (1): all services paused + one bad hop line must still
+// start empty. Paused services are skipped before ParseService
+// (loader.go:674-676), so zero services loaded is the intended
+// state — a generic skip in the hop section must not trip the
+// D42-02 guard and Fatal-loop the agent, or the panel can never
+// reconnect to unpause them.
+func TestD42B_02PausedAllServicesWithBadHopStartsEmpty(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	paused := d42GoodService("d42b02-paused-svc")
+	paused.Metadata = map[string]any{"paused": true}
+	cfg := &config.Config{
+		Hops: []*config.HopConfig{
+			{Name: "d42b02-bad-hop", Nodes: []*config.NodeConfig{{Name: "d42b02-bad-node", Addr: "127.0.0.1:1080", Connector: &config.ConnectorConfig{Type: "invalid-connector"}}}},
+		},
+		Services: []*config.ServiceConfig{paused},
+	}
+	d42Load(t, logFile, cfg)
+	if len(registry.ServiceRegistry().GetAll()) != 0 {
+		t.Fatal("no service may be loaded: the only service was paused")
+	}
+	d42AssertLogMentions(t, logFile, "skipping hop", "d42b02-bad-hop")
+}
+
+// D42B-02 (2): all services typed-skipped (ghost chain) + one bad
+// hop line must still start empty. The bad hop is a generic skip
+// in a non-service section and says nothing about why zero
+// services loaded — the guard must only count service-section
+// generic skips, or this collides with the design pinned by
+// TestD42_02LenientStartsWithOnlyTypedSkips.
+func TestD42B_02AllTypedSkipsWithBadHopStartsEmpty(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	cfg := &config.Config{
+		Hops: []*config.HopConfig{
+			{Name: "d42b02-bad-hop", Nodes: []*config.NodeConfig{{Name: "d42b02-bad-node", Addr: "127.0.0.1:1080", Connector: &config.ConnectorConfig{Type: "invalid-connector"}}}},
+		},
+		Services: []*config.ServiceConfig{
+			{Name: "d42b02-ghost-only", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto", Chain: "d42b02-missing-chain"}, Listener: &config.ListenerConfig{Type: "tcp"}},
+		},
+	}
+	d42Load(t, logFile, cfg)
+	if registry.ServiceRegistry().Get("d42b02-ghost-only") != nil {
+		t.Fatal("ghost-chain service must have been skipped")
+	}
+	if len(registry.ServiceRegistry().GetAll()) != 0 {
+		t.Fatal("no service may be loaded: the only service was typed-skipped")
+	}
+	d42AssertLogMentions(t, logFile, "skipping hop", "d42b02-bad-hop")
+}
+
 // A failed reload must roll back to the previous config even when
 // that config only loads leniently: the previous config is the
 // last-known-good runtime state, proven loadable at cold start.

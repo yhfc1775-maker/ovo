@@ -943,7 +943,7 @@ func (h *Handler) nodeUpgrade(w http.ResponseWriter, r *http.Request) {
 		h.recordNodeDispatchFailure(req.ID, upgradeVerifyKindUpgrade, version, err.Error())
 		// D-02：容器形态拒绝改成直接给出完整替代路径（含在线节
 		// 点确认轮换一步），不要只说“无法通过面板升级”。
-		if enriched, ok := containerFormRejectionMessage(err); ok {
+		if enriched, ok := containerFormRejectionMessage(err, containerFormKindUpgrade); ok {
 			response.WriteJSON(w, response.Err(-2, enriched))
 			return
 		}
@@ -1407,7 +1407,7 @@ func (h *Handler) nodeRollback(w http.ResponseWriter, r *http.Request) {
 		h.recordNodeDispatchFailure(req.ID, upgradeVerifyKindRollback, "", err.Error())
 		// D-02：容器形态拒绝改成直接给出完整替代路径（含在线节
 		// 点确认轮换一步），不要只说“无法通过面板回退”。
-		if enriched, ok := containerFormRejectionMessage(err); ok {
+		if enriched, ok := containerFormRejectionMessage(err, containerFormKindRollback); ok {
 			response.WriteJSON(w, response.Err(-2, enriched))
 			return
 		}
@@ -1459,33 +1459,65 @@ func (h *Handler) nodeRollback(w http.ResponseWriter, r *http.Request) {
 // receipt and keeps its shape: nothing was sent, and its version
 // field names the node's own reported current version — a fact,
 // not a target.
-// upgradeDispatchPossiblyDelivered 判一次 SendCommand 失败是否
-// “可能已下发”：离线/过期会话确定未写出；关联的 agent 明确拒绝
-// 也是终局失败。其他传输错误保留未知，不能据此立即重发。
+
+// containerFormRejectionKind 的取值是调用方已知量：升级入口下发的是
+// UpgradeAgent、回退入口下发的是 RollbackAgent——指引取升级版还是回退版由调用方决定，不再靠
+// agent 文案里“升级/回退”二字区分。
+const (
+	containerFormKindUpgrade  = "升级"
+	containerFormKindRollback = "回退"
+)
+
+// containerFormRejectionMarker 是 agent 容器形态拒绝收据的唯一
+// 共享前缀（go-gost/x/socket/websocket_reporter.go
+// handleUpgradeAgent / handleRollbackAgent 的 upgradeInContainer
+// 收据文案均以此开头）。
+const containerFormRejectionMarker = "容器形态节点无法通过面板"
+
 // containerFormRejectionMessage 是容器形态节点升级/回退被 agent 拒
 // 绝时的面板侧 enriched 回执（D-02）：agent 的拒绝是按设计的终局
 // （容器内换不了镜像，面板不改 agent），但 agent 的收据只说“请重
 // 跑安装命令”，没提在线节点重取安装命令须确认轮换密钥——用户照
-// 做会在安装弹窗撞上轮换守卫。以 agent 的定型拒绝对话为识别信号
-// （upgradeInContainer 的收据文案，见
-// go-gost/x/socket/websocket_reporter.go handleUpgradeAgent /
-// handleRollbackAgent）：命中即把 code -2 回执改成直接给出完整替
-// 代路径（含在线节点确认轮换一步）；未命中返回 ""，调用方走原
-// “升级失败/回退失败”口径。
-func containerFormRejectionMessage(err error) (string, bool) {
+// 做会在安装弹窗撞上轮换守卫。命中即把 code -2 回执改成直接给出
+// 完整替代路径（含在线节点确认轮换一步）；未命中返回 ""，调用方
+// 走原“升级失败/回退失败”口径。
+//
+// EF-NEW-12 收敛：此前两条全句 Contains 各自既判“是不是容器
+// 拒绝”又判“升级还是回退”；现只剩一处共享前缀判“是不是容器
+// 拒绝”，kind 由调用方传。仍靠文案的原因：WS 命令回执
+// （ws.commandResponse）只有 message、无错误码字段，且面板侧
+// 无节点容器形态字段（agent 在本地以 InContainer 自判，节点
+// 记录/SystemInfo 均不带该形态）；agent 拒绝到达面板的唯一载
+// 体就是这句收据文本。彻底类型化须改 WS 协议（agent 回执带
+// 错误码 + 面板按码判型，并兼容旧 agent 只发文本），超出本
+// P3 lane 的 4 文件范围，未做。
+func containerFormRejectionMessage(err error, kind string) (string, bool) {
 	if err == nil {
 		return "", false
 	}
-	msg := err.Error()
-	if strings.Contains(msg, "容器形态节点无法通过面板升级") {
+	// 类型门：只有 agent 明确拒绝（*ws.CommandRejectedError，
+	// 失败回执 agentRejected=true，见 ws/server.go
+	// SendCommandContext）才可能是容器形态拒绝；传输错误
+	// （超时/断连/离线）即使文本巧合也不命中。
+	if !ws.IsCommandRejected(err) {
+		return "", false
+	}
+	if !strings.Contains(err.Error(), containerFormRejectionMarker) {
+		return "", false
+	}
+	switch kind {
+	case containerFormKindUpgrade:
 		return "容器形态节点无法通过面板升级：请在面板的节点安装弹窗重新获取 Docker/Compose 安装命令并在节点上重跑，即可完成升级。节点在线时，重新获取安装命令需点「重新签发密钥」并确认轮换（旧密钥立即失效），再用新密钥重跑安装命令。", true
-	}
-	if strings.Contains(msg, "容器形态节点无法通过面板回退") {
+	case containerFormKindRollback:
 		return "容器形态节点无法通过面板回退：请在面板的节点安装弹窗重新获取 Docker/Compose 安装命令并在节点上重跑。节点在线时，重新获取安装命令需点「重新签发密钥」并确认轮换（旧密钥立即失效），再用新密钥重跑安装命令。", true
+	default:
+		return "", false
 	}
-	return "", false
 }
 
+// upgradeDispatchPossiblyDelivered 判一次 SendCommand 失败是否
+// “可能已下发”：离线/过期会话确定未写出；关联的 agent 明确拒绝
+// 也是终局失败。其他传输错误保留未知，不能据此立即重发。
 func upgradeDispatchPossiblyDelivered(err error) bool {
 	return err != nil && !errors.Is(err, ws.ErrNodeOffline) && !ws.IsCommandRejected(err)
 }
@@ -2426,19 +2458,38 @@ func (h *Handler) deleteRedeployStaleRuleConnLimiter(forward *forwardRecord, nod
 }
 
 // isRetryableError returns true if the error looks transient and worth retrying.
+//
+// EF-NEW-12：此前此处与 control_plane.go 的 isNotFoundError /
+// isAlreadyExistsMessage 是两份重复的文案分类实现（"not found"/
+// "不存在"与"already exists"/"已存在"各写一遍），现合并为一份：
+// 本函数只做“可重试”这一层判断，终局分类复用 control_plane.go
+// 的共享判型，不再自写文案匹配。
+//
+// 仍靠文案的残留（未彻底类型化）：重部署失败的错误主体来自
+// agent 命令回执文本（syncForwardServices / applyTunnelRuntime
+// 经 WS 返回的 agent 文案，无错误码）与仓储错误文本，生产处无
+// 类型可判，故 isNotFoundError / isAlreadyExistsMessage 本身仍
+// 是文案分类。唯一的类型化快径是 errTunnelNotFound：
+// redeployTunnelAndForwards 入口的 getTunnelRecord 已返回哨兵，
+// 隧道已删的重部署失败不再靠“不存在”三字判定。契约测试见
+// ef_new12_textmatch_test.go TestEFNEW12IsRetryableError。
 func isRetryableError(err error) bool {
 	if err == nil {
 		return false
 	}
-	msg := strings.ToLower(err.Error())
-	// Skip non-retryable errors: not-found, already-exists, validation errors
-	if strings.Contains(msg, "not found") || strings.Contains(msg, "不存在") {
+	// Typed fast path: tunnel already gone is terminal, no retry.
+	if errors.Is(err, errTunnelNotFound) {
 		return false
 	}
-	if strings.Contains(msg, "already exists") || strings.Contains(msg, "已存在") {
+	// Shared classifiers (control_plane.go): not-found and
+	// already-exists are terminal; everything else (timeout,
+	// connection lost, port in use, etc.) is retryable.
+	if isNotFoundError(err) {
 		return false
 	}
-	// Everything else (timeout, connection lost, port in use, etc.) is retryable
+	if isAlreadyExistsMessage(err.Error()) {
+		return false
+	}
 	return true
 }
 

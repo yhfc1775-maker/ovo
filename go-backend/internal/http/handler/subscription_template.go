@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -140,12 +141,31 @@ func (h *Handler) checkPipelineTemplates(p subPipeline) error {
 	return nil
 }
 
+// templateDownloadError is the typed template-download failure
+// (EF-NEW-12): fetchTemplate wraps the upstream fetch error in it.
+// Error() keeps the old "下载模板失败：<detail>" text verbatim, so
+// the LastError column and the server log are unchanged;
+// templateRefreshUserMessage judges the type, never the message
+// prefix.
+type templateDownloadError struct{ err error }
+
+func (e *templateDownloadError) Error() string { return "下载模板失败：" + e.err.Error() }
+func (e *templateDownloadError) Unwrap() error { return e.err }
+
+// templateValidationError is the typed template-content validation
+// failure (EF-NEW-12): refreshTemplate wraps kernel.CheckTemplate's
+// error in it. Error() is the checker's message verbatim.
+type templateValidationError struct{ err error }
+
+func (e *templateValidationError) Error() string { return e.err.Error() }
+func (e *templateValidationError) Unwrap() error { return e.err }
+
 // fetchTemplate downloads a template's content through the same
 // SSRF-guarded fetch the remote subscription sources use.
 func (h *Handler) fetchTemplate(ctx context.Context, url string) (string, error) {
 	body, _, err := fetchSubscriptionInfo(ctx, url)
 	if err != nil {
-		return "", errText("下载模板失败：" + err.Error())
+		return "", &templateDownloadError{err: err}
 	}
 	return body, nil
 }
@@ -158,6 +178,9 @@ func (h *Handler) refreshTemplate(ctx context.Context, t *model.SubscriptionTemp
 	body, err := h.fetchTemplate(ctx, t.SourceURL)
 	if err == nil {
 		_, err = kernel.CheckTemplate(t.Kind, body, nil)
+		if err != nil {
+			err = &templateValidationError{err: err}
+		}
 	}
 	if err != nil {
 		// R18-F3-01: a failed refresh must not advance LastFetch —
@@ -487,15 +510,17 @@ func (h *Handler) subscriptionTemplateRefresh(w http.ResponseWriter, r *http.Req
 // user-facing reason. Only fixed strings are returned: the raw error
 // may carry upstream detail (URL, dial/TLS text) and refreshTemplate
 // can also return repo-marked errors, so returning err.Error()
-// verbatim trips the R2-F4-01 admin raw-error gate. The download
-// prefix is kept so the B6-03/B6-04 assertions on "下载模板失败"
-// keep holding; the full error stays in the server log.
+// verbatim trips the R2-F4-01 admin raw-error gate. The download vs
+// validation split is judged on the error TYPE (EF-NEW-12), never
+// on the message prefix — the fixed strings are unchanged, so the
+// B6-03/B6-04 assertions on "下载模板失败" keep holding; the full
+// error stays in the server log.
 func templateRefreshUserMessage(err error) string {
-	msg := err.Error()
-	if strings.HasPrefix(msg, "下载模板失败") {
+	var de *templateDownloadError
+	if errors.As(err, &de) {
 		return "下载模板失败，请检查模板地址与网络后重试"
 	}
-	if msg == "模板已被删除" {
+	if msg := err.Error(); msg == "模板已被删除" {
 		return "模板已被删除"
 	}
 	return "模板校验失败，请检查模板内容后重试"

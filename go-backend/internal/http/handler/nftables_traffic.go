@@ -72,19 +72,36 @@ const nftCollectFailAlertThreshold = 3
 // 度（A-中-2）：SSH 失败原文可能很长，行内只留首段可读部分。
 const nftCollectLastErrorMaxLen = 500
 
-// nftWsReadErrorPrefix marks a failure recorded by the WS
-// kernel-table path (R3A-NEW-1): the SSH forward-table path and the
-// WS kernel-table path read DIFFERENT tables (ovo_<hash> vs ovo_kernel_*),
-// so their failures are independent signals sharing one health row.
-// The prefix on the error text is only the provenance of that one
-// failure round — the streak's composition is stored durably in
-// NftCollectSshFailCount / NftCollectWsFailCount (R4C-01): a success
-// on one path clears only that path's contribution, and the streak
-// clears fully only when both contributions reach zero. Judging the
-// whole streak by the latest error's prefix (the pre-R4C-01 code)
-// lost mixed streaks: a WS success cleared SSH failures and sent a
-// false "采集恢复".
+// nftWsReadErrorPrefix is the display prefix of a WS-path nft read
+// failure (R3A-NEW-1): the WS kernel-table path and the SSH
+// forward-table path read DIFFERENT tables (ovo_<hash> vs
+// ovo_kernel_*), so their failures are independent signals sharing
+// one health row. The prefix is only the human-readable provenance
+// in the node row's LastError text — the routing decision (which
+// path's streak this failure increments) is the nftWsReadError
+// TYPE, judged with errors.As in recordNftCollectFailure, never a
+// text scan (EF-NEW-12). The streak's composition is stored durably
+// in NftCollectSshFailCount / NftCollectWsFailCount (R4C-01): a
+// success on one path clears only that path's contribution, and the
+// streak clears fully only when both contributions reach zero.
+// Judging the whole streak by the latest error's prefix (the
+// pre-R4C-01 code) lost mixed streaks: a WS success cleared SSH
+// failures and sent a false "采集恢复".
 const nftWsReadErrorPrefix = "agent nft 计数读取失败："
+
+// nftWsReadError is the typed WS-path nft read failure (EF-NEW-12).
+// Error() keeps the old "agent nft 计数读取失败：<detail>" text
+// verbatim, so the node row's LastError display is unchanged; the
+// type is what routes the failure to the WS streak.
+type nftWsReadError struct{ msg string }
+
+func (e *nftWsReadError) Error() string { return e.msg }
+
+// newNftWsReadError builds the WS-path read failure for the given
+// agent-reported detail.
+func newNftWsReadError(detail string) error {
+	return &nftWsReadError{msg: nftWsReadErrorPrefix + detail}
+}
 
 // recordNftCollectFailure records one failed periodic nft collection
 // round for nodeID (A-中-2): consecutive failure count +1, state flips
@@ -92,11 +109,11 @@ const nftWsReadErrorPrefix = "agent nft 计数读取失败："
 // The alert fires exactly on the threshold crossing; later rounds of
 // the same streak stay silent (the node row already says failing).
 // The failure also increments the contributing path's own streak
-// count (R4C-01): the WS path's errors carry nftWsReadErrorPrefix,
-// anything else counts as the SSH path. Rounds discarded because a
-// newer apply is in flight (errDiscardedDueToApplying) are NOT
-// failures and must never call this — their samples are re-collected
-// by the next round.
+// count (R4C-01): the WS path's errors are the typed
+// nftWsReadError (errors.As, EF-NEW-12), anything else counts as the
+// SSH path. Rounds discarded because a newer apply is in flight
+// (errDiscardedDueToApplying) are NOT failures and must never call
+// this — their samples are re-collected by the next round.
 func (h *Handler) recordNftCollectFailure(nodeID int64, err error) {
 	if h == nil || h.repo == nil || nodeID <= 0 {
 		return
@@ -108,7 +125,8 @@ func (h *Handler) recordNftCollectFailure(nodeID int64, err error) {
 	}
 	failCount := node.NftCollectFailCount + 1
 	sshCount, wsCount := node.NftCollectSshFailCount, node.NftCollectWsFailCount
-	if err != nil && strings.HasPrefix(err.Error(), nftWsReadErrorPrefix) {
+	var wsErr *nftWsReadError
+	if err != nil && errors.As(err, &wsErr) {
 		wsCount++
 	} else {
 		sshCount++

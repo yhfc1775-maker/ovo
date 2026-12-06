@@ -79,6 +79,8 @@ case "$*" in
   *"com.docker.compose.project"*) echo "ovo-panel"; exit 0 ;;
   *"NetworkSettings.Networks"*) echo "gost-network"; exit 0 ;;
   "ps -a"*) exit 0 ;;
+  "volume ls"*sqlite_data*) echo "sqlite_data"; exit 0 ;;
+  "volume ls"*) exit 0 ;;
   "volume inspect"*) exit 0 ;;
 esac
 exit 0
@@ -95,13 +97,17 @@ case "$*" in
   *"com.docker.compose.project"*) echo "ovo-panel"; exit 0 ;;
   *"NetworkSettings.Networks"*) echo "gost-network"; exit 0 ;;
   "ps -a"*) exit 0 ;;
+  "volume ls"*) echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock" >&2; exit 1 ;;
   "volume inspect"*) echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock" >&2; exit 1 ;;
 esac
 exit 0
 `
 
-// 旧名卷确定不存在（inspect 明示 no such volume）：这是「无
+// 旧名卷确定不存在（volume ls 成功返回且无该卷名）：这是「无
 // 证据」的合法形态，行为与旧实现一致——照常钉实读卷。
+// （EF-NEW-12：存在性改由 ls 退出码＋结构化输出判定，inspect
+// 的 "no such volume" 文案不再参与；本 fake 保留的 inspect 分支
+// 只服务另一处 PG 卷存在性检查，不走探针。）
 const fakeDockerAccidentVolumeAbsent = `#!/bin/sh
 case "$*" in
   *"test -f /ovo-volume-probe/gost.db"*) exit 1 ;;
@@ -111,6 +117,7 @@ case "$*" in
   *"com.docker.compose.project"*) echo "ovo-panel"; exit 0 ;;
   *"NetworkSettings.Networks"*) echo "gost-network"; exit 0 ;;
   "ps -a"*) exit 0 ;;
+  "volume ls"*) exit 0 ;;
   "volume inspect"*) echo "Error response from daemon: get sqlite_data: no such volume" >&2; exit 1 ;;
 esac
 exit 0

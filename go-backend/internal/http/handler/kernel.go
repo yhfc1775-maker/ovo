@@ -4216,6 +4216,16 @@ func (h *Handler) inboundRowHasENC(target *model.NodeInbound) bool {
 	if err != nil {
 		return false
 	}
+	// C42B-NEW-01: an imported VLESS row whose Extra proxy JSON is
+	// damaged is unknown, not non-ENC — fail closed and treat it as
+	// encrypted, so the version gate refuses an old Xray instead of
+	// letting the node through. (Imported rows carry no Settings, so
+	// the fallback below would otherwise always read false.)
+	// Non-VLESS rows are not ENC by construction; their damaged proxy
+	// is refused where it is actually dialled (chainEndpoint).
+	if target.Protocol == kernel.ProtocolVLESS && importedProxyDamaged(target) {
+		return true
+	}
 	return kernel.Endpoint{Inbound: in, Proxy: importedProxy(target)}.HasVLESSEncryption()
 }
 
@@ -4757,7 +4767,8 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) kernelPollOutco
 	// R3A-NEW-1/C NEW-1：agent 计数表丢失的 WS 面——表丢时 agent
 	// 的 ConfigHash 不变，drift 对账看不出；ingest 又静默跳过空
 	// 计数，故此处单独处理：记一轮采集失败（与 SSH 路共用阈值＋
-	// 告警，见 nftables_traffic.go 的来源前缀口径），并把已确认
+	// 告警，来源由 newNftWsReadError 的类型化错误判定，见
+	// nftables_traffic.go），并把已确认
 	// 的内核重推一次（agent Apply 即 content-verified sync，缺表
 	// 即重建；agent 自身的 60 秒自检环是第一层，此处是面板侧第
 	// 二层）。读错消失时由 recordNftWsCollectSuccess 只清 WS 纹
@@ -4765,7 +4776,7 @@ func (h *Handler) pollNodeKernels(nodeID int64, evenIfNone bool) kernelPollOutco
 	//（从未装 nft）优先于 NftReadError——该信号不记失败、不重
 	// 推、不告警，只走成功分支清 WS streak（若有）。
 	if status.NftReadError != "" && !status.NftNotInstalled {
-		h.recordNftCollectFailure(nodeID, errors.New(nftWsReadErrorPrefix+status.NftReadError))
+		h.recordNftCollectFailure(nodeID, newNftWsReadError(status.NftReadError))
 		log.Printf("kernel nft table unreadable node_id=%d err=%v (counters frozen; re-applying kernels)", nodeID, status.NftReadError)
 		for _, k := range kernels {
 			if k.AppliedHash != k.ConfigHash || k.ConfigHash == "" {

@@ -2304,15 +2304,29 @@ func (e *systemUpgradeExecutor) inspectLegacyResourceNames(ctx context.Context, 
 // 视图，故借后端镜像起一次性只读探针容器挂卷查看。relPath
 // 只由内部常量传入（gost.db / PG_VERSION），不接受外部输入。
 func (e *systemUpgradeExecutor) dockerVolumeFileExists(ctx context.Context, volume, relPath string) (bool, error) {
-	// 卷存在性：inspect 失败时只有其 stderr 明示卷不存在才算
-	// 「确定不在」；其余失败（守护进程不可达、权限、CLI 故障）
-	// 一律是探针通道失败（未知），不冒充无证据。
-	if _, err := exec.CommandContext(ctx, "docker", "volume", "inspect", volume).Output(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) && strings.Contains(strings.ToLower(string(exitErr.Stderr)), "no such volume") {
-			return false, nil
-		}
+	// 卷存在性（EF-NEW-12）：不再扫 docker CLI 的报错文案判
+	// 断——"no such volume" 的措辞随 CLI 版本会变。改走结构化
+	// 查询：`docker volume ls --filter name=^<name>$ --format
+	// '{{.Name}}'` 成功返回且输出里没有该卷名，即确定不存在；
+	// 命令本身失败（守护进程不可达、权限、CLI 故障）一律是探
+	// 针通道失败（未知），不冒充无证据。filter 的 ^…$ 锚定＋
+	// QuoteMeta 使之精确匹配单个卷名；输出行再逐行与卷名比对
+	// 一次，双重钉死。
+	lsOut, err := exec.CommandContext(ctx, "docker", "volume", "ls",
+		"--filter", "name=^"+regexp.QuoteMeta(volume)+"$",
+		"--format", "{{.Name}}").Output()
+	if err != nil {
 		return false, fmt.Errorf("查询卷 %s 是否存在失败: %v", volume, err)
+	}
+	volumeExists := false
+	for _, line := range strings.Split(string(lsOut), "\n") {
+		if strings.TrimSpace(line) == volume {
+			volumeExists = true
+			break
+		}
+	}
+	if !volumeExists {
+		return false, nil
 	}
 	imageID, err := e.currentBackendImage(ctx)
 	if err != nil {
@@ -3210,6 +3224,7 @@ var defaultPanelComposeDNS = []string{"8.8.8.8", "1.1.1.1"}
 //   - 候选缺 dns、存量带 → 把存量的 dns 整段搬入（值优先于缺省）；
 //   - 两侧皆缺 → 注入标准 dns [8.8.8.8, 1.1.1.1]；
 //   - dns_search 只搬存量、无缺省值（两侧皆无即不注入）。
+//
 // 任一侧解析失败、或候选无 services.backend 结构时，候选原样返
 // 回（不比现状更糟）——存量解析失败时按无存量处理（缺 dns 即注
 // 标准值，与存量文件缺失的分支同口径）。只动 backend 服务：只有

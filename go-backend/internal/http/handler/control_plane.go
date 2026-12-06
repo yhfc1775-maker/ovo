@@ -22,6 +22,13 @@ import (
 
 var errForwardNotFound = errors.New("forward not found")
 
+// EF-NEW-12：隧道级定型业务错误哨兵。Error() 文本与旧 errors.New
+// 文案逐字一致（调用方原有的文案匹配/日志/回执不受影响），判型
+// 一律走 errors.Is，不再扫文案。
+var errTunnelNotFound = errors.New("隧道不存在")
+
+var errTunnelConfigIncomplete = errors.New("隧道配置不完整")
+
 // S-04: 节点离线错误，携带离线节点ID列表
 // 用于删除转发时明确告知调用方哪些节点未清理，避免静默成功
 type nodeOfflineError struct {
@@ -315,7 +322,7 @@ func (h *Handler) getTunnelRecord(tunnelID int64) (*tunnelRecord, error) {
 		return nil, markRepoError(err)
 	}
 	if tr == nil {
-		return nil, errors.New("隧道不存在")
+		return nil, errTunnelNotFound
 	}
 	return tr, nil
 }
@@ -329,7 +336,7 @@ func (h *Handler) getTunnelRecordRaw(tunnelID int64) (*tunnelRecord, error) {
 		return nil, markRepoError(err)
 	}
 	if tr == nil {
-		return nil, errors.New("隧道不存在")
+		return nil, errTunnelNotFound
 	}
 	return tr, nil
 }
@@ -1455,7 +1462,7 @@ func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []dia
 		return "", nil, err
 	}
 	if len(chainRows) == 0 {
-		return "", nil, errors.New("隧道配置不完整")
+		return "", nil, errTunnelConfigIncomplete
 	}
 
 	ipPreference := h.repo.GetTunnelIPPreference(forward.TunnelID)
@@ -1600,7 +1607,7 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID int64) (string, string, []diag
 		return "", "", nil, err
 	}
 	if tunnelName == "" {
-		return "", "", nil, errors.New("隧道不存在")
+		return "", "", nil, errTunnelNotFound
 	}
 
 	chainRows, err := h.listChainNodesForTunnel(tunnelID)
@@ -1608,7 +1615,7 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID int64) (string, string, []diag
 		return "", "", nil, err
 	}
 	if len(chainRows) == 0 {
-		return "", "", nil, errors.New("隧道配置不完整")
+		return "", "", nil, errTunnelConfigIncomplete
 	}
 
 	ipPreference := h.repo.GetTunnelIPPreference(tunnelID)

@@ -31,6 +31,16 @@ func (h *Handler) chainEndpoint(target *model.NodeInbound, fromNodeID int64) (ke
 	if err != nil {
 		return kernel.Endpoint{}, err
 	}
+	// C42B-NEW-01: an imported row whose Extra proxy JSON is damaged
+	// cannot be dialled — its proxy is unknown, not absent. Fail
+	// closed here instead of returning an endpoint with a nil proxy
+	// that the ENC gate would read as non-encrypted: save-time
+	// validateChainVersion and render-time resolveTarget both flow
+	// through this function, so both refuse the chain. Fixed
+	// wording — no parse detail is echoed to admin callers.
+	if isExternalInbound(target) && importedProxyDamaged(target) {
+		return kernel.Endpoint{}, fmt.Errorf("出站节点「%s」的导入配置已损坏，请重新导入或删除该节点", target.Name)
+	}
 	// One port: a chained hop never uses Hysteria2 port hopping.
 	e := kernel.Endpoint{Name: target.Name, Port: target.Port, Inbound: in, Proxy: importedProxy(target)}
 	if isExternalInbound(target) {

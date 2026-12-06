@@ -60,15 +60,40 @@ func isExternalInbound(row *model.NodeInbound) bool {
 
 // importedProxy returns the stored Mihomo-schema proxy of an imported node,
 // or nil for nodes imported before the proxy format (plain ss inbounds).
+// C42B-NEW-01: a damaged Extra must not fail silently — the proxy is
+// unusable, yet callers that only see nil cannot tell damage from
+// "no proxy", and the ENC fallback then reads Settings (always empty on
+// imported rows) as not-encrypted. Name the row in the log; callers
+// that must fail closed check importedProxyDamaged.
 func importedProxy(row *model.NodeInbound) kernel.Proxy {
 	if !isExternalInbound(row) || strings.TrimSpace(row.Extra) == "" {
 		return nil
 	}
 	var p kernel.Proxy
-	if err := json.Unmarshal([]byte(row.Extra), &p); err != nil || len(p) == 0 {
+	if err := json.Unmarshal([]byte(row.Extra), &p); err != nil {
+		log.Printf("importedProxy: inbound %d Extra damaged, proxy unavailable: %v", row.ID, err)
+		return nil
+	}
+	if len(p) == 0 {
+		log.Printf("importedProxy: inbound %d Extra holds no proxy, proxy unavailable", row.ID)
 		return nil
 	}
 	return p
+}
+
+// importedProxyDamaged reports whether an imported row carries an Extra
+// proxy payload that cannot be parsed (or holds no proxy at all): the
+// stored proxy is unknown, not absent. Empty Extra is the legitimate
+// pre-proxy-format case (plain ss inbounds) and is not damage.
+func importedProxyDamaged(row *model.NodeInbound) bool {
+	if !isExternalInbound(row) || strings.TrimSpace(row.Extra) == "" {
+		return false
+	}
+	var p kernel.Proxy
+	if err := json.Unmarshal([]byte(row.Extra), &p); err != nil || len(p) == 0 {
+		return true
+	}
+	return false
 }
 
 type externalImportResult struct {

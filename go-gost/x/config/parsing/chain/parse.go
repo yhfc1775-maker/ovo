@@ -101,7 +101,14 @@ func ParseChain(cfg *config.ChainConfig, log logger.Logger) (chain.Chainer, erro
 			// D41-05: a reference to a hop that is not registered
 			// is an error, not a lazy wrapper whose Select returns
 			// nil (see HopNotFoundError).
+			// B2-NEW-06: an empty hop entry ({} or {"name": ""} in
+			// chains[].hops[]) carries no routable information, so
+			// it is skipped like the nil hop above (D42-01) — but
+			// loudly, with the same Warn naming the hop index and
+			// the chain name, so an admin can see the entry was
+			// dropped instead of assuming the hop table is intact.
 			if strings.TrimSpace(ch.Name) == "" {
+				chainLogger.Warnf("skipping empty hop entry at index %d in chain %q (no name, nodes or plugin); chain keeps the remaining hops", i, cfg.Name)
 				continue
 			}
 			if !registry.HopRegistry().IsRegistered(ch.Name) {
