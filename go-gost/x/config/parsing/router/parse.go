@@ -44,9 +44,28 @@ func ParseRouter(cfg *config.RouterConfig) router.Router {
 		}
 	}
 
+	// logger.Default() is nil until the host process registers one
+	// (gost's main does so at startup). A caller that never called
+	// SetDefault must not panic here (R9-B-01): fall back to a
+	// no-op logger. The logger is built before the route loop so a
+	// skipped entry can be named (D-LANE-NEW-02).
+	log := logger.Default()
+	if log == nil {
+		log = xlogger.Nop()
+	}
+	log = log.WithFields(map[string]any{
+		"kind":   "router",
+		"router": cfg.Name,
+	})
+
 	var routes []*router.Route
-	for _, route := range cfg.Routes {
+	for i, route := range cfg.Routes {
 		if route == nil {
+			// D-LANE-NEW-02: a null route entry had a guard but
+			// was silently dropped; name it (index + router) so
+			// an admin can see the entry was dropped instead of
+			// assuming the route table is intact.
+			log.Warnf("skipping nil route entry at index %d in router %q (persisted null entry); router keeps the remaining routes", i, cfg.Name)
 			continue
 		}
 		_, ipNet, _ := net.ParseCIDR(route.Net)
@@ -60,6 +79,9 @@ func ParseRouter(cfg *config.RouterConfig) router.Router {
 		}
 
 		if dst == "" || route.Gateway == "" {
+			// D-LANE-NEW-02: a route with no destination or no
+			// gateway was silently dropped; name it.
+			log.Warnf("skipping empty route entry at index %d in router %q (empty destination or gateway); router keeps the remaining routes", i, cfg.Name)
 			continue
 		}
 
@@ -69,22 +91,11 @@ func ParseRouter(cfg *config.RouterConfig) router.Router {
 			Gateway: route.Gateway,
 		})
 	}
-	// logger.Default() is nil until the host process registers one
-	// (gost's main does so at startup). A caller that never called
-	// SetDefault must not panic here (R9-B-01): fall back to a
-	// no-op logger.
-	log := logger.Default()
-	if log == nil {
-		log = xlogger.Nop()
-	}
 
 	opts := []xrouter.Option{
 		xrouter.RoutesOption(routes),
 		xrouter.ReloadPeriodOption(cfg.Reload),
-		xrouter.LoggerOption(log.WithFields(map[string]any{
-			"kind":   "router",
-			"router": cfg.Name,
-		})),
+		xrouter.LoggerOption(log),
 	}
 	if cfg.File != nil && cfg.File.Path != "" {
 		opts = append(opts, xrouter.FileLoaderOption(loader.FileLoader(cfg.File.Path)))

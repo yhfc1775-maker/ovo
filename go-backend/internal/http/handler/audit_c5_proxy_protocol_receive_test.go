@@ -59,7 +59,7 @@ func TestAuditC5ProxyProtocolReceiveNoSenderWarns(t *testing.T) {
 	// Node 10 has no agent connected, so the sync itself skips it
 	// as offline — but the receive-disabled warning must already
 	// be in the receipt before that.
-	warnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+	warnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 	if err != nil {
 		t.Fatalf("sync with offline entry must not fail, got %v", err)
 	}
@@ -82,7 +82,7 @@ func TestAuditC5ProxyProtocolReceiveKnownSenderNoWarn(t *testing.T) {
 	// 10.0.0.1:30005 with PROXY send on: a panel-known sender.
 	c5SeedSender(t, h, "10.0.0.1:30005", 11, 35005)
 
-	warnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+	warnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 	if err != nil {
 		t.Fatalf("sync with offline entry must not fail, got %v", err)
 	}

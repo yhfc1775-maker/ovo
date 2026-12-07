@@ -397,20 +397,32 @@ func (h *Handler) listUserTunnelIDsByUser(userID int64) ([]int64, error) {
 }
 
 // offlineSkipWarningMarker 是 syncForwardServicesWithWarnings 在某入口
-// 节点离线/超时、跳过该节点下发时写入 warnings 的标记文本（见下）。
-// redeployLocalNodeRuntime 用它识别“本节点被跳过”（须重试），与真正
-// 下发成功的 nil 错误区分——警告本身不改变返回值。标记文本与用户可
-// 见文案同一字符串，两处须同改。
+// 节点离线/超时、跳过该节点下发时写入 warnings 的用户可见文案（见下）。
+// 它只是文案，不再是判型依据：离线跳过改走结构化信号——函数第三个
+// 返回值 skippedOfflineNodeIDs（X-NEW-01）。调用方不得再扫 warnings
+// 文本识别跳过（文案一改或别处文案巧合都会误判）。
 const offlineSkipWarningMarker = "不在线，已跳过下发"
 
 func (h *Handler) syncForwardServices(forward *forwardRecord, method string, allowFallbackAdd bool) error {
-	_, err := h.syncForwardServicesWithWarnings(forward, method, allowFallbackAdd)
+	_, _, err := h.syncForwardServicesWithWarnings(forward, method, allowFallbackAdd)
 	return err
 }
 
-func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method string, allowFallbackAdd bool, oldForwards ...*forwardRecord) ([]string, error) {
+// syncForwardServicesWithWarnings pushes a forward's services to its
+// entry nodes, returning the user-facing warnings, the IDs of the entry
+// nodes skipped because they were offline/unreachable, and an error.
+// The skipped-node set is the typed offline-skip signal (X-NEW-01):
+// redeployLocalNodeRuntime reads it to tell "this node was skipped,
+// retry in 30s" apart from a successful push — the warnings text is
+// only a receipt, never a classifier.
+func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method string, allowFallbackAdd bool, oldForwards ...*forwardRecord) ([]string, []int64, error) {
+	// skippedOfflineNodeIDs collects the entry-node IDs skipped for
+	// offline/timeout below (push loop + pause path); it is returned
+	// alongside every return so a caller on the error path sees the
+	// skips that already happened too.
+	var skippedOfflineNodeIDs []int64
 	if h == nil || forward == nil {
-		return nil, errors.New("invalid forward sync context")
+		return nil, nil, errors.New("invalid forward sync context")
 	}
 	// R20-X-01 ①：可选的更新前快照。仅当调用方持有更新前的转发记录
 	// 时传入（forwardUpdate / 批量换隧道 / 隧道删除决议）；无快照的
@@ -423,13 +435,13 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	//（删除流程由 pending 机制接管）。直接调用 getForwardRecord 的后台路径
 	//（如 relay 修复）可能绕过 ensureForwardAccessByActor 的过滤。
 	if isForwardPendingDelete(forward) {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	// Reconnect, engine switches and restored rules share this policy funnel.
 	publicOnly, policyErr := h.forwardTargetPublicOnly(forward)
 	if policyErr != nil {
-		return nil, policyErr
+		return nil, nil, policyErr
 	}
 	copyForward := *forward
 	copyForward.TargetPolicy = newForwardTargetPolicy(1, !publicOnly)
@@ -437,7 +449,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 	tunnel, err := h.getTunnelRecord(forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// FIX-UDP-ENTRY (a)：ShadowTLS 前置 SS 入站作中转落地时 UDP
 	// 静默丢弃——警告随本函数的既有 warnings 回执通道上行（各
@@ -450,7 +462,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	proxyWarnings := h.proxyProtocolSendWarningsForForward(forward)
 	nftMode, entryNodeIDs, err := h.tunnelUsesNftables(forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if nftMode {
 		// R35-FIX-F01：realm 隧道绝不能走 nft 分支——nft 分支优先于
@@ -458,15 +470,15 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		// 节点即为混合态（validateRealmTunnelTx 禁止该组合），拒绝
 		// 而不是静默按 nft 下发。
 		if tunnelIsRealm(tunnel) {
-			return nil, fmt.Errorf("隧道 %d 使用 realm 引擎，入口节点不能为 nftables 模式", forward.TunnelID)
+			return nil, nil, fmt.Errorf("隧道 %d 使用 realm 引擎，入口节点不能为 nftables 模式", forward.TunnelID)
 		}
 		// R18-C3-03：此处无 BindIP 在手（分发点只校验隧道与目标），
 		// 传 ""；混用族由渲染层 ValidatePlan 兜底。
 		if err := h.validateNftablesForwardRequest(tunnel, forward.RemoteAddr, entryNodeIDs, ""); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(entryNodeIDs) == 0 {
-			return nil, errors.New("nftables 转发缺少入口节点")
+			return nil, nil, errors.New("nftables 转发缺少入口节点")
 		}
 		// R3X-019：nftables 渲染无 rate/connlimit 表达，限速/连接数
 		// 不执法——按 realm 同谓词（forwardHasIneffectiveLimits：
@@ -476,7 +488,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		var warnings []string
 		ineffective, warnErr := h.forwardHasIneffectiveLimits(forward)
 		if warnErr != nil {
-			return nil, warnErr
+			return nil, nil, warnErr
 		}
 		if ineffective {
 			warnings = append(warnings, "nftables 模式不支持限速和连接数限制，这些设置不生效")
@@ -484,27 +496,27 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		warnings = append(warnings, shadowWarnings...)
 		warnings = append(warnings, proxyWarnings...)
 		if err := h.syncNftablesNode(entryNodeIDs[0]); err != nil {
-			return warnings, err
+			return warnings, skippedOfflineNodeIDs, err
 		}
-		return warnings, nil
+		return warnings, skippedOfflineNodeIDs, nil
 	}
 	if tunnelIsRealm(tunnel) {
 		realmWarnings, realmErr := h.syncRealmForward(forward, nil)
-		return append(append(shadowWarnings, proxyWarnings...), realmWarnings...), realmErr
+		return append(append(shadowWarnings, proxyWarnings...), realmWarnings...), nil, realmErr
 	}
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(ports) == 0 {
-		return nil, errors.New("转发入口端口不存在")
+		return nil, nil, errors.New("转发入口端口不存在")
 	}
 	warnings := append(append([]string{}, shadowWarnings...), proxyWarnings...)
 
 	// Resolve user tunnel first so runtime service name can carry the real user_tunnel id.
 	userTunnelID, utLimiterID, utSpeed, err := h.resolveUserTunnelAndLimiter(forward.UserID, forward.TunnelID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Determine limiter from forward's SpeedID first, fallback to UserTunnel's limiter
@@ -542,13 +554,13 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 	// 给采集开关开着的入口节点。
 	entryForwardIDs, err := h.connlogEntryForwardIDs()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	connlogEntry := entryForwardIDs[forward.ID]
 
 	user, err := h.repo.GetUserByID(forward.UserID)
 	if err != nil {
-		return nil, markRepoError(err)
+		return nil, nil, markRepoError(err)
 	}
 
 	userMaxConn := 0
@@ -578,9 +590,9 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 					if node != nil && strings.TrimSpace(node.Name) != "" {
 						nodeName = strings.TrimSpace(node.Name)
 					}
-					return nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
+					return nil, nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
 				}
-				return nil, err
+				return nil, nil, err
 			}
 			trafficLimiterNames = append(trafficLimiterNames, totalLimiterName)
 		}
@@ -594,9 +606,9 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 					if node != nil && strings.TrimSpace(node.Name) != "" {
 						nodeName = strings.TrimSpace(node.Name)
 					}
-					return nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
+					return nil, nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
 				}
-				return nil, err
+				return nil, nil, err
 			}
 			trafficLimiterNames = append(trafficLimiterNames, ruleLimiterName)
 		}
@@ -610,7 +622,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 		node, err := h.getNodeRecord(fp.NodeID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// R18-C5-01：本入口的 PROXY 接收 allowlist 按面板已知拓扑
 		// 现算；receive 开着但 allowlist 为空时接收不启用
@@ -638,7 +650,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		if err != nil && allowFallbackAdd && method == "UpdateService" {
 			if isNotFoundError(err) {
 				if delErr := h.deleteForwardServicesOnNode(forward, node.ID); delErr != nil && !isNotFoundError(delErr) {
-					return warnings, fmt.Errorf("节点 %s 清理旧服务失败: %w", node.Name, delErr)
+					return warnings, skippedOfflineNodeIDs, fmt.Errorf("节点 %s 清理旧服务失败: %w", node.Name, delErr)
 				}
 			}
 			// R17-B：回退 AddService 走幂等守卫。freshAbsence 一律为真：
@@ -663,10 +675,11 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		// This lets users modify forward rules even when some entry nodes are down.
 		if err != nil && isNodeOfflineOrTimeoutError(err) {
 			warnings = append(warnings, fmt.Sprintf("节点 %s %s", node.Name, offlineSkipWarningMarker))
+			skippedOfflineNodeIDs = append(skippedOfflineNodeIDs, node.ID)
 			continue
 		}
 		if err != nil {
-			return warnings, fmt.Errorf("节点 %s 下发失败: %w", node.Name, err)
+			return warnings, skippedOfflineNodeIDs, fmt.Errorf("节点 %s 下发失败: %w", node.Name, err)
 		}
 		if _, ok := pushedNodeSeen[node.ID]; !ok {
 			pushedNodeSeen[node.ID] = struct{}{}
@@ -705,13 +718,14 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 			if errors.As(err, &offErr) {
 				for _, nodeID := range offErr.nodeIDs {
 					warnings = append(warnings, fmt.Sprintf("节点 %s %s", h.nodeLabel(nodeID), offlineSkipWarningMarker))
+					skippedOfflineNodeIDs = append(skippedOfflineNodeIDs, nodeID)
 				}
-				return warnings, nil
+				return warnings, skippedOfflineNodeIDs, nil
 			}
-			return warnings, err
+			return warnings, skippedOfflineNodeIDs, err
 		}
 	}
-	return warnings, nil
+	return warnings, skippedOfflineNodeIDs, nil
 }
 
 func (h *Handler) fallbackForwardPortToDefaultBind(forward *forwardRecord, tunnel *tunnelRecord, node *nodeRecord, fp forwardPortRecord, serviceBase string, runtimeLimiters forwardRuntimeLimiters) (string, error) {
@@ -1207,7 +1221,12 @@ func (h *Handler) sendNodeCommandWithTimeout(nodeID int64, commandType string, d
 		}
 	}
 	if tolerateNotFound {
-		if strings.Contains(msg, "not found") || strings.Contains(msg, "不存在") {
+		// EF-R3: reuse the shared classifier (control_plane.go
+		// isNotFoundError) instead of a third inline copy of the
+		// "not found" / "不存在" substring check — the other two
+		// tolerateNotFound sites in this file already do, so a
+		// future classifier change stays in sync here too.
+		if isNotFoundError(err) {
 			return result, nil
 		}
 	}

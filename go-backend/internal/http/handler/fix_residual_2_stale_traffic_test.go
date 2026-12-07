@@ -104,7 +104,7 @@ func TestFixResidual2UpdateClearSpeedDeletesStaleTrafficLimiters(t *testing.T) {
 	forward := seedA102Forward(t, a, tunnelID, "fr2-clear", 22110, int64(41), int64(42))
 
 	// 初始同步（创建形态、无快照）：两类条目先落到节点。
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 	a.probe(t)
@@ -121,7 +121,7 @@ func TestFixResidual2UpdateClearSpeedDeletesStaleTrafficLimiters(t *testing.T) {
 	if updated.SpeedID.Valid || updated.IPSpeedID.Valid {
 		t.Fatalf("expected speed ids cleared, got speed=%v ipSpeed=%v", updated.SpeedID, updated.IPSpeedID)
 	}
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
 	a.probe(t)
@@ -146,14 +146,14 @@ func TestFixResidual2UpdateClearKeepsSharedRuleLimiter(t *testing.T) {
 	first := seedA102Forward(t, a, tunnelID, "fr2-shared-a", 22111, int64(41), nil)
 	_ = seedA102Forward(t, a, tunnelID, "fr2-shared-b", 22112, int64(41), nil)
 
-	if _, err := a.h.syncForwardServicesWithWarnings(first, "UpdateService", true); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(first, "UpdateService", true); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 	a.probe(t)
 
 	mark := fixRes2CommandMark(a)
 	updated := fixRes2UpdateSpeedIDs(t, a, first, nil, nil)
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, first); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, first); err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
 	a.probe(t)
@@ -170,14 +170,14 @@ func TestFixResidual2UpdateRebindTotalLimiterDeletesOldKeepsNew(t *testing.T) {
 	seedA102SpeedRule(t, a, 43, 30)
 	forward := seedA102Forward(t, a, tunnelID, "fr2-rebind", 22113, int64(41), nil)
 
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 	a.probe(t)
 
 	mark := fixRes2CommandMark(a)
 	updated := fixRes2UpdateSpeedIDs(t, a, forward, int64(43), nil)
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
 	a.probe(t)
@@ -203,14 +203,14 @@ func TestFixResidual2UpdateUnchangedSpeedSendsNoDeleteLimiters(t *testing.T) {
 	seedA102SpeedRule(t, a, 42, 20)
 	forward := seedA102Forward(t, a, tunnelID, "fr2-unchanged", 22114, int64(41), int64(42))
 
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 	a.probe(t)
 
 	mark := fixRes2CommandMark(a)
 	// 新旧同一记录（限速未动）：不得删任何流量 limiter。
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true, forward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true, forward); err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
 	a.probe(t)
@@ -238,7 +238,7 @@ func TestFixResidual2UpdateDirectSpeedSupersedesUTTotalLimiter(t *testing.T) {
 	forward := seedA102Forward(t, a, tunnelID, "fr2-ut-fallback", 22115, nil, nil)
 
 	// 无直引时回退规则 44 生效并落条目。
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
 	a.probe(t)
@@ -248,7 +248,7 @@ func TestFixResidual2UpdateDirectSpeedSupersedesUTTotalLimiter(t *testing.T) {
 
 	mark := fixRes2CommandMark(a)
 	updated := fixRes2UpdateSpeedIDs(t, a, forward, int64(41), nil)
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, forward); err != nil {
 		t.Fatalf("update sync: %v", err)
 	}
 	a.probe(t)

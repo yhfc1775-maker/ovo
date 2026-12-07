@@ -72,8 +72,13 @@ func ParseHop(cfg *config.HopConfig, log logger.Logger) (hop.Hop, error) {
 			}
 		}
 	}()
-	for _, v := range cfg.Nodes {
+	for i, v := range cfg.Nodes {
 		if v == nil {
+			// D-LANE-NEW-02: a null node entry was silently
+			// dropped; name it (index + hop) like the D42-01
+			// nil hop so an admin can see the entry was dropped
+			// instead of assuming the node table is intact.
+			log.Warnf("skipping nil node entry at index %d in hop %q (persisted null entry); hop keeps the remaining nodes", i, cfg.Name)
 			continue
 		}
 

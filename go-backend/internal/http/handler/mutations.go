@@ -6206,7 +6206,7 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 		}
 		// A4-002：与 forwardUpdate 同形——同步告警（realm 限速/连接数不生效、
 		// gost 绑 IP 回退、节点离线跳过）必须回传前端。
-		createWarnings, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
+		createWarnings, _, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
 		if err != nil {
 			// R18-B4-02：同步失败的补偿须先清已下发的数据面服务再删库，
 			// 否则先推成功的节点残留 live 服务；清理失败时把残留写进
@@ -6932,7 +6932,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	// R20-X-01 ①：把更新前快照 forward 传给同步，让失势的 rule climiter
 	// 在服务推送成功后删除。forward 自 resolveForwardAccess 取行后未
 	// 被改动，仍是更新前值。
-	syncWarnings, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
+	syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
 	if err != nil {
 		// T-001：回滚后补刷失败时回执须点名。
 		refreshFailed, refreshPending := rollbackAndRefreshWhitelist()
@@ -7965,7 +7965,7 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 			}
 			continue
 		}
-		syncWarnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		syncWarnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		batchWarnings = append(batchWarnings, syncWarnings...)
 		if err != nil {
 			f++
@@ -8212,7 +8212,7 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 			time.Sleep(tunnelServiceBindRetryDelay)
 		}
 		// R20-X-01 ①：同 forwardUpdate，传更新前快照 forward。
-		syncWarnings, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
+		syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
 		batchWarnings = append(batchWarnings, syncWarnings...)
 		if err != nil {
 			if rbErr := h.rollbackForwardMutation(forward, oldPorts); rbErr != nil {
@@ -8488,7 +8488,7 @@ func (h *Handler) resyncForwardsForSpeedLimit(speedLimitID int64, forwardIDs []i
 			log.Printf("speed limit resync: load forward failed speed_limit_id=%d forward_id=%d err=%v", speedLimitID, forwardID, err)
 			continue
 		}
-		syncWarnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		syncWarnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		for _, warning := range syncWarnings {
 			if _, ok := seen[warning]; ok {
 				continue
@@ -12237,7 +12237,7 @@ func (h *Handler) syncUserMaxConnForwards(userID int64) ([]string, error) {
 		if f.MaxConn > 0 {
 			continue
 		}
-		syncWarnings, syncErr := h.syncForwardServicesWithWarnings(f, "UpdateService", true)
+		syncWarnings, _, syncErr := h.syncForwardServicesWithWarnings(f, "UpdateService", true)
 		warnings = append(warnings, syncWarnings...)
 		if syncErr != nil {
 			// R3-GEN-02③：已标记仓储错原样上抛（回执守卫泛化）；

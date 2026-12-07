@@ -265,7 +265,7 @@ func TestSyncForwardServicesWithWarningsUsesNftablesRuntime(t *testing.T) {
 	tunnelID := seedTunnelForNftables(t, h, "nft-tunnel", fixture.nodeID)
 	forward := seedForwardForNftables(t, h, tunnelID, fixture.nodeID, "203.0.113.9:8080", 20000)
 
-	warnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+	warnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 	if err != nil {
 		t.Fatalf("sync forward services: %v", err)
 	}

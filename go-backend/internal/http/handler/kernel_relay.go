@@ -1708,6 +1708,17 @@ func (h *Handler) inboundEndpointsWithSnapshot(rows []model.NodeInbound, snapsho
 		}
 		node := snapshot.nodes[row.NodeID]
 		proxy := importedProxy(&row)
+		// C-P2-1: an imported row whose Extra proxy JSON is damaged
+		// has an unknown proxy, not no proxy — the old code rendered
+		// a direct endpoint with a nil proxy (and relay endpoints
+		// below) whose VLESS UUID was empty, i.e. a dead link in
+		// every subscription format. Fail closed like C42B-NEW-01:
+		// skip the whole row, loudly, naming the node — no direct
+		// endpoint and no relay endpoint is produced for it.
+		if importedProxyDamaged(&row) {
+			log.Printf("inboundEndpoints: imported inbound %q (inbound %d, node %d) has a damaged stored proxy config, skipping all its endpoints; re-import or delete the node", row.Name, row.ID, row.NodeID)
+			continue
+		}
 		// The PQ Reality marker belongs to the landing inbound's hosting
 		// kernel; imported nodes (proxy != nil, no local kernel) never
 		// carry it.

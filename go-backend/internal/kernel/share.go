@@ -104,6 +104,23 @@ func ShareURI(e Endpoint) (string, bool) {
 	in := e.Inbound
 	switch in.Protocol {
 	case ProtocolVLESS, ProtocolTrojan:
+		// C-P2-1: a VLESS row with no UUID (or a Trojan row with no
+		// password) has no usable credential — that is the shape a
+		// damaged imported row renders as (its stored proxy is
+		// unparsable, so Inbound carries empty Settings). Refuse
+		// the link instead of emitting a dead one
+		// (vless://@host:port?... with an empty UUID); ok=false is
+		// the typed fail-closed signal — ShareURI has no error
+		// return, and its consumers (Subscription base64,
+		// sub_count) already skip ok=false endpoints. A healthy
+		// VLESS/Trojan inbound always carries its credential, so
+		// this cannot misfire on a usable node.
+		if in.Protocol == ProtocolVLESS && strings.TrimSpace(in.Settings.UUID) == "" {
+			return "", false
+		}
+		if in.Protocol == ProtocolTrojan && in.Settings.Password == "" {
+			return "", false
+		}
 		q := url.Values{}
 		q.Set("type", in.Transport.Type)
 		q.Set("security", in.Security.Type)

@@ -118,7 +118,7 @@ func TestProxyProtocolSendWarningsForForward(t *testing.T) {
 	}
 	syncHasWarning := func(fwd *forwardRecord, name string) bool {
 		t.Helper()
-		warnings, err := h.syncForwardServicesWithWarnings(fwd, "UpdateService", true)
+		warnings, _, err := h.syncForwardServicesWithWarnings(fwd, "UpdateService", true)
 		if err != nil {
 			t.Fatalf("syncForwardServicesWithWarnings: %v", err)
 		}

@@ -131,11 +131,16 @@ func (h *Handler) tunnelDiagnoseStream(w http.ResponseWriter, r *http.Request) {
 
 	tunnelName, tunnelType, workItems, err := h.prepareTunnelDiagnosis(id)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
+		// EF-R1: same typed sentinels as the non-stream
+		// tunnelDiagnose (mutations.go, EF-NEW-12) — the stream
+		// entry judged the same error by message substring
+		// ("不存在" / "不完整"), so a copy change (or an unrelated
+		// message containing those words) misrouted it.
+		if errors.Is(err, errTunnelNotFound) {
 			response.WriteJSON(w, response.ErrDefault("隧道不存在"))
 			return
 		}
-		if strings.Contains(err.Error(), "不完整") {
+		if errors.Is(err, errTunnelConfigIncomplete) {
 			response.WriteJSON(w, response.ErrDefault("隧道配置不完整"))
 			return
 		}

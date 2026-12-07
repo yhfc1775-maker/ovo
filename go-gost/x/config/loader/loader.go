@@ -269,6 +269,25 @@ func parseResolverSafe(cfg *config.ResolverConfig, parse func(*config.ResolverCo
 //     reaching here means the heal was bypassed and must fail
 //     loudly instead of being silently dropped.
 func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err error) {
+	// D-LANE-NEW-01: whole-path backstop, same caliber as the
+	// resolver's parseResolverSafe — a panic anywhere in register
+	// (a poisoned entry a parser did not anticipate) must come back
+	// as a named error instead of killing the agent process with a
+	// SIGSEGV and no error return. The parsers' own nil guards are
+	// the first line of defence; this covers inputs they did not
+	// anticipate. Unlike the resolver path the load cannot safely
+	// continue mid-register (registries are half-repopulated by the
+	// time a panic fires), so the panic fails the load loudly
+	// rather than skipping one line.
+	defer func() {
+		if rec := recover(); rec != nil {
+			serviceGenericSkips = 0
+			err = fmt.Errorf("register panicked during config load: %v", rec)
+			if log := logger.Default(); log != nil {
+				log.Errorf("register panicked during config load, aborting load: %v", rec)
+			}
+		}
+	}()
 	if cfg == nil {
 		return 0, nil
 	}

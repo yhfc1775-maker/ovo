@@ -117,7 +117,13 @@ func TestEFNew12TemplateRefreshUserMessageIsTyped(t *testing.T) {
 	if got := templateRefreshUserMessage(errors.New("下载模板失败：boom")); got != "模板校验失败，请检查模板内容后重试" {
 		t.Fatalf("prefix-text error routed to download branch: %q", got)
 	}
-	if got := templateRefreshUserMessage(errText("模板已被删除")); got != "模板已被删除" {
+	if got := templateRefreshUserMessage(errTemplateDeleted); got != "模板已被删除" {
 		t.Fatalf("deleted template: got %q", got)
+	}
+	// 文案诱饵（EF-R4）：仅文本与旧文案逐字相同的普通错误不再走
+	// 删除分支——删除改走 errTemplateDeleted 哨兵判型，文本相等
+	// 不再分类。
+	if got := templateRefreshUserMessage(errText("模板已被删除")); got != "模板校验失败，请检查模板内容后重试" {
+		t.Fatalf("deleted-text bait routed to deleted branch: %q", got)
 	}
 }

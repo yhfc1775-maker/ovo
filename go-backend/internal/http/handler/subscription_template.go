@@ -160,6 +160,13 @@ type templateValidationError struct{ err error }
 func (e *templateValidationError) Error() string { return e.err.Error() }
 func (e *templateValidationError) Unwrap() error { return e.err }
 
+// errTemplateDeleted is the typed "template was deleted" failure
+// (EF-R4): refreshTemplate returns it when the template vanished
+// between download and save. Error() keeps the old errText text
+// verbatim, so LastError / the server log are unchanged;
+// templateRefreshUserMessage judges the type, never the message.
+var errTemplateDeleted = errors.New("模板已被删除")
+
 // fetchTemplate downloads a template's content through the same
 // SSRF-guarded fetch the remote subscription sources use.
 func (h *Handler) fetchTemplate(ctx context.Context, url string) (string, error) {
@@ -199,7 +206,7 @@ func (h *Handler) refreshTemplate(ctx context.Context, t *model.SubscriptionTemp
 	if existing, err := h.repo.GetSubscriptionTemplate(t.ID); err != nil {
 		return markRepoError(err)
 	} else if existing == nil {
-		return errText("模板已被删除")
+		return errTemplateDeleted
 	}
 	if saveErr := h.repo.SaveSubscriptionTemplate(t); saveErr != nil {
 		// RAW291：仓储直通错误标 repoError，调用点 guard 后
@@ -520,7 +527,11 @@ func templateRefreshUserMessage(err error) string {
 	if errors.As(err, &de) {
 		return "下载模板失败，请检查模板地址与网络后重试"
 	}
-	if msg := err.Error(); msg == "模板已被删除" {
+	// EF-R4: the deleted-template case is judged on the sentinel
+	// type (errTemplateDeleted), never on the message text — the old
+	// `msg == "模板已被删除"` equality broke the moment the copy
+	// changed, and any other error carrying that text misrouted here.
+	if errors.Is(err, errTemplateDeleted) {
 		return "模板已被删除"
 	}
 	return "模板校验失败，请检查模板内容后重试"

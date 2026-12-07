@@ -242,7 +242,7 @@ func TestR3B3NftSyncWarnsOnEffectiveLimitsOnly(t *testing.T) {
 	}
 	syncWarn := func(forward *forwardRecord) bool {
 		t.Helper()
-		warnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		warnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		if err != nil {
 			t.Fatalf("syncForwardServicesWithWarnings: %v", err)
 		}

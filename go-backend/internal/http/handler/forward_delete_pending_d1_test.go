@@ -360,7 +360,7 @@ func TestSyncGuardsPendingForward(t *testing.T) {
 		t.Fatalf("mark pending: %v", err)
 	}
 	pendingFwd, _ := h.getForwardRecord(forward.ID)
-	if _, err := h.syncForwardServicesWithWarnings(pendingFwd, "UpdateService", true); err != nil {
+	if _, _, err := h.syncForwardServicesWithWarnings(pendingFwd, "UpdateService", true); err != nil {
 		t.Fatalf("sync should no-op on pending, got %v", err)
 	}
 	if manager.reconcileHit != 0 {

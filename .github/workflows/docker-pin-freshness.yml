@@ -6,6 +6,13 @@ name: Docker Installer Pin Freshness
 # 本 job 每周取上游现值与 pin 比对，不符即红；只挂 schedule 与
 # workflow_dispatch，不跟 push/pull_request，绝不因上游漂移红掉
 # 无关推送的 CI。
+#
+# A-P3-1（同 job 第二步）：镜像 digest pin 的值门禁——
+# check-workflow-pins.mjs 只验引用带不带 @sha256:<64 位>（形态），
+# 不比对上游现值，A42B-NEW-01 的 5 处过期就是靠人工审计发现的。
+# scripts/check-image-digest-freshness.sh 每周向 Docker Hub registry
+# 取 8 类镜像的当前清单 digest，与 14 处 pin 逐个比对，过期即红；
+# 脚本只读不改写，本地直接跑就是 dry-run。
 on:
   schedule:
     - cron: '0 3 * * 1'
@@ -38,3 +45,6 @@ jobs:
             exit 1
           fi
           echo "Docker installer pin is fresh: $actual"
+
+      - name: Compare image digest pins with upstream registry
+        run: scripts/check-image-digest-freshness.sh

@@ -32,19 +32,19 @@ import (
 func TestDNew07ChainGroupMissingChainErrors(t *testing.T) {
 	corelogger.SetDefault(xlogger.Nop())
 
-	if _, err := chainGroup("dnew07-missing-chain", nil); err == nil {
+	if _, err := chainGroup("dnew07-missing-chain", nil, nil); err == nil {
 		t.Fatalf("expected chainGroup(missing) to fail, got nil error")
 	} else if !strings.Contains(err.Error(), "dnew07-missing-chain") {
 		t.Fatalf("expected error to name the missing chain, got %v", err)
 	}
 
 	// No chain configured at all is the legitimate direct-dial case.
-	if cg, err := chainGroup("", nil); err != nil || cg != nil {
+	if cg, err := chainGroup("", nil, nil); err != nil || cg != nil {
 		t.Fatalf("expected chainGroup(\"\") = (nil, nil), got (%v, %v)", cg, err)
 	}
 
 	// A group naming a missing member fails too, not silently drops it.
-	if _, err := chainGroup("", &config.ChainGroupConfig{Chains: []string{"dnew07-missing-chain"}}); err == nil {
+	if _, err := chainGroup("", &config.ChainGroupConfig{Chains: []string{"dnew07-missing-chain"}}, nil); err == nil {
 		t.Fatalf("expected chainGroup with missing member to fail")
 	}
 }
@@ -217,7 +217,7 @@ func TestDNew07UnregisterStopsRunningRouter(t *testing.T) {
 	if err := registry.ChainRegistry().Register(name, v); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	cg, err := chainGroup(name, nil)
+	cg, err := chainGroup(name, nil, nil)
 	if err != nil {
 		t.Fatalf("chainGroup(registered): %v", err)
 	}

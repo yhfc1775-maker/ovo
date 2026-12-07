@@ -507,6 +507,20 @@ func (h *Handler) inboundExternalUpdate(w http.ResponseWriter, r *http.Request) 
 			host, req.Port = nodes[0].Host, nodes[0].Port
 		}
 	}
+	// C-P3-2: a damaged row must not fall through to the legacy-SS
+	// branch below. The old code treated importedProxy()==nil as
+	// "pre-proxy-format plain SS", so filling in a method/password
+	// returned code=0 while the row stayed damaged (protocol still
+	// vless, Extra still the broken JSON) — a repaired-looking node
+	// that still cannot be used. Refuse, naming the node, and point
+	// at the real repair: paste a new link (which replaces the
+	// damaged Extra) or delete the node. A pasted link above already
+	// replaced proxy, so this only fires when no repairing link was
+	// given. Fixed wording — no parse detail is echoed.
+	if proxy == nil && importedProxyDamaged(row) {
+		response.WriteJSON(w, response.ErrDefault(fmt.Sprintf("导入节点「%s」的导入配置已损坏，请重新导入或删除该节点", row.Name)))
+		return
+	}
 	if proxy != nil {
 		proxy["server"], proxy["port"] = host, req.Port
 		raw, err := json.Marshal(proxy)
@@ -661,6 +675,18 @@ func proxyCredentialValue(v interface{}) string {
 func externalRowKey(row *model.NodeInbound) string {
 	if row == nil {
 		return ""
+	}
+	// C-P3-3: a damaged row's proxy is unknown, not absent — the old
+	// fallback built an SS identity key from Settings (empty
+	// method/password), so a damaged VLESS row, a damaged Trojan row
+	// and an empty-credential legacy SS row on the same host:port all
+	// produced the identical key and dedupe treated them as one
+	// node. Count the stored protocol and a damaged marker into the
+	// key so the three no longer collide. The key is only ever
+	// compared for equality, and a healthy row's third leg is a hex
+	// hash, so the literal "damaged" leg can never collide with one.
+	if importedProxyDamaged(row) {
+		return externalKey(row.Listen, row.Port) + "|" + row.Protocol + "|damaged"
 	}
 	if p := importedProxy(row); p != nil {
 		return externalIdentityKey(row.Listen, row.Port, p)

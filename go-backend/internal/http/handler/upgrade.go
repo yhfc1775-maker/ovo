@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -2332,13 +2333,12 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 	// skip of THIS node's own forward and report failure, so the
 	// caller schedules the 30s retry and logs it. A skip of a
 	// co-port node is not this redeploy's failure: that node's own
-	// reconnect redeploy owns it. Attribution is by node name (the
-	// warning carries the name, not the id); two nodes sharing a
-	// name can only cause an extra idempotent retry, never a miss.
-	nodeName := ""
-	if node, nerr := h.getNodeRecord(nodeID); nerr == nil && node != nil {
-		nodeName = strings.TrimSpace(node.Name)
-	}
+	// reconnect redeploy owns it. Attribution is by node ID now
+	// (X-NEW-01: the sync returns the skipped node IDs as a typed
+	// signal — the old code scanned the warning text for the
+	// offline-skip marker, so a copy change or a coincidental
+	// substring could misroute it; two nodes sharing a name can no
+	// longer cause an extra retry either).
 	var skippedForwardIDs []int64
 
 	for _, forwardID := range forwardIDs {
@@ -2349,13 +2349,13 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 		if _, skipped := tunnelFailed[forward.TunnelID]; skipped {
 			continue
 		}
-		warnings, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		_, skippedOfflineNodeIDs, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		if err != nil {
 			failedForwards = append(failedForwards, failedForward{id: forwardID, forward: forward, err: err})
 			fmt.Printf("post-upgrade redeploy: forward %d failed on node %d: %v\n", forwardID, nodeID, err)
 			continue
 		}
-		if redeploySkippedOfflineForNode(warnings, nodeName) {
+		if slices.Contains(skippedOfflineNodeIDs, nodeID) {
 			// The push never landed on this node: do NOT run the
 			// success-path stale-limiter cleanup (R21-X-02 is
 			// "only after a successful push"), and do NOT report
@@ -2384,22 +2384,6 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 		return errRedeployPending
 	}
 	return nil
-}
-
-// redeploySkippedOfflineForNode reports whether warnings contain the
-// offline-skip marker (control_plane.go offlineSkipWarningMarker) for
-// the named node. nodeName == "" (node record unreadable) matches any
-// skipped node: fail-closed toward retry rather than silent success.
-func redeploySkippedOfflineForNode(warnings []string, nodeName string) bool {
-	for _, w := range warnings {
-		if !strings.Contains(w, offlineSkipWarningMarker) {
-			continue
-		}
-		if nodeName == "" || strings.HasPrefix(w, "节点 "+nodeName+" ") {
-			return true
-		}
-	}
-	return false
 }
 
 // deleteRedeployStaleRuleConnLimitersForTunnel 是 R21-X-02 的隧道重试补删：

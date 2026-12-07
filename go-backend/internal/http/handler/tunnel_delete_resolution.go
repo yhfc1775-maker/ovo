@@ -130,7 +130,11 @@ func (h *Handler) tunnelDeletePreview(w http.ResponseWriter, r *http.Request) {
 
 	preview, err := h.buildTunnelDeletePreview(id)
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
+		// EF-R2: same typed sentinel as the batch preview
+		// (tunnel_delete_resolution.go, EF-NEW-12) — the single
+		// preview judged the same error by message substring
+		// ("不存在"), so a copy change misrouted it.
+		if errors.Is(err, errTunnelNotFound) {
 			response.WriteJSON(w, response.ErrDefault("隧道不存在"))
 			return
 		}
@@ -899,7 +903,7 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 
 	// R20-X-01 ①：传更新前快照 plan.forward（本路径只改 RemoteAddr、
 	// 限流值原样透传，失势判定恒为否；传快照为将来口径变化留口子）。
-	syncWarnings, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, plan.forward)
+	syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, plan.forward)
 	if err != nil {
 		if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
 			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)

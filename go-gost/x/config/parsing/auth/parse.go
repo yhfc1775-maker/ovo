@@ -44,31 +44,49 @@ func ParseAuther(cfg *config.AutherConfig) auth.Authenticator {
 		}
 	}
 
+	// logger.Default() is nil until the host process registers one
+	// (gost's main does so at startup). A caller that never called
+	// SetDefault must not panic here (R9-B-01): fall back to a
+	// no-op logger. The logger is built before the auth loop so a
+	// skipped entry can be named (D-LANE-NEW-01).
+	log := logger.Default()
+	if log == nil {
+		log = xlogger.Nop()
+	}
+	log = log.WithFields(map[string]any{
+		"kind":   "auther",
+		"auther": cfg.Name,
+	})
+
 	m := make(map[string]string)
 
-	for _, user := range cfg.Auths {
+	for i, user := range cfg.Auths {
+		if user == nil {
+			// D-LANE-NEW-01: a null auth entry (on-disk JSON null
+			// read back as a nil *AuthConfig) dereferenced
+			// user.Username below and panicked cold-start
+			// LoadLenient. StripNilConfigItems only strips
+			// top-level nils, so a null inside authers[].auths[]
+			// reached here alive. Skip loudly, naming the index
+			// and the auther, like the D42-01 nil hop.
+			log.Warnf("skipping nil auth entry at index %d in auther %q (persisted null entry); auther keeps the remaining users", i, cfg.Name)
+			continue
+		}
 		if user.Username == "" {
+			// D-LANE-NEW-02: an empty entry was silently
+			// dropped; name it so an admin can see the entry
+			// was dropped instead of assuming the user table
+			// is intact.
+			log.Warnf("skipping empty auth entry at index %d in auther %q (no username); auther keeps the remaining users", i, cfg.Name)
 			continue
 		}
 		m[user.Username] = user.Password
 	}
 
-	// logger.Default() is nil until the host process registers one
-	// (gost's main does so at startup). A caller that never called
-	// SetDefault must not panic here (R9-B-01): fall back to a
-	// no-op logger.
-	log := logger.Default()
-	if log == nil {
-		log = xlogger.Nop()
-	}
-
 	opts := []xauth.Option{
 		xauth.AuthsOption(m),
 		xauth.ReloadPeriodOption(cfg.Reload),
-		xauth.LoggerOption(log.WithFields(map[string]any{
-			"kind":   "auther",
-			"auther": cfg.Name,
-		})),
+		xauth.LoggerOption(log),
 	}
 	if cfg.File != nil && cfg.File.Path != "" {
 		opts = append(opts, xauth.FileLoaderOption(loader.FileLoader(cfg.File.Path)))

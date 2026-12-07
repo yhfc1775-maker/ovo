@@ -217,7 +217,7 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		chain.LoggerRouterOption(listenerLogger),
 	}
 	if !ignoreChain {
-		listenerChain, err := chainGroup(cfg.Listener.Chain, cfg.Listener.ChainGroup)
+		listenerChain, err := chainGroup(cfg.Listener.Chain, cfg.Listener.ChainGroup, serviceLogger)
 		if err != nil {
 			return nil, fmt.Errorf("service %q: listener chain: %w", cfg.Name, err)
 		}
@@ -398,7 +398,7 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 		chain.LoggerRouterOption(handlerLogger),
 	}
 	if !ignoreChain {
-		handlerChain, err := chainGroup(cfg.Handler.Chain, cfg.Handler.ChainGroup)
+		handlerChain, err := chainGroup(cfg.Handler.Chain, cfg.Handler.ChainGroup, serviceLogger)
 		if err != nil {
 			return nil, fmt.Errorf("service %q: handler chain: %w", cfg.Name, err)
 		}
@@ -581,8 +581,15 @@ func parseForwarder(cfg *config.ForwarderConfig, log logger.Logger) (hop.Hop, er
 		Name:     cfg.Name,
 		Selector: cfg.Selector,
 	}
-	for _, node := range cfg.Nodes {
+	for i, node := range cfg.Nodes {
 		if node == nil {
+			// D-LANE-NEW-02: a null forwarder node entry was
+			// silently dropped; name it (index) so an admin can
+			// see the entry was dropped instead of assuming the
+			// node table is intact. (Forwarder configs carry no
+			// name — the CLI builds them with Nodes only — so
+			// the index is the identifier.)
+			log.Warnf("skipping nil node entry at index %d in service forwarder (persisted null entry); forwarder keeps the remaining nodes", i)
 			continue
 		}
 
@@ -671,7 +678,7 @@ func (e *ResolverNotFoundError) Error() string {
 // and startup load all report the missing chain by name) instead of
 // silently degrading. No chain configured at all still yields
 // (nil, nil): that is the legitimate direct-dial case.
-func chainGroup(name string, group *config.ChainGroupConfig) (chain.Chainer, error) {
+func chainGroup(name string, group *config.ChainGroupConfig, log logger.Logger) (chain.Chainer, error) {
 	var chains []chain.Chainer
 	var sel selector.Selector[chain.Chainer]
 
@@ -682,8 +689,15 @@ func chainGroup(name string, group *config.ChainGroupConfig) (chain.Chainer, err
 		chains = append(chains, registry.ChainRegistry().Get(name))
 	}
 	if group != nil {
-		for _, s := range group.Chains {
+		for i, s := range group.Chains {
 			if strings.TrimSpace(s) == "" {
+				// D-LANE-NEW-02: an empty chain name in the
+				// group was silently dropped; name it (index)
+				// so an admin can see the entry was dropped
+				// instead of assuming the chain group is intact.
+				if log != nil {
+					log.Warnf("skipping empty chain entry at index %d in chain group (empty name); service keeps the remaining chains", i)
+				}
 				continue
 			}
 			if !registry.ChainRegistry().IsRegistered(s) {

@@ -37,6 +37,7 @@ func TestEFNEW12SentinelMessagesPinned(t *testing.T) {
 		{"delete target same", errTunnelDeleteTargetSame, "目标隧道不能与当前隧道相同"},
 		{"delete target not found", errTunnelDeleteTargetNotFound, "目标隧道不存在"},
 		{"delete target disabled", errTunnelDeleteTargetDisabled, "目标隧道已禁用"},
+		{"template deleted", errTemplateDeleted, "模板已被删除"},
 		{"container form marker", errors.New(containerFormRejectionMarker), "容器形态节点无法通过面板"},
 	}
 	for _, tc := range cases {

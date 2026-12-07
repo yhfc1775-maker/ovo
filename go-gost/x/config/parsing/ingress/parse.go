@@ -43,9 +43,40 @@ func ParseIngress(cfg *config.IngressConfig) ingress.Ingress {
 		}
 	}
 
+	// logger.Default() is nil until the host process registers one
+	// (gost's main does so at startup). A caller that never called
+	// SetDefault must not panic here (R9-B-01): fall back to a
+	// no-op logger. The logger is built before the rule loop so a
+	// skipped entry can be named (D-LANE-NEW-01).
+	log := logger.Default()
+	if log == nil {
+		log = xlogger.Nop()
+	}
+	log = log.WithFields(map[string]any{
+		"kind":    "ingress",
+		"ingress": cfg.Name,
+	})
+
 	var rules []*ingress.Rule
-	for _, rule := range cfg.Rules {
+	for i, rule := range cfg.Rules {
+		if rule == nil {
+			// D-LANE-NEW-01: a null rule entry (on-disk JSON null
+			// read back as a nil *IngressRuleConfig)
+			// dereferenced rule.Hostname below and panicked
+			// cold-start LoadLenient. StripNilConfigItems only
+			// strips top-level nils, so a null inside
+			// ingresses[].rules[] reached here alive. Skip loudly,
+			// naming the index and the ingress name, like the
+			// D42-01 nil hop.
+			log.Warnf("skipping nil ingress rule entry at index %d in ingress %q (persisted null entry); ingress keeps the remaining rules", i, cfg.Name)
+			continue
+		}
 		if rule.Hostname == "" || rule.Endpoint == "" {
+			// D-LANE-NEW-02: an empty entry was silently
+			// dropped; name it so an admin can see the entry
+			// was dropped instead of assuming the rule table
+			// is intact.
+			log.Warnf("skipping empty ingress rule entry at index %d in ingress %q (empty hostname or endpoint); ingress keeps the remaining rules", i, cfg.Name)
 			continue
 		}
 
@@ -54,22 +85,11 @@ func ParseIngress(cfg *config.IngressConfig) ingress.Ingress {
 			Endpoint: rule.Endpoint,
 		})
 	}
-	// logger.Default() is nil until the host process registers one
-	// (gost's main does so at startup). A caller that never called
-	// SetDefault must not panic here (R9-B-01): fall back to a
-	// no-op logger.
-	log := logger.Default()
-	if log == nil {
-		log = xlogger.Nop()
-	}
 
 	opts := []xingress.Option{
 		xingress.RulesOption(rules),
 		xingress.ReloadPeriodOption(cfg.Reload),
-		xingress.LoggerOption(log.WithFields(map[string]any{
-			"kind":    "ingress",
-			"ingress": cfg.Name,
-		})),
+		xingress.LoggerOption(log),
 	}
 	if cfg.File != nil && cfg.File.Path != "" {
 		opts = append(opts, xingress.FileLoaderOption(loader.FileLoader(cfg.File.Path)))

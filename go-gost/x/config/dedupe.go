@@ -801,6 +801,86 @@ func StripNilConfigItems(cfg *Config) []string {
 		cfg.Loggers = kept
 		note("logger", n)
 	}
+	// D-LANE-NEW-01: nested nulls survive the top-level strip above
+	// and reach the parsers alive — a null inside authers[].auths[],
+	// hosts[].mappings[] or ingresses[].rules[] dereferenced the
+	// entry and panicked cold-start LoadLenient. Strip the nested
+	// nils too, so the persisted file is healed the same way the
+	// top level already was. The parsers keep their own nil guards
+	// as defence in depth (a config built in memory, bypassing
+	// this heal, must still not panic).
+	for _, au := range cfg.Authers {
+		if au == nil {
+			continue
+		}
+		if kept, n := stripNil(au.Auths); n > 0 {
+			au.Auths = kept
+			note("auther auth", n)
+		}
+	}
+	for _, hm := range cfg.Hosts {
+		if hm == nil {
+			continue
+		}
+		if kept, n := stripNil(hm.Mappings); n > 0 {
+			hm.Mappings = kept
+			note("hosts mapping", n)
+		}
+	}
+	for _, ig := range cfg.Ingresses {
+		if ig == nil {
+			continue
+		}
+		if kept, n := stripNil(ig.Rules); n > 0 {
+			ig.Rules = kept
+			note("ingress rule", n)
+		}
+	}
+	for _, ch := range cfg.Chains {
+		if ch == nil {
+			continue
+		}
+		if kept, n := stripNil(ch.Hops); n > 0 {
+			ch.Hops = kept
+			note("chain hop", n)
+		}
+		for _, hop := range ch.Hops {
+			if hop == nil {
+				continue
+			}
+			if kept, n := stripNil(hop.Nodes); n > 0 {
+				hop.Nodes = kept
+				note("hop node", n)
+			}
+		}
+	}
+	for _, hop := range cfg.Hops {
+		if hop == nil {
+			continue
+		}
+		if kept, n := stripNil(hop.Nodes); n > 0 {
+			hop.Nodes = kept
+			note("hop node", n)
+		}
+	}
+	for _, rt := range cfg.Routers {
+		if rt == nil {
+			continue
+		}
+		if kept, n := stripNil(rt.Routes); n > 0 {
+			rt.Routes = kept
+			note("router route", n)
+		}
+	}
+	for _, svc := range cfg.Services {
+		if svc == nil || svc.Forwarder == nil {
+			continue
+		}
+		if kept, n := stripNil(svc.Forwarder.Nodes); n > 0 {
+			svc.Forwarder.Nodes = kept
+			note("forwarder node", n)
+		}
+	}
 	return stripped
 }
 

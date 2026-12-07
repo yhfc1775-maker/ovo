@@ -75,7 +75,7 @@ func TestR20F01UpdateDropsLimitsDeletesStaleLimiter(t *testing.T) {
 	want := fmt.Sprintf("rule_conn_limit_%d", oldForward.ID)
 	updated := r20F01ClearLimits(t, a, oldForward)
 
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, oldForward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, oldForward); err != nil {
 		t.Fatalf("sync update: %v", err)
 	}
 	if got := len(a.commandsOfType("UpdateService")); got == 0 {
@@ -108,7 +108,7 @@ func TestR20F01UpdateKeepsLimitsSendsNoDeleteCLimiters(t *testing.T) {
 	forward := seedR19F03Forward(t, a, 7, 0)
 	want := fmt.Sprintf("rule_conn_limit_%d", forward.ID)
 
-	if _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true, forward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(forward, "UpdateService", true, forward); err != nil {
 		t.Fatalf("sync update: %v", err)
 	}
 	if cmds := r19F03DeleteCLimiterCommands(t, a); len(cmds) != 0 {
@@ -151,7 +151,7 @@ func TestR20F01UpdateThenDeleteLeavesNoOrphan(t *testing.T) {
 	want := fmt.Sprintf("rule_conn_limit_%d", oldForward.ID)
 	updated := r20F01ClearLimits(t, a, oldForward)
 
-	if _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, oldForward); err != nil {
+	if _, _, err := a.h.syncForwardServicesWithWarnings(updated, "UpdateService", true, oldForward); err != nil {
 		t.Fatalf("sync update: %v", err)
 	}
 	if err := a.h.controlForwardServices(updated, "DeleteService", true); err != nil {
