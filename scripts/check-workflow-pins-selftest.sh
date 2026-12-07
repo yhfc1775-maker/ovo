@@ -10,6 +10,8 @@
 #
 # 用法：check-workflow-pins-selftest.sh（无参数，作用于本仓库）。
 # 退出码：0 = 基线 PASS 且全部变体均被抓；1 = 任一断言不成立。
+# 变体 9/10 是正向变体（A-R3-NEW-04）：大写 hex digest 形态必须
+# PASS，不是 FAIL——与新鲜度脚本的归一化口径一致。
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -109,5 +111,23 @@ if [ "$rc" -ne 2 ]; then
 fi
 grep -q "真空 PASS" "$TMP/v6.log" && echo "OK: variant 6 caught (exit 2, premise named)" || {
   echo "FAIL: variant 6 exited 2 but the premise was not named"; sed 's/^/    /' "$TMP/v6.log"; exit 1; }
+
+echo "== variant 9: uppercase hex FROM digest must still PASS (A-R3-NEW-04, positive variant) =="
+sed -i -E 's/@sha256:([0-9a-f]{64})/@sha256:\U\1/g' "$MIR/go-backend/Dockerfile"
+grep -q '@sha256:[0-9A-F]\{64\}' "$MIR/go-backend/Dockerfile" || {
+  echo "FAIL: variant 9 mutation did not land (no uppercase digest in mirror Dockerfile)"; exit 1; }
+if run_gate "$TMP/v9.log"; then
+  echo "OK: variant 9 passed (uppercase digest accepted)"
+else
+  echo "FAIL: variant 9 was rejected (uppercase digest must be accepted, A-R3-NEW-04)"; sed 's/^/    /' "$TMP/v9.log"; exit 1; fi
+cp "$ROOT/go-backend/Dockerfile" "$MIR/go-backend/Dockerfile"
+
+echo "== variant 10: docker:// with uppercase hex digest must still PASS (A-R3-NEW-04, positive variant) =="
+printf '\n      - uses: docker://alpine:3.22@sha256:49340B346798875B5592E5D420241F2F9CFBA5F47E62EBB1446A1B34734E898F\n' >> "$WF/ci-build.yml"
+if run_gate "$TMP/v10.log"; then
+  echo "OK: variant 10 passed (uppercase docker:// digest accepted)"
+else
+  echo "FAIL: variant 10 was rejected (uppercase docker:// digest must be accepted, A-R3-NEW-04)"; sed 's/^/    /' "$TMP/v10.log"; exit 1; fi
+cp "$ROOT/.github/workflows/ci-build.yml" "$WF/ci-build.yml"
 
 echo "SELFTEST PASS"

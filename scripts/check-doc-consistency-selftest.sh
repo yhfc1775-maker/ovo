@@ -62,6 +62,9 @@
 # check_docker 的手动安装提示回退为裸 curl|sh 后必须被 §36 抓
 # 红并点名 A-NEW-01。变异只改管道目标（| sha256sum -c - && sh
 # /tmp/... → | sh），落点断言防静默空转。
+# A-R3-NEW-04 扩围：变体 33 覆盖 §31 大写 hex（迁移镜像常量 digest
+# 全大写后 §31 仍须 PASS，与新鲜度脚本的归一化口径一致；正向变
+# 体，不求 FAIL）。
 # FIX-GATE-CALIB 改钉（R2-GATE-02）：上文 55/153、59/149 均为历史
 # 标定记录（出处见各重标定提交），不再是变体 8 的写死锚点——变体
 # 8 改为运行时从镜像内 ci-build.yml 机械读现行标记值（其后标记又
@@ -314,6 +317,16 @@ if run_gate "$TMP/v32.log"; then
 fi
 grep -q "A-NEW-01" "$TMP/v32.log" && echo "OK: variant 32 caught and named" || {
   echo "FAIL: variant 32 caught but the drift was not named"; sed 's/^/    /' "$TMP/v32.log"; exit 1; }
+cp "$ROOT/panel_install.sh" "$MIR/panel_install.sh"
+
+echo "== variant 33: uppercase hex migrate-image digest must still PASS (§31, A-R3-NEW-04, positive variant) =="
+sed -i -E 's/^(OVO_MIGRATE_ALPINE_IMAGE="[^"]*@sha256:)([0-9a-f]{64})(")/\1\U\2\E\3/' "$MIR/panel_install.sh"
+grep -q '^OVO_MIGRATE_ALPINE_IMAGE="[^"]*@sha256:[0-9A-F]\{64\}"' "$MIR/panel_install.sh" || {
+  echo "FAIL: variant 33 mutation did not land (uppercase digest anchor drifted)"; exit 1; }
+if run_gate "$TMP/v33.log"; then
+  echo "OK: variant 33 passed (uppercase migrate digest accepted)"
+else
+  echo "FAIL: variant 33 was rejected (uppercase migrate digest must be accepted, A-R3-NEW-04)"; sed 's/^/    /' "$TMP/v33.log"; exit 1; fi
 cp "$ROOT/panel_install.sh" "$MIR/panel_install.sh"
 
 echo "SELFTEST PASS"

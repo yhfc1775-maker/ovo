@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# check-image-digest-freshness-selftest.sh — 镜像 digest 新鲜度门禁的变体自检（A-R3-NEW-01/02/03）。
+#
+# 背景：本门此前无任何变异自测——65 位 digest 被静默截断成 64 位
+# 误判 fresh（A-R3-NEW-01）、畸形近似 pin 行在混合文件里被静默
+# 跳过（A-R3-NEW-03）、Docker Hub 自家域名被当非 Docker Hub 拒
+# 绝（A-R3-NEW-02），都无从被发现。本自检用临时夹具文件跑门禁：
+# 畸形夹具必须 exit 1 并点名；非 Docker Hub pin 仍须 exit 2 并点
+# 名；Docker Hub 自家域名须走到 Docker Hub 核对（以不存在的镜像
+# 探路：exit 2 且报“registry 不可达”，而非“不支持非 Docker Hub”；
+# 该断言不依赖任何 pin 值，Hub 宕机/断网时同样成立——取不到现值
+# 与“被拒在核对范围外”是同一报文类）。
+#
+# 正向 fresh 判定（docker.io 前缀、大小写 hex、大写 hex pin 的新
+# 鲜度）依赖上游现值，不写死进本自检——由每周一例行门禁
+# （docker-pin-freshness.yml）与人工夹具复核覆盖；写死现值会随
+# 上游重建而误红。
+#
+# 用法：check-image-digest-freshness-selftest.sh（无参数，作用于本仓库）。
+# 退出码：0 = 全部变体均被抓/放行如预期；1 = 任一断言不成立。
+set -u
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GATE="$ROOT/scripts/check-image-digest-freshness.sh"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+# 夹具底料：取自仓内 live pin 的真值，只用来拼畸形/路由夹具的形状，
+# 本自检不验它们的新鲜度（见头注释）。
+A322="49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f"
+ALAT="69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+
+run_gate() { # run_gate <log> <file...>
+  local log="$1"; shift
+  bash "$GATE" "$@" > "$log" 2>&1
+}
+
+expect_rc() { # expect_rc <want> <got> <label> <log>
+  if [ "$2" -ne "$1" ]; then
+    echo "FAIL: $3 expected exit $1, got $2"; sed 's/^/    /' "$4"; exit 1
+  fi
+}
+
+echo "== variant 1: 65-bit digest must FAIL exit 1 and name the length (A-R3-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%sa\n' "$A322" > "$TMP/v1.txt"
+run_gate "$TMP/v1.log" "$TMP/v1.txt"; rc=$?
+expect_rc 1 "$rc" "variant 1" "$TMP/v1.log"
+grep -q "65 位" "$TMP/v1.log" && grep -q "digest 格式错误" "$TMP/v1.log" && echo "OK: variant 1 caught and named" || {
+  echo "FAIL: variant 1 caught but the format error was not named"; sed 's/^/    /' "$TMP/v1.log"; exit 1; }
+
+echo "== variant 2: 63-bit digest mixed with a valid pin must FAIL exit 1 (A-R3-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$A322" "${A322:0:63}" > "$TMP/v2.txt"
+run_gate "$TMP/v2.log" "$TMP/v2.txt"; rc=$?
+expect_rc 1 "$rc" "variant 2" "$TMP/v2.log"
+grep -q "63 位" "$TMP/v2.log" && echo "OK: variant 2 caught and named" || {
+  echo "FAIL: variant 2 caught but the format error was not named"; sed 's/^/    /' "$TMP/v2.log"; exit 1; }
+
+echo "== variant 3: uppercase SHA256: scheme mixed with a valid pin must FAIL exit 1 (A-R3-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@SHA256:%s\n' "$A322" "$ALAT" > "$TMP/v3.txt"
+run_gate "$TMP/v3.log" "$TMP/v3.txt"; rc=$?
+expect_rc 1 "$rc" "variant 3" "$TMP/v3.log"
+grep -q "scheme 须为小写 sha256:" "$TMP/v3.log" && echo "OK: variant 3 caught and named" || {
+  echo "FAIL: variant 3 caught but the format error was not named"; sed 's/^/    /' "$TMP/v3.log"; exit 1; }
+
+echo "== variant 4: @sha256 without colon mixed with a valid pin must FAIL exit 1 (A-R3-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@sha256%s\n' "$A322" "$ALAT" > "$TMP/v4.txt"
+run_gate "$TMP/v4.log" "$TMP/v4.txt"; rc=$?
+expect_rc 1 "$rc" "variant 4" "$TMP/v4.log"
+grep -q "缺少冒号" "$TMP/v4.log" && echo "OK: variant 4 caught and named" || {
+  echo "FAIL: variant 4 caught but the format error was not named"; sed 's/^/    /' "$TMP/v4.log"; exit 1; }
+
+echo "== variant 5: bare 64-bit hex (no sha256: prefix) mixed with a valid pin must FAIL exit 1 (A-R3-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine@%s\n' "$A322" "$ALAT" > "$TMP/v5.txt"
+run_gate "$TMP/v5.log" "$TMP/v5.txt"; rc=$?
+expect_rc 1 "$rc" "variant 5" "$TMP/v5.log"
+grep -q "缺少 sha256: 前缀" "$TMP/v5.log" && echo "OK: variant 5 caught and named" || {
+  echo "FAIL: variant 5 caught but the format error was not named"; sed 's/^/    /' "$TMP/v5.log"; exit 1; }
+
+echo "== variant 6: docker.io nonexistent image must reach Docker Hub, not be rejected as non-Docker-Hub (A-R3-NEW-02) =="
+printf 'FROM docker.io/library/does-not-exist-ovo-test@sha256:%s\n' "$A322" > "$TMP/v6.txt"
+run_gate "$TMP/v6.log" "$TMP/v6.txt"; rc=$?
+expect_rc 2 "$rc" "variant 6" "$TMP/v6.log"
+grep -q "registry 不可达" "$TMP/v6.log" && ! grep -q "不支持非 Docker Hub" "$TMP/v6.log" && echo "OK: variant 6 reached Docker Hub (uncheckable, not rejected)" || {
+  echo "FAIL: variant 6 did not reach Docker Hub as expected"; sed 's/^/    /' "$TMP/v6.log"; exit 1; }
+
+echo "== variant 7: ghcr.io pin must still be rejected exit 2 as non-Docker-Hub (negative control, A-R3-NEW-02) =="
+printf 'FROM ghcr.io/yhfc1775-maker/ovo-agent@sha256:%s\n' "$A322" > "$TMP/v7.txt"
+run_gate "$TMP/v7.log" "$TMP/v7.txt"; rc=$?
+expect_rc 2 "$rc" "variant 7" "$TMP/v7.log"
+grep -q "不支持非 Docker Hub registry 的 pin：ghcr.io/yhfc1775-maker/ovo-agent" "$TMP/v7.log" && echo "OK: variant 7 rejected and named" || {
+  echo "FAIL: variant 7 rejected but the registry was not named"; sed 's/^/    /' "$TMP/v7.log"; exit 1; }
+
+echo "SELFTEST PASS"

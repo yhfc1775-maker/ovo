@@ -2314,10 +2314,20 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 
 	// First pass: deploy everything
 	tunnelFailed := make(map[int64]struct{})
+	// EF-NEW-02：隧道级跳过（无转发的隧道、或 apply 层跳过）不进
+	// 下方 forward 循环的 backstop——本节点被跳过的隧道单独记
+	// pending，否则重推把未送达读作成功、重试排队被清。
+	var skippedTunnelIDs []int64
 	for _, tunnelID := range tunnelIDs {
-		if _, err := h.redeployTunnelAndForwards(tunnelID); err != nil {
+		_, tunnelSkipped, err := h.redeployTunnelAndForwards(tunnelID)
+		if err != nil {
 			tunnelFailed[tunnelID] = struct{}{}
 			fmt.Printf("post-upgrade redeploy: tunnel %d failed on node %d: %v\n", tunnelID, nodeID, err)
+			continue
+		}
+		if slices.Contains(tunnelSkipped, nodeID) {
+			skippedTunnelIDs = append(skippedTunnelIDs, tunnelID)
+			fmt.Printf("post-upgrade redeploy: tunnel %d skipped on node %d (node offline at push time), will retry\n", tunnelID, nodeID)
 		}
 	}
 
@@ -2376,11 +2386,17 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 	// skip again reads as nil error and would "succeed".
 	// R5-B-01：真失败与待定分流——重试后仍失败是真失败；仅离线
 	// 跳过（无任何真实下发出错）是待定 errRedeployPending，调用
-	// 方按 pending 回执、绝不写成「下发失败」。
-	if !h.retryFailedRedeploys(nodeID, tunnelFailed, failedForwards) {
+	// 方按 pending 回执、绝不写成「下发失败」。重试环内的待定由
+	// retryFailedRedeploys 的第二个返回值带回（EF-NEW-02），不再
+	// 只看 bool——环内被跳过的项未恢复、也不算失败。
+	recovered, pending := h.retryFailedRedeploys(nodeID, tunnelFailed, failedForwards)
+	if !recovered {
+		if pending {
+			return errRedeployPending
+		}
 		return errors.New("redeploy: tunnel/forward redeploy still failing after retries")
 	}
-	if len(skippedForwardIDs) > 0 {
+	if len(skippedForwardIDs) > 0 || len(skippedTunnelIDs) > 0 {
 		return errRedeployPending
 	}
 	return nil
@@ -2478,12 +2494,28 @@ func isRetryableError(err error) bool {
 }
 
 // retryFailedRedeploys retries failed tunnels and forwards with exponential backoff.
-func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]struct{}, failedForwards []failedForward) bool {
+//
+// It reports two outcomes: recovered is true only when every item
+// really landed (and no permanent failure was seen); pending is true
+// when items remain but their last outcome was only an offline skip
+// of this node — no real error (EF-NEW-02). A skip must never read
+// as success: the item stays queued, no stale-limiter cleanup runs,
+// and the caller reports errRedeployPending (30s retry) instead of
+// clearing the retry queue. Skip tracking is per item and scoped to
+// this node: a skip of another node does not block this node's retry
+// — that node owns its own redeploy.
+func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]struct{}, failedForwards []failedForward) (recovered bool, pending bool) {
 	if len(tunnelFailed) == 0 && len(failedForwards) == 0 {
-		return true
+		return true, false
 	}
 
 	permanentFailure := false
+	// lastOutcomeSkipped records, per remaining item, whether its
+	// latest retry outcome was an offline skip of this node (true)
+	// or a real error (false). Last outcome wins: any real error
+	// after a skip makes the item a real failure again.
+	tunnelSkipped := make(map[int64]bool)
+	forwardSkipped := make(map[int64]bool)
 	const maxRetries = 3
 	baseDelay := time.Second
 
@@ -2493,17 +2525,27 @@ func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]stru
 
 		// Retry failed tunnels
 		for tunnelID := range tunnelFailed {
-			if _, err := h.redeployTunnelAndForwards(tunnelID); err == nil {
+			_, skipped, err := h.redeployTunnelAndForwards(tunnelID)
+			if err == nil && !slices.Contains(skipped, nodeID) {
 				delete(tunnelFailed, tunnelID)
+				delete(tunnelSkipped, tunnelID)
 				// R21-X-02：隧道重试成功时其下转发已在 redeployTunnelAndForwards
 				// 内重推成功，但该路径不带失势清理；逐条补删（与首轮 forward
 				// 循环同口径；失败-重试成功的隧道下转发不得留孤儿）。
 				h.deleteRedeployStaleRuleConnLimitersForTunnel(tunnelID, nodeID)
 				fmt.Printf("post-upgrade redeploy retry: tunnel %d succeeded on node %d (attempt %d)\n", tunnelID, nodeID, attempt)
+			} else if err == nil {
+				// EF-NEW-02：重试撞上离线——未送达，不是成功。
+				// 留在失败集里等下一轮（节点回来即恢复），不跑
+				// 失势清理、不清孤儿标记（redeploy 内已按跳过集拦截）。
+				tunnelSkipped[tunnelID] = true
+				fmt.Printf("post-upgrade redeploy retry: tunnel %d skipped on node %d (node offline at retry time, attempt %d)\n", tunnelID, nodeID, attempt)
 			} else if !isRetryableError(err) {
 				permanentFailure = true
 				delete(tunnelFailed, tunnelID) // Preserve failure while avoiding immediate retries.
+				delete(tunnelSkipped, tunnelID)
 			} else {
+				tunnelSkipped[tunnelID] = false
 				fmt.Printf("post-upgrade redeploy retry: tunnel %d still failing on node %d (attempt %d): %v\n", tunnelID, nodeID, attempt, err)
 			}
 		}
@@ -2515,14 +2557,24 @@ func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]stru
 				stillFailed = append(stillFailed, ff) // Tunnel still failed, skip forward
 				continue
 			}
-			if err := h.syncForwardServices(ff.forward, "UpdateService", true); err == nil {
+			_, fwdSkipped, err := h.syncForwardServicesWithWarnings(ff.forward, "UpdateService", true)
+			if err == nil && !slices.Contains(fwdSkipped, nodeID) {
 				// R21-X-02：重试重推成功后同样清理失势 limiter（与首轮
 				// 重推同口径；失败-重试成功的转发不得留孤儿）。
 				h.deleteRedeployStaleRuleConnLimiter(ff.forward, nodeID)
+				delete(forwardSkipped, ff.id)
 				fmt.Printf("post-upgrade redeploy retry: forward %d succeeded on node %d (attempt %d)\n", ff.id, nodeID, attempt)
+			} else if err == nil {
+				// EF-NEW-02：同隧道分支，离线跳过不是成功——
+				// 留在失败集里等下一轮，不跑失势清理。
+				forwardSkipped[ff.id] = true
+				stillFailed = append(stillFailed, ff)
+				fmt.Printf("post-upgrade redeploy retry: forward %d skipped on node %d (node offline at retry time, attempt %d)\n", ff.id, nodeID, attempt)
 			} else if !isRetryableError(err) {
 				permanentFailure = true // Keep reconciliation pending for a later reconnect.
+				delete(forwardSkipped, ff.id)
 			} else {
+				forwardSkipped[ff.id] = false
 				stillFailed = append(stillFailed, ff)
 				fmt.Printf("post-upgrade redeploy retry: forward %d still failing on node %d (attempt %d): %v\n", ff.id, nodeID, attempt, err)
 			}
@@ -2531,7 +2583,7 @@ func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]stru
 
 		if len(tunnelFailed) == 0 && len(failedForwards) == 0 {
 			fmt.Printf("post-upgrade redeploy retry: all items recovered on node %d\n", nodeID)
-			return !permanentFailure
+			return !permanentFailure, false
 		}
 	}
 
@@ -2542,5 +2594,40 @@ func (h *Handler) retryFailedRedeploys(nodeID int64, tunnelFailed map[int64]stru
 	for _, ff := range failedForwards {
 		fmt.Printf("post-upgrade redeploy: forward %d permanently failed on node %d after retries\n", ff.id, nodeID)
 	}
-	return false
+	// EF-NEW-02：重试耗尽后仍有剩余项：若全部剩余项的最后结局都
+	// 是本节点离线跳过（无任何真实错误），报 pending 而非失败——
+	// 调用方按 errRedeployPending 回执、pending 不计失败、30 秒
+	// 重试接手；混有真实错误时仍是真失败。
+	if !permanentFailure && allRemainingSkipped(tunnelFailed, tunnelSkipped, failedForwards, forwardSkipped) {
+		return false, true
+	}
+	return false, false
+}
+
+// allRemainingSkipped reports whether every item still outstanding
+// after the retry ring ended with an offline skip of this node as
+// its last outcome (and at least one item is outstanding). A forward
+// held back behind its still-failed tunnel follows the tunnel's
+// outcome — it was never re-attempted on its own this round.
+func allRemainingSkipped(tunnelFailed map[int64]struct{}, tunnelSkipped map[int64]bool, failedForwards []failedForward, forwardSkipped map[int64]bool) bool {
+	if len(tunnelFailed) == 0 && len(failedForwards) == 0 {
+		return false
+	}
+	for tunnelID := range tunnelFailed {
+		if !tunnelSkipped[tunnelID] {
+			return false
+		}
+	}
+	for _, ff := range failedForwards {
+		if _, heldByTunnel := tunnelFailed[ff.forward.TunnelID]; heldByTunnel {
+			if !tunnelSkipped[ff.forward.TunnelID] {
+				return false
+			}
+			continue
+		}
+		if !forwardSkipped[ff.id] {
+			return false
+		}
+	}
+	return true
 }

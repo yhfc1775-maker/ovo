@@ -733,6 +733,18 @@ func StripNilConfigItems(cfg *Config) []string {
 			stripped = append(stripped, fmt.Sprintf("%d nil %s(s)", n, kind))
 		}
 	}
+	// D-NEW-16 (heal log naming): the heal log is the only trace of
+	// a poisoned nested entry on a real cold start — the parser
+	// guards never run because the heal strips first. A bare
+	// "1 nil service recorder(s)" does not say which service on a
+	// multi-service node, so the admin still has to grep the file.
+	// Name the service in the two service-loop notes, one entry
+	// per service so the count and the name always line up.
+	noteSvc := func(kind string, n int, svcName string) {
+		if n > 0 {
+			stripped = append(stripped, fmt.Sprintf("%d nil %s(s) in service %q", n, kind, svcName))
+		}
+	}
 	if kept, n := stripNil(cfg.Services); n > 0 {
 		cfg.Services = kept
 		note("service", n)
@@ -818,6 +830,20 @@ func StripNilConfigItems(cfg *Config) []string {
 			note("auther auth", n)
 		}
 	}
+	// D-NEW-16: resolvers[].nameservers[] was the last nested nil
+	// entry with no strip — a null nameserver survived the heal,
+	// was written back to the persisted file, and re-warned on
+	// every startup. Strip it like the other nested nils; the
+	// resolver parser keeps its own nil guard as defence in depth.
+	for _, rc := range cfg.Resolvers {
+		if rc == nil {
+			continue
+		}
+		if kept, n := stripNil(rc.Nameservers); n > 0 {
+			rc.Nameservers = kept
+			note("resolver nameserver", n)
+		}
+	}
 	for _, hm := range cfg.Hosts {
 		if hm == nil {
 			continue
@@ -879,7 +905,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		if svc.Forwarder != nil {
 			if kept, n := stripNil(svc.Forwarder.Nodes); n > 0 {
 				svc.Forwarder.Nodes = kept
-				note("forwarder node", n)
+				noteSvc("forwarder node", n, svc.Name)
 			}
 		}
 		// D-NEW-13: a null inside services[].recorders[] is the
@@ -890,7 +916,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		// its own nil guard as defence in depth.
 		if kept, n := stripNil(svc.Recorders); n > 0 {
 			svc.Recorders = kept
-			note("service recorder", n)
+			noteSvc("service recorder", n, svc.Name)
 		}
 	}
 	return stripped

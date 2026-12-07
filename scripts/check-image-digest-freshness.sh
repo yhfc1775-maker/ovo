@@ -13,7 +13,11 @@
 # 不符即过期。只读不改写：本地跑就是 dry-run。
 # 无 tag 的 pin 按 Docker 惯例取 latest 的现值比对；带非 Docker Hub
 # registry host（含端口）的 pin 不在本脚本核对范围，直接点名拒绝，
-# 绝不拿错仓库名去 Docker Hub 鉴权。
+# 绝不拿错仓库名去 Docker Hub 鉴权——但 Docker Hub 自家域名
+# （docker.io / registry-1.docker.io / index.docker.io）是例外，
+# 去前缀后按 Docker Hub 核对（A-R3-NEW-02）。畸形 pin 行
+# （digest 非 64 位 hex、scheme 非小写 sha256:、缺冒号、缺
+# sha256: 前缀）不静默跳过，直接点名报错（A-R3-NEW-01/03）。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -22,10 +26,12 @@
 #                                                      #  含旧 digest 的文件）
 #   scripts/check-image-digest-freshness.sh --help
 #
-# 退出码：0 = 全部 pin 新鲜；1 = 有过期 pin（逐个点名）或同一
-# image:tag 在多处 pin 了不同 digest（分叉）；2 = registry 查不到
-# （网络/鉴权失败，或非 Docker Hub registry pin 明确拒绝——均为
-# “未核对”，非过期 verdict，与 A-R1-01 同口径分开报）。
+# 退出码：0 = 全部 pin 新鲜；1 = 有过期 pin（逐个点名）、同一
+# image:tag 在多处 pin 了不同 digest（分叉），或 pin 行格式错误
+# （digest 非 64 位 hex、scheme 非小写 sha256:、缺冒号、缺 sha256:
+# 前缀——逐个点名，绝不静默跳过，A-R3-NEW-01/03）；2 = registry
+# 查不到（网络/鉴权失败，或非 Docker Hub registry pin 明确拒绝——
+# 均为“未核对”，非过期 verdict，与 A-R1-01 同口径分开报）。
 # 输出同时写 GitHub Actions 注解（::error:: / ::notice::），CI 里
 # 过期即红；本地跑看同一文本。
 #
@@ -77,6 +83,49 @@ for f in "${FILES[@]}"; do
   fi
 done
 
+# --- 畸形 pin 行预检（A-R3-NEW-01/03）：收集之前先扫一遍疑似 pin
+# 行，畸形者逐个点名 exit 1，绝不静默跳过。收集正则本身无右边界，
+# 65 位 hex 会被截成 64 位误判 fresh，短 digest / 大写 SHA256: /
+# 无冒号 @sha256<hex> / 裸 @<hex> 则根本进不了收集——四者都须在此
+# 被抓住。提取口径：@ 前须紧贴镜像名字符（排除注释里“字面
+# @sha256:”这类孤立提及，如 panel_install.sh:258），裸 hex 须
+# ≥32 位且非 40 位（40 位是 uses: 的 git SHA，不是 digest）。 ---
+malformed=0
+while IFS= read -r hit; do
+  # hit 形如 path:line:[image[:tag]]@sha256:<hex> / @<hex>（@ 前紧贴镜像名）
+  file="${hit%%:*}"
+  rest="${hit#*:}"
+  lineno="${rest%%:*}"
+  tok="${rest#*:}"
+  reason=""
+  if [[ "${tok}" =~ ^.+@sha256:[0-9a-fA-F]{64}$ ]]; then
+    continue # 有效 pin
+  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256:([0-9a-fA-F]*)$ ]]; then
+    hex="${BASH_REMATCH[1]}"
+    if [[ "${tok}" != *@sha256:* ]]; then
+      reason="scheme 须为小写 sha256:"
+    elif [[ "${#hex}" -ne 64 ]]; then
+      reason="digest 为 ${#hex} 位 hex（须为 64 位）"
+    fi
+  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256([0-9a-fA-F]*)$ ]]; then
+    reason="缺少冒号：须写 @sha256:<64 位 hex>"
+  elif [[ "${tok}" =~ ^.+@([0-9a-fA-F]{32,})$ ]]; then
+    hex="${BASH_REMATCH[1]}"
+    if [[ "${#hex}" -ne 40 ]]; then
+      reason="缺少 sha256: 前缀：须写 @sha256:<64 位 hex>"
+    fi
+    # 40 位 hex 是 uses: 的 git SHA（如 actions/checkout@<40 位>），
+    # 不是镜像 digest，不报错。
+  fi
+  if [[ -n "${reason}" ]]; then
+    echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
+    malformed=1
+  fi
+done < <(grep -rHnoE '[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}' "${FILES[@]}" || true)
+if [[ "${malformed}" -ne 0 ]]; then
+  exit 1
+fi
+
 # --- 收集 pin：image[:tag] -> digest，及出处（文件:行）---
 declare -A PIN_DIGEST=()   # "image[:tag]" -> digest（已转小写）
 declare -A PIN_WHERE=()    # "image[:tag]" -> "file:line, ..."
@@ -101,7 +150,9 @@ while IFS= read -r hit; do
   PIN_WHERE["${image_tag}"]+="${PIN_WHERE[${image_tag}]:+, }${file}:${lineno}"
 # A-R2-NEW-01：tag 可省（(:[A-Za-z0-9._-]+)?），digest 允许大写 hex
 # （[0-9a-fA-F]）；A-R2-NEW-02：可选的 host[:port]/ 前缀原样保留，
-# 不再把 registry 前缀丢掉、把端口后的部分当仓库名。
+# 不再把 registry 前缀丢掉、把端口后的部分当仓库名。A-R3-NEW-01：
+# 本正则无右边界、65 位 hex 会被截成 64 位——但上方的畸形预检已
+# 先把超长 digest 拦下 exit 1，到不了这里，故此处不另加边界。
 done < <(grep -rHnoE '([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-fA-F]{64}' "${FILES[@]}" || true)
 
 if [[ "${#PIN_DIGEST[@]}" -eq 0 ]]; then
@@ -130,11 +181,19 @@ upstream_digest() {
   # 本脚本只核对 Docker Hub：带 registry host（含端口）的 pin 不再
   # 拿错仓库名去 Docker Hub 鉴权，直接点名拒绝（return 3，未核对；
   # 与 return 2 的“registry 不可达”分开报，免得维护者去查网络）。
+  # A-R3-NEW-02：Docker Hub 自家域名（docker.io / registry-1.
+  # docker.io / index.docker.io）是例外——去前缀后按 Docker Hub
+  # 核对，不拒绝。
   first="${repo%%/*}"
-  if [[ "${first}" == *.* || "${first}" == *:* || "${first}" == "localhost" ]]; then
-    echo "不支持非 Docker Hub registry 的 pin：${image_tag}（registry ${first} 不在本脚本核对范围）" >&2
-    return 3
-  fi
+  case "${first}" in
+    docker.io|registry-1.docker.io|index.docker.io)
+      repo="${repo#*/}"
+      ;;
+    *.*|*:*|localhost)
+      echo "不支持非 Docker Hub registry 的 pin：${image_tag}（registry ${first} 不在本脚本核对范围）" >&2
+      return 3
+      ;;
+  esac
   case "${repo}" in
     */*) : ;;
     *) repo="library/${repo}" ;;

@@ -17,10 +17,18 @@ import (
 // scheduleTunnelTLSLegacyRetry instead.
 
 // TestTunnelBatchRedeployWarnsUnverifiedTLSNodes (R18-R3-F1-03
-// receipt): batch-redeploying a TLS tunnel whose nodes are offline
-// still succeeds, but the receipt must warn that the chain was
-// built unverified — naming the nodes and the cause — and each
-// legacy node must have a repush queued for when it comes back.
+// receipt, as amended by EF-NEW-03): batch-redeploying a TLS tunnel
+// whose nodes are offline builds the chain unverified — the receipt
+// must warn that the chain was built unverified — naming the nodes
+// and the cause — and each legacy node must have a repush queued
+// for when it comes back.
+//
+// EF-NEW-03 contract change: the unverified build no longer counts
+// as success — the offline nodes' segments never landed, so the
+// tunnel counts as pending (not failed: the tunnel works degraded,
+// the warnings still ride the receipt, and the repush is queued).
+// The old R18 expectation (successCount 1) was exactly the
+// "offline skip reported as success" pattern EF-NEW-03 fixes.
 func TestTunnelBatchRedeployWarnsUnverifiedTLSNodes(t *testing.T) {
 	h := setupK9Handler(t)
 	seedK9Type2Tunnel(t, h, 88, "f1-03-batch", 36008, 35009)
@@ -32,6 +40,7 @@ func TestTunnelBatchRedeployWarnsUnverifiedTLSNodes(t *testing.T) {
 		Data struct {
 			SuccessCount int      `json:"successCount"`
 			FailCount    int      `json:"failCount"`
+			PendingCount int      `json:"pendingCount"`
 			Warnings     []string `json:"warnings"`
 		} `json:"data"`
 	}
@@ -39,10 +48,10 @@ func TestTunnelBatchRedeployWarnsUnverifiedTLSNodes(t *testing.T) {
 		t.Fatalf("decode batch redeploy response: %v (%s)", err, res.Body.String())
 	}
 	if env.Code != 0 {
-		t.Fatalf("batch redeploy with offline nodes must still succeed, got code=%d msg=%q", env.Code, env.Msg)
+		t.Fatalf("batch redeploy with offline nodes must still return code 0 (pending, not an error), got code=%d msg=%q", env.Code, env.Msg)
 	}
-	if env.Data.SuccessCount != 1 || env.Data.FailCount != 0 {
-		t.Fatalf("successCount=%d failCount=%d, want 1/0", env.Data.SuccessCount, env.Data.FailCount)
+	if env.Data.SuccessCount != 0 || env.Data.FailCount != 0 || env.Data.PendingCount != 1 {
+		t.Fatalf("successCount=%d failCount=%d pendingCount=%d, want 0/0/1", env.Data.SuccessCount, env.Data.FailCount, env.Data.PendingCount)
 	}
 	joined := strings.Join(env.Data.Warnings, "\n")
 	for _, name := range []string{"entry-a", "chain-a", "exit-a"} {

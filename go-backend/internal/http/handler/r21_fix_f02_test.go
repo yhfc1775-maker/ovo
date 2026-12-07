@@ -111,8 +111,8 @@ func TestR21F02RedeployRetrySuccessDeletesStaleLimiter(t *testing.T) {
 	want := fmt.Sprintf("rule_conn_limit_%d", forward.ID)
 	cleared := r20F01ClearLimits(t, a, forward)
 
-	if ok := a.h.retryFailedRedeploys(1, map[int64]struct{}{}, []failedForward{{id: cleared.ID, forward: cleared, err: errors.New("boom")}}); !ok {
-		t.Fatalf("retryFailedRedeploys should succeed, got false")
+	if ok, pending := a.h.retryFailedRedeploys(1, map[int64]struct{}{}, []failedForward{{id: cleared.ID, forward: cleared, err: errors.New("boom")}}); !ok || pending {
+		t.Fatalf("retryFailedRedeploys should succeed, got ok=%v pending=%v", ok, pending)
 	}
 	cmds := r19F03DeleteCLimiterCommands(t, a)
 	if len(cmds) != 1 {
@@ -134,8 +134,8 @@ func TestR21F02RedeployTunnelRetrySuccessDeletesStaleLimiter(t *testing.T) {
 	want := fmt.Sprintf("rule_conn_limit_%d", forward.ID)
 	cleared := r20F01ClearLimits(t, a, forward)
 
-	if ok := a.h.retryFailedRedeploys(1, map[int64]struct{}{cleared.TunnelID: {}}, nil); !ok {
-		t.Fatalf("retryFailedRedeploys should succeed, got false")
+	if ok, pending := a.h.retryFailedRedeploys(1, map[int64]struct{}{cleared.TunnelID: {}}, nil); !ok || pending {
+		t.Fatalf("retryFailedRedeploys should succeed, got ok=%v pending=%v", ok, pending)
 	}
 	if got := len(a.commandsOfType("UpdateService")); got == 0 {
 		t.Fatalf("expected UpdateService to be sent on tunnel retry")

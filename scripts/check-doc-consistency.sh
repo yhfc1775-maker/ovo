@@ -678,13 +678,15 @@ fi
 # ── 31. 迁移镜像 digest 钉选门（R18-A2-02 常设门）
 # panel_install.sh 内全部 docker run 镜像引用必须带 digest：字面
 # 形态须含 @sha256:，或引用 OVO_MIGRATE_*_IMAGE 常量（常量定义
-# 本身须含 @sha256: 的 64 位十六进制 digest）。任一 docker run 行
+# 本身须含 @sha256: 的 64 位十六进制 digest，大小写 hex 均可
+# （A-R3-NEW-04：与新鲜度脚本的归一化口径一致，大写 hex pin 不得
+# 在此门判未钉版）。任一 docker run 行
 # 不满足即红；常量定义缺失/未钉 digest 同样红（前提失效）。
 MIG_IMG_BAD=$(grep -n 'docker run -' panel_install.sh | grep -v 'OVO_MIGRATE_\(ALPINE\|PGLOADER\)_IMAGE' | grep -v '@sha256:' || true)
 if [ -n "$MIG_IMG_BAD" ]; then
   note_fail "R18-A2-02：panel_install.sh 存在未钉 digest 的 docker run 镜像引用：$(echo "$MIG_IMG_BAD" | head -3 | tr '\n' ';')"
-elif ! grep -q '^OVO_MIGRATE_ALPINE_IMAGE="[^"]*@sha256:[0-9a-f]\{64\}"' panel_install.sh \
-  || ! grep -q '^OVO_MIGRATE_PGLOADER_IMAGE="[^"]*@sha256:[0-9a-f]\{64\}"' panel_install.sh; then
+elif ! grep -q '^OVO_MIGRATE_ALPINE_IMAGE="[^"]*@sha256:[0-9a-fA-F]\{64\}"' panel_install.sh \
+  || ! grep -q '^OVO_MIGRATE_PGLOADER_IMAGE="[^"]*@sha256:[0-9a-fA-F]\{64\}"' panel_install.sh; then
   note_fail "R18-A2-02：迁移镜像常量 OVO_MIGRATE_ALPINE_IMAGE / OVO_MIGRATE_PGLOADER_IMAGE 必须定义为含 @sha256: 的钉选值（前提失效，请人工复核）"
 else
   note_ok "R18-A2-02：panel_install.sh 全部 docker run 镜像引用均已钉 digest（字面或迁移镜像常量）"

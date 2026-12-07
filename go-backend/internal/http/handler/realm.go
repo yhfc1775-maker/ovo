@@ -442,7 +442,12 @@ func (h *Handler) forwardHasIneffectiveLimits(forward *forwardRecord) (bool, err
 // controlRealmForward pauses, resumes or removes a realm forward.
 func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string) error {
 	run := strings.EqualFold(strings.TrimSpace(commandType), "ResumeService")
-	warnings, _, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
+	// EF-NEW-01：离线判定改走 syncRealmForward 返回的类型化跳过
+	// 集（skippedOfflineNodeIDs），不再扫 warnings 文案——文案一改
+	// 或新增含“不在线”的警告就会误判暂停/删除/恢复（与
+	// control_plane.go 的 X-NEW-01 规则同口径：调用方不得再扫
+	// warnings 文本识别跳过）。warnings 仍是回执文案，不再是判型依据。
+	_, skippedOfflineNodeIDs, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
 	if err != nil {
 		return err
 	}
@@ -453,10 +458,8 @@ func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string
 	// must fail loudly so the row stays active and the retry carriers
 	// can pick it up.
 	if isPauseServiceCommand(commandType) {
-		for _, w := range warnings {
-			if strings.Contains(w, "不在线") {
-				return fmt.Errorf("节点不在线，realm 暂停未下发，转发保持运行状态")
-			}
+		if len(skippedOfflineNodeIDs) > 0 {
+			return fmt.Errorf("节点不在线，realm 暂停未下发，转发保持运行状态")
 		}
 		return nil
 	}
@@ -476,17 +479,16 @@ func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string
 	// directly), so the "edit rules while a node is down" tolerance
 	// is untouched.
 	if isDeleteServiceCommand(commandType) || isResumeServiceCommand(commandType) {
-		for _, w := range warnings {
-			if strings.Contains(w, "不在线") {
-				if offline := h.realmForwardOfflineNodeIDs(forward); len(offline) > 0 {
-					return &nodeOfflineError{nodeIDs: offline}
-				}
-				action, state := "删除", "转发保持运行状态"
-				if isResumeServiceCommand(commandType) {
-					action, state = "恢复", "转发保持暂停状态"
-				}
-				return fmt.Errorf("节点不在线，realm %s未下发，%s", action, state)
+		// EF-NEW-01：同暂停分支，离线判定走类型化跳过集，不扫文案。
+		if len(skippedOfflineNodeIDs) > 0 {
+			if offline := h.realmForwardOfflineNodeIDs(forward); len(offline) > 0 {
+				return &nodeOfflineError{nodeIDs: offline}
 			}
+			action, state := "删除", "转发保持运行状态"
+			if isResumeServiceCommand(commandType) {
+				action, state = "恢复", "转发保持暂停状态"
+			}
+			return fmt.Errorf("节点不在线，realm %s未下发，%s", action, state)
 		}
 	}
 	return nil

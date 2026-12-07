@@ -104,7 +104,7 @@ function judge(name, lineNo, ref, rest) {
   if (ref.startsWith("docker://")) {
     // Docker action：仅 @sha256:<64 位 digest> 为不可变钉版；
     // 只带 tag 的 docker:// 与 @v4 同为可变引用，判红。
-    if (/^docker:\/\/[\w./-]+(:[\w.-]+)?@sha256:[0-9a-f]{64}$/.test(ref)) {
+    if (/^docker:\/\/[\w./-]+(:[\w.-]+)?@sha256:[0-9a-fA-F]{64}$/.test(ref)) {
       dockerPinned += 1;
       return;
     }
@@ -228,7 +228,9 @@ let paramSkipped = 0;
 
 function judgeImage(where, ref) {
   containerTotal += 1;
-  if (/@sha256:[0-9a-f]{64}$/.test(ref)) {
+  // A-R3-NEW-04：digest hex 大小写均可——新鲜度脚本早已归一化比对，
+  // 形态门禁须同口径，大小写 hex pin 不得一门绿一门红。
+  if (/@sha256:[0-9a-fA-F]{64}$/.test(ref)) {
     containerPinned += 1;
     return;
   }

@@ -4729,7 +4729,14 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 	if engine == tunnelEngineRealm {
 		// realm renders whole nodes: re-render the old and new entries
 		// (forward ports, tunnel status).
-		if _, _, err := h.syncRealmNodes(append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...), nil); err != nil {
+		realmWarnings, realmSkipped, err := h.syncRealmNodes(append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...), nil)
+		// EF-NEW-03：无论成败，跳过的节点都排期 30 秒重试——
+		// 在线超时无重连事件可收敛，全靠本载体（与 type-2
+		// apply 分支 R18-B4-01 的硬失败仍排期同口径）。
+		if len(realmSkipped) > 0 {
+			h.scheduleSkippedNodeRetries(realmSkipped)
+		}
+		if err != nil {
 			// R3-GEN-02④：恢复基线细节回——同步失败细节（哪节点
 			// realm 下发失败）已由 syncRealmNodes 在源头定型为
 			// realmSyncError，本点以 msg 字段原样回；仓储源已在
@@ -4745,6 +4752,12 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 			respondInternalError(w, "tunnelUpdate: syncRealmNodes failed", err)
 			return
+		}
+		// EF-NEW-03：离线跳过不得静默报成功——同步警告（含离线
+		// 跳过与确认待定）经 respondTunnelUpdateOK 闭包进回执，
+		// 回执仍是 code 0“已保存”，但带警告、非悄悄成功。
+		if len(realmSkipped) > 0 {
+			tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmWarnings...)
 		}
 		respondTunnelUpdateOK()
 		return
@@ -4765,7 +4778,15 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// 仍报成功、DB 与数据面分叉。现在每条失败记日志并进回执
 		// warnings（与 relayResyncWarnings 同通道），不静默。
 		for i := range forwards {
-			if err := h.syncForwardServices(&forwards[i], "UpdateService", true); err != nil {
+			// EF-NEW-03（同族）：跳过集不得丢——离线跳过进回执
+			// warnings 并排期 30 秒重试，否则与 realm 分支同病：
+			// 回执报成功、配置静默滞留。
+			fwdWarnings, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+			if len(fwdSkipped) > 0 {
+				relayResyncWarnings = append(relayResyncWarnings, fwdWarnings...)
+				h.scheduleSkippedNodeRetries(fwdSkipped)
+			}
+			if err != nil {
 				log.Printf("tunnel update: forward sync failed tunnel_id=%d forward_id=%d err=%v", id, forwards[i].ID, err)
 				relayResyncWarnings = append(relayResyncWarnings, fmt.Sprintf("转发 %s 数据面同步失败：%v", forwards[i].Name, err))
 			}
@@ -5581,20 +5602,30 @@ func (h *Handler) reconstructTunnelState(tunnelID int64) (*tunnelCreateState, er
 // caller surfaces the warnings in its receipt when it has one,
 // and the background callers rely on the per-node log line +
 // queued repush from scheduleTunnelTLSLegacyRetry.
-func (h *Handler) redeployTunnelAndForwards(tunnelID int64) ([]string, error) {
+//
+// The second return is the typed offline-skip set (EF-NEW-02):
+// entry nodes skipped because they were offline/unreachable, from
+// the tunnel apply and from every forward sync. A nil error with a
+// non-empty skip set is NOT a successful redeploy — the config did
+// not land on those nodes, so callers must not run success-path
+// cleanup (stale-limiter sweep, orphan-flag clear) or clear the
+// retry queue for them. Skips are returned alongside errors too,
+// so a caller on the error path sees the skips that already happened.
+func (h *Handler) redeployTunnelAndForwards(tunnelID int64) ([]string, []int64, error) {
 	tunnel, err := h.getTunnelRecord(tunnelID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	var tlsWarnings []string
+	var skippedOfflineNodeIDs []int64
 	if tunnel.Type == 2 {
 		state, err := h.reconstructTunnelState(tunnelID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := validateTunnelRuntimeBeforeApply(state); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := h.cleanupTunnelRuntime(tunnelID); err != nil {
 			tlsWarnings = append(tlsWarnings, "隧道运行时清理未确认: "+err.Error())
@@ -5603,8 +5634,13 @@ func (h *Handler) redeployTunnelAndForwards(tunnelID int64) ([]string, error) {
 		// R18-B4-01：后台重推无回执可警告——跳过的节点只记日志
 		// 并排期重试（handleTunnelRuntimeSkipped 内处理），不得静默。
 		_ = h.handleTunnelRuntimeSkipped(state)
+		// EF-NEW-02：apply 内跳过的节点同样进类型化跳过集——
+		// 即使 apply 硬失败，调用方也能看到哪些节点未送达。
+		for _, s := range state.SkippedNodes {
+			skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, s.NodeID)
+		}
 		if applyErr != nil {
-			return nil, applyErr
+			return tlsWarnings, skippedOfflineNodeIDs, applyErr
 		}
 		// R18-R3-F1-03: the apply recorded the never-issued
 		// nodes that stayed legacy — hand their warnings to the
@@ -5616,18 +5652,31 @@ func (h *Handler) redeployTunnelAndForwards(tunnelID int64) ([]string, error) {
 
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
-		return nil, err
+		return tlsWarnings, skippedOfflineNodeIDs, err
 	}
 	for i := range forwards {
-		if err := h.syncForwardServices(&forwards[i], "UpdateService", true); err != nil {
-			return nil, err
+		// EF-NEW-02：转发循环改走带跳过集的同步——旧薄封装
+		// syncForwardServices 会把“离线跳过、nil 错误”读作成功，
+		// 进而误清孤儿标记、误跑失势 limiter 清理、误清重试排队。
+		// 同步警告一并上行（批量回执的 pending 警告即取自此处）。
+		fwdWarnings, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+		tlsWarnings = append(tlsWarnings, fwdWarnings...)
+		for _, nodeID := range fwdSkipped {
+			skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, nodeID)
+		}
+		if err != nil {
+			return tlsWarnings, skippedOfflineNodeIDs, err
 		}
 	}
 
 	// R18-B7-01：重部署成功即证明入口节点已恢复（入口门现为
 	// fail-closed），该隧道的联邦移除待办标记随之清除。
-	h.clearOrphanTunnelFlag(tunnelID)
-	return tlsWarnings, nil
+	// EF-NEW-02：只有零跳过才是真成功——任一入口被跳过时配置
+	// 未完全落地，不得清标记，否则联邦移除待办永久丢失。
+	if len(skippedOfflineNodeIDs) == 0 {
+		h.clearOrphanTunnelFlag(tunnelID)
+	}
+	return tlsWarnings, skippedOfflineNodeIDs, nil
 }
 
 // scheduleTunnelTLSLegacyRetry (R18-R3-F1-03) records the TLS
@@ -5753,6 +5802,8 @@ func (h *Handler) tunnelBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 	success := 0
 	fail := 0
 	failures := make([]batchFailureDetail, 0)
+	pending := 0
+	pendingList := make([]batchFailureDetail, 0)
 	warnings := make([]string, 0)
 	for _, tunnelID := range ids {
 		tunnel, tunnelErr := h.getTunnelRecord(tunnelID)
@@ -5783,6 +5834,18 @@ func (h *Handler) tunnelBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if reconcileErr := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); reconcileErr != nil {
+				// EF-NEW-03/EF-NEW-04：nft 节点离线不是失败——
+				// 计 pending + 警告 + 30 秒重试排期（自动
+				// reconcile 兜底收敛），不再计入 fail。
+				if isNodeUnreachableError(reconcileErr) {
+					skipped := []int64{entryNodeIDs[0]}
+					queued := h.scheduleSkippedNodeRetries(skipped)
+					reason := h.skippedNodesPendingReason(skipped, queued)
+					warnings = append(warnings, reason)
+					pending++
+					pendingList = append(pendingList, batchFailureDetail{ID: tunnelID, Name: tunnelName, Reason: reason})
+					continue
+				}
 				fail++
 				failures = appendBatchFailure(failures, tunnelID, tunnelName, reconcileErr)
 				continue
@@ -5791,19 +5854,32 @@ func (h *Handler) tunnelBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		// R18-R3-F1-03: a redeploy that builds an unverified chain
-		// (offline / old-agent nodes) still counts as success,
-		// but its TLS legacy warnings ride the receipt instead of
-		// staying a server-side log line.
-		tlsWarnings, err := h.redeployTunnelAndForwards(tunnelID)
+		// (offline / old-agent nodes) still builds, and its TLS
+		// legacy warnings ride the receipt instead of staying a
+		// server-side log line. EF-NEW-03: the build counts as
+		// pending, not success (below) — the offline nodes'
+		// segments never landed.
+		tlsWarnings, skipped, err := h.redeployTunnelAndForwards(tunnelID)
 		if err != nil {
 			fail++
 			failures = appendBatchFailure(failures, tunnelID, tunnelName, err)
 			continue
 		}
 		warnings = append(warnings, tlsWarnings...)
+		if len(skipped) > 0 {
+			// EF-NEW-03：离线跳过不计 success——计 pending +
+			// 警告 + 30 秒重试排期。用户点的重推不得把“未送达”
+			// 报成成功；在线超时同样无重连事件，全靠本排期收敛。
+			queued := h.scheduleSkippedNodeRetries(skipped)
+			reason := h.skippedNodesPendingReason(skipped, queued)
+			warnings = append(warnings, reason)
+			pending++
+			pendingList = append(pendingList, batchFailureDetail{ID: tunnelID, Name: tunnelName, Reason: reason})
+			continue
+		}
 		success++
 	}
-	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: warnings}))
+	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: warnings, PendingCount: pending, Pending: pendingList}))
 }
 
 func (h *Handler) userTunnelAssign(w http.ResponseWriter, r *http.Request) {
@@ -10209,6 +10285,48 @@ func tunnelRuntimeSkippedWarning(s tunnelRuntimeSkippedNode, retryQueued bool) s
 		return fmt.Sprintf("节点「%s」%s，已跳过隧道运行时下发，自动重试已达上限，需人工处理", s.Name, cause)
 	}
 	return fmt.Sprintf("节点「%s」%s，已跳过隧道运行时下发，已排期自动重试", s.Name, cause)
+}
+
+// scheduleSkippedNodeRetries queues the shared 30s local-runtime
+// retry carrier (scheduleNodeLocalRuntimeRetry) for every node a
+// user-facing sync skipped offline, and reports whether all of them
+// were queued (EF-NEW-03): a node that already exhausted its
+// automatic retry streak stays unqueued and needs manual handling.
+// The online-but-timed-out case has no reconnect event to converge
+// on, so without this carrier the config would sit unapplied until
+// the next manual change or repush. Queuing is idempotent — an
+// already-queued node stays queued, it is not queued twice.
+func (h *Handler) scheduleSkippedNodeRetries(skipped []int64) bool {
+	if h == nil {
+		return false
+	}
+	queued := true
+	for _, nodeID := range skipped {
+		if !h.scheduleNodeLocalRuntimeRetry(nodeID) {
+			queued = false
+		}
+	}
+	return queued
+}
+
+// skippedNodesPendingReason renders the typed offline-skip set as
+// one user-facing pending line (EF-NEW-03): which nodes were
+// skipped and whether a retry is queued. Built from node IDs, never
+// by scanning warning text; the retryQueued branch mirrors
+// tunnelRuntimeSkippedWarning's wording.
+func (h *Handler) skippedNodesPendingReason(skipped []int64, retryQueued bool) string {
+	names := make([]string, 0, len(skipped))
+	for _, nodeID := range skipped {
+		name := fmt.Sprintf("%d", nodeID)
+		if node, _ := h.getNodeRecord(nodeID); node != nil && strings.TrimSpace(node.Name) != "" {
+			name = strings.TrimSpace(node.Name)
+		}
+		names = append(names, name)
+	}
+	if !retryQueued {
+		return fmt.Sprintf("节点 %s 不在线，已跳过下发，自动重试已达上限，需人工处理", strings.Join(names, "、"))
+	}
+	return fmt.Sprintf("节点 %s 不在线，已跳过下发，已排期自动重试", strings.Join(names, "、"))
 }
 
 // handleTunnelRuntimeSkipped drains the skips apply recorded on

@@ -179,9 +179,9 @@ jobs:
           # gate against fake host roots only; safe on any host.
           OVO_ALPINE_SUITE_SELFTEST=1 sh test-install-scripts-alpine.sh
 
-      # A4-02: the remaining five root gates (workflow-pins,
+      # A4-02: the remaining six root gates (workflow-pins,
       # contract-fields, doc-consistency, script-version-bump,
-      # doc-anchors) had no mutation selftest at all — a gate that
+      # doc-anchors, image-digest-freshness) had no mutation selftest at all — a gate that
       # lost its teeth (extraction drift, vacuous PASS) was itself
       # undetectable. Each selftest mirrors its gate's read surface,
       # requires an unmutated PASS, then requires named FAILs on
@@ -196,6 +196,7 @@ jobs:
           bash scripts/check-doc-consistency-selftest.sh
           bash scripts/check-script-version-bump-selftest.sh
           bash scripts/check-doc-anchors-selftest.sh
+          bash scripts/check-image-digest-freshness-selftest.sh
 
       # XC4-B2: the legacy-repo dual-push cutoff decision now lives
       # in scripts/dual-push-legacy.sh (extracted from docker-build.yml

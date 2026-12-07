@@ -509,6 +509,23 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		warnings = append(warnings, shadowWarnings...)
 		warnings = append(warnings, proxyWarnings...)
 		if err := h.syncNftablesNode(entryNodeIDs[0]); err != nil {
+			// EF-NEW-04：nft 节点离线（SSH 不可达）与 gost/realm 腿
+			// 同口径走 pending，不再硬失败——硬失败会被重推记成
+			// 真失败、退避越涨越久，连败 10 次后误报需人工重推，
+			// 而节点只是离线。恢复收敛由 nft 自动 reconcile 兜底
+			//（syncNftablesNode 内 markNftApplyFailed(true) →
+			// 采集循环 checkNftNodeRecovered → 自动 reconcile
+			// worker），本处只把“未送达”记成类型化跳过。
+			if isNodeUnreachableError(err) {
+				node, _ := h.getNodeRecord(entryNodeIDs[0])
+				nodeName := fmt.Sprintf("%d", entryNodeIDs[0])
+				if node != nil && strings.TrimSpace(node.Name) != "" {
+					nodeName = strings.TrimSpace(node.Name)
+				}
+				skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, entryNodeIDs[0])
+				warnings = append(warnings, fmt.Sprintf("节点 %s %s", nodeName, offlineSkipWarningMarker))
+				return warnings, skippedOfflineNodeIDs, nil
+			}
 			return warnings, skippedOfflineNodeIDs, err
 		}
 		return warnings, skippedOfflineNodeIDs, nil
@@ -615,7 +632,10 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 					warnings = append(warnings, fmt.Sprintf("节点 %s %s", nodeName, offlineSkipWarningMarker))
 					continue
 				}
-				return nil, nil, err
+				// EF-NEW-05：非离线硬返时仍带回已收集的跳过集与
+				// 警告——整单仍是硬失败（不误报成功），但调用方
+				// 能看到此前端口已发生的离线跳过。
+				return warnings, skippedOfflineNodeIDs, err
 			}
 			trafficLimiterNames = append(trafficLimiterNames, totalLimiterName)
 		}
@@ -633,7 +653,9 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 					warnings = append(warnings, fmt.Sprintf("节点 %s %s", nodeName, offlineSkipWarningMarker))
 					continue
 				}
-				return nil, nil, err
+				// EF-NEW-05：同总速腿，非离线硬返带回已收集的
+				// 跳过集与警告（见上）。
+				return warnings, skippedOfflineNodeIDs, err
 			}
 			trafficLimiterNames = append(trafficLimiterNames, ruleLimiterName)
 		}
