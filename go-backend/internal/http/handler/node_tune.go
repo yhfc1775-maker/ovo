@@ -252,22 +252,31 @@ func (h *Handler) nodeTune(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.sendNodeCommandWithTimeout(req.ID, command, data, timeout, false, false)
 	if err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "未知命令类型") {
-			if req.Action == "probe" {
-				// 探测是可选能力：旧 agent 不认 TuneProbe 时只提示，
-				// 不拦调优本身。
-				msg = "节点 agent 较旧，不支持线路探针，请先升级节点 Agent"
-			} else if nodeTuneFaceActions[req.Action] {
-				// "Tune" is the new command: an old agent does
-				// not know it.
-				msg = "节点 agent 版本过旧，不支持新版调优，请先升级节点 Agent"
-			} else {
-				msg = "节点 agent 版本过旧，不支持调优，请先升级节点"
-			}
-		}
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("调优失败: %s", msg)))
+		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("调优失败: %s", nodeTuneCommandMessage(err, req.Action))))
 		return
 	}
 	response.WriteJSON(w, response.OK(res.Data))
+}
+
+// nodeTuneCommandMessage 把 Tune/TuneProbe 下发错误翻成给用户看的
+// 回执文案（X-R6-NEW-02）：「未知命令类型」只认 agent 拒绝原文——
+// 老 agent 不认 Tune/TuneProbe 时的回执经 ws 以
+// CommandRejectedError 带回；其余错误文本即使含这几个字也不是
+// agent 的版本 verdict，原文透传。
+func nodeTuneCommandMessage(err error, action string) string {
+	msg := err.Error()
+	if rejectedMsg, ok := agentRejectedMessage(err); ok && strings.Contains(rejectedMsg, "未知命令类型") {
+		if action == "probe" {
+			// 探测是可选能力：旧 agent 不认 TuneProbe 时只提示，
+			// 不拦调优本身。
+			return "节点 agent 较旧，不支持线路探针，请先升级节点 Agent"
+		}
+		if nodeTuneFaceActions[action] {
+			// "Tune" is the new command: an old agent does
+			// not know it.
+			return "节点 agent 版本过旧，不支持新版调优，请先升级节点 Agent"
+		}
+		return "节点 agent 版本过旧，不支持调优，请先升级节点"
+	}
+	return msg
 }

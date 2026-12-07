@@ -4743,11 +4743,30 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			enginePendingReason = h.skippedNodesPendingReason(engineSkipped, h.scheduleSkippedNodeRetries(engineSkipped))
 			tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, enginePendingReason)
 		}
+		// EF-R6-NEW-03：切到 realm 时限速/最大连接数在 realm 下不
+		// 生效——切换分支只调 switchTunnelEngine，不走
+		// syncRealmForward 的谓词检查，此处补查一次，成功与硬失败
+		// 两条回执都带提示；只提示，不改限速行为。
+		var realmLimitWarnings []string
+		if engine == tunnelEngineRealm {
+			realmLimitWarnings = h.realmIneffectiveLimitWarnings(id)
+		}
 		if err != nil {
 			log.Printf("tunnelUpdate: switch engine data-plane sync failed tunnel_id=%d err=%v", id, err)
 			errMsg := "引擎已切换，但数据面同步失败"
 			if enginePendingReason != "" {
 				errMsg += "；" + enginePendingReason
+			}
+			// EF-R6-NEW-01：硬失败分支同样把 engineWarnings 并入回执
+			// （与成功路径同口径）——switchTunnelEngine 在硬失败与
+			// 警告并存时两者都回传，确认待定、限速下发失败等警告不
+			// 得随错误分支一起丢掉。
+			if len(engineWarnings) > 0 {
+				errMsg += "；" + strings.Join(engineWarnings, "；")
+			}
+			// EF-R6-NEW-03：切到 realm 时限速失效提示同样进错误回执。
+			if len(realmLimitWarnings) > 0 {
+				errMsg += "；" + strings.Join(realmLimitWarnings, "；")
 			}
 			response.WriteJSON(w, response.ErrDefault(errMsg))
 			return
@@ -4755,7 +4774,9 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// EF-R5-NEW-02：非跳过警告（确认待定、限速下发失败等）
 		// 无条件并入回执（与 EF-R4-NEW-03 的 realm/gost 非切换
 		// 分支同口径）；排期仍只在有跳过时做（见上方）。
+		// EF-R6-NEW-03：切到 realm 时的限速失效提示同通道并入。
 		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, engineWarnings...)
+		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmLimitWarnings...)
 		respondTunnelUpdateOK()
 		return
 	}
@@ -4776,6 +4797,10 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		// EF-R6-NEW-03：与切换分支同口径——realm 非切换路径同样只
+		// 调 syncRealmNodes，不走 syncRealmForward 的限速谓词检查，
+		// 此处补查一次，成功与硬失败两条回执都带提示。
+		realmLimitWarnings := h.realmIneffectiveLimitWarnings(id)
 		if err != nil {
 			// R3-GEN-02④：恢复基线细节回——同步失败细节（哪节点
 			// realm 下发失败）已由 syncRealmNodes 在源头定型为
@@ -4787,7 +4812,20 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 			var rse *realmSyncError
 			if errors.As(err, &rse) {
-				response.WriteJSON(w, response.ErrDefault(rse.msg))
+				// EF-R6-NEW-02：硬失败分支先把 realmWarnings 并入
+				// 再回执——与 gost 分支先无条件并入 fwdWarnings
+				// 再判 err 同口径；多节点隧道先行节点的确认待定
+				// 警告不得随错误分支丢掉。错误回执是 ErrDefault
+				// 的 msg，本处直接拼进 msg（gost 分支是成功回执，
+				// 经 respondTunnelUpdateOK 带出，同是回执通道）。
+				msg := rse.msg
+				if len(realmWarnings) > 0 {
+					msg += "；" + strings.Join(realmWarnings, "；")
+				}
+				if len(realmLimitWarnings) > 0 {
+					msg += "；" + strings.Join(realmLimitWarnings, "；")
+				}
+				response.WriteJSON(w, response.ErrDefault(msg))
 				return
 			}
 			respondInternalError(w, "tunnelUpdate: syncRealmNodes failed", err)
@@ -4798,7 +4836,9 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// 回执仍是 code 0“已保存”，但带警告、非悄悄成功。
 		// EF-R4-NEW-03：非跳过警告同样并入——只在有跳过时并入
 		// 会把无跳过的确认待定警告丢掉。
+		// EF-R6-NEW-03：限速失效提示同通道并入。
 		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmWarnings...)
+		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmLimitWarnings...)
 		respondTunnelUpdateOK()
 		return
 	}

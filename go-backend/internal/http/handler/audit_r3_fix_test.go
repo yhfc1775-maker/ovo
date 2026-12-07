@@ -286,7 +286,7 @@ func TestR3LatencyCommandErrorClassification(t *testing.T) {
 		{name: "offline sentinel", err: ws.ErrNodeOffline, want: "节点离线"},          // 发起时离线（既有口径，今走哨兵）
 		{name: "wrapped offline sentinel", err: fmt.Errorf("下发失败: %w", ws.ErrNodeOffline), want: "节点离线"},
 		{name: "busy", err: errors.New("TCP探测任务过多"), want: "节点繁忙，请稍后重试"},
-		{name: "timeout", err: errors.New("等待节点响应超时"), want: "节点响应超时"},
+		{name: "timeout", err: ws.ErrNodeResponseTimeout, want: "节点响应超时"}, // D-R6-NEW-02 起走哨兵：生产超时经 SendCommandContext 写出该哨兵，不再是纯文本
 		{name: "shutdown", err: errors.New("Agent is shutting down"), want: "探测已取消"},
 	}
 	for _, tc := range cases {
@@ -297,6 +297,10 @@ func TestR3LatencyCommandErrorClassification(t *testing.T) {
 	// 负例：旧字面文本、无哨兵，不再判离线。
 	if got := latencyCommandError(errors.New("节点不在线")); got == "节点离线" {
 		t.Fatalf("latencyCommandError(old literal text) = %q, want not 节点离线", got)
+	}
+	// 负例：旧超时字面文本、无哨兵，不再判超时（D-R6-NEW-02）。
+	if got := latencyCommandError(errors.New("等待节点响应超时")); got == "节点响应超时" {
+		t.Fatalf("latencyCommandError(old literal text) = %q, want not 节点响应超时", got)
 	}
 	// X-R5-NEW-04：旧断线字面文本、无哨兵，不再判离线。
 	if got := latencyCommandError(errors.New("节点连接已断开")); got == "节点离线" {

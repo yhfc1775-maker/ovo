@@ -439,6 +439,32 @@ func (h *Handler) forwardHasIneffectiveLimits(forward *forwardRecord) (bool, err
 	return utLimiterID != nil && utSpeed != nil, nil
 }
 
+// realmIneffectiveLimitWarnings 是 tunnelUpdate 两条 realm 路径的
+// 限速失效提示（EF-R6-NEW-03）：它们只调 syncRealmNodes，从不走
+// syncRealmForward，故 forwardHasIneffectiveLimits 的检查在那里
+// 永远跑不到。隧道名下任一转发带有效限速/最大连接数时返回一条
+// syncRealmForward 同款文案的警告，否则返回 nil；只提示，不改变
+// 限速本身的行为。单条转发查谓词失败时只记日志跳过该条——一条
+// 警告查询失败不得让整单更新失败，也不得误报。
+func (h *Handler) realmIneffectiveLimitWarnings(tunnelID int64) []string {
+	forwards, err := h.listForwardsByTunnel(tunnelID)
+	if err != nil {
+		log.Printf("realm ineffective-limit check failed tunnel_id=%d: %v", tunnelID, err)
+		return nil
+	}
+	for i := range forwards {
+		ineffective, err := h.forwardHasIneffectiveLimits(&forwards[i])
+		if err != nil {
+			log.Printf("realm ineffective-limit check failed tunnel_id=%d forward_id=%d: %v", tunnelID, forwards[i].ID, err)
+			continue
+		}
+		if ineffective {
+			return []string{"realm 引擎不支持限速和连接数限制，这些设置不生效"}
+		}
+	}
+	return nil
+}
+
 // controlRealmForward pauses, resumes or removes a realm forward.
 func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string) error {
 	run := strings.EqualFold(strings.TrimSpace(commandType), "ResumeService")

@@ -261,8 +261,10 @@ func TestXR5P3DisconnectSentinelRewriteKeepsLatencyOffline(t *testing.T) {
 }
 
 // TestXR5P3TimeoutSentinelRewriteKeepsPending —— X-R5-NEW-05。
-// 超时哨兵字面改写后（新字面不含 "超时"/"timeout"），三处超时分类仍须
-// 判超时；旧字面纯文本在哨兵口径的两处（kernel/swap）不得再判超时。
+// 超时哨兵字面改写后（新字面不含 "超时"/"timeout"），四处超时分类仍须
+// 判超时；旧字面纯文本在哨兵口径的三处（kernel/swap/latency）不得再判超时。
+// D-R6-NEW-02：latency 是第 4 处——latencyCommandError 的旧文本臂曾
+// 是唯一仍扫 "等待节点响应超时" 字面的代码臂，补哨兵臂 + 旧字面负向。
 func TestXR5P3TimeoutSentinelRewriteKeepsPending(t *testing.T) {
 	orig := ws.ErrNodeResponseTimeout
 	ws.ErrNodeResponseTimeout = errors.New("no reply within budget (rewritten sentinel)")
@@ -286,6 +288,21 @@ func TestXR5P3TimeoutSentinelRewriteKeepsPending(t *testing.T) {
 	}
 	if isNodeSwapSetTimeoutError(errors.New("等待节点响应超时")) {
 		t.Fatal("isNodeSwapSetTimeoutError(old literal text) must be false once the timeout sentinel is rewritten")
+	}
+	// D-R6-NEW-02：第 4 处 latency：改写后的哨兵（含 %w 包装）仍须
+	// 归 "节点响应超时"；旧字面纯文本不再判超时；传输层英文 timeout
+	// 仍覆盖。
+	if got := latencyCommandError(rewritten); got != "节点响应超时" {
+		t.Fatalf("latencyCommandError(rewritten timeout sentinel) = %q, want \"节点响应超时\"", got)
+	}
+	if got := latencyCommandError(fmt.Errorf("下发失败: %w", rewritten)); got != "节点响应超时" {
+		t.Fatalf("latencyCommandError(%%w-wrapped rewritten timeout sentinel) = %q, want \"节点响应超时\"", got)
+	}
+	if got := latencyCommandError(errors.New("等待节点响应超时")); got == "节点响应超时" {
+		t.Fatalf("latencyCommandError(old literal text) = %q, must no longer map to \"节点响应超时\" once the sentinel is rewritten", got)
+	}
+	if got := latencyCommandError(errors.New("read tcp 10.0.0.1:443: i/o timeout")); got != "节点响应超时" {
+		t.Fatalf("latencyCommandError(transport i/o timeout) = %q, want \"节点响应超时\"", got)
 	}
 }
 

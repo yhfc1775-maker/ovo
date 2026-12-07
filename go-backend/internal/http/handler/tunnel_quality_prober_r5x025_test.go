@@ -64,7 +64,7 @@ func TestR5X025TunnelQualitySnapshotErrorClassification(t *testing.T) {
 	t.Run("type2 exit to public target", func(t *testing.T) {
 		h := setupProbeTargetTunnelHandler(t)
 		seedQualityForwardTunnel(t, h, 93, []int{1})
-		raw := errors.New("等待节点响应超时")
+		raw := ws.ErrNodeResponseTimeout // D-R6-NEW-02：生产超时走哨兵，不再是纯文本
 		p := newTunnelQualityProber(h)
 		p.probeNode = func(nodeID int64, ip string, port int, options diagnosisExecOptions) (float64, float64, error) {
 			if fmt.Sprintf("%d|%s|%d", nodeID, ip, port) == "30|www.bing.com|443" {

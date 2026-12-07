@@ -16,6 +16,13 @@
 # 同为 exit 1 断言；A-R5-NEW-02 的变量化/行首裸 token 变体（变体 13/14 畸形 exit 1、
 # 变体 15 长度正确变量化 exit 2“无法核对”、变体 16 行首裸长度正确 exit 1“缺少镜像名”、
 # 变体 17 排除口径对照 exit 2 且无格式错误）直接入自检。
+# A-R6-NEW-01 的参数展开/命令替换变体（变体 18：五种参数展开长度正确 exit 2“无法核对”、
+# 变体 19：命令替换长度正确 exit 2“无法核对”、变体 20：参数展开 63 位 exit 1 点名位数与完整引用）
+# 直接入自检；A-R6-NEW-02 的注释变体（变体 21：注释旧 pin 单独成文件 exit 2 无 pin 且无格式错误、
+# 变体 22：注释 fresh + 在用 stale 只报过期不报分叉、变体 23：散文提及 @sha256: 单独成文件 exit 2 无 pin）
+# 直接入自检；A-R6-NEW-03 的 shell 分隔符变体（变体 24：八种分隔符均须被接受——沿用变体 6 的探路写法，
+# 用不存在的镜像断言“走到 Hub 核对且无格式错误”，不依赖 pin 现值；变体 25：= ! ? * ~ 仍须 exit 1 拒绝）
+# 直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -168,5 +175,61 @@ run_gate "$TMP/v17.log" "$TMP/v17.txt"; rc=$?
 expect_rc 2 "$rc" "variant 17" "$TMP/v17.log"
 grep -q "registry 不可达" "$TMP/v17.log" && ! grep -q "digest 格式错误" "$TMP/v17.log" && echo "OK: variant 17 exclusions held (uncheckable, not a format error)" || {
   echo "FAIL: variant 17 exclusions did not hold"; sed 's/^/    /' "$TMP/v17.log"; exit 1; }
+
+echo "== variant 18: five parameter-expansion variable images with correct-length digest must be UNCHECKABLE exit 2, not fresh (A-R6-NEW-01) =="
+printf 'FROM ${IMAGE:-alpine}@sha256:%s\nFROM ${IMAGE-alpine}@sha256:%s\nFROM ${IMAGE:?err}@sha256:%s\nFROM ${IMAGE:=alpine}@sha256:%s\nFROM ${IMAGE:+alpine}@sha256:%s\n' "$A322" "$A322" "$A322" "$A322" "$A322" > "$TMP/v18.txt"
+run_gate "$TMP/v18.log" "$TMP/v18.txt"; rc=$?
+expect_rc 2 "$rc" "variant 18" "$TMP/v18.log"
+grep -q "变量化镜像引用无法核对" "$TMP/v18.log" && grep -Fq '${IMAGE:-alpine}' "$TMP/v18.log" && grep -Fq '${IMAGE-alpine}' "$TMP/v18.log" && grep -Fq '${IMAGE:?err}' "$TMP/v18.log" && grep -Fq '${IMAGE:=alpine}' "$TMP/v18.log" && grep -Fq '${IMAGE:+alpine}' "$TMP/v18.log" && ! grep -q "全部.*新鲜" "$TMP/v18.log" && echo "OK: variant 18 all five expansions uncheckable and named" || {
+  echo "FAIL: variant 18 expansions were not reported uncheckable as expected"; sed 's/^/    /' "$TMP/v18.log"; exit 1; }
+
+echo "== variant 19: command-substitution image \$(get_image) with correct-length digest must be UNCHECKABLE exit 2, not fresh (A-R6-NEW-01) =="
+printf 'FROM $(get_image)@sha256:%s\n' "$A322" > "$TMP/v19.txt"
+run_gate "$TMP/v19.log" "$TMP/v19.txt"; rc=$?
+expect_rc 2 "$rc" "variant 19" "$TMP/v19.log"
+grep -q "变量化镜像引用无法核对" "$TMP/v19.log" && grep -Fq '$(get_image)' "$TMP/v19.log" && ! grep -q "全部.*新鲜" "$TMP/v19.log" && echo "OK: variant 19 command substitution uncheckable and named" || {
+  echo "FAIL: variant 19 was not reported uncheckable as expected"; sed 's/^/    /' "$TMP/v19.log"; exit 1; }
+
+echo "== variant 20: parameter-expansion image \${IMAGE:-alpine} with 63-bit digest mixed with a valid pin must FAIL exit 1 and name the length and the full reference (A-R6-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM ${IMAGE:-alpine}@sha256:%s\n' "$A322" "${A322:0:63}" > "$TMP/v20.txt"
+run_gate "$TMP/v20.log" "$TMP/v20.txt"; rc=$?
+expect_rc 1 "$rc" "variant 20" "$TMP/v20.log"
+grep -q "63 位" "$TMP/v20.log" && grep -Fq '${IMAGE:-alpine}' "$TMP/v20.log" && echo "OK: variant 20 caught and named" || {
+  echo "FAIL: variant 20 caught but the expansion pin was not named"; sed 's/^/    /' "$TMP/v20.log"; exit 1; }
+
+echo "== variant 21: commented-out old pin alone must be NO PIN exit 2, not stale and not a format error (A-R6-NEW-02) =="
+printf '# FROM alpine:3.22@sha256:%s\n' "$ALAT" > "$TMP/v21.txt"
+run_gate "$TMP/v21.log" "$TMP/v21.txt"; rc=$?
+expect_rc 2 "$rc" "variant 21" "$TMP/v21.log"
+grep -q "没有找到任何.*pin" "$TMP/v21.log" && ! grep -q "digest 格式错误" "$TMP/v21.log" && ! grep -q "已过期" "$TMP/v21.log" && ! grep -q "分叉" "$TMP/v21.log" && echo "OK: variant 21 comment pin ignored (no pin, not stale)" || {
+  echo "FAIL: variant 21 comment pin was not ignored"; sed 's/^/    /' "$TMP/v21.log"; exit 1; }
+
+echo "== variant 22: comment fresh pin plus live stale pin of the same tag must report only the stale pin, never a fork (A-R6-NEW-02) =="
+printf '# FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$A322" "$ALAT" > "$TMP/v22.txt"
+run_gate "$TMP/v22.log" "$TMP/v22.txt"; rc=$?
+expect_rc 1 "$rc" "variant 22" "$TMP/v22.log"
+grep -q "digest pin 已过期" "$TMP/v22.log" && ! grep -q "分叉" "$TMP/v22.log" && echo "OK: variant 22 only the live stale pin reported, no fork" || {
+  echo "FAIL: variant 22 reported a fork or missed the stale pin"; sed 's/^/    /' "$TMP/v22.log"; exit 1; }
+
+echo "== variant 23: prose mention of @sha256: alone must be NO PIN exit 2, not a missing-image format error (A-R6-NEW-02) =="
+printf 'note @sha256:%s here\n' "$A322" > "$TMP/v23.txt"
+run_gate "$TMP/v23.log" "$TMP/v23.txt"; rc=$?
+expect_rc 2 "$rc" "variant 23" "$TMP/v23.log"
+grep -q "没有找到任何.*pin" "$TMP/v23.log" && ! grep -q "digest 格式错误" "$TMP/v23.log" && echo "OK: variant 23 prose mention ignored (no pin, not a format error)" || {
+  echo "FAIL: variant 23 prose mention was not ignored"; sed 's/^/    /' "$TMP/v23.log"; exit 1; }
+
+echo "== variant 24: 64-bit digest followed by shell separators ';' / '&&' / '|' / '>' / '<' / '&' / '||' / ';echo' must be accepted (reach Docker Hub, no format error) (A-R6-NEW-03) =="
+printf 'FROM docker.io/library/does-not-exist-ovo-test@sha256:%s;\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s&&echo ok\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s|cat\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s>out\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s<in\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s&\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s||echo\nFROM docker.io/library/does-not-exist-ovo-test@sha256:%s;echo\n' "$A322" "$A322" "$A322" "$A322" "$A322" "$A322" "$A322" "$A322" > "$TMP/v24.txt"
+run_gate "$TMP/v24.log" "$TMP/v24.txt"; rc=$?
+expect_rc 2 "$rc" "variant 24" "$TMP/v24.log"
+grep -q "registry 不可达" "$TMP/v24.log" && ! grep -q "digest 格式错误" "$TMP/v24.log" && ! grep -q "digest 后有多余字符" "$TMP/v24.log" && echo "OK: variant 24 all eight shell separators accepted (reached Docker Hub)" || {
+  echo "FAIL: variant 24 shell separators were not all accepted"; sed 's/^/    /' "$TMP/v24.log"; exit 1; }
+
+echo "== variant 25: 64-bit digest followed by '=' / '!' / '?' / '*' / '~' must still FAIL exit 1 and name the trailing chars (A-R6-NEW-03 negative control) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@sha256:%s=foo\nFROM alpine:3.22@sha256:%s!foo\nFROM alpine:3.22@sha256:%s?foo\nFROM alpine:3.22@sha256:%s*foo\nFROM alpine:3.22@sha256:%s~foo\n' "$A322" "$A322" "$A322" "$A322" "$A322" "$A322" > "$TMP/v25.txt"
+run_gate "$TMP/v25.log" "$TMP/v25.txt"; rc=$?
+expect_rc 1 "$rc" "variant 25" "$TMP/v25.log"
+grep -q "digest 后有多余字符" "$TMP/v25.log" && grep -Fq '=foo' "$TMP/v25.log" && grep -Fq '!foo' "$TMP/v25.log" && grep -Fq '?foo' "$TMP/v25.log" && grep -Fq '*foo' "$TMP/v25.log" && grep -Fq '~foo' "$TMP/v25.log" && echo "OK: variant 25 non-separators still rejected and named" || {
+  echo "FAIL: variant 25 non-separators were not all rejected"; sed 's/^/    /' "$TMP/v25.log"; exit 1; }
 
 echo "SELFTEST PASS"

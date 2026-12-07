@@ -20,7 +20,11 @@
 # （digest 非 64 位 hex、scheme 非小写 sha256:、缺冒号、缺
 # sha256: 前缀、64 位 hex 后粘连多余字符、行首裸 @sha256: 缺少镜像名）不静默跳过，直接点名
 # 报错（A-R3-NEW-01/03、A-R4-NEW-01、A-R5-NEW-01/02）。变量化镜像引用
-# （${IMAGE}@…）长度正确时上游无法核对，按“无法核对” exit 2 点名（A-R5-NEW-02）。
+# （${IMAGE}@…）长度正确时上游无法核对，按“无法核对” exit 2 点名（A-R5-NEW-02）；
+# 带参数展开的变量化引用（${IMAGE:-alpine}、${IMAGE:?err} 等）与命令替换
+# （$(get_image)@…）同口径处理（A-R6-NEW-01）。注释里的 pin 不是在用 pin，
+# 预检与收集之前先剥离注释再扫描（A-R6-NEW-02）。digest 后除原有分隔符外，
+# shell 分隔符 ; & | < > 同样合法（A-R6-NEW-03）。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -87,6 +91,24 @@ for f in "${FILES[@]}"; do
   fi
 done
 
+# --- 剥离注释（A-R6-NEW-02）：注释里的 pin 不是在用 pin——预检与
+# 收集之前先把各文件逐行剥离注释后写进临时目录再扫描。行首可缩进
+# 的 # 开头行整行剥掉；# 前有代码的行只剥 # 之后的部分（shell /
+# YAML / Dockerfile 的 # 注释均如此，panel_install.sh 等 shell
+# 文件的常见形态正在此列）。但 ${…} 参数展开里的 # 是运算符（如
+# ${IMAGE#alpine}，A-R6-NEW-01），不是注释，须保留——剥离用 awk 按
+# ${…} 嵌套深度逐字扫描，深度为 0 时的 # 才起注释。逐行剥离、行号
+# 不变，报错仍指向原文件原行；临时文件按 FILES 下标命名，命中里的
+# 临时路径据下标映射回原文件。剥离只删文字、不断行、不拼行，不会造
+# 出新的 pin 命中；镜像名/tag/digest 里本就没有 #，在用 pin 不会被剥掉。---
+STRIP_DIR="$(mktemp -d)"
+trap 'rm -rf "${STRIP_DIR}"' EXIT
+STRIPPED_FILES=()
+for _i in "${!FILES[@]}"; do
+  awk '{ out=""; depth=0; for (i=1; i<=length($0); i++) { c=substr($0,i,1); if (depth==0 && c=="#") break; if (c=="$" && substr($0,i+1,1)=="{") depth++; else if (depth>0 && c=="}") depth--; out=out c } print out }' "${FILES[$_i]}" > "${STRIP_DIR}/${_i}"
+  STRIPPED_FILES+=("${STRIP_DIR}/${_i}")
+done
+
 # --- 畸形 pin 行预检（A-R3-NEW-01/03，A-R4-NEW-01，A-R5-NEW-01/02）：收集之前先扫一遍疑似 pin
 # 行，畸形者逐个点名 exit 1，绝不静默跳过。若只靠收集正则，65 位
 # hex 会被截成 64 位误判 fresh，短 digest / 大写 SHA256: / 无冒号
@@ -96,24 +118,52 @@ done
 # A-R5-NEW-01：尾巴口径改为合法分隔符白名单——digest 后只允许引号
 # （" ' `）、空白、逗号、括号/方括号/花括号、# 注释、行尾；其余字符
 # （_ . - : / 等）紧跟 digest 后均为多余字符。grep 吞的尾巴是“非分隔符”
-# 字符类 [^][:space:]"'`,(){}#[]*，分支 2 照常以 tail 点名；裸 hex
+# 字符类 [^][:space:]"'`,(){}#;&|<>[]*，分支 2 照常以 tail 点名；裸 hex
 # 分支不加尾巴——@<64 位 hex>xyz 本就由分支 4 以“缺少 sha256: 前缀”
 # 点名，加尾巴反会使分支 4 的全 hex 锚定失效。
+# A-R6-NEW-03：白名单加 shell 分隔符 ; & | < >（被扫文件含 shell，
+# panel_install.sh 一行里 digest 后可直接跟 ; / && / | / < / >）；
+# 尾巴字符类与收集右边界同步加 ;&|<>；= ! ? * ~ 不是分隔符，维持拒绝。
+# 注意：字符类里字面的 [ 必须放最后（紧贴收尾 ]）——放中间时其后
+# 的 & < > 会被 glibc 正则解析器误认，整条 grep 直接失配（R6 实测）；
+# 新分隔符一律加在 # 之后、[ 之前。
 # A-R5-NEW-02：预检须看见变量化镜像引用（${IMAGE}@… / $IMAGE@…）
 # 与行首裸 @sha256: token。变量化引用畸形（长度/scheme 错）照常
 # exit 1 点名，长度正确者放行到收集、再按“无法核对” exit 2 处理；
 # 行首裸 @sha256: 后跟 hex 即处理（长度正确也报“缺少镜像名”），
 # 后无 hex（如注释里孤立的 @sha256: 字面，panel_install.sh:258）
 # 继续排除——裸分支要求冒号后至少一位 hex。裸 hex 须 ≥32 位且
-# 非 40 位（40 位是 uses: 的 git SHA，不是 digest）。 ---
+# 非 40 位（40 位是 uses: 的 git SHA，不是 digest）。
+# A-R6-NEW-01：变量分支允许 ${VAR 后跟参数展开运算符直至 }（:- / - /
+# :? / := / :+ / # / % 等）以及 $(…) 命令替换；长度正确者走现有
+# return 4 路径，长度错误者仍 exit 1 点名位数。嵌套展开（如
+# ${IMAGE:-${DEFAULT}}）与嵌套命令替换不在模式内，会落到裸 @ 分支
+# 的“缺少镜像名”——该形态在被扫文件里无现实写法，暂不覆盖。
+# A-R6-NEW-02：裸 @ 分支只认行首（可缩进）或紧贴非空白字符的 @——
+# 散文提及（空格后的 @，如 note @sha256:<64> here）不再命中；行首
+# 分支吞进的前导空白与紧贴分支吞进的前置字符（如 =@… 的 =）由循环
+# 剥掉后再走分支判定。代价：行中空格分隔的 @（如 FROM @sha256:<64>）
+# 也不再被点名（与散文无法用局部模式区分）；该形态在被扫文件里无
+# 现实写法，单独成文件时落到“没有找到任何 pin” exit 2，仍是
+# fail-closed，不是全绿。---
 malformed=0
 while IFS= read -r hit; do
   # hit 形如 path:line:[image[:tag]]@sha256:<hex> / @<hex>，或
-  # ${IMAGE}@… / $IMAGE@…，或行首裸 @sha256:<hex> / @<hex>
-  file="${hit%%:*}"
+  # ${IMAGE}@… / $IMAGE@…，或行首裸 @sha256:<hex> / @<hex>；path 是
+  # 临时剥离文件（STRIP_DIR/<FILES 下标>），据下标映射回原文件再点名。
+  _tmp="${hit%%:*}"
+  file="${FILES[${_tmp##*/}]}"
   rest="${hit#*:}"
   lineno="${rest%%:*}"
   tok="${rest#*:}"
+  # A-R6-NEW-02：裸 @ 分支的匹配可能含行首缩进空白（行首分支）或
+  # 一个紧贴的前置字符（紧贴分支，如 =@…、!@…），点名前先剥掉，还原
+  # 为以 @ 开头的 token；字母数字开头的 token 是分支 3 的合法镜像名
+  # （如 a@…），绝不在此剥——只剥非字母数字的前置字符。
+  tok="${tok#"${tok%%[![:space:]]*}"}"
+  if [[ "${tok}" =~ ^[^A-Za-z0-9@]@ ]]; then
+    tok="${tok:1}"
+  fi
   reason=""
   if [[ "${tok}" =~ ^@sha256:[0-9a-fA-F]{64}$ ]]; then
     reason="缺少镜像名：须写 <image>[:tag]@sha256:<64 位 hex>"
@@ -143,7 +193,7 @@ while IFS= read -r hit; do
     echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
     malformed=1
   fi
-done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#[]*|@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#[]*|\${[A-Za-z_][A-Za-z0-9_]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|@[0-9a-fA-F]{32,}' "${FILES[@]}" || true)
+done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
 if [[ "${malformed}" -ne 0 ]]; then
   exit 1
 fi
@@ -153,20 +203,26 @@ declare -A PIN_DIGEST=()   # "image[:tag]" -> digest（已转小写）
 declare -A PIN_WHERE=()    # "image[:tag]" -> "file:line, ..."
 conflict=0
 while IFS= read -r hit; do
-  # hit 形如 path:line:[host[:port]/]image[:tag]@sha256:hex
-  file="${hit%%:*}"
+  # hit 形如 path:line:[host[:port]/]image[:tag]@sha256:hex；path 是
+  # 临时剥离文件（STRIP_DIR/<FILES 下标>），据下标映射回原文件。
+  _tmp="${hit%%:*}"
+  file="${FILES[${_tmp##*/}]}"
   rest="${hit#*:}"
   lineno="${rest%%:*}"
   ref="${rest#*:}"
   image_tag="${ref%@*}"
   digest="${ref##*@}"
   # A-R5-NEW-01：收集正则右边界改为合法分隔符白名单
-  # （[][:space:]"'`,(){}#[] 或行尾）——64 位 hex 后紧跟 _ . - : /
+  # （[][:space:]"'`,(){}#;&|<>[] 或行尾）——64 位 hex 后紧跟 _ . - : /
   # 等尾巴的 pin 不再被收集报 fresh；预检已先行 exit 1，此处
   # 是纵深防御（即使预检被绕过，带尾巴的 pin 也只会被跳过而非
-  # 报 fresh）。A-R5-NEW-02：收集须看见变量化镜像引用
+  # 报 fresh）。A-R6-NEW-03：右边界白名单加 shell 分隔符 ; & | < >。
+  # A-R5-NEW-02：收集须看见变量化镜像引用
   # （${IMAGE}@… / $IMAGE@…），长度正确者进核对流程再按“无法
   # 核对”拒绝；行首裸 @sha256: 不收集（预检已 exit 1 点名）。
+  # A-R6-NEW-01：变量分支增加参数展开（${VAR<运算符>…}，直至 }）
+  # 与命令替换 $(…) 形态；A-R6-NEW-02：收集只扫剥离注释后的临时
+  # 文件，注释 pin 不进收集。
   # 右边界会把一位分隔符（如行尾引号、空格）吞进匹配：64 位 hex
   # 恒以 hex 字符结尾，分隔符恒为非 hex 字符，剥掉末尾一位非 hex
   # 字符即还原；行尾匹配时末尾本就是 hex，不动。
@@ -190,8 +246,11 @@ while IFS= read -r hit; do
 # 剥分隔符注释）；预检仍是第一道门。A-R5-NEW-01：右边界收紧为
 # 合法分隔符白名单，_ . - : / 尾巴不再算分隔符。A-R5-NEW-02：
 # 增加变量化镜像引用分支（${IMAGE} / $IMAGE），长度正确者由
-# upstream_digest 按“无法核对”拒绝（return 4）。
-done < <(grep -rHnoE '((\${[A-Za-z_][A-Za-z0-9_]*}|\$[A-Za-z_][A-Za-z0-9_]*)(:[A-Za-z0-9._-]+)?|([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?)@sha256:[0-9a-fA-F]{64}([][:space:]"'\''`,(){}#[]|$)' "${FILES[@]}" || true)
+# upstream_digest 按“无法核对”拒绝（return 4）。A-R6-NEW-01：
+# 变量分支增加参数展开（${VAR…}，[^}]* 直至 }）与命令替换 $(…)
+# 形态，长度正确者同样走 return 4。A-R6-NEW-03：右边界白名单加
+# shell 分隔符 ; & | < >；= ! ? * ~ 仍不在白名单内，维持拒绝。
+done < <(grep -rHnoE '((\${[A-Za-z_][A-Za-z0-9_]*[^}]*}|\$[A-Za-z_][A-Za-z0-9_]*|\$\([^)]*\))(:[A-Za-z0-9._-]+)?|([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?)@sha256:[0-9a-fA-F]{64}([][:space:]"'\''`,(){}#;&|<>[]|$)' "${STRIPPED_FILES[@]}" || true)
 
 if [[ "${#PIN_DIGEST[@]}" -eq 0 ]]; then
   echo "::error::在 ${FILES[*]} 中没有找到任何 image[:tag]@sha256 pin——扫描面失效，不是全绿"
@@ -209,6 +268,8 @@ upstream_digest() {
   # A-R5-NEW-02：变量化镜像引用（${IMAGE} / $IMAGE）无法确定实际
   # 镜像名，上游无从核对——按“无法核对”处理（return 4，与 return 3
   # 的非 Docker Hub 拒绝同级 exit 2，文案点名实际引用）。
+  # A-R6-NEW-01：带参数展开（${IMAGE:-alpine} 等）与命令替换
+  # （$(get_image)）的引用同样含 $，走同一 case 分支。
   case "${image_tag}" in
     *\$*)
       echo "变量化镜像引用无法核对：${image_tag}（镜像名含变量，无法确定实际镜像）" >&2

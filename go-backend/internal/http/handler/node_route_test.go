@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"go-backend/internal/ws"
 )
 
 func hopsOf(ips ...string) []routeHop {
@@ -44,7 +46,10 @@ func TestTraceNodeRoutes(t *testing.T) {
 	nodeTraceroute = func(_ *Handler, _ int64, host string, _ int) (map[string]interface{}, error) {
 		calls++
 		if host == "cu.example.com" {
-			return nil, errors.New("未知命令类型: Traceroute")
+			// X-R6-NEW-02：生产路径上老 agent 的未知命令回执经 ws 以
+			// CommandRejectedError 带回，fake 与生产同形，不再用
+			// plain errors.New 冒充 agent 回执。
+			return nil, &ws.CommandRejectedError{Message: "未知命令类型: Traceroute"}
 		}
 		return map[string]interface{}{
 			"reached": true,
@@ -162,7 +167,7 @@ func TestTraceNodeRoutesAgainAfterAgentUpgrade(t *testing.T) {
 	upgraded := false
 	nodeTraceroute = func(*Handler, int64, string, int) (map[string]interface{}, error) {
 		if !upgraded {
-			return nil, errors.New("未知命令类型: Traceroute")
+			return nil, &ws.CommandRejectedError{Message: "未知命令类型: Traceroute"}
 		}
 		return map[string]interface{}{"reached": true, "hops": []interface{}{
 			map[string]interface{}{"ttl": 1.0, "ip": "202.97.1.1"},

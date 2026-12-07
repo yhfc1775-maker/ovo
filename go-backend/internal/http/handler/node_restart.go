@@ -96,6 +96,31 @@ func restartPushDeterministicFailure(msg string) bool {
 	return strings.Contains(msg, "未知命令类型") || strings.Contains(msg, "无 systemd")
 }
 
+// restartPushDeterministicFailureErr 是 restartPushDeterministicFailure
+// 的错误口径入口（X-R6-NEW-02）：只认 agent 拒绝原文里的「未知命令
+// 类型」/「无 systemd」——这两句都是 agent 对 SetRestartSchedule 的
+// 回执原文（版本过旧／容器无 systemd），经 ws 以
+// CommandRejectedError 带回；其余错误文本即使含这几个字也不是 agent
+// 的 verdict，不得误判成确定性失败。
+func restartPushDeterministicFailureErr(err error) bool {
+	rejectedMsg, ok := agentRejectedMessage(err)
+	return ok && restartPushDeterministicFailure(rejectedMsg)
+}
+
+// restartSchedulePushFailureMessage 把一次定时重启下发失败翻成回执
+// 文案（W8-R-C601：确定性失败不得再承诺「节点重连时自动补发」）：
+// 版本过旧与无 systemd 只认 agent 拒绝原文，其余失败保留补发承诺。
+func restartSchedulePushFailureMessage(perr error) string {
+	msg := perr.Error()
+	if rejectedMsg, ok := agentRejectedMessage(perr); ok && strings.Contains(rejectedMsg, "未知命令类型") {
+		return "节点 agent 版本过旧，不支持定时重启；设置已保存，升级 agent 后将自动生效"
+	}
+	if restartPushDeterministicFailureErr(perr) {
+		return "设置已保存，但节点无法持久化定时重启（节点无 systemd，容器形态不支持）；重连不会改变结果"
+	}
+	return "设置已保存，但下发 agent 失败（节点重连时自动补发）: " + msg
+}
+
 var restartTimePattern = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 // validateRestartSchedule judges the full setting. The agent
@@ -250,14 +275,7 @@ func (h *Handler) nodeRestartScheduleSet(w http.ResponseWriter, r *http.Request)
 		// 承诺（onNodeOnline 确会补发）。结果一律持久化。
 		h.recordRestartPushResult(req.ID, restartPushFailed, msg)
 		data["pushStatus"] = restartPushFailed
-		if strings.Contains(msg, "未知命令类型") {
-			msg = "节点 agent 版本过旧，不支持定时重启；设置已保存，升级 agent 后将自动生效"
-		} else if restartPushDeterministicFailure(msg) {
-			msg = "设置已保存，但节点无法持久化定时重启（节点无 systemd，容器形态不支持）；重连不会改变结果"
-		} else {
-			msg = "设置已保存，但下发 agent 失败（节点重连时自动补发）: " + msg
-		}
-		data["pushError"] = msg
+		data["pushError"] = restartSchedulePushFailureMessage(perr)
 		response.WriteJSON(w, response.OK(data))
 		return
 	}

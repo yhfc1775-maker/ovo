@@ -924,7 +924,12 @@ func friendlyMuxCommandError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if strings.Contains(err.Error(), "未知命令类型") && strings.Contains(err.Error(), "KernelMuxApply") {
+	// X-R6-NEW-02：「未知命令类型: KernelMuxApply」只认 agent
+	// 拒绝原文——老 agent 不认 KernelMuxApply 时的回执经 ws 以
+	// CommandRejectedError 带回；命令名一并钉住，避免别的命令
+	// 的未知命令回执被误认成 443 复用不支持。其余错误文本即使
+	// 含这两个子串也不是 agent 的版本 verdict，原样返回。
+	if rejectedMsg, ok := agentRejectedMessage(err); ok && strings.Contains(rejectedMsg, "未知命令类型") && strings.Contains(rejectedMsg, "KernelMuxApply") {
 		return errors.New("节点 Agent 版本过旧，暂不支持 443 端口复用，请先在服务器管理页升级节点")
 	}
 	return err

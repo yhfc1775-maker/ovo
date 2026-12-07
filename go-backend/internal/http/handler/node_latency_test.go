@@ -139,7 +139,7 @@ func TestLatencyPointPreservesFailureReason(t *testing.T) {
 		{name: "panel queue expired", err: errTCPPingQueueTimeout, want: "节点上的 TCP 探测排队超时"},
 		{name: "execution expired", err: errors.New("TCP探测执行超时（含排队等待）"), want: "TCP探测执行超时（含排队等待）"},
 		{name: "offline", err: ws.ErrNodeOffline, want: "节点离线"},
-		{name: "command timeout", err: errors.New("等待节点响应超时"), want: "节点响应超时"},
+		{name: "command timeout", err: ws.ErrNodeResponseTimeout, want: "节点响应超时"}, // D-R6-NEW-02 起走哨兵：生产超时经 SendCommandContext 写出该哨兵
 		{name: "deadline", err: context.DeadlineExceeded, want: "节点响应超时"},
 		{name: "cancel", err: context.Canceled, want: "探测已取消"},
 		{name: "shutdown", err: errors.New("Agent is shutting down"), want: "探测已取消"},

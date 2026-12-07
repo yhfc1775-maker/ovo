@@ -101,7 +101,11 @@ func (h *Handler) nodeSwapLookup(w http.ResponseWriter, nodeID int64) (node *mod
 // 信息，不是内部错误。
 func nodeSwapCommandMessage(cmdErr error) string {
 	msg := cmdErr.Error()
-	if strings.Contains(msg, "未知命令类型") {
+	// X-R6-NEW-02：「未知命令类型」只认 agent 拒绝原文——老
+	// agent 不认 SwapSet 时的回执经 ws 以 CommandRejectedError
+	// 带回；其余错误文本即使含这几个字也不是 agent 的版本
+	// verdict，不得误判成版本过旧。
+	if rejectedMsg, ok := agentRejectedMessage(cmdErr); ok && strings.Contains(rejectedMsg, "未知命令类型") {
 		msg = "节点 agent 版本过旧，不支持一键设置 Swap，请先升级节点 Agent"
 	}
 	return msg

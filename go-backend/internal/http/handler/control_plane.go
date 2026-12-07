@@ -1288,6 +1288,22 @@ func (h *Handler) sendNodeCommandWithTimeout(nodeID int64, commandType string, d
 	return result, err
 }
 
+// agentRejectedMessage returns the agent's verbatim rejection text
+// when err is a ws CommandRejectedError (the agent refused the
+// command), and ("", false) otherwise (X-R6-NEW-02). Agent reply
+// text is only a classification signal inside a rejection: the same
+// words in a transport error, a timeout sentinel or a panel-side
+// wrap are not an agent verdict, so callers must not scan
+// err.Error() for them — errors.As unwraps %w panel prefixes and
+// hands back the rejection payload itself.
+func agentRejectedMessage(err error) (string, bool) {
+	var rejected *ws.CommandRejectedError
+	if errors.As(err, &rejected) {
+		return rejected.Message, true
+	}
+	return "", false
+}
+
 func (h *Handler) diagnoseForwardRuntime(ctx context.Context, forward *forwardRecord) (map[string]interface{}, error) {
 	if ctx == nil {
 		ctx = context.Background()

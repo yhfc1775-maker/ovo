@@ -298,8 +298,15 @@ func latencyCommandError(err error) string {
 		// 「节点连接已断开」（ws/server.go）——两者同归「节点离线」
 		// （R3-B-01，此前在途断线落默认分支显示原始错误串）。
 		return "节点离线"
-	case errors.Is(err, context.DeadlineExceeded),
-		strings.Contains(msg, "timeout"), strings.Contains(msg, "等待节点响应超时"):
+	case errors.Is(err, ws.ErrNodeResponseTimeout), errors.Is(err, context.DeadlineExceeded),
+		strings.Contains(msg, "timeout"):
+		// D-R6-NEW-02：等回执超时改走 WS 哨兵 errors.Is(err,
+		// ws.ErrNodeResponseTimeout)（与 deferTunnel / kernel /
+		// swap 三处同口径），旧 "等待节点响应超时" 文本臂已删：
+		// 哨兵字面一改，文案扫描会把超时误判成通用探测失败。
+		// 英文 "timeout" 子串保留，只覆盖传输层超时文本（如 net
+		// 的 i/o timeout）；中文 "超时" 不再通配——旧字面本身含
+		// "超时"，通配它会让旧字面负向断言永远立不住。
 		return "节点响应超时"
 	case errors.Is(err, context.Canceled), strings.Contains(msg, "Agent is shutting down"):
 		return "探测已取消"

@@ -161,7 +161,7 @@ no secret).
 {
   "code": 0,
   "data": {
-    "command": "ok=0; ... VERSION=2.1.37 ./install.sh -a 'wss://panel.example.com:6365'",
+    "command": "ok=0; ... VERSION=2.1.42 ./install.sh -a 'wss://panel.example.com:6365'",
     "secret": "",
     "rotated": false,
     "oneClickCommand": ""

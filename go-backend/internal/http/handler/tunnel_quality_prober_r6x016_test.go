@@ -99,7 +99,7 @@ func TestR6X016PublicTargetCandidateErrorClassified(t *testing.T) {
 	t.Run("type1 entry to public", func(t *testing.T) {
 		h := setupProbeTargetTunnelHandler(t)
 		seedProbeTargetTunnel(t, h, 98, "r6x016-type1", "speed.example.com", 8443)
-		raw := errors.New("等待节点响应超时")
+		raw := ws.ErrNodeResponseTimeout // D-R6-NEW-02：生产超时走哨兵，不再是纯文本
 		p := newTunnelQualityProber(h)
 		p.probeNode = func(nodeID int64, ip string, port int, options diagnosisExecOptions) (float64, float64, error) {
 			return 0, 100, raw

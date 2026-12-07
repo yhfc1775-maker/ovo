@@ -213,8 +213,11 @@ func (h *Handler) beginNodeAgentUninstallWithKey(node *model.Node, issuedAt int6
 		// 明确拒绝是终局，再问无意义。旧版 agent 的「未知命
 		// 令」是「不支持自动卸载」的终局：不记 failed、不留登
 		// 记——漏斗直接删记录，agent 残留由回警告知手动卸载。
+		// X-R6-NEW-02：只认 agent 拒绝原文里的「未知命令」——
+		// err.Error() 在 %w 包装下会带面板前缀，拒绝原文才是
+		// agent 的 verdict；其余拒绝仍按原文记 failed。
 		reason := err.Error()
-		if strings.Contains(reason, "未知命令") {
+		if rejectedMsg, ok := agentRejectedMessage(err); ok && strings.Contains(rejectedMsg, "未知命令") {
 			warn("agent 版本过旧，不支持自动卸载：如服务器还在用请在服务器上手动卸载 agent")
 			return nodeUninstallUnsupported, warnings
 		}

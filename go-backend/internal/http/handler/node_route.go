@@ -292,8 +292,14 @@ func routePointFrom(t latencyTarget, data map[string]interface{}, err error) rou
 	p := routePoint{Name: t.Name, host: t.Host}
 	if err != nil {
 		msg := err.Error()
+		// X-R6-NEW-02：「未知命令」只认 agent 拒绝原文——老
+		// agent 不认 Traceroute 时的回执经 ws 以
+		// CommandRejectedError 带回；其余错误文本（传输层、
+		// 超时哨兵、面板包装）即使含这几个字也不是 agent 的
+		// 版本 verdict，不得误判成版本过旧。
+		rejectedMsg, isRejected := agentRejectedMessage(err)
 		switch {
-		case strings.Contains(msg, "未知命令"):
+		case isRejected && strings.Contains(rejectedMsg, "未知命令"):
 			p.Error = "节点 agent 版本过旧，升级后可检测回程"
 		case strings.Contains(msg, "NET_RAW"):
 			p.Error = "节点没有 root / NET_RAW 权限"

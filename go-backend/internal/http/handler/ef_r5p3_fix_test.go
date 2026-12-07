@@ -182,13 +182,19 @@ func TestEFR5P3ForwardPauseNftHardErrorStaysRaw(t *testing.T) {
 // 超时（命令已发出、正在确认生效状态）时，切换回执须含该警告，
 // 不得只说“已保存”。
 //
-// 方向说明：须走 gost→realm——tunnelUpdate 在调 switchTunnelEngine
-// 之前已把 DB 引擎切到新值；realm→gost 方向进切换时隧道已是 gost，
-// ListRealmForwardsByNode（engine='realm' 过滤）渲染零端点，
-// syncRealmNodes 根本不会下发 KernelApply，也就无确认待定可报；
-// gost→realm 方向进切换时隧道已是 realm，realm 下发真实发生，
-// 确认待定警告由此产生。直调 switchTunnelEngine（DB 仍为旧引擎）
-// 时两方向都可能下发，本用例覆盖 tunnelUpdate 可达的 :626 调用点。
+// 方向说明：本用例走 gost→realm——tunnelUpdate 在调
+// switchTunnelEngine 之前已把 DB 引擎切到新值，进切换时隧道已是
+// realm，realm 下发真实发生，确认待定警告由此产生。
+//
+// 勘误（EF-R6-NEW-04）：R5 曾称 realm→gost 方向“渲染零端点，
+// syncRealmNodes 根本不会下发 KernelApply，也就无确认待定可报”
+// ——后半句不准确。零端点时 ensureRealmKernel(nodeID, false) 只在
+// 无 realm 内核行时返回 nil；隧道原先是 realm、内核行已存在时仍
+// 返回既有行，syncRealmNodes 照常下发空配置，回执超时同样产生
+// 确认待定警告（realm.go:584）。即确认待定不是 gost→realm 方向
+// 独有，两个方向均由 ef_r6p3_fix_test.go 的直调测试钉住（直调时
+// 须先把 DB 引擎切到新值，复现 tunnelUpdate 先切库的顺序，否则
+// 两方向都渲染不到端点）。本用例覆盖 tunnelUpdate 可达的 :634 调用点。
 func TestEFR5P3TunnelUpdateEngineSwitchRealmConfirmPendingWarns(t *testing.T) {
 	a := newKernelApplySelectiveAgent(t, "drop")
 	fwd := seedR19F03Forward(t, a, 0, 0)
