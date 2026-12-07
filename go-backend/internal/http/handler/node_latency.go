@@ -284,12 +284,15 @@ func latencyCommandError(err error) string {
 		return "节点繁忙，请稍后重试"
 	case strings.Contains(msg, "队列已满"), strings.Contains(msg, "TCP探测"):
 		return msg
-	case errors.Is(err, ws.ErrNodeOffline), strings.Contains(msg, "节点连接已断开"):
+	case errors.Is(err, ws.ErrNodeOffline), errors.Is(err, ws.ErrNodeDisconnected):
 		// X-R4-NEW-02：发起时离线走 WS 哨兵 errors.Is，不扫 "节点不在线"
-		// 文案。"节点连接已断开"臂保留文案口径：它是在途命令被断线终局
-		// 的另一信号（failPendingForNode 的纯文本），经 CommandResult
-		// 报文回传、链上无类型化哨兵可判，短期无法类型化——与
-		// deferTunnelRuntimeApplyReason 的超时臂同理，见 X-R4-NEW-02 说明。
+		// 文案。X-R5-NEW-04：在途断线终局同样走哨兵
+		// errors.Is(err, ws.ErrNodeDisconnected)——failPendingForNode
+		// 经 CommandResult.nodeDisconnected 把断开信号带回
+		// SendCommandContext，由其写出哨兵（ws/server.go）；链上无
+		// agent 侧改动，纯面板侧类型化。旧 "节点连接已断开" 文本臂已
+		// 删：该文案的唯一生产者就是 failPendingForNode，哨兵字面
+		// 一改，文案扫描会把在途断线误判成原始错误串。
 		// 同一事实（节点掉线）只应有一种显示原因：发起时离线是
 		// 「节点不在线」，在途命令被断线终局是 failPendingForNode 的
 		// 「节点连接已断开」（ws/server.go）——两者同归「节点离线」

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -201,20 +202,23 @@ func (h *Handler) ensureNodeTunnelTLSReady(nodeID int64) bool {
 // classifyTunnelTLSIssueCause maps a certificate distribution
 // failure to the short user-facing cause the create/update receipt
 // shows (R18-R2-F1-03). Only the two causes the panel can tell
-// apart from the error are named — an offline node ("节点不在线"
-// from the command transport) and an old agent (it answers the
-// TunnelTLSIssue command with "未知命令", the same match the
-// uninstall path uses). Anything else returns "" and the receipt
-// falls back to the generic "证书下发失败".
+// apart from the error are named — an offline node (WS 哨兵
+// errors.Is(err, ws.ErrNodeOffline)，X-R5-NEW-06：不再扫 "不在线"
+// 子串——证书错误文案若含 "不在线" 会被误标为节点离线）和 an old
+// agent (it answers the TunnelTLSIssue command with "未知命令", the
+// same match the uninstall path uses). Anything else returns "" and
+// the receipt falls back to the generic "证书下发失败".
+// "未知命令" 仍是文案口径：它是老 agent 的回执原文（经
+// distributeNodeTunnelTLS 的 !Success 分支以纯文本回传），链上无
+// 类型化信号可判；agent 侧改动超出本项范围。
 func classifyTunnelTLSIssueCause(err error) string {
 	if err == nil {
 		return ""
 	}
-	msg := err.Error()
-	if strings.Contains(msg, "不在线") {
+	if errors.Is(err, ws.ErrNodeOffline) {
 		return "节点离线"
 	}
-	if strings.Contains(msg, "未知命令") {
+	if strings.Contains(err.Error(), "未知命令") {
 		return "agent 版本过旧"
 	}
 	return ""

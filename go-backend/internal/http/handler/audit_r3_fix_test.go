@@ -282,8 +282,8 @@ func TestR3LatencyCommandErrorClassification(t *testing.T) {
 		err  error
 		want string
 	}{
-		{name: "in-flight disconnect", err: errors.New("节点连接已断开"), want: "节点离线"}, // 在途命令被断线终局（R3-B-01）
-		{name: "offline sentinel", err: ws.ErrNodeOffline, want: "节点离线"},         // 发起时离线（既有口径，今走哨兵）
+		{name: "in-flight disconnect", err: ws.ErrNodeDisconnected, want: "节点离线"}, // 在途命令被断线终局（R3-B-01，X-R5-NEW-04 起走哨兵）
+		{name: "offline sentinel", err: ws.ErrNodeOffline, want: "节点离线"},          // 发起时离线（既有口径，今走哨兵）
 		{name: "wrapped offline sentinel", err: fmt.Errorf("下发失败: %w", ws.ErrNodeOffline), want: "节点离线"},
 		{name: "busy", err: errors.New("TCP探测任务过多"), want: "节点繁忙，请稍后重试"},
 		{name: "timeout", err: errors.New("等待节点响应超时"), want: "节点响应超时"},
@@ -297,6 +297,10 @@ func TestR3LatencyCommandErrorClassification(t *testing.T) {
 	// 负例：旧字面文本、无哨兵，不再判离线。
 	if got := latencyCommandError(errors.New("节点不在线")); got == "节点离线" {
 		t.Fatalf("latencyCommandError(old literal text) = %q, want not 节点离线", got)
+	}
+	// X-R5-NEW-04：旧断线字面文本、无哨兵，不再判离线。
+	if got := latencyCommandError(errors.New("节点连接已断开")); got == "节点离线" {
+		t.Fatalf("latencyCommandError(old disconnect literal text) = %q, want not 节点离线", got)
 	}
 }
 

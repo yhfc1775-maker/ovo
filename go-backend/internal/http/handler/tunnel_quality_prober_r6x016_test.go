@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go-backend/internal/ws"
 )
 
 // R6X-016：隧道质量快照的候选跳逐跳错误串（probeCandidateGroupLinks 与
@@ -76,7 +78,7 @@ func TestR6X016PublicTargetCandidateErrorClassified(t *testing.T) {
 	t.Run("type2 exit to public", func(t *testing.T) {
 		h := setupProbeTargetTunnelHandler(t)
 		seedQualityForwardTunnel(t, h, 97, []int{1})
-		raw := errors.New("节点连接已断开")
+		raw := ws.ErrNodeDisconnected
 		p := newTunnelQualityProber(h)
 		p.probeNode = func(nodeID int64, ip string, port int, options diagnosisExecOptions) (float64, float64, error) {
 			if fmt.Sprintf("%d|%s|%d", nodeID, ip, port) == "30|www.bing.com|443" {

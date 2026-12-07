@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-image-digest-freshness-selftest.sh — 镜像 digest 新鲜度门禁的变体自检（A-R3-NEW-01/02/03、A-R4-NEW-01/02）。
+# check-image-digest-freshness-selftest.sh — 镜像 digest 新鲜度门禁的变体自检（A-R3-NEW-01/02/03、A-R4-NEW-01/02、A-R5-NEW-01/02）。
 #
 # 背景：本门此前无任何变异自测——65 位 digest 被静默截断成 64 位
 # 误判 fresh（A-R3-NEW-01）、畸形近似 pin 行在混合文件里被静默
@@ -12,6 +12,10 @@
 # 与“被拒在核对范围外”是同一报文类）。
 #
 # A-R4-NEW-01 的尾巴变体（变体 8/9）是 exit 1 断言，直接入自检；
+# A-R5-NEW-01 的非字母数字尾巴变体（变体 12：_x / .bak / -x / :foo / /foo 五种尾巴）
+# 同为 exit 1 断言；A-R5-NEW-02 的变量化/行首裸 token 变体（变体 13/14 畸形 exit 1、
+# 变体 15 长度正确变量化 exit 2“无法核对”、变体 16 行首裸长度正确 exit 1“缺少镜像名”、
+# 变体 17 排除口径对照 exit 2 且无格式错误）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -122,5 +126,47 @@ run_gate "$TMP/v11.log" "$TMP/v11.txt"; rc=$?
 expect_rc 2 "$rc" "variant 11" "$TMP/v11.log"
 grep -q "registry 不可达" "$TMP/v11.log" && ! grep -q "不支持非 Docker Hub" "$TMP/v11.log" && echo "OK: variant 11 reached Docker Hub (uncheckable, not rejected)" || {
   echo "FAIL: variant 11 did not reach Docker Hub as expected"; sed 's/^/    /' "$TMP/v11.log"; exit 1; }
+
+echo "== variant 12: 64-bit digest followed by '_x' / '.bak' / '-x' / ':foo' / '/foo' tails must FAIL exit 1 and name the trailing chars (A-R5-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine:3.22@sha256:%s_x\nFROM alpine:3.22@sha256:%s.bak\nFROM alpine:3.22@sha256:%s-x\nFROM alpine:3.22@sha256:%s:foo\nFROM alpine:3.22@sha256:%s/foo\n' "$A322" "$A322" "$A322" "$A322" "$A322" "$A322" > "$TMP/v12.txt"
+run_gate "$TMP/v12.log" "$TMP/v12.txt"; rc=$?
+expect_rc 1 "$rc" "variant 12" "$TMP/v12.log"
+grep -q "digest 后有多余字符" "$TMP/v12.log" && grep -q "_x" "$TMP/v12.log" && grep -q ".bak" "$TMP/v12.log" && grep -q ":foo" "$TMP/v12.log" && grep -q "/foo" "$TMP/v12.log" && echo "OK: variant 12 caught all five tails and named" || {
+  echo "FAIL: variant 12 caught but not all tails were named"; sed 's/^/    /' "$TMP/v12.log"; exit 1; }
+
+echo "== variant 13: variable image \${IMAGE} with 63-bit digest mixed with a valid pin must FAIL exit 1 and name the length (A-R5-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM ${IMAGE}@sha256:%s\n' "$A322" "${A322:0:63}" > "$TMP/v13.txt"
+run_gate "$TMP/v13.log" "$TMP/v13.txt"; rc=$?
+expect_rc 1 "$rc" "variant 13" "$TMP/v13.log"
+grep -q "63 位" "$TMP/v13.log" && grep -q '\${IMAGE}' "$TMP/v13.log" && echo "OK: variant 13 caught and named" || {
+  echo "FAIL: variant 13 caught but the variable pin was not named"; sed 's/^/    /' "$TMP/v13.log"; exit 1; }
+
+echo "== variant 14: bare @sha256: with 63-bit digest at line start mixed with a valid pin must FAIL exit 1 and name the length (A-R5-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\n@sha256:%s\n' "$A322" "${A322:0:63}" > "$TMP/v14.txt"
+run_gate "$TMP/v14.log" "$TMP/v14.txt"; rc=$?
+expect_rc 1 "$rc" "variant 14" "$TMP/v14.log"
+grep -q "63 位" "$TMP/v14.log" && echo "OK: variant 14 caught and named" || {
+  echo "FAIL: variant 14 caught but the bare pin was not named"; sed 's/^/    /' "$TMP/v14.log"; exit 1; }
+
+echo "== variant 15: variable image \${IMAGE} with correct-length digest must be UNCHECKABLE exit 2, not fresh (A-R5-NEW-02) =="
+printf 'FROM ${IMAGE}@sha256:%s\n' "$A322" > "$TMP/v15.txt"
+run_gate "$TMP/v15.log" "$TMP/v15.txt"; rc=$?
+expect_rc 2 "$rc" "variant 15" "$TMP/v15.log"
+grep -q "变量化镜像引用无法核对" "$TMP/v15.log" && grep -q '\${IMAGE}' "$TMP/v15.log" && ! grep -q "全部.*新鲜" "$TMP/v15.log" && echo "OK: variant 15 uncheckable and named" || {
+  echo "FAIL: variant 15 was not reported uncheckable as expected"; sed 's/^/    /' "$TMP/v15.log"; exit 1; }
+
+echo "== variant 16: bare @sha256: with correct-length digest at line start must FAIL exit 1 and name the missing image (A-R5-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\n@sha256:%s\n' "$A322" "$A322" > "$TMP/v16.txt"
+run_gate "$TMP/v16.log" "$TMP/v16.txt"; rc=$?
+expect_rc 1 "$rc" "variant 16" "$TMP/v16.log"
+grep -q "缺少镜像名" "$TMP/v16.log" && echo "OK: variant 16 caught and named" || {
+  echo "FAIL: variant 16 caught but the missing image was not named"; sed 's/^/    /' "$TMP/v16.log"; exit 1; }
+
+echo "== variant 17: isolated @sha256: in a comment, 40-bit git SHA and bare 31-bit hex must stay excluded (no format error) (A-R5-NEW-02) =="
+printf 'FROM docker.io/library/does-not-exist-ovo-test@sha256:%s\n# comment mentions @sha256: literally\nFROM actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\nabcdef0123456789abcdef01234567\n' "$A322" > "$TMP/v17.txt"
+run_gate "$TMP/v17.log" "$TMP/v17.txt"; rc=$?
+expect_rc 2 "$rc" "variant 17" "$TMP/v17.log"
+grep -q "registry 不可达" "$TMP/v17.log" && ! grep -q "digest 格式错误" "$TMP/v17.log" && echo "OK: variant 17 exclusions held (uncheckable, not a format error)" || {
+  echo "FAIL: variant 17 exclusions did not hold"; sed 's/^/    /' "$TMP/v17.log"; exit 1; }
 
 echo "SELFTEST PASS"

@@ -200,7 +200,9 @@ func TestIsKernelApplyTimeoutError(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{errors.New("等待节点响应超时"), true},
+		{ws.ErrNodeResponseTimeout, true},
+		// X-R5-NEW-05：超时走哨兵，旧字面纯文本不再判超时。
+		{errors.New("等待节点响应超时"), false},
 		{errors.New("节点不在线"), false},
 		{errors.New("命令执行失败"), false},
 		{nil, false},

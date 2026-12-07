@@ -25,7 +25,7 @@ func TestSwitchTunnelEngineSurfacesHardFailure(t *testing.T) {
 	}
 
 	// 目标节点不存在 → realm 下发硬失败，必须从返回值可见（旧实现吞掉）。
-	if _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{999999}); err == nil {
+	if _, _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{999999}); err == nil {
 		t.Fatalf("A4-003: switch to realm with missing node must surface an error")
 	}
 }
@@ -47,7 +47,7 @@ func TestSwitchTunnelEngineOfflineNodeIsNotHardFailure(t *testing.T) {
 
 	// 节点无 agent 会话（离线）：删除/下发都被自愈语义吸收，不报硬失败，
 	// 且 realm 内核行照常建立（与 TestRealmEngineSwitchConverges 同口径）。
-	if _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
+	if _, _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
 		t.Fatalf("offline node switch must not be a hard failure, got %v", err)
 	}
 }

@@ -181,7 +181,9 @@ func TestDistributeNodeTunnelTLSLeavesNotReadyOnSendError(t *testing.T) {
 	}
 }
 
-var errFakeTunnelTLSNodeOffline = errors.New("节点不在线")
+// X-R5-NEW-06：假离线错须用 WS 哨兵——生产真实发送方在会话缺失时
+// 返回该哨兵，离线判型只认哨兵，不再扫 "节点不在线" 文案。
+var errFakeTunnelTLSNodeOffline = ws.ErrNodeOffline
 
 // TestEnsureNodeTunnelTLSReadyReissuesWhenStatusDisagrees: a node
 // marked Ready whose agent no longer holds the material (status

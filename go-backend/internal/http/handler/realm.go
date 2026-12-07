@@ -537,10 +537,13 @@ func (h *Handler) realmForwardOfflineNodeIDs(forward *forwardRecord) []int64 {
 // 分叉。现在聚合硬失败返回给调用方呈现；节点离线/超时属既有自愈语义
 // （重连后对账收敛），仍只记日志不算失败，与 syncRealmNodes 的
 // warnings 口径一致。
-func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNodeIDs, newEntryNodeIDs []int64) ([]int64, error) {
+//
+// EF-R5-NEW-02：同步返回的非跳过警告（确认待定、限速下发失败等）
+// 一并回传——调用方 tunnelUpdate 须把它们无条件并入回执，不得丢弃。
+func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNodeIDs, newEntryNodeIDs []int64) ([]int64, []string, error) {
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	nodes := append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...)
 	var hardErrs []error
@@ -548,6 +551,7 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 	// 报成功时调用方须在回执标 pending 并排期 30 秒重试（在线
 	// 超时无重连事件，全靠本排期收敛）；collect 仍只记日志不算失败。
 	var skippedAll []int64
+	var engineWarnings []string
 	collect := func(op string, err error) {
 		if err == nil {
 			return
@@ -577,23 +581,25 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			}
 		}
 		// Free the ports first, then start the agent's services.
-		_, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+		realmWarnings, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+		engineWarnings = append(engineWarnings, realmWarnings...)
 		skippedAll = uniqueInt64s(append(skippedAll, realmSkipped...))
 		if err != nil {
 			collect("realm 收敛", err)
 		}
 		for i := range forwards {
-			_, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+			fwdWarnings, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+			engineWarnings = append(engineWarnings, fwdWarnings...)
 			skippedAll = uniqueInt64s(append(skippedAll, fwdSkipped...))
 			collect("gost 服务同步", err)
 		}
-		return skippedAll, errors.Join(hardErrs...)
+		return skippedAll, engineWarnings, errors.Join(hardErrs...)
 	}
 	// R2-F4-01 兜底：正常路径已由 tunnelUpdate 验证段以同一谓词整单
 	// 拒绝；此处在删任何 gost 服务之前复检，防绕过更新面直调本函数
 	// 时多目标 fifo/rand 被静默改写为 realm 轮询。
 	if err := validateRealmEngineSwitchForwards(forwards); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i := range forwards {
 		for _, nodeID := range uniqueInt64s(nodes) {
@@ -623,7 +629,10 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			h.deleteForwardConnLimiterOnNode(&forwards[i], nodeID)
 		}
 	}
-	_, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+	// EF-R5-NEW-02：gost→realm 分支的 realm 下发警告同样回传，
+	// 不得丢弃（与 realm→gost 分支同口径）。
+	realmWarnings, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+	engineWarnings = append(engineWarnings, realmWarnings...)
 	skippedAll = uniqueInt64s(append(skippedAll, realmSkipped...))
 	if err != nil {
 		collect("realm 下发", err)
@@ -633,7 +642,7 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 	// 首采样才建基线（真机 T10 观察到切换后计数 ≥8 分钟不动、仅迟到
 	// 部分入账）。
 	h.settleRealmCountersAtSwitch(nodes)
-	return skippedAll, errors.Join(hardErrs...)
+	return skippedAll, engineWarnings, errors.Join(hardErrs...)
 }
 
 // markPendingRealmSettle / consumePendingRealmSettle /

@@ -158,7 +158,7 @@ func TestSwitchTunnelEngineRejectsMultiTargetFifo(t *testing.T) {
 	tunnelID := seedTunnelForNftables(t, h, "switch-gate-tunnel", nodeID)
 	_ = seedForwardForNftables(t, h, tunnelID, nodeID, "203.0.113.5:443,203.0.113.6:443", 20000)
 
-	_, err = h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID})
+	_, _, err = h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID})
 	if err == nil {
 		t.Fatal("R2-F4-01: switch with multi-target fifo forward must be rejected")
 	}
@@ -170,7 +170,7 @@ func TestSwitchTunnelEngineRejectsMultiTargetFifo(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE forward SET strategy = 'round' WHERE tunnel_id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
+	if _, _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
 		t.Fatalf("switch with multi-target round must proceed, got %v", err)
 	}
 }

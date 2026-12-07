@@ -1154,6 +1154,11 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 			if fwd, ferr := h.getForwardRecord(forwardID); ferr != nil || fwd == nil {
 				warnings = append(warnings, "中转入口标记重推失败：转发记录读取失败，连接日志暂收不到该中转入口的记录")
 			} else if _, repushSkipped, err := h.syncForwardServicesWithWarnings(fwd, "UpdateService", true); err != nil {
+				// X-R5-NEW-02：硬失败同回跳过集先并集、后判 err（与
+				// retargetRelays / syncRelayProxyProtocol / 本文件 3 个
+				// resync 同口径）——跳过节点仍须进 pending + 30 秒重试，
+				// 不得随 err 分支丢弃。
+				relaySkippedAll = uniqueInt64s(append(relaySkippedAll, repushSkipped...))
 				warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(err)))
 			} else {
 				relaySkippedAll = uniqueInt64s(append(relaySkippedAll, repushSkipped...))

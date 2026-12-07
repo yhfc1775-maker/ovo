@@ -161,10 +161,19 @@ func IsCommandRejected(err error) bool {
 
 type CommandResult struct {
 	agentRejected bool
-	Type          string                 `json:"type"`
-	Success       bool                   `json:"success"`
-	Message       string                 `json:"message"`
-	Data          map[string]interface{} `json:"data,omitempty"`
+	// nodeDisconnected is only set by failPendingForNode: the command
+	// was in flight when its node's session died, so the result is a
+	// disconnect finalization — not an agent verdict and not a timeout.
+	// SendCommandContext turns it into ErrNodeDisconnected so callers
+	// classify by errors.Is instead of scanning the message text
+	// (X-R5-NEW-04). The field is panel-side only: results built from
+	// agent JSON (tryResolvePending) never set it, so no agent change
+	// is needed.
+	nodeDisconnected bool
+	Type             string                 `json:"type"`
+	Success          bool                   `json:"success"`
+	Message          string                 `json:"message"`
+	Data             map[string]interface{} `json:"data,omitempty"`
 }
 
 type Server struct {
@@ -1142,6 +1151,17 @@ func (s *Server) SendCommand(nodeID int64, cmdType string, data interface{}, tim
 // 发”跟踪，不得当作未下发释放互斥。
 var ErrNodeOffline = errors.New("节点不在线")
 
+// ErrNodeDisconnected 是在途命令被断线终局的哨兵（X-R5-NEW-04）：
+// failPendingForNode 经 CommandResult.nodeDisconnected 把断开信号带回
+// SendCommandContext，由其写出本哨兵——字面与旧纯文本逐字相同，可见文案
+// 不变；调用方以 errors.Is 判型，不再扫 "节点连接已断开" 文案。
+var ErrNodeDisconnected = errors.New("节点连接已断开")
+
+// ErrNodeResponseTimeout 是等回执超时的哨兵（X-R5-NEW-05）：命令已发出、
+// 回执没在预算内回来。字面与旧纯文本逐字相同，可见文案不变；调用方以
+// errors.Is 判型，不再扫 "等待节点响应超时" 文案。
+var ErrNodeResponseTimeout = errors.New("等待节点响应超时")
+
 // SendCommandContext X-P3-26：带上下文的 SendCommand 变体——ctx 取消时
 // 立即清理 pending 并返回 ctx.Err()，不再等满 timeout（批量升级/下发在
 // 请求取消后须停止派发与等待）。
@@ -1273,6 +1293,11 @@ func (s *Server) SendCommandContext(ctx context.Context, nodeID int64, cmdType s
 			if strings.TrimSpace(result.Message) == "" {
 				result.Message = "命令执行失败"
 			}
+			// X-R5-NEW-04：在途断线终局（failPendingForNode）走类型化
+			// 哨兵，不再把纯文本 "节点连接已断开" 当普通错误回。
+			if result.nodeDisconnected {
+				return result, ErrNodeDisconnected
+			}
 			if result.agentRejected {
 				return result, &CommandRejectedError{Message: result.Message}
 			}
@@ -1281,7 +1306,8 @@ func (s *Server) SendCommandContext(ctx context.Context, nodeID int64, cmdType s
 		return result, nil
 	case <-time.After(timeout):
 		cleanup()
-		return CommandResult{}, errors.New("等待节点响应超时")
+		// X-R5-NEW-05：等回执超时走类型化哨兵。
+		return CommandResult{}, ErrNodeResponseTimeout
 	}
 }
 
@@ -1356,7 +1382,9 @@ func (s *Server) failPendingForNode(nodeID int64, message string) {
 
 	for _, item := range items {
 		select {
-		case item.pr.ch <- CommandResult{Success: false, Message: message}:
+		// X-R5-NEW-04：断线终局带类型化信号——等待方经
+		// SendCommandContext 拿到 ErrNodeDisconnected 哨兵。
+		case item.pr.ch <- CommandResult{Success: false, Message: message, nodeDisconnected: true}:
 		default:
 		}
 		close(item.pr.ch)

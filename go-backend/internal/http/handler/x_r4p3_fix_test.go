@@ -429,7 +429,7 @@ func TestXR4P3SwitchTunnelEngineOfflineSkipIsPending(t *testing.T) {
 	a := newOfflineRedeployAgent(t)
 	fwd, _ := seedEFR3P3RealmForwards(t, a)
 
-	skipped, err := a.h.switchTunnelEngine(fwd.TunnelID, true, []int64{1}, []int64{1})
+	skipped, _, err := a.h.switchTunnelEngine(fwd.TunnelID, true, []int64{1}, []int64{1})
 	if err != nil {
 		t.Fatalf("switchTunnelEngine(realm->gost, offline node) = %v, want nil error with a pending skip", err)
 	}

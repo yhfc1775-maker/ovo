@@ -464,8 +464,12 @@ func TestNodeSwapSetNonTimeoutDoesNotReconcile(t *testing.T) {
 }
 
 func TestIsNodeSwapSetTimeoutError(t *testing.T) {
-	if !isNodeSwapSetTimeoutError(errors.New("等待节点响应超时")) {
-		t.Fatalf("exact timeout text must match")
+	// X-R5-NEW-05：超时走哨兵，旧字面纯文本不再判超时。
+	if !isNodeSwapSetTimeoutError(ws.ErrNodeResponseTimeout) {
+		t.Fatalf("timeout sentinel must match")
+	}
+	if isNodeSwapSetTimeoutError(errors.New("等待节点响应超时")) {
+		t.Fatalf("old timeout literal text must not match")
 	}
 	if isNodeSwapSetTimeoutError(nil) {
 		t.Fatalf("nil must not match")

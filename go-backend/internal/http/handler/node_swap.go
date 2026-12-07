@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 
 	"go-backend/internal/http/response"
 	"go-backend/internal/store/model"
+	"go-backend/internal/ws"
 )
 
 // --- 节点一键设置 Swap ---
@@ -111,8 +113,10 @@ func nodeSwapCommandError(w http.ResponseWriter, cmdErr error) {
 }
 
 // isNodeSwapSetTimeoutError 判断 SwapSet 错误是否为「等回执超时」：
-// SendCommand 的超时文本是「等待节点响应超时」（与 kernel.go 的
-// isKernelApplyTimeoutError 同口径）。只有这个错误才触发超时后复查——
+// X-R5-NEW-05：SendCommand 的超时走 WS 哨兵 errors.Is(err,
+// ws.ErrNodeResponseTimeout)（与 kernel.go 的
+// isKernelApplyTimeoutError 同口径），不再扫「等待节点响应超时」文案。
+// 只有这个错误才触发超时后复查——
 // 命令本身已发出、agent 侧仍在执行，超时不等于失败；其他错误
 // （不在线、agent 业务拒绝等）是 agent 或通道自己的 verdict，
 // 复查只会读到同一个失败状态，不复查、原文回执。
@@ -120,7 +124,7 @@ func isNodeSwapSetTimeoutError(err error) bool {
 	if err == nil {
 		return false
 	}
-	return strings.Contains(err.Error(), "等待节点响应超时")
+	return errors.Is(err, ws.ErrNodeResponseTimeout)
 }
 
 // nodeSwapReconcileInfoTimeout 是超时后复查腿（SwapInfo）的预算。

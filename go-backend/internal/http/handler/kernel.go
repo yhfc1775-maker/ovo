@@ -61,13 +61,14 @@ var kernelStatusInterval = 60 * time.Second
 var errApplyConfirmPending = errors.New("下发已发出，正在确认生效状态")
 
 // isKernelApplyTimeoutError 判断下发错误是否为「等回执超时」：命令
-// 本身已发出，只有回执没在预算内回来。SendCommand 的超时文本是
-// 「等待节点响应超时」；上下文超时的标准文本一并覆盖。
+// 本身已发出，只有回执没在预算内回来。X-R5-NEW-05：SendCommand 的
+// 超时走 WS 哨兵 errors.Is(err, ws.ErrNodeResponseTimeout)，不再扫
+// 「等待节点响应超时」文案；上下文超时的标准哨兵一并覆盖。
 func isKernelApplyTimeoutError(err error) bool {
 	if err == nil {
 		return false
 	}
-	return strings.Contains(err.Error(), "等待节点响应超时") ||
+	return errors.Is(err, ws.ErrNodeResponseTimeout) ||
 		errors.Is(err, context.DeadlineExceeded)
 }
 

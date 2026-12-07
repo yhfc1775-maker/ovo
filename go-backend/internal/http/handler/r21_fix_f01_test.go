@@ -73,7 +73,7 @@ func TestR21F01EngineSwitchGostToRealmDeletesRuleLimiter(t *testing.T) {
 	if err := a.h.repo.DB().Exec(`UPDATE tunnel SET engine = 'realm' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatalf("set engine realm: %v", err)
 	}
-	if _, err := a.h.switchTunnelEngine(tunnelID, false, []int64{1}, []int64{1}); err != nil {
+	if _, _, err := a.h.switchTunnelEngine(tunnelID, false, []int64{1}, []int64{1}); err != nil {
 		t.Fatalf("switch to realm: %v", err)
 	}
 	if got := len(a.commandsOfType("DeleteService")); got == 0 {
@@ -118,7 +118,7 @@ func TestR21F01EngineSwitchRealmToGostRecreatesLimiter(t *testing.T) {
 	if err := a.h.repo.DB().Exec(`UPDATE tunnel SET engine = 'realm' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatalf("set engine realm: %v", err)
 	}
-	if _, err := a.h.switchTunnelEngine(tunnelID, false, []int64{1}, []int64{1}); err != nil {
+	if _, _, err := a.h.switchTunnelEngine(tunnelID, false, []int64{1}, []int64{1}); err != nil {
 		t.Fatalf("switch to realm: %v", err)
 	}
 	if got := len(r19F03DeleteCLimiterCommands(t, a)); got != 2 {
@@ -128,7 +128,7 @@ func TestR21F01EngineSwitchRealmToGostRecreatesLimiter(t *testing.T) {
 	if err := a.h.repo.DB().Exec(`UPDATE tunnel SET engine = '' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatalf("set engine gost: %v", err)
 	}
-	if _, err := a.h.switchTunnelEngine(tunnelID, true, []int64{1}, []int64{1}); err != nil {
+	if _, _, err := a.h.switchTunnelEngine(tunnelID, true, []int64{1}, []int64{1}); err != nil {
 		t.Fatalf("switch back to gost: %v", err)
 	}
 	if got := len(a.commandsOfType("UpdateService")); got == 0 {

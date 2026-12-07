@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"go-backend/internal/ws"
 )
 
 // R5X-025：隧道质量快照的四处 err 落串（probeTunnel 的 type-1 主探、
@@ -47,7 +49,7 @@ func TestR5X025TunnelQualitySnapshotErrorClassification(t *testing.T) {
 	t.Run("type2 primary hop", func(t *testing.T) {
 		h := setupProbeTargetTunnelHandler(t)
 		seedQualityForwardTunnel(t, h, 92, []int{1})
-		raw := errors.New("节点连接已断开")
+		raw := ws.ErrNodeDisconnected
 		p := newTunnelQualityProber(h)
 		p.probeNode = func(nodeID int64, ip string, port int, options diagnosisExecOptions) (float64, float64, error) {
 			if fmt.Sprintf("%d|%s|%d", nodeID, ip, port) == "10|10.0.0.30|30030" {

@@ -4732,7 +4732,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 	if engine != oldTunnel.Engine {
 		// A4-003：切换的数据面硬失败必须让用户可见（与下方引擎未变分支
 		// 返回 syncRealmNodes 错误的口径一致），不再恒报成功。
-		engineSkipped, err := h.switchTunnelEngine(id, tunnelIsRealm(oldTunnel), oldEntryNodeIDs, newEntryNodeIDs)
+		engineSkipped, engineWarnings, err := h.switchTunnelEngine(id, tunnelIsRealm(oldTunnel), oldEntryNodeIDs, newEntryNodeIDs)
 		// X-R4-NEW-01：无论成败，跳过的节点都排期 30 秒重试——
 		// 在线超时无重连事件可收敛，全靠本载体（与 type-2 apply
 		// 分支 R18-B4-01 的硬失败仍排期同口径）；pending 行进
@@ -4752,6 +4752,10 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 			response.WriteJSON(w, response.ErrDefault(errMsg))
 			return
 		}
+		// EF-R5-NEW-02：非跳过警告（确认待定、限速下发失败等）
+		// 无条件并入回执（与 EF-R4-NEW-03 的 realm/gost 非切换
+		// 分支同口径）；排期仍只在有跳过时做（见上方）。
+		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, engineWarnings...)
 		respondTunnelUpdateOK()
 		return
 	}
@@ -7420,6 +7424,20 @@ func (h *Handler) buildForwardResidueHint(forward *forwardRecord) string {
 	return sb.String()
 }
 
+// translateNftSyncError 把 nft 同步失败转译成人话（EF-R5-NEW-01）：
+// 节点不可达（SSH 拨号/连接被拒/超时等，见 isNodeUnreachableError）
+// 时按 gost/realm 分支同口径走 translateNodeOfflineError；其他错误
+// 原样硬返，不得把真实配置失败谎报成离线。
+func (h *Handler) translateNftSyncError(err error, nodeID int64, action nodeOfflineAction) error {
+	if err == nil {
+		return nil
+	}
+	if !isNodeUnreachableError(err) {
+		return err
+	}
+	return h.translateNodeOfflineError(&nodeOfflineError{nodeIDs: []int64{nodeID}}, action)
+}
+
 func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 	id := idFromBody(r, w)
 	if id <= 0 {
@@ -7470,7 +7488,10 @@ func (h *Handler) forwardPause(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardPause: sync nftables", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-R5-NEW-01：nft 暂停离线时同样转译成人话（与 gost/
+			// realm 分支的 translateNodeOfflineError 同口径），不
+			// 得把 SSH 原文直接回给用户；非不可达错误仍原样硬返。
+			response.WriteJSON(w, response.ErrDefault(h.translateNftSyncError(err, entryNodeIDs[0], nodeOfflinePause).Error()))
 			return
 		}
 		if err := h.repo.UpdateForwardStatus(id, model.ForwardStatusPaused, time.Now().UnixMilli()); err != nil {
@@ -7612,7 +7633,14 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 			if respondInternalIfRepoError(w, "forwardResume: sync nftables", err) {
 				return
 			}
-			response.WriteJSON(w, response.ErrDefault(err.Error()))
+			// EF-R5-NEW-01：nft 恢复离线时同样转译成人话；恢复文案
+			// 按转发当前状态选（EF-R4-NEW-08 同口径），非不可达
+			// 错误仍原样硬返。
+			resumeAction := nodeOfflineResume
+			if forward.Status != model.ForwardStatusPaused {
+				resumeAction = nodeOfflineResumeActive
+			}
+			response.WriteJSON(w, response.ErrDefault(h.translateNftSyncError(err, entryNodeIDs[0], resumeAction).Error()))
 			return
 		}
 		if err := h.ActivateForwardIfNotPending(id, now); err != nil {
@@ -7970,6 +7998,9 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 		exclude map[int64]bool
 		include []*forwardRecord
 		names   map[int64]string
+		// EF-R5-NEW-01：恢复失败文案按条选（EF-R4-NEW-08 同口径），
+		// 分组 reconcile 失败时须按各转发当前 status 选 resume 文案。
+		statuses map[int64]int
 	}
 	nftGroups := make(map[int64]*nftIntent)
 	// R3 B08-002：nft 意图项的 status 写入推迟到分组 reconcile 之后，
@@ -8030,7 +8061,7 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 			}
 			intent, ok := nftGroups[entryNodeIDs[0]]
 			if !ok {
-				intent = &nftIntent{exclude: make(map[int64]bool), names: make(map[int64]string)}
+				intent = &nftIntent{exclude: make(map[int64]bool), names: make(map[int64]string), statuses: make(map[int64]int)}
 				nftGroups[entryNodeIDs[0]] = intent
 			}
 			if action == "pause" {
@@ -8043,6 +8074,7 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 				reservedByUserTunnel[resKey]++
 			}
 			intent.names[id] = forward.Name
+			intent.statuses[id] = forward.Status
 			continue
 		}
 		if err := h.controlForwardServices(forward, serviceCmd, false); err != nil {
@@ -8076,7 +8108,14 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 		if err := h.syncNftablesNodeWithOverrides(nodeID, intent.exclude, intent.include); err != nil {
 			for id, name := range intent.names {
 				f++
-				failures = appendBatchFailureReason(failures, id, name, err.Error())
+				// EF-R5-NEW-01：批量 nft 组离线时同样转译成人话
+				// （与 gost/realm 批量分支同口径）；恢复按各转发
+				// 当前 status 选文案，非不可达错误仍原样硬返。
+				batchAction := offlineAction
+				if batchAction == nodeOfflineResume && intent.statuses[id] != model.ForwardStatusPaused {
+					batchAction = nodeOfflineResumeActive
+				}
+				failures = appendBatchFailureReason(failures, id, name, h.translateNftSyncError(err, nodeID, batchAction).Error())
 			}
 			continue
 		}
@@ -8182,10 +8221,11 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 		}
 		syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		batchWarnings = append(batchWarnings, syncWarnings...)
-		if err != nil {
-			f++
-			failures = appendBatchFailure(failures, id, forward.Name, err)
-		} else if len(syncSkipped) > 0 {
+		// X-R5-NEW-01：硬失败同回跳过集一并收口——先并集、后判 err
+		// （与 retargetRelays / syncRelayProxyProtocol / 3 个 resync
+		// 同口径）。err 分支丢弃 syncSkipped 会使跳过节点既无 pending
+		// 行也无 30 秒重试，一直滞留到下一次手动重推。
+		if len(syncSkipped) > 0 {
 			// X-R4-NEW-01：离线跳过不计 success——计 pending + 警告
 			// + 30 秒重试排期。在线超时同样无重连事件，全靠本排期收敛。
 			queued := h.scheduleSkippedNodeRetries(syncSkipped)
@@ -8193,7 +8233,11 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 			batchWarnings = append(batchWarnings, reason)
 			pending++
 			pendingList = append(pendingList, batchFailureDetail{ID: id, Name: forward.Name, Reason: reason})
-		} else {
+		}
+		if err != nil {
+			f++
+			failures = appendBatchFailure(failures, id, forward.Name, err)
+		} else if len(syncSkipped) == 0 {
 			s++
 		}
 	}
@@ -10425,8 +10469,9 @@ func deferTunnelRuntimeApplyReason(err error) (string, bool) {
 	}
 	// X-R4-NEW-02：离线判型走 WS 哨兵 errors.Is(err, ws.ErrNodeOffline)，
 	// 不再扫 "节点不在线" 文案——哨兵字面一改，文案扫描会把离线误判
-	// 成硬失败。超时臂仍是文案口径：回执超时（"等待节点响应超时"）
-	// 是 ws 侧 errors.New 的纯文本、无哨兵，短期无法类型化（见下）。
+	// 成硬失败。超时臂走哨兵 errors.Is(err, ws.ErrNodeResponseTimeout)
+	// （X-R5-NEW-05）；"timeout" / "超时" 通用子串保留，只覆盖传输层
+	// 超时文本（net "i/o timeout" 等非 ws 超时），不覆盖 ws 超时字面。
 	if errors.Is(err, ws.ErrNodeOffline) {
 		return "offline", true
 	}
@@ -10441,11 +10486,19 @@ func deferTunnelRuntimeApplyReason(err error) (string, bool) {
 	// 才看文本（与 upgrade.go 的 containerFormRejectionMessage
 	// 同口径），传输错误与普通 errors.New 即使文本巧合也不命中；
 	// 比对用当前哨兵字面，哨兵一改写旧文本即失配，X-R4-NEW-02
-	// 的负例与哨兵改写守卫仍成立。
-	if ws.IsCommandRejected(err) && strings.TrimSpace(err.Error()) == strings.TrimSpace(ws.ErrNodeOffline.Error()) {
+	// 的负例与哨兵改写守卫仍成立。X-R5-NEW-03：比对先经 errors.As
+	// 解出拒绝原文——面板侧 %w 前缀（如 "下发失败: ..."）不得遮住
+	// agent 的拒绝文本，否则包装过的拒绝会静默退化成硬失败。
+	var rejected *ws.CommandRejectedError
+	if errors.As(err, &rejected) && strings.TrimSpace(rejected.Message) == strings.TrimSpace(ws.ErrNodeOffline.Error()) {
 		return "offline", true
 	}
-	if strings.Contains(msg, "等待节点响应超时") || strings.Contains(msg, "timeout") || strings.Contains(msg, "超时") {
+	// X-R5-NEW-05：ws 等回执超时走哨兵 errors.Is(err,
+	// ws.ErrNodeResponseTimeout)——超时文案一改仍判 pending。
+	if errors.Is(err, ws.ErrNodeResponseTimeout) {
+		return "timeout", true
+	}
+	if strings.Contains(msg, "timeout") || strings.Contains(msg, "超时") {
 		return "timeout", true
 	}
 	return "", false

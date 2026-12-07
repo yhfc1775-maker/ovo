@@ -540,7 +540,7 @@ func TestFix2AOfflineRealmSwitchSettlesOnReconnect(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = 'realm' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
+	if _, _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
 		t.Fatalf("switch to realm: %v", err)
 	}
 	if inF, outF := readFlow(); inF != 0 || outF != 0 {
@@ -557,7 +557,7 @@ func TestFix2AOfflineRealmSwitchSettlesOnReconnect(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = '' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	_, _ = h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID})
+	_, _, _ = h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID})
 	if !h.hasPendingRealmSettle(nodeID) {
 		t.Fatalf("V2-04: offline realm->gost switch must record a pending settle marker for node %d", nodeID)
 	}
