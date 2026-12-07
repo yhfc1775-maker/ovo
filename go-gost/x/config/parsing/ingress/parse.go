@@ -63,11 +63,13 @@ func ParseIngress(cfg *config.IngressConfig) ingress.Ingress {
 			// D-LANE-NEW-01: a null rule entry (on-disk JSON null
 			// read back as a nil *IngressRuleConfig)
 			// dereferenced rule.Hostname below and panicked
-			// cold-start LoadLenient. StripNilConfigItems only
-			// strips top-level nils, so a null inside
-			// ingresses[].rules[] reached here alive. Skip loudly,
-			// naming the index and the ingress name, like the
-			// D42-01 nil hop.
+			// cold-start LoadLenient. StripNilConfigItems now
+			// strips nested nils too and heals the persisted
+			// file, so a null inside ingresses[].rules[] no
+			// longer reaches here from disk; this guard is
+			// defence in depth for a config built in memory,
+			// bypassing the heal. Skip loudly, naming the index
+			// and the ingress name, like the D42-01 nil hop.
 			log.Warnf("skipping nil ingress rule entry at index %d in ingress %q (persisted null entry); ingress keeps the remaining rules", i, cfg.Name)
 			continue
 		}

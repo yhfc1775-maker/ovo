@@ -235,6 +235,7 @@ func TestFix3CF301BatchChangeTunnelKeepsKeptNodePorts(t *testing.T) {
 		Data struct {
 			SuccessCount int `json:"successCount"`
 			FailCount    int `json:"failCount"`
+			PendingCount int `json:"pendingCount"`
 			Failures     []struct {
 				Reason string `json:"reason"`
 			} `json:"failures"`
@@ -243,8 +244,10 @@ func TestFix3CF301BatchChangeTunnelKeepsKeptNodePorts(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
 		t.Fatalf("decode batch change tunnel response: %v body=%s", err, res.Body.String())
 	}
-	if out.Code != 0 || out.Data.SuccessCount != 1 || out.Data.FailCount != 0 {
-		t.Fatalf("batch change tunnel = %+v body=%s, want one success", out, res.Body.String())
+	// X-R4-NEW-01：夹具节点从未上线，离线跳过不再计 success——计 pending
+	// 1 条；保口本体不变（保留节点逐节点保口、新增节点用规范口）。
+	if out.Code != 0 || out.Data.SuccessCount != 0 || out.Data.PendingCount != 1 || out.Data.FailCount != 0 {
+		t.Fatalf("batch change tunnel = %+v body=%s, want one pending (offline nodes), no failure", out, res.Body.String())
 	}
 	assertPortsEqual(t, fx.portsOf(t, id), map[int64]int{nodeA: 15000, nodeB: 35000, nodeC: 15000})
 }

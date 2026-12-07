@@ -15,9 +15,11 @@
 # registry host（含端口）的 pin 不在本脚本核对范围，直接点名拒绝，
 # 绝不拿错仓库名去 Docker Hub 鉴权——但 Docker Hub 自家域名
 # （docker.io / registry-1.docker.io / index.docker.io）是例外，
-# 去前缀后按 Docker Hub 核对（A-R3-NEW-02）。畸形 pin 行
+# 去前缀后按 Docker Hub 核对（A-R3-NEW-02；大写域名与 :443
+# 默认端口先归一化，A-R4-NEW-02）。畸形 pin 行
 # （digest 非 64 位 hex、scheme 非小写 sha256:、缺冒号、缺
-# sha256: 前缀）不静默跳过，直接点名报错（A-R3-NEW-01/03）。
+# sha256: 前缀、64 位 hex 后粘连多余字符）不静默跳过，直接点名
+# 报错（A-R3-NEW-01/03、A-R4-NEW-01）。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -29,7 +31,8 @@
 # 退出码：0 = 全部 pin 新鲜；1 = 有过期 pin（逐个点名）、同一
 # image:tag 在多处 pin 了不同 digest（分叉），或 pin 行格式错误
 # （digest 非 64 位 hex、scheme 非小写 sha256:、缺冒号、缺 sha256:
-# 前缀——逐个点名，绝不静默跳过，A-R3-NEW-01/03）；2 = registry
+# 前缀、64 位 hex 后多余字符——逐个点名，绝不静默跳过，
+# A-R3-NEW-01/03、A-R4-NEW-01）；2 = registry
 # 查不到（网络/鉴权失败，或非 Docker Hub registry pin 明确拒绝——
 # 均为“未核对”，非过期 verdict，与 A-R1-01 同口径分开报）。
 # 输出同时写 GitHub Actions 注解（::error:: / ::notice::），CI 里
@@ -83,11 +86,15 @@ for f in "${FILES[@]}"; do
   fi
 done
 
-# --- 畸形 pin 行预检（A-R3-NEW-01/03）：收集之前先扫一遍疑似 pin
-# 行，畸形者逐个点名 exit 1，绝不静默跳过。收集正则本身无右边界，
-# 65 位 hex 会被截成 64 位误判 fresh，短 digest / 大写 SHA256: /
-# 无冒号 @sha256<hex> / 裸 @<hex> 则根本进不了收集——四者都须在此
-# 被抓住。提取口径：@ 前须紧贴镜像名字符（排除注释里“字面
+# --- 畸形 pin 行预检（A-R3-NEW-01/03，A-R4-NEW-01）：收集之前先扫一遍疑似 pin
+# 行，畸形者逐个点名 exit 1，绝不静默跳过。若只靠收集正则，65 位
+# hex 会被截成 64 位误判 fresh，短 digest / 大写 SHA256: / 无冒号
+# @sha256<hex> / 裸 @<hex> 则根本进不了收集——四者都须在此被抓住。A-R4-NEW-01：64 位 hex 后紧跟字母数字尾巴（如 xyz、g）
+# 同样会被截断误判 fresh，故预检 grep 的 sha256: 分支在 hex 串后
+# 再吞一段 [0-9A-Za-z]*，把尾巴收进 tok 交分支点名（分支 2 的
+# tail 判定）；裸 hex 分支不加尾巴——@<64 位 hex>xyz 本就由分支 4
+# 以“缺少 sha256: 前缀”点名，加尾巴反会使分支 4 的全 hex 锚定失效。
+# 提取口径：@ 前须紧贴镜像名字符（排除注释里“字面
 # @sha256:”这类孤立提及，如 panel_install.sh:258），裸 hex 须
 # ≥32 位且非 40 位（40 位是 uses: 的 git SHA，不是 digest）。 ---
 malformed=0
@@ -100,14 +107,17 @@ while IFS= read -r hit; do
   reason=""
   if [[ "${tok}" =~ ^.+@sha256:[0-9a-fA-F]{64}$ ]]; then
     continue # 有效 pin
-  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256:([0-9a-fA-F]*)$ ]]; then
+  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256:([0-9a-fA-F]*)([^0-9a-fA-F].*)?$ ]]; then
     hex="${BASH_REMATCH[1]}"
+    tail="${BASH_REMATCH[2]:-}"
     if [[ "${tok}" != *@sha256:* ]]; then
       reason="scheme 须为小写 sha256:"
     elif [[ "${#hex}" -ne 64 ]]; then
       reason="digest 为 ${#hex} 位 hex（须为 64 位）"
+    elif [[ -n "${tail}" ]]; then
+      reason="digest 后有多余字符：@sha256: 后须恰为 64 位 hex"
     fi
-  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256([0-9a-fA-F]*)$ ]]; then
+  elif [[ "${tok}" =~ ^.+@[Ss][Hh][Aa]256[0-9A-Za-z]*$ ]]; then
     reason="缺少冒号：须写 @sha256:<64 位 hex>"
   elif [[ "${tok}" =~ ^.+@([0-9a-fA-F]{32,})$ ]]; then
     hex="${BASH_REMATCH[1]}"
@@ -121,7 +131,7 @@ while IFS= read -r hit; do
     echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
     malformed=1
   fi
-done < <(grep -rHnoE '[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}' "${FILES[@]}" || true)
+done < <(grep -rHnoE '[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[0-9A-Za-z]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}' "${FILES[@]}" || true)
 if [[ "${malformed}" -ne 0 ]]; then
   exit 1
 fi
@@ -138,6 +148,13 @@ while IFS= read -r hit; do
   ref="${rest#*:}"
   image_tag="${ref%@*}"
   digest="${ref##*@}"
+  # A-R4-NEW-01：收集正则带右边界（[^0-9A-Za-z]|$），64 位 hex 后
+  # 紧跟字母数字的 pin 不再被截断收集——预检已先行 exit 1，此处
+  # 是纵深防御（即使预检被绕过，带尾巴的 pin 也只会被跳过而非
+  # 报 fresh）。右边界会把一位分隔符（如行尾引号、空格）吞进匹
+  # 配：64 位 hex 恒以 hex 字符结尾，分隔符恒为非 hex 字符，剥
+  # 掉末尾一位非 hex 字符即还原；行尾匹配时末尾本就是 hex，不动。
+  digest="${digest%[^0-9a-fA-F]}"
   # A-R2-NEW-01：digest 统一转小写再存——大写 hex 形态的 pin 与
   # 上游现值（规范恒小写）比对时不再因大小写误报过期；同一 tag
   # 一处大写一处小写也不再误判分叉。
@@ -151,9 +168,11 @@ while IFS= read -r hit; do
 # A-R2-NEW-01：tag 可省（(:[A-Za-z0-9._-]+)?），digest 允许大写 hex
 # （[0-9a-fA-F]）；A-R2-NEW-02：可选的 host[:port]/ 前缀原样保留，
 # 不再把 registry 前缀丢掉、把端口后的部分当仓库名。A-R3-NEW-01：
-# 本正则无右边界、65 位 hex 会被截成 64 位——但上方的畸形预检已
-# 先把超长 digest 拦下 exit 1，到不了这里，故此处不另加边界。
-done < <(grep -rHnoE '([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-fA-F]{64}' "${FILES[@]}" || true)
+# 本正则曾无右边界、65 位 hex 会被截成 64 位——但上方的畸形预检已
+# 先把超长 digest 拦下 exit 1，到不了这里。A-R4-NEW-01：现补右
+# 边界 ([^0-9A-Za-z]|$)，64 位 hex 后紧跟字母数字的 pin 不再被
+# 截断收集（见上方的剥分隔符注释）；预检仍是第一道门。
+done < <(grep -rHnoE '([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-fA-F]{64}([^0-9A-Za-z]|$)' "${FILES[@]}" || true)
 
 if [[ "${#PIN_DIGEST[@]}" -eq 0 ]]; then
   echo "::error::在 ${FILES[*]} 中没有找到任何 image[:tag]@sha256 pin——扫描面失效，不是全绿"
@@ -167,7 +186,7 @@ fi
 # A-R1-01 同口径：下载/鉴权失败与 pin 过期分开报——取不到现值时
 # 不得把“查不到”误报成“过期”。
 upstream_digest() {
-  local image_tag="$1" repo tag token digest first
+  local image_tag="$1" repo tag token digest first first_norm
   # A-R2-NEW-02：repo/tag 拆分只认最后一个 / 之后的冒号——host:port
   # 里的冒号不在最后一个 / 之后，绝不能当 tag 分隔符；无 tag 的 pin
   # 按 Docker 惯例取 latest。
@@ -183,9 +202,14 @@ upstream_digest() {
   # 与 return 2 的“registry 不可达”分开报，免得维护者去查网络）。
   # A-R3-NEW-02：Docker Hub 自家域名（docker.io / registry-1.
   # docker.io / index.docker.io）是例外——去前缀后按 Docker Hub
-  # 核对，不拒绝。
+  # 核对，不拒绝。A-R4-NEW-02：registry host 不区分大小写，且
+  # :443 是 Hub 默认端口——白名单比较前先归一化（转小写、剥
+  # :443），否则 DOCKER.IO/… 与 docker.io:443/… 会被当非 Hub
+  # 拒绝；归一化只用于白名单比较，报错文案仍用原始 first。
   first="${repo%%/*}"
-  case "${first}" in
+  first_norm="${first,,}"
+  first_norm="${first_norm%:443}"
+  case "${first_norm}" in
     docker.io|registry-1.docker.io|index.docker.io)
       repo="${repo#*/}"
       ;;

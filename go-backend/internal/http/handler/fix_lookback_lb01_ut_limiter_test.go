@@ -55,7 +55,7 @@ func lb01SeedForwardForUser(t *testing.T, a *cleanupAgent, userID int64, userNam
 func lb01UpsertSpeed(t *testing.T, a *cleanupAgent, userID, tunnelID int64, speedID interface{}) {
 	t.Helper()
 	req := map[string]interface{}{"userId": userID, "tunnelId": tunnelID, "speedId": speedID}
-	if err := a.h.upsertUserTunnel(req); err != nil {
+	if _, err := a.h.upsertUserTunnel(req); err != nil {
 		t.Fatalf("upsert user tunnel speed=%v: %v", speedID, err)
 	}
 	a.probe(t)
@@ -71,7 +71,7 @@ func lb01Setup(t *testing.T) (*cleanupAgent, int64, *forwardRecord) {
 	seedA102SpeedRule(t, a, 43, 30)
 	lb01SeedUserTunnel(t, a, 1, tunnelID, 41)
 	forward := seedA102Forward(t, a, tunnelID, "lb01-fwd", 22130, nil, nil)
-	if err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
+	if _, err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
 		t.Fatalf("initial ut sync: %v", err)
 	}
 	a.probe(t)
@@ -141,10 +141,10 @@ func TestFixLookbackLB01UTRebindKeepsSharedRuleLimiter(t *testing.T) {
 	lb01SeedUserTunnel(t, a, user2ID, tunnelID, 41)
 	_ = seedA102Forward(t, a, tunnelID, "lb01-shared-a", 22131, nil, nil)
 	_ = lb01SeedForwardForUser(t, a, user2ID, "bob", tunnelID, "lb01-shared-b", 22132, nil)
-	if err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
+	if _, err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
 		t.Fatalf("initial ut sync user1: %v", err)
 	}
-	if err := a.h.syncUserTunnelForwards(user2ID, tunnelID); err != nil {
+	if _, err := a.h.syncUserTunnelForwards(user2ID, tunnelID); err != nil {
 		t.Fatalf("initial ut sync user2: %v", err)
 	}
 	a.probe(t)
@@ -162,7 +162,7 @@ func TestFixLookbackLB01UTRebindKeepsDirectReferencedRule(t *testing.T) {
 	// 同 UT 名下另一条转发直引规则 41：条目在该转发名下仍活，
 	// UT 改绑不得删。
 	_ = seedA102Forward(t, a, tunnelID, "lb01-direct", 22133, int64(41), nil)
-	if err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
+	if _, err := a.h.syncUserTunnelForwards(1, tunnelID); err != nil {
 		t.Fatalf("sync with direct forward: %v", err)
 	}
 	a.probe(t)

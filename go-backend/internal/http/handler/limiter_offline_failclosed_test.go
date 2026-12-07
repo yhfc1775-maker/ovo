@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"go-backend/internal/ws"
 )
 
 // AUDIT-R7 (R5R7-001): 限速 fail-open 回归测试。
@@ -15,10 +19,12 @@ import (
 // TestEFR2OfflineLimiterLegIsPending（ef_r2_fix_test.go）。
 // 本文件只保留 isNodeOfflineOrTimeoutError 的识别逻辑覆盖。
 func TestLimiterOfflineFailClosed(t *testing.T) {
-	// 验证离线错误的识别。
+	// X-R4-NEW-02：离线判型走 WS 哨兵 errors.Is(err, ws.ErrNodeOffline)，
+	// 不再扫 "节点不在线" 文案——哨兵字面一改，文案扫描会把离线误判
+	// 成硬失败。旧字面文本（无哨兵）须明确判为非离线（负例）。
 	offlineErrs := []error{
-		&testOfflineError{msg: "节点不在线"},
-		&testOfflineError{msg: "错误：节点不在线，请重试"},
+		ws.ErrNodeOffline,
+		fmt.Errorf("下发失败: %w", ws.ErrNodeOffline),
 		&testOfflineError{msg: "connection timeout"},
 		&testOfflineError{msg: "等待节点响应超时"},
 	}
@@ -31,7 +37,9 @@ func TestLimiterOfflineFailClosed(t *testing.T) {
 	// 验证非离线错误不被误判。
 	otherErrs := []error{
 		&testOfflineError{msg: "some other error"},
-		&testOfflineError{msg: "node offline"}, // 英文无"节点不在线"且无 timeout，不识别
+		&testOfflineError{msg: "node offline"}, // 英文无 timeout 哨兵，不识别
+		errors.New("节点不在线"),                    // X-R4-NEW-02 负例：旧字面文本、无哨兵，不再判离线
+		errors.New("错误：节点不在线，请重试"),             // 同上
 	}
 	for _, err := range otherErrs {
 		if isNodeOfflineOrTimeoutError(err) {

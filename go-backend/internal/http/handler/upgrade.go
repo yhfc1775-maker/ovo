@@ -2136,11 +2136,23 @@ func (h *Handler) clearNodeLocalRuntimeRetry(nodeID int64) {
 	h.upgradeMu.Unlock()
 }
 
+// errNodeStillOfflineAtRetry 是 30s 定时器触发时节点仍离线的哨兵
+// （EF-R4-NEW-07）：计入失败 streak（10 次上限转人工），不走
+// errRedeployPending 的“待定不计失败”口径——待定是下发动作的结局，
+// 这里失败的是定时器触发本身空转。
+var errNodeStillOfflineAtRetry = errors.New("节点仍不在线")
+
 func (h *Handler) retryNodeLocalRuntime(nodeID int64) {
 	if h == nil || h.repo == nil || h.wsServer == nil {
 		return
 	}
 	if node, err := h.getNodeRecord(nodeID); err == nil && (node == nil || node.Status != 1) {
+		// EF-R4-NEW-07：定时器触发时节点仍离线——此前静默返回，
+		// 无日志、无续排，“已排期自动重试”只兑现一次空转。记一行
+		// 日志（失败计数）并按既有 10 次上限续排；达上限后
+		// schedule 不再重排、转需人工。重连重推仍可成功并清零。
+		h.noteNodeLocalRuntimeRetryFailure(nodeID, errNodeStillOfflineAtRetry)
+		h.scheduleNodeLocalRuntimeRetry(nodeID)
 		return
 	}
 	h.upgradeMu.Lock()
@@ -2350,6 +2362,13 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 	// substring could misroute it; two nodes sharing a name can no
 	// longer cause an extra retry either).
 	var skippedForwardIDs []int64
+	// EF-R4-NEW-06：隧道循环与转发循环之间节点恢复时，转发循环的
+	// 实测结局（本节点转发已落地）可证伪隧道循环记的 stale-pending。
+	// 只记成功重推的隧道与仍跳过的隧道，终局按实测清零（type-2 隧道
+	// 除外：其链路运行时只在隧道循环里下发，转发循环的成功证伪不了
+	// 链路，仍按旧口径报 pending 等 30 秒重试收敛）。
+	pushedTunnelIDs := make(map[int64]struct{})
+	skippedForwardTunnelIDs := make(map[int64]struct{})
 
 	for _, forwardID := range forwardIDs {
 		forward, getErr := h.getForwardRecord(forwardID)
@@ -2371,12 +2390,38 @@ func (h *Handler) redeployLocalNodeRuntime(nodeID int64) error {
 			// "only after a successful push"), and do NOT report
 			// success — the caller retries in 30s.
 			skippedForwardIDs = append(skippedForwardIDs, forwardID)
+			skippedForwardTunnelIDs[forward.TunnelID] = struct{}{}
 			fmt.Printf("post-upgrade redeploy: forward %d skipped on node %d (node offline at push time), will retry\n", forwardID, nodeID)
 			continue
 		}
 		// R21-X-02：重推成功后清理离线更新产生的失势 limiter（下
 		// 面 helper 内说明判定口径）。
 		h.deleteRedeployStaleRuleConnLimiter(forward, nodeID)
+		pushedTunnelIDs[forward.TunnelID] = struct{}{}
+	}
+
+	// EF-R4-NEW-06：以转发循环的实测结局清零 stale-pending——
+	// 隧道循环离线、转发循环在线的交错里，本节点转发已落地，再报
+	// pending 就是一次 30 秒空重试。只清同时满足三条的隧道：转发
+	// 循环有成功重推、无转发仍跳过、且不是 type-2（链路未证伪）。
+	if len(skippedTunnelIDs) > 0 {
+		kept := skippedTunnelIDs[:0]
+		for _, tid := range skippedTunnelIDs {
+			if _, pushed := pushedTunnelIDs[tid]; !pushed {
+				kept = append(kept, tid)
+				continue
+			}
+			if _, skipped := skippedForwardTunnelIDs[tid]; skipped {
+				kept = append(kept, tid)
+				continue
+			}
+			if tunnel, terr := h.getTunnelRecord(tid); terr != nil || tunnel == nil || tunnel.Type == 2 {
+				kept = append(kept, tid)
+				continue
+			}
+			fmt.Printf("post-upgrade redeploy: tunnel %d recovered between passes on node %d, clearing stale pending\n", tid, nodeID)
+		}
+		skippedTunnelIDs = kept
 	}
 
 	// Retry failed items with exponential backoff (max 3 attempts).

@@ -274,7 +274,7 @@ func TestAuditApplyRelayRemoteAddrRecomputesPolicy(t *testing.T) {
 		t.Fatalf("load seeded forward: %v", err)
 	}
 	// Public landing -> public policy, sync follows.
-	if err := a.h.applyRelayRemoteAddr(full, "203.0.113.2:443"); err != nil {
+	if _, err := a.h.applyRelayRemoteAddr(full, "203.0.113.2:443"); err != nil {
 		t.Fatalf("retarget to public landing: %v", err)
 	}
 	stored, err := a.h.repo.GetForwardRecord(forward.ID)
@@ -286,7 +286,7 @@ func TestAuditApplyRelayRemoteAddrRecomputesPolicy(t *testing.T) {
 	if err != nil || full == nil {
 		t.Fatalf("reload forward: %v", err)
 	}
-	if err := a.h.applyRelayRemoteAddr(full, "127.0.0.1:443"); err != nil {
+	if _, err := a.h.applyRelayRemoteAddr(full, "127.0.0.1:443"); err != nil {
 		t.Fatalf("retarget to loopback landing: %v", err)
 	}
 	stored, err = a.h.repo.GetForwardRecord(forward.ID)

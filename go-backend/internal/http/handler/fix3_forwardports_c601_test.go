@@ -127,6 +127,8 @@ func TestFix3C601ForwardBatchPauseDuplicateID(t *testing.T) {
 }
 
 // 批量重部署 gost：重复 id 只全量同步一次，只计一次。
+// X-R4-NEW-01：夹具节点从未上线，离线跳过不再计 success——计 pending
+// 1 条；去重本体不变（恰好一条结果，不多计）。
 func TestFix3C601ForwardBatchRedeployDuplicateID(t *testing.T) {
 	fx := setupFix3ForwardPorts(t)
 	nodeA := fx.addNode(t, "c601r-a", "198.51.100.83", "10000-20000")
@@ -136,13 +138,15 @@ func TestFix3C601ForwardBatchRedeployDuplicateID(t *testing.T) {
 	res := httptest.NewRecorder()
 	fx.h.forwardBatchRedeploy(res, newAuthenticatedJSONRequest(t, map[string]interface{}{"ids": []int64{id, id}}))
 	out := decodeFix3BatchResult(t, res)
-	if out.Code != 0 || out.Data.SuccessCount != 1 || out.Data.FailCount != 0 {
-		t.Fatalf("batch redeploy duplicated id = %+v body=%s, want success 1 / fail 0 (processed exactly once)", out.Data, res.Body.String())
+	if out.Code != 0 || out.Data.SuccessCount != 0 || out.Data.PendingCount != 1 || out.Data.FailCount != 0 {
+		t.Fatalf("batch redeploy duplicated id = %+v body=%s, want success 0 / pending 1 / fail 0 (processed exactly once, offline node pending)", out.Data, res.Body.String())
 	}
 }
 
 // 批量换隧道：重复 id 只处理一次，不得在第二条记「规则已在目标
 // 隧道中」假失败。
+// X-R4-NEW-01：夹具节点从未上线，离线跳过不再计 success——计 pending
+// 1 条；去重本体不变（恰好一条结果、不多计），端口仍按目标隧道落地。
 func TestFix3C601ForwardBatchChangeTunnelDuplicateID(t *testing.T) {
 	fx := setupFix3ForwardPorts(t)
 	nodeA := fx.addNode(t, "c601c-a", "198.51.100.84", "10000-20000")
@@ -156,8 +160,8 @@ func TestFix3C601ForwardBatchChangeTunnelDuplicateID(t *testing.T) {
 		"targetTunnelId": targetID,
 	}))
 	out := decodeFix3BatchResult(t, res)
-	if out.Code != 0 || out.Data.SuccessCount != 1 || out.Data.FailCount != 0 || len(out.Data.Failures) != 0 {
-		t.Fatalf("batch change tunnel duplicated id = %+v body=%s, want success 1 / fail 0 / no failures", out.Data, res.Body.String())
+	if out.Code != 0 || out.Data.SuccessCount != 0 || out.Data.PendingCount != 1 || out.Data.FailCount != 0 || len(out.Data.Failures) != 0 {
+		t.Fatalf("batch change tunnel duplicated id = %+v body=%s, want success 0 / pending 1 / fail 0 / no failures", out.Data, res.Body.String())
 	}
 	assertPortsEqual(t, fx.portsOf(t, id), map[int64]int{nodeA: 15000})
 }

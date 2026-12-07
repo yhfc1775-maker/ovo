@@ -13,6 +13,7 @@ import (
 
 	"go-backend/internal/monitoring"
 	"go-backend/internal/store/model"
+	"go-backend/internal/ws"
 )
 
 const (
@@ -1080,7 +1081,11 @@ func (p *tunnelQualityProber) tcpPingNode(nodeID int64, ip string, port int, opt
 		return 0, 100, nodeErr
 	}
 	if !isTunnelProbeNodeOnline(node) {
-		return 0, 100, errors.New("节点不在线")
+		// X-R4-NEW-02：探活侧的离线错误必须就是 WS 哨兵（与
+		// SendCommandContext 的离线错误同一值、同一文案），不得另
+		// 造同文案的 errors.New——latencyCommandError 与中心分类器
+		// 已改走 errors.Is 判型，同文案不同值会被误判成硬失败。
+		return 0, 100, ws.ErrNodeOffline
 	}
 
 	pingData, pingErr := h.tcpPingViaNode(nodeID, ip, port, options)

@@ -56,6 +56,9 @@ const (
 	nodeOfflineDelete nodeOfflineAction = iota
 	nodeOfflinePause
 	nodeOfflineResume
+	// nodeOfflineResumeActive 是恢复失败时转发本就未暂停的形态
+	// （EF-R4-NEW-08）：不得谎称“仍处于暂停”，只说未恢复。
+	nodeOfflineResumeActive
 )
 
 // translateNodeOfflineError converts a *nodeOfflineError into plain
@@ -83,6 +86,8 @@ func (h *Handler) translateNodeOfflineError(err error, action nodeOfflineAction)
 		tail = "转发未暂停、仍在运行；节点重连后请重试"
 	case nodeOfflineResume:
 		tail = "转发未恢复、仍处于暂停；节点重连后请重试"
+	case nodeOfflineResumeActive:
+		tail = "转发未恢复；节点重连后请重试"
 	default:
 		tail = "转发记录已保留、转发仍在运行；节点重连后请重新删除，或用强制删除只删面板记录"
 	}
@@ -669,7 +674,10 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 		node, err := h.getNodeRecord(fp.NodeID)
 		if err != nil {
-			return nil, nil, err
+			// EF-R4-NEW-09：与 638/658 两腿同口径——非离线硬返时
+			// 仍带回已收集的跳过集与警告，整单仍是硬失败，但调用
+			// 方能看到此前端口已发生的离线跳过。
+			return warnings, skippedOfflineNodeIDs, err
 		}
 		// R18-C5-01：本入口的 PROXY 接收 allowlist 按面板已知拓扑
 		// 现算；receive 开着但 allowlist 为空时接收不启用
@@ -3221,9 +3229,17 @@ func (h *Handler) deleteStaleForwardTrafficLimitersOnNode(oldForward, newForward
 //     发。失败只记日志、不挡更新回执（与 deleteStale* 同纪律）。
 //     离线节点本轮达不到：其残留待下一次该 UT 成功更新（节点在线
 //     时）或旧规则被删除/禁用后由对账收敛，如实登记为本轮边界。
-func (h *Handler) deleteStaleUserTunnelLimiter(userID, tunnelID int64, prevSpeedID sql.NullInt64) {
+//   - X-R4-NEW-01：skipNodeIDs 是本轮同步的离线跳过集——跳过节点
+//     的转发仍跑旧配置（旧 limiter 仍在生效），本轮绝不能对它发
+//     DeleteLimiters，否则直接断速；跳过节点的残留留待重试收敛
+//     后下一次更新清理。
+func (h *Handler) deleteStaleUserTunnelLimiter(userID, tunnelID int64, prevSpeedID sql.NullInt64, skipNodeIDs ...int64) {
 	if h == nil || !prevSpeedID.Valid || prevSpeedID.Int64 <= 0 {
 		return
+	}
+	skipNodes := make(map[int64]struct{}, len(skipNodeIDs))
+	for _, nodeID := range skipNodeIDs {
+		skipNodes[nodeID] = struct{}{}
 	}
 	prevRuleID := prevSpeedID.Int64
 	_, curLimiterID, _, err := h.resolveUserTunnelAndLimiter(userID, tunnelID)
@@ -3261,6 +3277,11 @@ func (h *Handler) deleteStaleUserTunnelLimiter(userID, tunnelID int64, prevSpeed
 		}
 		for _, fp := range ports {
 			if fp.NodeID <= 0 {
+				continue
+			}
+			// X-R4-NEW-01：跳过节点仍跑旧配置，旧 limiter 仍在
+			// 生效——本轮不删，留待重试收敛后下一次更新清理。
+			if _, skipped := skipNodes[fp.NodeID]; skipped {
 				continue
 			}
 			if _, ok := seenNodes[fp.NodeID]; ok {

@@ -34,6 +34,7 @@ import (
 	"go-backend/internal/kernel"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 )
 
 const (
@@ -954,7 +955,8 @@ func (h *Handler) applyNodePortMux(nodeID int64) error {
 		status := kernelStatusError
 		if !enabled {
 			status = kernelStatusStopped
-		} else if strings.Contains(err.Error(), "不在线") {
+			// X-R4-NEW-02：离线判型走 WS 哨兵 errors.Is，不扫 "不在线" 文案。
+		} else if errors.Is(err, ws.ErrNodeOffline) {
 			status = kernelStatusPending
 		}
 		_ = h.repo.UpdateNodePortMuxFields(nodeID, map[string]interface{}{

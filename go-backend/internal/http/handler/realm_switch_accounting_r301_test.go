@@ -224,7 +224,7 @@ func TestEngineSwitchRealmAccountingSettlesAtSwitch(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = 'realm' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
+	if _, err := h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID}); err != nil {
 		t.Fatalf("switch to realm: %v", err)
 	}
 	if got := mock.statusCalls(); got <= callsBeforeSwitch {
@@ -246,7 +246,7 @@ func TestEngineSwitchRealmAccountingSettlesAtSwitch(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = '' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID}); err != nil {
+	if _, err := h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID}); err != nil {
 		t.Fatalf("switch back to gost: %v", err)
 	}
 	if got := mock.statusCalls(); got <= callsBeforeSwitchBack {

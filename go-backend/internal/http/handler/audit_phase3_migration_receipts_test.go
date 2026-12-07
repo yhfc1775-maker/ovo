@@ -114,7 +114,7 @@ func TestAuditPhase3MaterializedSyncStorageWarningsStayPrivate(t *testing.T) {
 			case "removed-list", "removed-mode":
 				warnings = h.cleanupTunnelForwardRuntimesOnRemovedEntryNodes(tid, []int64{1, 2}, []int64{2})
 			case "relay-write":
-				err = h.applyRelayRemoteAddr(fwd, "203.0.113.42:443")
+				_, err = h.applyRelayRemoteAddr(fwd, "203.0.113.42:443")
 				if err != nil {
 					warnings = []string{batchFailureErr(err).Error()}
 				}

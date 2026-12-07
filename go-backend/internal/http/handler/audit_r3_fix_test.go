@@ -16,12 +16,14 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 )
 
 // ---- R3-A-01 ----
@@ -273,16 +275,28 @@ func TestR3InboundShareModeNormalizesStoredValues(t *testing.T) {
 // ---- R3-B-01 ----
 
 func TestR3LatencyCommandErrorClassification(t *testing.T) {
-	for msg, want := range map[string]string{
-		"节点连接已断开":                "节点离线", // 在途命令被断线终局（R3-B-01）
-		"节点不在线":                  "节点离线", // 发起时离线（既有口径）
-		"TCP探测任务过多":              "节点繁忙，请稍后重试",
-		"等待节点响应超时":               "节点响应超时",
-		"Agent is shutting down": "探测已取消",
-	} {
-		if got := latencyCommandError(errors.New(msg)); got != want {
-			t.Fatalf("latencyCommandError(%q) = %q, want %q", msg, got, want)
+	// X-R4-NEW-02：发起时离线走 WS 哨兵 errors.Is，不再扫 "节点不在线"
+	// 文案——旧字面文本（无哨兵）须明确不判离线（负例）。
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "in-flight disconnect", err: errors.New("节点连接已断开"), want: "节点离线"}, // 在途命令被断线终局（R3-B-01）
+		{name: "offline sentinel", err: ws.ErrNodeOffline, want: "节点离线"},         // 发起时离线（既有口径，今走哨兵）
+		{name: "wrapped offline sentinel", err: fmt.Errorf("下发失败: %w", ws.ErrNodeOffline), want: "节点离线"},
+		{name: "busy", err: errors.New("TCP探测任务过多"), want: "节点繁忙，请稍后重试"},
+		{name: "timeout", err: errors.New("等待节点响应超时"), want: "节点响应超时"},
+		{name: "shutdown", err: errors.New("Agent is shutting down"), want: "探测已取消"},
+	}
+	for _, tc := range cases {
+		if got := latencyCommandError(tc.err); got != tc.want {
+			t.Fatalf("latencyCommandError(%q) = %q, want %q", tc.err, got, tc.want)
 		}
+	}
+	// 负例：旧字面文本、无哨兵，不再判离线。
+	if got := latencyCommandError(errors.New("节点不在线")); got == "节点离线" {
+		t.Fatalf("latencyCommandError(old literal text) = %q, want not 节点离线", got)
 	}
 }
 

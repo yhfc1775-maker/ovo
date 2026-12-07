@@ -160,7 +160,7 @@ func TestRealmEngineSwitchConverges(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = 'realm' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID})
+	_, _ = h.switchTunnelEngine(tunnelID, false, []int64{nodeID}, []int64{nodeID})
 	k, err := h.repo.GetNodeKernelByType(nodeID, kernel.TypeRealm)
 	if err != nil || k == nil {
 		t.Fatalf("realm kernel after switch: %+v %v", k, err)
@@ -177,7 +177,7 @@ func TestRealmEngineSwitchConverges(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE tunnel SET engine = '' WHERE id = ?`, tunnelID).Error; err != nil {
 		t.Fatal(err)
 	}
-	h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID})
+	_, _ = h.switchTunnelEngine(tunnelID, true, []int64{nodeID}, []int64{nodeID})
 	payload, _, err = h.buildKernelApplyPayload(k)
 	if err != nil {
 		t.Fatal(err)

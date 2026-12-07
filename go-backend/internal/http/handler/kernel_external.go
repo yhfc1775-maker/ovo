@@ -609,13 +609,32 @@ func (h *Handler) inboundExternalUpdate(w http.ResponseWriter, r *http.Request) 
 	}
 	repo.ReleasePortAllocLock(externalMu)
 	// Relay forwards dial the stored address; point them at the new one.
-	if problems := h.retargetRelays(row); len(problems) > 0 {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但部分中转更新失败: " + strings.Join(problems, "；"), TS: row.UpdatedTime})
+	// X-R4-NEW-01：离线跳过不是失败——不进 problems 前缀，单独成
+	// 句标 pending + 排期 30 秒重试。
+	problems, retargetSkipped := h.retargetRelays(row)
+	pendingReason := ""
+	if len(retargetSkipped) > 0 {
+		pendingReason = h.skippedNodesPendingReason(retargetSkipped, h.scheduleSkippedNodeRetries(retargetSkipped))
+	}
+	if len(problems) > 0 {
+		msg := "已保存，但部分中转更新失败: " + strings.Join(problems, "；")
+		if pendingReason != "" {
+			msg += "；" + pendingReason
+		}
+		response.WriteJSON(w, response.R{Code: 0, Msg: msg, TS: row.UpdatedTime})
 		return
 	}
 	// So do kernels chained through the node.
 	if warnings := h.applyChainReferrers(row.ID); len(warnings) > 0 {
-		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，但" + strings.Join(warnings, "；"), TS: row.UpdatedTime})
+		msg := "已保存，但" + strings.Join(warnings, "；")
+		if pendingReason != "" {
+			msg += "；" + pendingReason
+		}
+		response.WriteJSON(w, response.R{Code: 0, Msg: msg, TS: row.UpdatedTime})
+		return
+	}
+	if pendingReason != "" {
+		response.WriteJSON(w, response.R{Code: 0, Msg: "已保存，" + pendingReason, TS: row.UpdatedTime})
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -738,12 +757,15 @@ func containsMethod(method string) bool {
 // 失败原因统一经 batchFailureErr 净化（仓储错→通用文案，定型校验
 // 与数据面同步错逐字保留）；与 remote_source.go saveErr 支的
 // isRepoError 分流同义。problems 的成员资格（计入门）不变。
-func (h *Handler) retargetRelays(row *model.NodeInbound) []string {
+// X-R4-NEW-01：离线跳过不进 problems（不是失败），随 problems
+// 一并回传调用方——调用方须排期 30 秒重试并在回执标 pending。
+func (h *Handler) retargetRelays(row *model.NodeInbound) ([]string, []int64) {
 	relays, err := h.repo.ListInboundRelays(row.ID)
 	if err != nil {
-		return []string{batchFailureErr(markRepoError(err)).Error()}
+		return []string{batchFailureErr(markRepoError(err)).Error()}, nil
 	}
 	var problems []string
+	var skippedAll []int64
 	for _, rel := range relays {
 		if !rel.ForwardExists || rel.Managed != 1 {
 			continue
@@ -783,11 +805,15 @@ func (h *Handler) retargetRelays(row *model.NodeInbound) []string {
 		if err != nil || updated == nil {
 			continue
 		}
-		if err := h.syncForwardServices(updated, "UpdateService", true); err != nil {
+		_, skipped, err := h.syncForwardServicesWithWarnings(updated, "UpdateService", true)
+		if err != nil {
 			problems = append(problems, rel.Name+": "+batchFailureErr(err).Error())
 		}
+		// X-R4-NEW-01：硬失败同回跳过集一并收口——跳过节点仍须
+		// 排期重试。
+		skippedAll = uniqueInt64s(append(skippedAll, skipped...))
 	}
-	return problems
+	return problems, skippedAll
 }
 
 func truncateRunes(s string, n int) string {

@@ -10,6 +10,7 @@ import (
 
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 )
 
 func TestParseLatencyTargets(t *testing.T) {
@@ -137,7 +138,7 @@ func TestLatencyPointPreservesFailureReason(t *testing.T) {
 		{name: "queue expired", err: errors.New("TCP探测排队超时"), want: "TCP探测排队超时"},
 		{name: "panel queue expired", err: errTCPPingQueueTimeout, want: "节点上的 TCP 探测排队超时"},
 		{name: "execution expired", err: errors.New("TCP探测执行超时（含排队等待）"), want: "TCP探测执行超时（含排队等待）"},
-		{name: "offline", err: errors.New("节点不在线"), want: "节点离线"},
+		{name: "offline", err: ws.ErrNodeOffline, want: "节点离线"},
 		{name: "command timeout", err: errors.New("等待节点响应超时"), want: "节点响应超时"},
 		{name: "deadline", err: context.DeadlineExceeded, want: "节点响应超时"},
 		{name: "cancel", err: context.Canceled, want: "探测已取消"},

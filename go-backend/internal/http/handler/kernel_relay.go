@@ -841,26 +841,33 @@ func (h *Handler) validateTunnelRelayRemoteAddrComputable(tunnelID int64, prospe
 // policy is recomputed from the new address alongside it (F03): a relay
 // frozen "public" on a public landing that moves to a loopback landing
 // must come out "any", or the sync funnel's guard fail-closes the relay.
-func (h *Handler) applyRelayRemoteAddr(forward *forwardRecord, newAddr string) error {
+// applyRelayRemoteAddr persists a managed relay forward's recomputed
+// RemoteAddr and re-pushes it. It returns the offline-skip set of the
+// re-push alongside any hard error (X-R4-NEW-01): a skip means the DB
+// holds the new address but the node still serves the old one — callers
+// must schedule the 30s retry and render the skip as pending.
+func (h *Handler) applyRelayRemoteAddr(forward *forwardRecord, newAddr string) ([]int64, error) {
 	policy, err := h.forwardTargetPolicyForRetarget(forward, newAddr)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := h.repo.UpdateForward(forward.ID, forward.Name, forward.TunnelID, newAddr, forward.Strategy, time.Now().UnixMilli(),
 		forward.SpeedID, forward.MaxConn, forward.IPMaxConn, forward.IPSpeedID, 0, forward.ProxyProtocolReceive, forward.ProxyProtocolSend, policy); err != nil {
-		return markRepoError(err)
+		return nil, markRepoError(err)
 	}
 	updated, err := h.getForwardRecord(forward.ID)
 	if err != nil || updated == nil {
-		return err
+		return nil, err
 	}
-	return h.syncForwardServices(updated, "UpdateService", true)
+	_, skipped, err := h.syncForwardServicesWithWarnings(updated, "UpdateService", true)
+	return skipped, err
 }
 
 // resyncManagedRelayRemoteAddrsForTunnel recomputes the RemoteAddr of
 // every managed relay forward of a tunnel from the tunnel's stored state
 // (R2X-009: 隧道提交落库后调用，与白名单刷新同位置）。变更则落库并
 // 重下发；失败逐条汇入返回的 warnings，不静默。
+// X-R4-NEW-01：跳过集在函数内收口——统一标 pending + 排期 30 秒重试。
 func (h *Handler) resyncManagedRelayRemoteAddrsForTunnel(tunnelID int64) []string {
 	tunnel, err := h.getTunnelRecord(tunnelID)
 	if err != nil || tunnel == nil {
@@ -871,6 +878,7 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForTunnel(tunnelID int64) []strin
 		return []string{fmt.Sprintf("中转目标地址重算失败: %v", batchFailureErr(err))}
 	}
 	var warnings []string
+	var skippedAll []int64
 	for i := range forwards {
 		fwd := &forwards[i]
 		newAddr, changed, rerr := h.recomputedRelayRemoteAddr(fwd, tunnel)
@@ -881,11 +889,15 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForTunnel(tunnelID int64) []strin
 		if !changed {
 			continue
 		}
-		if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
+		// X-R4-NEW-01：硬失败同回跳过集一并收口——跳过节点仍须
+		// 排期重试（失败警告与 pending 行并存）。
+		skipped, err := h.applyRelayRemoteAddr(fwd, newAddr)
+		skippedAll = uniqueInt64s(append(skippedAll, skipped...))
+		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err)))
 		}
 	}
-	return warnings
+	return h.appendSkippedPendingWarning(warnings, skippedAll)
 }
 
 // resyncManagedRelayRemoteAddrForForward is the single-forward member
@@ -912,10 +924,14 @@ func (h *Handler) resyncManagedRelayRemoteAddrForForward(forwardID int64) []stri
 	if !changed {
 		return nil
 	}
-	if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
-		return []string{fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err))}
+	// X-R4-NEW-01：跳过集在函数内收口——标 pending + 排期 30 秒重试；
+	// 硬失败同回跳过集时 pending 行与失败警告并存。
+	skipped, err := h.applyRelayRemoteAddr(fwd, newAddr)
+	var warnings []string
+	if err != nil {
+		warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err)))
 	}
-	return nil
+	return h.appendSkippedPendingWarning(warnings, skipped)
 }
 
 // resyncManagedRelayRemoteAddrsForInbound is the inbound-side twin: every
@@ -927,6 +943,7 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForInbound(inboundID int64) []str
 		return []string{fmt.Sprintf("中转目标地址重算失败: %v", batchFailureErr(markRepoError(err)))}
 	}
 	var warnings []string
+	var skippedAll []int64
 	for _, rel := range relays {
 		if !rel.ForwardExists || rel.Managed != 1 {
 			continue
@@ -947,11 +964,16 @@ func (h *Handler) resyncManagedRelayRemoteAddrsForInbound(inboundID int64) []str
 		if !changed {
 			continue
 		}
-		if err := h.applyRelayRemoteAddr(fwd, newAddr); err != nil {
+		// X-R4-NEW-01：硬失败同回跳过集一并收口——跳过节点仍须
+		// 排期重试（失败警告与 pending 行并存）。
+		skipped, err := h.applyRelayRemoteAddr(fwd, newAddr)
+		skippedAll = uniqueInt64s(append(skippedAll, skipped...))
+		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("中转「%s」目标地址同步失败: %v", fwd.Name, batchFailureErr(err)))
 		}
 	}
-	return warnings
+	// X-R4-NEW-01：跳过集在函数内收口——统一标 pending + 排期 30 秒重试。
+	return h.appendSkippedPendingWarning(warnings, skippedAll)
 }
 
 func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
@@ -1088,7 +1110,7 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 	// TCP，见 relayProxyProtocolSendForInbound；接不住时 send 置 0
 	// 并把警告带进下方回执，不写死配置。
 	ppSend, ppWarning := h.relayProxyProtocolSendForInbound(row)
-	forwardID, err := h.createRelayForward(userID, name, tunnel, remoteAddr, req.InPort, ppSend)
+	forwardID, relaySkipped, err := h.createRelayForward(userID, name, tunnel, remoteAddr, req.InPort, ppSend)
 	if err != nil {
 		// R3-GEN-01：定型分流回执（createRelayForward 已在源头把可
 		// 回执失败定型为 relayCreateError、仓储错已标记）——定型按
@@ -1120,6 +1142,9 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 	// gost 服务可标（其创建面只做 nft reconcile），跳过重推；
 	// 总开关关时该 forward 不在入口集内，重推亦无标记可补，跳过。
 	var warnings []string
+	// X-R4-NEW-01：首次同步与 connlog 标记重推的离线跳过并集收敛
+	// ——回执标 pending + 排期 30 秒重试，不得报成功而服务未落地。
+	relaySkippedAll := relaySkipped
 	if isNft, _, nftErr := h.tunnelUsesNftables(tunnel.ID); nftErr != nil {
 		warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败：隧道模式读取失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(nftErr)))
 	} else if !isNft {
@@ -1128,8 +1153,10 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 		} else if entryIDs[forwardID] {
 			if fwd, ferr := h.getForwardRecord(forwardID); ferr != nil || fwd == nil {
 				warnings = append(warnings, "中转入口标记重推失败：转发记录读取失败，连接日志暂收不到该中转入口的记录")
-			} else if err := h.syncForwardServices(fwd, "UpdateService", true); err != nil {
+			} else if _, repushSkipped, err := h.syncForwardServicesWithWarnings(fwd, "UpdateService", true); err != nil {
 				warnings = append(warnings, fmt.Sprintf("中转入口标记重推失败（%v），连接日志暂收不到该中转入口的记录", batchFailureErr(err)))
+			} else {
+				relaySkippedAll = uniqueInt64s(append(relaySkippedAll, repushSkipped...))
 			}
 		}
 	}
@@ -1150,6 +1177,9 @@ func (h *Handler) inboundRelayCreate(w http.ResponseWriter, r *http.Request) {
 	if ppWarning != "" {
 		warnings = append(warnings, ppWarning)
 	}
+	// X-R4-NEW-01：离线跳过标 pending + 排期 30 秒重试（与首次
+	// 同步的 ShadowTLS 警告同进 OKWithWarning 回执）。
+	warnings = h.appendSkippedPendingWarning(warnings, relaySkippedAll)
 	if len(warnings) > 0 {
 		response.WriteJSON(w, response.OKWithWarning(map[string]interface{}{"id": rel.ID, "forwardId": forwardID}, strings.Join(warnings, "；")))
 		return
@@ -1168,26 +1198,26 @@ func firstNonEmpty(values ...string) string {
 
 // createRelayForward mirrors the admin path of forwardCreate: same port
 // validation, persistence and runtime sync, without user-facing quota checks.
-func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRecord, remoteAddr string, inPort int, proxyProtocolSend int) (int64, error) {
+func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRecord, remoteAddr string, inPort int, proxyProtocolSend int) (int64, []int64, error) {
 	// R3-GEN-01：全部可回执失败在返回点经 relayCreateErr 定型
 	// （已标记仓储错原样上抛走泛化，定型校验/数据面错入
 	// relayCreateError 由回执以 msg 字段原样回）。
 	entryNodes, err := h.tunnelEntryNodeIDs(tunnel.ID)
 	if err != nil {
-		return 0, relayCreateErr(err)
+		return 0, nil, relayCreateErr(err)
 	}
 	if len(entryNodes) == 0 {
-		return 0, relayCreateErr(errors.New("隧道没有入口节点"))
+		return 0, nil, relayCreateErr(errors.New("隧道没有入口节点"))
 	}
 	isNftTunnel, _, err := h.tunnelUsesNftables(tunnel.ID)
 	if err != nil {
-		return 0, relayCreateErr(err)
+		return 0, nil, relayCreateErr(err)
 	}
 	if isNftTunnel {
 		// R18-C3-03：此处无 BindIP 在手（中继创建只定目标），传 ""；
 		// 混用族由渲染层 ValidatePlan 兜底。
 		if err := h.validateNftablesForwardRequest(tunnel, remoteAddr, entryNodes, ""); err != nil {
-			return 0, relayCreateErr(err)
+			return 0, nil, relayCreateErr(err)
 		}
 	}
 	// PortAlloc Fix B/C：选口＋预检＋探针＋落库＋下发走换口重试循环
@@ -1203,12 +1233,12 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 		if auto {
 			picked, pickErr := h.pickTunnelPortExcluding(tunnel.ID, tried)
 			if pickErr != nil {
-				return 0, relayCreateErr(pickErr)
+				return 0, nil, relayCreateErr(pickErr)
 			}
 			port = picked
 		}
 		if port <= 0 || port > 65535 {
-			return 0, relayCreateErr(errors.New("没有可用的入口端口"))
+			return 0, nil, relayCreateErr(errors.New("没有可用的入口端口"))
 		}
 		// 预检：规格错立即回（自动口在规格内恒成立）；占用错换口重试。
 		// L4-02：节点记录读失败 fail-closed，不得跳过该节点校验。
@@ -1222,18 +1252,18 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 				// CreateForwardTx 锁内四源复检兜底，规格面无兜底）。
 				// getNodeRecord 的错误恒为已标记仓储错（其源头已标），
 				// 回执走泛化即正确分类，故此处不经 relayCreateErr 定型。
-				return 0, nodeErr
+				return 0, nil, nodeErr
 			}
 			if err := validateLocalNodePort(node, port); err != nil {
-				return 0, relayCreateErr(err)
+				return 0, nil, relayCreateErr(err)
 			}
 			if err := h.validateForwardPortAvailability(node, port, 0); err != nil {
 				if isRepoError(err) {
-					return 0, err
+					return 0, nil, err
 				}
 				lastErr = err
 				if !auto {
-					return 0, relayCreateErr(err)
+					return 0, nil, relayCreateErr(err)
 				}
 				tried[port] = true
 				precheckFailed = true
@@ -1264,22 +1294,22 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 			// 一仓储哨兵的既有分流码：配额 -1、占用 -2，msg 取哨兵原文）；
 			// 其余仓储失败标记后上抛、回执泛化。
 			if errors.Is(err, repo.ErrForwardNumExceeded) || errors.Is(err, repo.ErrUserTunnelForwardNumExceeded) {
-				return 0, &relayCreateError{code: -1, msg: err.Error()}
+				return 0, nil, &relayCreateError{code: -1, msg: err.Error()}
 			}
 			if errors.Is(err, repo.ErrPortInUse) {
 				lastErr = err
 				if !auto {
-					return 0, &relayCreateError{code: -2, msg: err.Error()}
+					return 0, nil, &relayCreateError{code: -2, msg: err.Error()}
 				}
 				tried[port] = true
 				continue
 			}
-			return 0, markRepoError(err)
+			return 0, nil, markRepoError(err)
 		}
 		created, err := h.getForwardRecord(forwardID)
 		if err != nil {
 			_ = h.deleteForwardByID(forwardID)
-			return 0, relayCreateErr(err)
+			return 0, nil, relayCreateErr(err)
 		}
 		if isNftTunnel {
 			if err := h.reconcileNftablesNodeByRequest(entryNodes[0]); err != nil {
@@ -1288,11 +1318,11 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 				if compErr := h.compensateFailedForwardCreate(created); compErr != nil {
 					err = fmt.Errorf("%w；创建失败补偿清理未完成：%w", err, compErr)
 				}
-				return 0, relayCreateErr(err)
+				return 0, nil, relayCreateErr(err)
 			}
-			return forwardID, nil
+			return forwardID, nil, nil
 		}
-		if err := h.syncForwardServices(created, "UpdateService", true); err != nil {
+		if _, syncSkipped, err := h.syncForwardServicesWithWarnings(created, "UpdateService", true); err != nil {
 			// R18-B4-02：同上。
 			if compErr := h.compensateFailedForwardCreate(created); compErr != nil {
 				err = fmt.Errorf("%w；创建失败补偿清理未完成：%w", err, compErr)
@@ -1302,15 +1332,19 @@ func (h *Handler) createRelayForward(userID int64, name string, tunnel *tunnelRe
 				tried[port] = true
 				continue
 			}
-			return 0, relayCreateErr(err)
+			return 0, nil, relayCreateErr(err)
+		} else {
+			// X-R4-NEW-01：首次同步的离线跳过随 forwardID 一并回传
+			// 调用方——中转创建不得报成功而服务未落地；调用方须在
+			// 回执标 pending 并排期 30 秒重试。
+			return forwardID, syncSkipped, nil
 		}
-		return forwardID, nil
 	}
 	// 耗尽：末次碰撞错按既有分流回（占用 -2，其余 -1）。
 	if errors.Is(lastErr, repo.ErrPortInUse) {
-		return 0, &relayCreateError{code: -2, msg: lastErr.Error()}
+		return 0, nil, &relayCreateError{code: -2, msg: lastErr.Error()}
 	}
-	return 0, relayCreateErr(lastErr)
+	return 0, nil, relayCreateErr(lastErr)
 }
 
 // mixedNftForwardQueuedError 是补偿路径的混合态已入队信号（C-3）：

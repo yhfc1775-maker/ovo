@@ -558,8 +558,16 @@ func (h *Handler) syncRemoteSource(ctx context.Context, src *model.RemoteSource,
 		usedNames[strings.ToLower(row.Name)] = true
 		res.Updated++
 		if moved {
-			for _, p := range h.retargetRelays(row) {
+			problems, retargetSkipped := h.retargetRelays(row)
+			for _, p := range problems {
 				gateErr(row.Name + "：" + p)
+			}
+			if len(retargetSkipped) > 0 {
+				// X-R4-NEW-01：pending 跳过绝不能进 gateErrs——它
+				// 会堵住完整性门的删除裁决（未匹配旧节点永不回收）。
+				// 走 noticeErr（展示专用、与 F-025 同口径）进同
+				// 步结果，并排期 30 秒重试。
+				noticeErr(row.Name + "：" + h.skippedNodesPendingReason(retargetSkipped, h.scheduleSkippedNodeRetries(retargetSkipped)))
 			}
 		}
 		for _, p := range h.applyChainReferrersIx(guardIx, row.ID) {

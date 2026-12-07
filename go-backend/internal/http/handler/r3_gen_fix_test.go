@@ -70,7 +70,7 @@ func TestR3Gen05RetargetRelaysSanitizesProblems(t *testing.T) {
 	}
 
 	// 定型校验（只监听本机）原文保留——净化只挡仓储原文。
-	problems := h.retargetRelays(row)
+	problems, _ := h.retargetRelays(row)
 	if len(problems) != 1 || !strings.Contains(problems[0], "只监听本机") {
 		t.Fatalf("typed relayTarget failure must survive sanitization, got %v", problems)
 	}
@@ -88,7 +88,7 @@ func TestR3Gen05RetargetRelaysSanitizesProblems(t *testing.T) {
 	if err := r2.DB().Exec(`DROP TABLE node_inbound_relay`).Error; err != nil {
 		t.Fatal(err)
 	}
-	problems = h2.retargetRelays(&model.NodeInbound{ID: 1})
+	problems, _ = h2.retargetRelays(&model.NodeInbound{ID: 1})
 	if len(problems) != 1 || problems[0] != "内部错误，请稍后重试" {
 		t.Fatalf("storage failure must be generalized, got %v", problems)
 	}

@@ -740,9 +740,29 @@ func StripNilConfigItems(cfg *Config) []string {
 	// multi-service node, so the admin still has to grep the file.
 	// Name the service in the two service-loop notes, one entry
 	// per service so the count and the name always line up.
+	// D-R4-NEW-01: the same bare-line problem applied to the other
+	// nested strips — two resolvers each losing a nameserver
+	// logged two identical "1 nil resolver nameserver(s)" lines.
+	// Name the parent in every nested note below (noteIn), one
+	// entry per parent. Hop nodes are stripped in two passes
+	// (chain hops, then top-level hops) sharing the same kind
+	// text, so the chain pass names both the chain and the hop
+	// while the top-level pass names the hop (noteChainHopNode).
+	// The 17 top-level strips keep the bare note(): a nil top-level
+	// entry has no name to point at, so there is nothing to name.
 	noteSvc := func(kind string, n int, svcName string) {
 		if n > 0 {
 			stripped = append(stripped, fmt.Sprintf("%d nil %s(s) in service %q", n, kind, svcName))
+		}
+	}
+	noteIn := func(kind string, n int, parentKind, parentName string) {
+		if n > 0 {
+			stripped = append(stripped, fmt.Sprintf("%d nil %s(s) in %s %q", n, kind, parentKind, parentName))
+		}
+	}
+	noteChainHopNode := func(n int, chainName, hopName string) {
+		if n > 0 {
+			stripped = append(stripped, fmt.Sprintf("%d nil hop node(s) in chain %q hop %q", n, chainName, hopName))
 		}
 	}
 	if kept, n := stripNil(cfg.Services); n > 0 {
@@ -827,7 +847,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(au.Auths); n > 0 {
 			au.Auths = kept
-			note("auther auth", n)
+			noteIn("auther auth", n, "auther", au.Name)
 		}
 	}
 	// D-NEW-16: resolvers[].nameservers[] was the last nested nil
@@ -841,7 +861,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(rc.Nameservers); n > 0 {
 			rc.Nameservers = kept
-			note("resolver nameserver", n)
+			noteIn("resolver nameserver", n, "resolver", rc.Name)
 		}
 	}
 	for _, hm := range cfg.Hosts {
@@ -850,7 +870,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(hm.Mappings); n > 0 {
 			hm.Mappings = kept
-			note("hosts mapping", n)
+			noteIn("hosts mapping", n, "hosts", hm.Name)
 		}
 	}
 	for _, ig := range cfg.Ingresses {
@@ -859,7 +879,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(ig.Rules); n > 0 {
 			ig.Rules = kept
-			note("ingress rule", n)
+			noteIn("ingress rule", n, "ingress", ig.Name)
 		}
 	}
 	for _, ch := range cfg.Chains {
@@ -868,7 +888,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(ch.Hops); n > 0 {
 			ch.Hops = kept
-			note("chain hop", n)
+			noteIn("chain hop", n, "chain", ch.Name)
 		}
 		for _, hop := range ch.Hops {
 			if hop == nil {
@@ -876,7 +896,7 @@ func StripNilConfigItems(cfg *Config) []string {
 			}
 			if kept, n := stripNil(hop.Nodes); n > 0 {
 				hop.Nodes = kept
-				note("hop node", n)
+				noteChainHopNode(n, ch.Name, hop.Name)
 			}
 		}
 	}
@@ -886,7 +906,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(hop.Nodes); n > 0 {
 			hop.Nodes = kept
-			note("hop node", n)
+			noteIn("hop node", n, "hop", hop.Name)
 		}
 	}
 	for _, rt := range cfg.Routers {
@@ -895,7 +915,7 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 		if kept, n := stripNil(rt.Routes); n > 0 {
 			rt.Routes = kept
-			note("router route", n)
+			noteIn("router route", n, "router", rt.Name)
 		}
 	}
 	for _, svc := range cfg.Services {
