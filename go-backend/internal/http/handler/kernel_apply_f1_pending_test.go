@@ -73,7 +73,7 @@ func TestWhitelistReconcileFailureNotePending(t *testing.T) {
 	}
 	// 离线/空错仍跳过；无内核类型 pending 仍渲染。
 	skipped := []kernelReconcileFailure{
-		{KernelType: kernel.TypeSingbox, Err: errors.New("节点不在线")},
+		{KernelType: kernel.TypeSingbox, Err: ws.ErrNodeOffline},
 		{KernelType: kernel.TypeSingbox, Err: nil},
 	}
 	if got := whitelistReconcileFailureNote(skipped); got != "" {

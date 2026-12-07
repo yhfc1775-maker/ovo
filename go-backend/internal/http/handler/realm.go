@@ -487,6 +487,11 @@ func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string
 			action, state := "删除", "转发保持运行状态"
 			if isResumeServiceCommand(commandType) {
 				action, state = "恢复", "转发保持暂停状态"
+				// EF-R4-NEW-08：只有已暂停的转发才说“保持暂停”——
+				// 从未暂停的转发恢复失败时如实说未恢复。
+				if forward.Status != model.ForwardStatusPaused {
+					state = "转发未恢复"
+				}
 			}
 			return fmt.Errorf("节点不在线，realm %s未下发，%s", action, state)
 		}
@@ -532,13 +537,17 @@ func (h *Handler) realmForwardOfflineNodeIDs(forward *forwardRecord) []int64 {
 // 分叉。现在聚合硬失败返回给调用方呈现；节点离线/超时属既有自愈语义
 // （重连后对账收敛），仍只记日志不算失败，与 syncRealmNodes 的
 // warnings 口径一致。
-func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNodeIDs, newEntryNodeIDs []int64) error {
+func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNodeIDs, newEntryNodeIDs []int64) ([]int64, error) {
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	nodes := append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...)
 	var hardErrs []error
+	// X-R4-NEW-01：离线/超时跳过集随 error 一并回传调用方——切换
+	// 报成功时调用方须在回执标 pending 并排期 30 秒重试（在线
+	// 超时无重连事件，全靠本排期收敛）；collect 仍只记日志不算失败。
+	var skippedAll []int64
 	collect := func(op string, err error) {
 		if err == nil {
 			return
@@ -568,19 +577,23 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			}
 		}
 		// Free the ports first, then start the agent's services.
-		if _, _, err := h.syncRealmNodes(nodes, nil); err != nil {
+		_, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+		skippedAll = uniqueInt64s(append(skippedAll, realmSkipped...))
+		if err != nil {
 			collect("realm 收敛", err)
 		}
 		for i := range forwards {
-			collect("gost 服务同步", h.syncForwardServices(&forwards[i], "UpdateService", true))
+			_, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+			skippedAll = uniqueInt64s(append(skippedAll, fwdSkipped...))
+			collect("gost 服务同步", err)
 		}
-		return errors.Join(hardErrs...)
+		return skippedAll, errors.Join(hardErrs...)
 	}
 	// R2-F4-01 兜底：正常路径已由 tunnelUpdate 验证段以同一谓词整单
 	// 拒绝；此处在删任何 gost 服务之前复检，防绕过更新面直调本函数
 	// 时多目标 fifo/rand 被静默改写为 realm 轮询。
 	if err := validateRealmEngineSwitchForwards(forwards); err != nil {
-		return err
+		return nil, err
 	}
 	for i := range forwards {
 		for _, nodeID := range uniqueInt64s(nodes) {
@@ -599,13 +612,20 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			// 的重建路径（sync 回退、默认监听回退），重建服务仍引用
 			// 原 limiter，helper 内清会让重建服务挂上已删的 limiter。
 			if err := h.deleteForwardServicesOnNode(&forwards[i], nodeID); err != nil {
+				// X-R4-NEW-01：离线/超时删除失败的节点同样进跳过集
+				// ——旧引擎服务仍在节点上跑，须排期重试收敛。
+				if isNodeOfflineOrTimeoutError(err) {
+					skippedAll = uniqueInt64s(append(skippedAll, nodeID))
+				}
 				collect("旧引擎服务删除", err)
 				continue
 			}
 			h.deleteForwardConnLimiterOnNode(&forwards[i], nodeID)
 		}
 	}
-	if _, _, err := h.syncRealmNodes(nodes, nil); err != nil {
+	_, realmSkipped, err := h.syncRealmNodes(nodes, nil)
+	skippedAll = uniqueInt64s(append(skippedAll, realmSkipped...))
+	if err != nil {
 		collect("realm 下发", err)
 	}
 	// R3-01：realm 起来后立即拉一次状态：新引擎计数基线钉在切换点，
@@ -613,7 +633,7 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 	// 首采样才建基线（真机 T10 观察到切换后计数 ≥8 分钟不动、仅迟到
 	// 部分入账）。
 	h.settleRealmCountersAtSwitch(nodes)
-	return errors.Join(hardErrs...)
+	return skippedAll, errors.Join(hardErrs...)
 }
 
 // markPendingRealmSettle / consumePendingRealmSettle /

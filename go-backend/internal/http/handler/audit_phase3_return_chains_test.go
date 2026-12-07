@@ -168,7 +168,7 @@ func TestAuditPhase3RollbackFieldFailureIsReportedBeforePortsAndSync(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = h.repo.DB().Callback().Update().Remove(cb) })
-	err = h.rollbackForwardMutation(f, ports)
+	_, err = h.rollbackForwardMutation(f, ports)
 	if hits != 1 {
 		t.Fatalf("rollback write count=%d", hits)
 	}
@@ -203,7 +203,7 @@ func TestAuditPhase3CreateCompensationStorageErrorStaysOutOfReceipt(t *testing.T
 				if err != nil {
 					t.Fatal(err)
 				}
-				_, err = h.createRelayForward(1, "compensation-storage", tunnel, "203.0.113.5:443", 30005, 0)
+				_, _, err = h.createRelayForward(1, "compensation-storage", tunnel, "203.0.113.5:443", 30005, 0)
 				respondRelayCreateError(rec, "phase3 relay compensation", err)
 			} else {
 				h.forwardCreate(rec, newAuthenticatedJSONRequest(t, map[string]interface{}{"tunnelId": id, "name": "compensation-storage", "remoteAddr": "203.0.113.5:443", "inPort": 30005}))

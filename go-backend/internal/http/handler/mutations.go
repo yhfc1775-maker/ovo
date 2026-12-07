@@ -30,6 +30,7 @@ import (
 	"go-backend/internal/security"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 
 	"gorm.io/gorm"
 )
@@ -436,7 +437,15 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, maxConnSupplied := req["maxConn"]; maxConnSupplied {
-		warnings, syncErr := h.syncUserMaxConnForwards(id)
+		warnings, maxConnSkipped, syncErr := h.syncUserMaxConnForwards(id)
+		// X-R4-NEW-01：离线跳过不是静默成功——回执标 pending 并
+		// 排期 30 秒重试，不计 success。排期行另存一份：硬失败
+		// 分支（值真变）回错误回执时同样须带上，不得丢弃。
+		maxConnPendingReason := ""
+		if len(maxConnSkipped) > 0 {
+			maxConnPendingReason = h.skippedNodesPendingReason(maxConnSkipped, h.scheduleSkippedNodeRetries(maxConnSkipped))
+			warnings = append(warnings, maxConnPendingReason)
+		}
 		warnings = append(revokeWarnings, warnings...)
 		if syncErr != nil {
 			// R3-GEN-02③：恢复基线定型前缀——前缀已由
@@ -457,6 +466,11 @@ func (h *Handler) userUpdate(w http.ResponseWriter, r *http.Request) {
 					warnings = append(warnings, mse.msg)
 					response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": warnings}))
 					return
+				}
+				// X-R4-NEW-01：硬失败回执同样带上 pending 行——
+				// 离线跳过的节点仍待 30 秒重试收敛。
+				if maxConnPendingReason != "" {
+					mse.msg += "；" + maxConnPendingReason
 				}
 				response.WriteJSON(w, response.ErrDefault(mse.msg))
 				return
@@ -947,7 +961,7 @@ func reconcileFailureNote(failures []kernelReconcileFailure, saved, kind string)
 		if f.Err == nil {
 			continue
 		}
-		if strings.Contains(f.Err.Error(), "不在线") {
+		if errors.Is(f.Err, ws.ErrNodeOffline) {
 			continue
 		}
 		if errors.Is(f.Err, errApplyConfirmPending) {
@@ -4718,9 +4732,24 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 	if engine != oldTunnel.Engine {
 		// A4-003：切换的数据面硬失败必须让用户可见（与下方引擎未变分支
 		// 返回 syncRealmNodes 错误的口径一致），不再恒报成功。
-		if err := h.switchTunnelEngine(id, tunnelIsRealm(oldTunnel), oldEntryNodeIDs, newEntryNodeIDs); err != nil {
+		engineSkipped, err := h.switchTunnelEngine(id, tunnelIsRealm(oldTunnel), oldEntryNodeIDs, newEntryNodeIDs)
+		// X-R4-NEW-01：无论成败，跳过的节点都排期 30 秒重试——
+		// 在线超时无重连事件可收敛，全靠本载体（与 type-2 apply
+		// 分支 R18-B4-01 的硬失败仍排期同口径）；pending 行进
+		// tunnelRuntimeWarnings（成功路径经 respondTunnelUpdateOK
+		// 可见），硬失败路径折进错误回执。
+		enginePendingReason := ""
+		if len(engineSkipped) > 0 {
+			enginePendingReason = h.skippedNodesPendingReason(engineSkipped, h.scheduleSkippedNodeRetries(engineSkipped))
+			tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, enginePendingReason)
+		}
+		if err != nil {
 			log.Printf("tunnelUpdate: switch engine data-plane sync failed tunnel_id=%d err=%v", id, err)
-			response.WriteJSON(w, response.ErrDefault("引擎已切换，但数据面同步失败"))
+			errMsg := "引擎已切换，但数据面同步失败"
+			if enginePendingReason != "" {
+				errMsg += "；" + enginePendingReason
+			}
+			response.WriteJSON(w, response.ErrDefault(errMsg))
 			return
 		}
 		respondTunnelUpdateOK()
@@ -4733,8 +4762,15 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// EF-NEW-03：无论成败，跳过的节点都排期 30 秒重试——
 		// 在线超时无重连事件可收敛，全靠本载体（与 type-2
 		// apply 分支 R18-B4-01 的硬失败仍排期同口径）。
+		// EF-R4-NEW-02：排期返回值须判——已耗尽（10 次上限停排）
+		// 的节点按批量面口径报“需人工处理”，不得再暗示自动重试
+		// 会接手（耗尽节点集见 exhaustedSkippedNodeRetries）。
 		if len(realmSkipped) > 0 {
-			h.scheduleSkippedNodeRetries(realmSkipped)
+			if queued := h.scheduleSkippedNodeRetries(realmSkipped); !queued {
+				if exhausted := h.exhaustedSkippedNodeRetries(realmSkipped); len(exhausted) > 0 {
+					tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, h.skippedNodesPendingReason(exhausted, false))
+				}
+			}
 		}
 		if err != nil {
 			// R3-GEN-02④：恢复基线细节回——同步失败细节（哪节点
@@ -4756,9 +4792,9 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// EF-NEW-03：离线跳过不得静默报成功——同步警告（含离线
 		// 跳过与确认待定）经 respondTunnelUpdateOK 闭包进回执，
 		// 回执仍是 code 0“已保存”，但带警告、非悄悄成功。
-		if len(realmSkipped) > 0 {
-			tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmWarnings...)
-		}
+		// EF-R4-NEW-03：非跳过警告同样并入——只在有跳过时并入
+		// 会把无跳过的确认待定警告丢掉。
+		tunnelRuntimeWarnings = append(tunnelRuntimeWarnings, realmWarnings...)
 		respondTunnelUpdateOK()
 		return
 	}
@@ -4777,19 +4813,31 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// 隧道已落库为多入口/nft 混合态而同步被单入口门拒绝时，回执
 		// 仍报成功、DB 与数据面分叉。现在每条失败记日志并进回执
 		// warnings（与 relayResyncWarnings 同通道），不静默。
+		// EF-R4-NEW-02：多条转发耗尽的节点只报一次“需人工处理”
+		//（逐条追加会重复点名同一节点），循环后统一并入。
+		var fwdExhausted []int64
 		for i := range forwards {
 			// EF-NEW-03（同族）：跳过集不得丢——离线跳过进回执
 			// warnings 并排期 30 秒重试，否则与 realm 分支同病：
 			// 回执报成功、配置静默滞留。
 			fwdWarnings, fwdSkipped, err := h.syncForwardServicesWithWarnings(&forwards[i], "UpdateService", true)
+			// EF-R4-NEW-03：非跳过警告（确认待定、限速下发失败等）
+			// 同样并入回执——只在有跳过时并入会把无跳过的警告丢掉。
+			relayResyncWarnings = append(relayResyncWarnings, fwdWarnings...)
 			if len(fwdSkipped) > 0 {
-				relayResyncWarnings = append(relayResyncWarnings, fwdWarnings...)
-				h.scheduleSkippedNodeRetries(fwdSkipped)
+				// EF-R4-NEW-02：与 realm 分支同口径——耗尽按批量面
+				// 报“需人工处理”，不暗示自动重试。
+				if queued := h.scheduleSkippedNodeRetries(fwdSkipped); !queued {
+					fwdExhausted = append(fwdExhausted, h.exhaustedSkippedNodeRetries(fwdSkipped)...)
+				}
 			}
 			if err != nil {
 				log.Printf("tunnel update: forward sync failed tunnel_id=%d forward_id=%d err=%v", id, forwards[i].ID, err)
 				relayResyncWarnings = append(relayResyncWarnings, fmt.Sprintf("转发 %s 数据面同步失败：%v", forwards[i].Name, err))
 			}
+		}
+		if len(fwdExhausted) > 0 {
+			relayResyncWarnings = append(relayResyncWarnings, h.skippedNodesPendingReason(uniqueInt64s(fwdExhausted), false))
 		}
 	}
 
@@ -5891,9 +5939,22 @@ func (h *Handler) userTunnelAssign(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault("请求参数错误"))
 		return
 	}
-	if err := h.upsertUserTunnel(req); err != nil {
+	if skipped, err := h.upsertUserTunnel(req); err != nil {
+		// X-R4-NEW-01：回滚重推的离线跳过须进回执——DB 已回旧值、
+		// 节点仍跑新配置，排期 30 秒重试；幻影 ID 路（skipped 为空）
+		// 仍走原 respondPhantomIDError 口径。
+		if len(skipped) > 0 {
+			reason := h.skippedNodesPendingReason(skipped, h.scheduleSkippedNodeRetries(skipped))
+			respondInternalErrorWithNote(w, "userTunnelAssign", err, reason)
+			return
+		}
 		// R2-A01：幻影 ID 定型文案原样回（TestR2F401AdminRawErrorGeneralized），仓储故障才泛化。
 		respondPhantomIDError(w, "userTunnelAssign", err)
+		return
+	} else if len(skipped) > 0 {
+		// X-R4-NEW-01：离线跳过不是静默成功——回执标 pending 并
+		// 排期 30 秒重试（appendSkippedPendingWarning）。
+		response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": h.appendSkippedPendingWarning(nil, skipped)}))
 		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
@@ -5948,8 +6009,14 @@ func (h *Handler) userTunnelBatchAssign(w http.ResponseWriter, r *http.Request) 
 		respondInternalError(w, "userTunnelBatchAssign commit", err)
 		return
 	}
+	// X-R4-NEW-01：跳过集逐条收敛——离线跳过须在回执标 pending +
+	// 排期 30 秒重试，不得报干净成功；LB-01 失势清理须把跳过节点
+	// 排除在外（其转发仍跑旧配置，删 limiter 会直接断速）。
+	var batchSkipped []int64
 	for _, outcome := range outcomes {
-		if err := h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID); err != nil {
+		skipped, err := h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID)
+		batchSkipped = uniqueInt64s(append(batchSkipped, skipped...))
+		if err != nil {
 			// R2-F4-01：回滚错误是仓储原文——任一回滚失败即泛
 			// 化回执、详情进日志；回滚成功时同步错误再按混合
 			// 口径判（仓储直通泛化、分发失败留原原因文案）。
@@ -5960,24 +6027,35 @@ func (h *Handler) userTunnelBatchAssign(w http.ResponseWriter, r *http.Request) 
 				}
 			}
 			for _, o := range outcomes {
-				_ = h.syncUserTunnelForwards(o.userID, o.tunnelID)
+				repushSkipped, _ := h.syncUserTunnelForwards(o.userID, o.tunnelID)
+				batchSkipped = uniqueInt64s(append(batchSkipped, repushSkipped...))
+			}
+			// X-R4-NEW-01：回滚重推的跳过节点同样排期重试，
+			// pending 行折进错误回执。
+			pendingSuffix := ""
+			if len(batchSkipped) > 0 {
+				pendingSuffix = "；" + h.skippedNodesPendingReason(batchSkipped, h.scheduleSkippedNodeRetries(batchSkipped))
 			}
 			if len(rollbackErrs) > 0 {
 				log.Printf("userTunnelBatchAssign: sync failed and rollback failed user_id=%d err=%v rollback=%v", req.UserID, err, rollbackErrs)
-				response.WriteJSON(w, response.Err(-2, "下发失败且回滚失败，请检查面板日志"))
+				response.WriteJSON(w, response.Err(-2, "下发失败且回滚失败，请检查面板日志"+pendingSuffix))
 				return
 			}
 			if respondInternalIfRepoError(w, "userTunnelBatchAssign sync", err) {
 				return
 			}
-			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("下发失败，已回滚: %v", err)))
+			response.WriteJSON(w, response.Err(-2, fmt.Sprintf("下发失败，已回滚: %v", err)+pendingSuffix))
 			return
 		}
 	}
 	// LB-01：整批同步成功后逐条清失势的旧回退规则条目（口径同单条
 	// 路径；回滚分支已在上方返回，不会走到这里）。
 	for _, outcome := range outcomes {
-		h.deleteStaleUserTunnelLimiter(outcome.userID, outcome.tunnelID, outcome.prevSpeedID)
+		h.deleteStaleUserTunnelLimiter(outcome.userID, outcome.tunnelID, outcome.prevSpeedID, batchSkipped...)
+	}
+	if len(batchSkipped) > 0 {
+		response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": h.appendSkippedPendingWarning(nil, batchSkipped)}))
+		return
 	}
 	response.WriteJSON(w, response.OKEmpty())
 }
@@ -6162,7 +6240,12 @@ func (h *Handler) userTunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if syncErr := h.syncUserTunnelForwards(userID, tunnelID); syncErr != nil {
+	// X-R4-NEW-01：跳过集随 syncErr 一并收敛——离线跳过须在回执
+	// 标 pending + 排期 30 秒重试，不得报干净成功；LB-01 失势
+	// 清理须把跳过节点排除在外（其转发仍跑旧配置）。
+	var utSkipped []int64
+	if skipped, syncErr := h.syncUserTunnelForwards(userID, tunnelID); syncErr != nil {
+		utSkipped = skipped
 		rollbackErr := h.repo.UpdateUserTunnel(
 			id,
 			oldFlow,
@@ -6185,16 +6268,29 @@ func (h *Handler) userTunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// R4X-011：同 upsertUserTunnel 单条路径——回滚成功后按回滚
 		// 后 DB 对本条 UT 的转发集尽力重下发，纠正失败点之前已按
 		// 新口径下发成功的转发；失败不覆写原错误回执。
-		_ = h.syncUserTunnelForwards(userID, tunnelID)
+		repushSkipped, _ := h.syncUserTunnelForwards(userID, tunnelID)
+		utSkipped = uniqueInt64s(append(utSkipped, repushSkipped...))
+		// X-R4-NEW-01：回滚重推的跳过节点同样排期重试，pending
+		// 行折进错误回执。
+		pendingSuffix := ""
+		if len(utSkipped) > 0 {
+			pendingSuffix = "；" + h.skippedNodesPendingReason(utSkipped, h.scheduleSkippedNodeRetries(utSkipped))
+		}
 		if respondInternalIfRepoError(w, "userTunnelUpdate sync", syncErr) {
 			return
 		}
-		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("下发失败，已回滚: %v", syncErr)))
+		response.WriteJSON(w, response.Err(-2, fmt.Sprintf("下发失败，已回滚: %v", syncErr)+pendingSuffix))
 		return
+	} else {
+		utSkipped = skipped
 	}
 
 	// LB-01：同 upsert 路径——UT 限速改绑/清零成功后清失势旧条目。
-	h.deleteStaleUserTunnelLimiter(userID, tunnelID, oldSpeedID)
+	h.deleteStaleUserTunnelLimiter(userID, tunnelID, oldSpeedID, utSkipped...)
+	if len(utSkipped) > 0 {
+		response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": h.appendSkippedPendingWarning(nil, utSkipped)}))
+		return
+	}
 	response.WriteJSON(w, response.OKEmpty())
 }
 
@@ -6217,7 +6313,7 @@ const forwardPortRetryAttempts = 5
 // 错与取行失败标记为仓储错（调用方判内部错误），预检/探针/下发错
 // 原样回默认码。releaseQuota 在每次 CreateForwardTx 返回后调用
 // （幂等），与原「落库后即放」同窗。
-func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, now int64, inx int, entryNodes []int64, explicitPort int, inIp string, speedID interface{}, maxConn, ipMaxConn int, ipSpeedID interface{}, proxyProtocol, proxyProtocolReceive, proxyProtocolSend int, releaseQuota func(), targetPolicy ...string) (int64, []string, error) {
+func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string, tunnelID int64, remoteAddr, strategy string, now int64, inx int, entryNodes []int64, explicitPort int, inIp string, speedID interface{}, maxConn, ipMaxConn int, ipSpeedID interface{}, proxyProtocol, proxyProtocolReceive, proxyProtocolSend int, releaseQuota func(), targetPolicy ...string) (int64, []string, []int64, error) {
 	auto := explicitPort <= 0
 	tried := make(map[int]bool)
 	var lastErr error
@@ -6226,18 +6322,18 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 		if auto {
 			picked, pickErr := h.pickTunnelPortExcluding(tunnelID, tried)
 			if pickErr != nil {
-				return 0, nil, pickErr
+				return 0, nil, nil, pickErr
 			}
 			port = picked
 		}
 		// DB 预检：自动口在规格内恒成立，失败即占用（或仓储错）。
 		if err := h.validateForwardEntryNodes(entryNodes, port, 0); err != nil {
 			if isRepoError(err) {
-				return 0, nil, err
+				return 0, nil, nil, err
 			}
 			lastErr = err
 			if !auto {
-				return 0, nil, err
+				return 0, nil, nil, err
 			}
 			tried[port] = true
 			continue
@@ -6259,18 +6355,18 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 		if err != nil {
 			// F2-05：事务内条数复检命中——与锁外预检同文案回执。
 			if errors.Is(err, repo.ErrForwardNumExceeded) || errors.Is(err, repo.ErrUserTunnelForwardNumExceeded) {
-				return 0, nil, err
+				return 0, nil, nil, err
 			}
 			if errors.Is(err, repo.ErrPortInUse) {
 				lastErr = err
 				if !auto {
-					return 0, nil, err
+					return 0, nil, nil, err
 				}
 				tried[port] = true
 				continue
 			}
 			// 其余事务错误（含 DB 约束原文）标记后由调用方收口为内部错误。
-			return 0, nil, markRepoError(err)
+			return 0, nil, nil, markRepoError(err)
 		}
 		createdForward, err := h.getForwardRecord(forwardID)
 		if err != nil {
@@ -6278,11 +6374,13 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 			// 失败分支同形——补一行补偿删除，避免「创建失败」回执下
 			// 新建行残留。
 			_ = h.deleteForwardByID(forwardID)
-			return 0, nil, markRepoError(err)
+			return 0, nil, nil, markRepoError(err)
 		}
 		// A4-002：与 forwardUpdate 同形——同步告警（realm 限速/连接数不生效、
 		// gost 绑 IP 回退、节点离线跳过）必须回传前端。
-		createWarnings, _, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
+		// X-R4-NEW-01：跳过集同样回传调用方——离线跳过不是静默成功，
+		// 调用方须在回执里标 pending 并排期 30 秒重试。
+		createWarnings, createSkipped, err := h.syncForwardServicesWithWarnings(createdForward, "UpdateService", true)
 		if err != nil {
 			// R18-B4-02：同步失败的补偿须先清已下发的数据面服务再删库，
 			// 否则先推成功的节点残留 live 服务；清理失败时把残留写进
@@ -6295,11 +6393,11 @@ func (h *Handler) createForwardWithPortRetry(userID int64, userName, name string
 				tried[port] = true
 				continue
 			}
-			return 0, nil, err
+			return 0, nil, nil, err
 		}
-		return forwardID, createWarnings, nil
+		return forwardID, createWarnings, createSkipped, nil
 	}
-	return 0, nil, lastErr
+	return 0, nil, nil, lastErr
 }
 
 func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
@@ -6555,7 +6653,7 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 
 	// PortAlloc Fix B/C：选口＋预检＋探针＋落库＋下发走换口重试循环
 	// （createForwardWithPortRetry）。显式口不重试，沿用原口径。
-	_, createWarnings, err := h.createForwardWithPortRetry(userID, userName, name, tunnelID, remoteAddr, strategy, now, inx, entryNodes, explicitPort, inIp, nullableInt(speedID), maxConn, ipMaxConn, nullableInt(ipSpeedID), proxyProtocol, proxyProtocolReceive, proxyProtocolSend, releaseQuota, newForwardTargetPolicy(roleID, h.allowLocalRemoteAddr()))
+	_, createWarnings, createSkipped, err := h.createForwardWithPortRetry(userID, userName, name, tunnelID, remoteAddr, strategy, now, inx, entryNodes, explicitPort, inIp, nullableInt(speedID), maxConn, ipMaxConn, nullableInt(ipSpeedID), proxyProtocol, proxyProtocolReceive, proxyProtocolSend, releaseQuota, newForwardTargetPolicy(roleID, h.allowLocalRemoteAddr()))
 	if err != nil {
 		// F2-05：事务内条数复检命中——与锁外预检同文案回执。
 		if errors.Is(err, repo.ErrForwardNumExceeded) || errors.Is(err, repo.ErrUserTunnelForwardNumExceeded) {
@@ -6574,6 +6672,9 @@ func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
 		return
 	}
+	// X-R4-NEW-01：入口离线跳过不是静默成功——回执标 pending 并排
+	// 期 30 秒重试（appendSkippedPendingWarning），不计 success。
+	createWarnings = h.appendSkippedPendingWarning(createWarnings, createSkipped)
 	if len(createWarnings) > 0 {
 		response.WriteJSON(w, response.OK(map[string]interface{}{"warnings": createWarnings}))
 		return
@@ -6939,8 +7040,16 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	// allow 下发）；闭包返回失败入站 ID，供三处失败返回点名。
 	rollbackNote := ""
 	rollbackAndRefreshWhitelist := func() (failed, pending []int64) {
-		if err := h.rollbackForwardMutation(forward, oldPorts); err != nil {
+		// X-R4-NEW-01：回滚重推的离线跳过须进 rollbackNote——DB 已回
+		// 旧值、节点仍跑新配置，回执不得报"补偿已确认"；排期 30 秒
+		// 重试，节点重连/重试后收敛。
+		if skipped, err := h.rollbackForwardMutation(forward, oldPorts); err != nil {
 			rollbackNote = "；补偿下发未确认: " + err.Error()
+			if len(skipped) > 0 {
+				rollbackNote += "；" + h.skippedNodesPendingReason(skipped, h.scheduleSkippedNodeRetries(skipped))
+			}
+		} else if len(skipped) > 0 {
+			rollbackNote = "；" + h.skippedNodesPendingReason(skipped, h.scheduleSkippedNodeRetries(skipped))
 		}
 		if tunnelChanged {
 			return h.refreshInboundWhitelists(tunnelSwitchInboundIDs)
@@ -7008,7 +7117,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	// R20-X-01 ①：把更新前快照 forward 传给同步，让失势的 rule climiter
 	// 在服务推送成功后删除。forward 自 resolveForwardAccess 取行后未
 	// 被改动，仍是更新前值。
-	syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
+	syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
 	if err != nil {
 		// T-001：回滚后补刷失败时回执须点名。
 		refreshFailed, refreshPending := rollbackAndRefreshWhitelist()
@@ -7023,7 +7132,9 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		response.WriteJSON(w, response.ErrDefault(err.Error()+refreshNote+rollbackNote))
 		return
 	}
-	warnings = append(warnings, syncWarnings...)
+	// X-R4-NEW-01：入口离线跳过不是静默成功——回执标 pending 并排
+	// 期 30 秒重试（appendSkippedPendingWarning），不计 success。
+	warnings = append(warnings, h.appendSkippedPendingWarning(syncWarnings, syncSkipped)...)
 
 	// Best-effort cleanup for old entry nodes after a successful tunnel switch.
 	// Avoid cleaning nodes that are still used by the updated forward.
@@ -7518,7 +7629,13 @@ func (h *Handler) forwardResume(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			// EF-N3：离线错误转译成人话（节点名、不含 S-04、不含裸 ID）。
-			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, nodeOfflineResume).Error()))
+			// EF-R4-NEW-08：恢复失败的文案按转发当前状态选——只有
+			// 已暂停的转发才说“仍处于暂停”，从未暂停的转发不得谎称暂停。
+			resumeAction := nodeOfflineResume
+			if forward.Status != model.ForwardStatusPaused {
+				resumeAction = nodeOfflineResumeActive
+			}
+			response.WriteJSON(w, response.ErrDefault(h.translateNodeOfflineError(err, resumeAction).Error()))
 			return
 		}
 		if err := h.ActivateForwardIfNotPending(id, now); err != nil {
@@ -7931,7 +8048,13 @@ func (h *Handler) batchForwardPauseResume(w http.ResponseWriter, r *http.Request
 		if err := h.controlForwardServices(forward, serviceCmd, false); err != nil {
 			f++
 			// EF-N3：离线错误进批量回执前转译成人话（节点名、不含 S-04）。
-			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, offlineAction))
+			// EF-R4-NEW-08：与单条恢复同口径——按转发当前状态选
+			// resume 文案，未暂停的转发不得谎称“仍处于暂停”。
+			offlineActionForForward := offlineAction
+			if offlineAction == nodeOfflineResume && forward.Status != model.ForwardStatusPaused {
+				offlineActionForForward = nodeOfflineResumeActive
+			}
+			failures = appendBatchFailure(failures, id, forward.Name, h.translateNodeOfflineError(err, offlineActionForForward))
 			continue
 		}
 		var statusErr error
@@ -7990,6 +8113,10 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 	f := 0
 	failures := make([]batchFailureDetail, 0)
 	batchWarnings := make([]string, 0)
+	// X-R4-NEW-01：离线跳过不计 success、不计 fail——计 pending
+	// （与 tunnelBatchRedeploy 同形，见下方两分支）。
+	pending := 0
+	pendingList := make([]batchFailureDetail, 0)
 	// B08-003：id<=0 与不存在 id 同口径计入 failures，不再静默吞。
 	for _, badID := range invalidIDs {
 		f++
@@ -8034,6 +8161,18 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if err := h.reconcileNftablesNodeByRequest(entryNodeIDs[0]); err != nil {
+				// X-R4-NEW-01（与 tunnelBatchRedeploy nft 分支同形）：
+				// nft 节点离线/不可达不是失败——计 pending + 警告 +
+				// 30 秒重试排期（自动 reconcile 兜底收敛），不再计入 fail。
+				if isNodeUnreachableError(err) {
+					skipped := []int64{entryNodeIDs[0]}
+					queued := h.scheduleSkippedNodeRetries(skipped)
+					reason := h.skippedNodesPendingReason(skipped, queued)
+					batchWarnings = append(batchWarnings, reason)
+					pending++
+					pendingList = append(pendingList, batchFailureDetail{ID: id, Name: forward.Name, Reason: reason})
+					continue
+				}
 				f++
 				failures = appendBatchFailure(failures, id, forward.Name, err)
 			} else {
@@ -8041,16 +8180,24 @@ func (h *Handler) forwardBatchRedeploy(w http.ResponseWriter, r *http.Request) {
 			}
 			continue
 		}
-		syncWarnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		batchWarnings = append(batchWarnings, syncWarnings...)
 		if err != nil {
 			f++
 			failures = appendBatchFailure(failures, id, forward.Name, err)
+		} else if len(syncSkipped) > 0 {
+			// X-R4-NEW-01：离线跳过不计 success——计 pending + 警告
+			// + 30 秒重试排期。在线超时同样无重连事件，全靠本排期收敛。
+			queued := h.scheduleSkippedNodeRetries(syncSkipped)
+			reason := h.skippedNodesPendingReason(syncSkipped, queued)
+			batchWarnings = append(batchWarnings, reason)
+			pending++
+			pendingList = append(pendingList, batchFailureDetail{ID: id, Name: forward.Name, Reason: reason})
 		} else {
 			s++
 		}
 	}
-	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: s, FailCount: f, Failures: failures, Warnings: batchWarnings}))
+	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: s, FailCount: f, Failures: failures, Warnings: batchWarnings, PendingCount: pending, Pending: pendingList}))
 }
 
 func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Request) {
@@ -8100,6 +8247,10 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 	fail := 0
 	failures := make([]batchFailureDetail, 0)
 	batchWarnings := make([]string, 0)
+	// X-R4-NEW-01：离线跳过不计 success、不计 fail——计 pending
+	// （与 forwardBatchRedeploy / tunnelBatchRedeploy 同形）。
+	pending := 0
+	pendingList := make([]batchFailureDetail, 0)
 	// R2X-008（E2-01）：逐 forward 在换隧道之前以 inboundIDsForForward
 	// 收集受影响入站（换隧道后拨号节点集变化），成功后统一刷新白名单。
 	var changedInboundIDs []int64
@@ -8273,8 +8424,16 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 		}
 		updatedForward, fetchErr := h.getForwardRecord(id)
 		if fetchErr != nil {
-			if rbErr := h.rollbackForwardMutation(forward, oldPorts); rbErr != nil {
+			// X-R4-NEW-01：回滚重推的离线跳过同样折进错误文本——
+			// DB 已回旧值、节点仍跑新配置，须标 pending + 重试，
+			// 不得只报"补偿已确认"。
+			if rbSkipped, rbErr := h.rollbackForwardMutation(forward, oldPorts); rbErr != nil {
 				fetchErr = fmt.Errorf("%w；补偿下发未确认: %v", fetchErr, rbErr)
+				if len(rbSkipped) > 0 {
+					fetchErr = fmt.Errorf("%w；%s", fetchErr, h.skippedNodesPendingReason(rbSkipped, h.scheduleSkippedNodeRetries(rbSkipped)))
+				}
+			} else if len(rbSkipped) > 0 {
+				fetchErr = fmt.Errorf("%w；%s", fetchErr, h.skippedNodesPendingReason(rbSkipped, h.scheduleSkippedNodeRetries(rbSkipped)))
 			}
 			failedInboundIDs = append(failedInboundIDs, fwdInboundIDs...)
 			fail++
@@ -8288,15 +8447,32 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 			time.Sleep(tunnelServiceBindRetryDelay)
 		}
 		// R20-X-01 ①：同 forwardUpdate，传更新前快照 forward。
-		syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
+		syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, forward)
 		batchWarnings = append(batchWarnings, syncWarnings...)
 		if err != nil {
-			if rbErr := h.rollbackForwardMutation(forward, oldPorts); rbErr != nil {
+			if rbSkipped, rbErr := h.rollbackForwardMutation(forward, oldPorts); rbErr != nil {
 				err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
+				if len(rbSkipped) > 0 {
+					err = fmt.Errorf("%w；%s", err, h.skippedNodesPendingReason(rbSkipped, h.scheduleSkippedNodeRetries(rbSkipped)))
+				}
+			} else if len(rbSkipped) > 0 {
+				err = fmt.Errorf("%w；%s", err, h.skippedNodesPendingReason(rbSkipped, h.scheduleSkippedNodeRetries(rbSkipped)))
 			}
 			failedInboundIDs = append(failedInboundIDs, fwdInboundIDs...)
 			fail++
 			failures = appendBatchFailure(failures, id, forward.Name, err)
+			continue
+		}
+		if len(syncSkipped) > 0 {
+			// X-R4-NEW-01：换隧已落库、推送离线跳过——不计 success，
+			// 计 pending + 警告 + 30 秒重试排期（在线超时同样无重连
+			// 事件，全靠本排期收敛）。
+			queued := h.scheduleSkippedNodeRetries(syncSkipped)
+			reason := h.skippedNodesPendingReason(syncSkipped, queued)
+			batchWarnings = append(batchWarnings, reason)
+			pending++
+			pendingList = append(pendingList, batchFailureDetail{ID: id, Name: forward.Name, Reason: reason})
+			changedInboundIDs = append(changedInboundIDs, fwdInboundIDs...)
 			continue
 		}
 		if len(removedNodeIDs) > 0 {
@@ -8315,7 +8491,7 @@ func (h *Handler) forwardBatchChangeTunnel(w http.ResponseWriter, r *http.Reques
 	if failed, pending := h.refreshInboundWhitelists(failedInboundIDs); len(failed) > 0 || len(pending) > 0 {
 		batchWarnings = append(batchWarnings, whitelistRefreshNotes(failed, pending)...)
 	}
-	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings}))
+	response.WriteJSON(w, response.OK(batchOperationResult{SuccessCount: success, FailCount: fail, Failures: failures, Warnings: batchWarnings, PendingCount: pending, Pending: pendingList}))
 }
 
 func (h *Handler) speedLimitCreate(w http.ResponseWriter, r *http.Request) {
@@ -8558,13 +8734,18 @@ func (h *Handler) speedLimitAffectedForwardIDs(id int64) []int64 {
 func (h *Handler) resyncForwardsForSpeedLimit(speedLimitID int64, forwardIDs []int64) []string {
 	var warnings []string
 	seen := make(map[string]struct{})
+	// X-R4-NEW-01：跳过集在函数内收口——逐条跳过的节点去重后
+	// 统一标 pending + 排期 30 秒重试（appendSkippedPendingWarning），
+	// 不再随各条的 warnings 静默消失。
+	var skippedAll []int64
+	skippedSeen := make(map[int64]struct{})
 	for _, forwardID := range forwardIDs {
 		forward, err := h.getForwardRecord(forwardID)
 		if err != nil || forward == nil {
 			log.Printf("speed limit resync: load forward failed speed_limit_id=%d forward_id=%d err=%v", speedLimitID, forwardID, err)
 			continue
 		}
-		syncWarnings, _, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
+		syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(forward, "UpdateService", true)
 		for _, warning := range syncWarnings {
 			if _, ok := seen[warning]; ok {
 				continue
@@ -8572,11 +8753,18 @@ func (h *Handler) resyncForwardsForSpeedLimit(speedLimitID int64, forwardIDs []i
 			seen[warning] = struct{}{}
 			warnings = append(warnings, warning)
 		}
+		for _, nodeID := range syncSkipped {
+			if _, ok := skippedSeen[nodeID]; ok {
+				continue
+			}
+			skippedSeen[nodeID] = struct{}{}
+			skippedAll = append(skippedAll, nodeID)
+		}
 		if err != nil {
 			log.Printf("speed limit resync: sync forward failed speed_limit_id=%d forward_id=%d err=%v", speedLimitID, forwardID, err)
 		}
 	}
-	return warnings
+	return h.appendSkippedPendingWarning(warnings, skippedAll)
 }
 
 // deleteSpeedLimitLimitersOnNodes 是 A1-02 的删规则清理，亦为
@@ -10235,7 +10423,26 @@ func deferTunnelRuntimeApplyReason(err error) (string, bool) {
 	if msg == "" {
 		return "", false
 	}
-	if strings.Contains(msg, "节点不在线") {
+	// X-R4-NEW-02：离线判型走 WS 哨兵 errors.Is(err, ws.ErrNodeOffline)，
+	// 不再扫 "节点不在线" 文案——哨兵字面一改，文案扫描会把离线误判
+	// 成硬失败。超时臂仍是文案口径：回执超时（"等待节点响应超时"）
+	// 是 ws 侧 errors.New 的纯文本、无哨兵，短期无法类型化（见下）。
+	if errors.Is(err, ws.ErrNodeOffline) {
+		return "offline", true
+	}
+	// EF-R4P3 集成（X × EF-R4-NEW-08）：agent 明确拒绝
+	// （*ws.CommandRejectedError——SendCommandContext 把
+	// success=false 的回执定型为该型）且回执文本恰为当前离线哨兵
+	// 字面时，同样判离线。哨兵只覆盖“写出前即失败”（会话不存在），
+	// 覆盖不到 live 会话下 agent 回“节点不在线”的 KernelApply
+	// 拒绝——后者是真实的离线信号，丢了它 syncRealmNodes 会把
+	// 跳过读作硬失败，controlRealmForward 的 resume 回退分支
+	// （realm.go）也就进不去。类型门是关键：只有 agent 明确拒绝
+	// 才看文本（与 upgrade.go 的 containerFormRejectionMessage
+	// 同口径），传输错误与普通 errors.New 即使文本巧合也不命中；
+	// 比对用当前哨兵字面，哨兵一改写旧文本即失配，X-R4-NEW-02
+	// 的负例与哨兵改写守卫仍成立。
+	if ws.IsCommandRejected(err) && strings.TrimSpace(err.Error()) == strings.TrimSpace(ws.ErrNodeOffline.Error()) {
 		return "offline", true
 	}
 	if strings.Contains(msg, "等待节点响应超时") || strings.Contains(msg, "timeout") || strings.Contains(msg, "超时") {
@@ -10287,6 +10494,21 @@ func tunnelRuntimeSkippedWarning(s tunnelRuntimeSkippedNode, retryQueued bool) s
 	return fmt.Sprintf("节点「%s」%s，已跳过隧道运行时下发，已排期自动重试", s.Name, cause)
 }
 
+// appendSkippedPendingWarning renders a typed offline-skip set as one
+// pending receipt line and queues the shared 30s local-runtime retry
+// carrier for every skipped node (X-R4-NEW-01, EF-NEW-03 同形）：
+// the skip is neither silent success nor failure — the receipt names
+// the nodes and the queued retry, and the carrier converges the
+// online-but-timed-out case that has no reconnect event. Empty skip
+// sets leave warnings untouched.
+func (h *Handler) appendSkippedPendingWarning(warnings []string, skipped []int64) []string {
+	if len(skipped) == 0 {
+		return warnings
+	}
+	queued := h.scheduleSkippedNodeRetries(skipped)
+	return append(warnings, h.skippedNodesPendingReason(skipped, queued))
+}
+
 // scheduleSkippedNodeRetries queues the shared 30s local-runtime
 // retry carrier (scheduleNodeLocalRuntimeRetry) for every node a
 // user-facing sync skipped offline, and reports whether all of them
@@ -10307,6 +10529,28 @@ func (h *Handler) scheduleSkippedNodeRetries(skipped []int64) bool {
 		}
 	}
 	return queued
+}
+
+// exhaustedSkippedNodeRetries returns the subset of skipped nodes whose
+// automatic retry streak is already exhausted (gave up, R18-F3-02):
+// scheduleSkippedNodeRetries refuses to queue them, so the receipt must
+// name them as needing manual handling instead of promising a retry
+// (EF-R4-NEW-02). The bool from scheduleSkippedNodeRetries is the
+// trigger; this is the precise set — a node that queued fine is never
+// listed here even when a sibling in the same batch is exhausted.
+func (h *Handler) exhaustedSkippedNodeRetries(skipped []int64) []int64 {
+	if h == nil || len(skipped) == 0 {
+		return nil
+	}
+	h.upgradeMu.Lock()
+	defer h.upgradeMu.Unlock()
+	var exhausted []int64
+	for _, nodeID := range skipped {
+		if st := h.nodeLocalRuntimeRetryFail[nodeID]; st != nil && st.gaveUp {
+			exhausted = append(exhausted, nodeID)
+		}
+	}
+	return exhausted
 }
 
 // skippedNodesPendingReason renders the typed offline-skip set as
@@ -10360,7 +10604,10 @@ func (h *Handler) handleTunnelRuntimeSkipped(state *tunnelCreateState) []string 
 // shouldDeferTunnelRuntimeApplyError. A typed *nodeOfflineError is offline
 // by construction (B-REALM-DEL: controlRealmForward now returns it for
 // Delete/Resume, and its "S-04: 节点离线…" text matches neither the
-// "节点不在线" nor the timeout substrings below).
+// WS offline sentinel nor the timeout substrings below).
+// X-R4-NEW-02: the offline arm is errors.Is(err, ws.ErrNodeOffline),
+// not a "节点不在线" text scan — the sentinel's wording must be free
+// to change without reclassifying offline as a hard failure.
 func isNodeOfflineOrTimeoutError(err error) bool {
 	if IsNodeOfflineError(err) {
 		return true
@@ -11944,9 +12191,15 @@ func (h *Handler) replaceForwardPortsWithRecords(forwardID int64, ports []forwar
 	return h.repo.ReplaceForwardPorts(forwardID, entries)
 }
 
-func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []forwardPortRecord) error {
+// rollbackForwardMutation restores a forward's DB fields + ports and
+// re-pushes the old config to its nodes. It returns the offline-skip set
+// of the re-push alongside any hard error (X-R4-NEW-01, EF-NEW-05 同形):
+// a skip means the DB is reverted but the node still runs the new config
+// until the queued retry lands — callers must render the skip as pending
+// (and schedule the retry), never as "补偿已确认".
+func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []forwardPortRecord) ([]int64, error) {
 	if h == nil || oldForward == nil || h.repo == nil {
-		return nil
+		return nil, nil
 	}
 
 	if err := h.repo.RollbackForwardFields(
@@ -11956,19 +12209,34 @@ func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []
 		time.Now().UnixMilli(), oldForward.TargetPolicy,
 	); err != nil {
 		log.Printf("rollback forward fields failed forward_id=%d: %v", oldForward.ID, err)
-		return errors.New("恢复转发数据失败，请检查面板日志")
+		return nil, errors.New("恢复转发数据失败，请检查面板日志")
 	}
 
 	if err := h.replaceForwardPortsWithRecords(oldForward.ID, oldPorts); err != nil {
 		log.Printf("rollback forward ports failed forward_id=%d: %v", oldForward.ID, err)
-		return errors.New("恢复转发端口失败，请检查面板日志")
+		return nil, errors.New("恢复转发端口失败，请检查面板日志")
 	}
 
-	if err := h.syncForwardServices(oldForward, "UpdateService", true); err != nil {
+	_, skipped, err := h.syncForwardServicesWithWarnings(oldForward, "UpdateService", true)
+	if err != nil {
 		log.Printf("rollback forward service sync failed forward_id=%d: %v", oldForward.ID, err)
-		return batchFailureErr(err)
+		return skipped, batchFailureErr(err)
 	}
-	return nil
+	return skipped, nil
+}
+
+// rollbackForwardMutationPendingNote runs rollbackForwardMutation and
+// renders any offline-skip set of its re-push as one pending line
+// (scheduling the 30s retry). Callers fold the note into their error
+// text when the rollback itself produced no hard error to carry it —
+// the DB is reverted but the node still runs the new config, so the
+// receipt must never read as "补偿已确认".
+func (h *Handler) rollbackForwardMutationPendingNote(oldForward *forwardRecord, oldPorts []forwardPortRecord) (string, error) {
+	skipped, err := h.rollbackForwardMutation(oldForward, oldPorts)
+	if len(skipped) == 0 {
+		return "", err
+	}
+	return h.skippedNodesPendingReason(skipped, h.scheduleSkippedNodeRetries(skipped)), err
 }
 
 // userTunnelUpsertOutcome describes the DB-side effect of one
@@ -12018,30 +12286,34 @@ func (h *Handler) rollbackUserTunnelUpsert(outcome *userTunnelUpsertOutcome) err
 	return nil
 }
 
-func (h *Handler) upsertUserTunnel(req map[string]interface{}) error {
+func (h *Handler) upsertUserTunnel(req map[string]interface{}) ([]int64, error) {
 	outcome, err := h.upsertUserTunnelDB(nil, req)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if syncErr := h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID); syncErr != nil {
+	// X-R4-NEW-01：跳过集随 error 一并回传调用方（EF-NEW-05 同形）——
+	// 调度与回执由 userTunnelAssign 收口（本函数不排期，避免双重排期）。
+	skipped, syncErr := h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID)
+	if syncErr != nil {
 		if rollbackErr := h.rollbackUserTunnelUpsert(outcome); rollbackErr != nil {
 			// R2-F4-01：回滚错误是仓储原文，标记进 %w 链、由调
 			// 用方泛化；同步错误本身可能含仓储直通（已在
 			// syncUserTunnelForwards 标记），同链可判。
-			return fmt.Errorf("下发失败且回滚失败: %v; %w", syncErr, markRepoError(rollbackErr))
+			return skipped, fmt.Errorf("下发失败且回滚失败: %v; %w", syncErr, markRepoError(rollbackErr))
 		}
 		// R4X-011（verdicts §3）：逐条下发是首错返回——失败点之前
 		// 的转发已按新 UT 口径下发成功，DB 回滚后必须按回滚后 DB
 		// 对本条 UT 的转发集尽力重下发（与批量路径整批重跑正本
 		// 逐字同形），否则这批转发在 agent 侧保持新口径、与回滚后
 		// DB 分叉。重下发失败不覆写原错误回执（同批量 `_ =` 口径）。
-		_ = h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID)
-		return fmt.Errorf("下发失败，已回滚: %w", syncErr)
+		repushSkipped, _ := h.syncUserTunnelForwards(outcome.userID, outcome.tunnelID)
+		skipped = uniqueInt64s(append(skipped, repushSkipped...))
+		return skipped, fmt.Errorf("下发失败，已回滚: %w", syncErr)
 	}
 	// LB-01：UT 限速改绑/清零成功后，清节点上失势的旧回退规则条目
 	// （helper 内按引用集正本守卫，失败只记日志不挡回执）。
-	h.deleteStaleUserTunnelLimiter(outcome.userID, outcome.tunnelID, outcome.prevSpeedID)
-	return nil
+	h.deleteStaleUserTunnelLimiter(outcome.userID, outcome.tunnelID, outcome.prevSpeedID, skipped...)
+	return skipped, nil
 }
 
 // upsertUserTunnelDB performs only the DB portion of a user-tunnel
@@ -12306,24 +12578,38 @@ func (h *Handler) upsertUserTunnelDB(tx *gorm.DB, req map[string]interface{}) (*
 	}, nil
 }
 
-func (h *Handler) syncUserTunnelForwards(userID, tunnelID int64) error {
+func (h *Handler) syncUserTunnelForwards(userID, tunnelID int64) ([]int64, error) {
 	forwards, err := h.listForwardsByTunnel(tunnelID)
 	if err != nil {
 		// R2-F4-01：枚举失败是仓储直通，标记后由调用方泛化；
 		// 分发失败（syncForwardServices）是不带标记的分发错，
 		// 调用方保留原下发原因文案。
-		return markRepoError(err)
+		return nil, markRepoError(err)
 	}
+	// X-R4-NEW-01：跳过集随 error 一并回传调用方（EF-NEW-05 同形）——
+	// 跳过即 nil 会让 userTunnelBatchAssign / userTunnelUpdate /
+	// upsertUserTunnel 报成功且照跑 LB-01 失势 limiter 清理；调用方
+	// 须把跳过节点排期 30 秒重试并把失势清理的跳过节点排除在外。
+	var skippedAll []int64
+	skippedSeen := make(map[int64]struct{})
 	for i := range forwards {
 		f := &forwards[i]
 		if f.UserID == userID {
-			if err := h.syncForwardServices(f, "UpdateService", true); err != nil {
-				return err
+			_, skipped, err := h.syncForwardServicesWithWarnings(f, "UpdateService", true)
+			for _, nodeID := range skipped {
+				if _, ok := skippedSeen[nodeID]; ok {
+					continue
+				}
+				skippedSeen[nodeID] = struct{}{}
+				skippedAll = append(skippedAll, nodeID)
+			}
+			if err != nil {
+				return skippedAll, err
 			}
 		}
 	}
 
-	return nil
+	return skippedAll, nil
 }
 
 // maxConnSyncError 是 syncUserMaxConnForwards 的定型回执失败
@@ -12336,7 +12622,7 @@ type maxConnSyncError struct{ msg string }
 
 func (e *maxConnSyncError) Error() string { return e.msg }
 
-func (h *Handler) syncUserMaxConnForwards(userID int64) ([]string, error) {
+func (h *Handler) syncUserMaxConnForwards(userID int64) ([]string, []int64, error) {
 	// R3 B09-002（分诊 §5.2 方案 ①）：枚举该用户全部转发，不限
 	// status=1。此前只重下发启用中的转发，暂停中的转发被跳过后，
 	// 其节点上的 user_conn_limit 停留在旧值、恢复路径又不补下发，
@@ -12347,26 +12633,38 @@ func (h *Handler) syncUserMaxConnForwards(userID int64) ([]string, error) {
 	if err != nil {
 		// R3-GEN-02③：仓储直通先标记——userUpdate 回执点恢复定型
 		// 前缀后，靠守卫把仓储原文挡在回执外。
-		return nil, markRepoError(err)
+		return nil, nil, markRepoError(err)
 	}
 	warnings := make([]string, 0)
+	// X-R4-NEW-01：跳过集随 warnings 一并回传 userUpdate——离线
+	// 跳过须在回执标 pending + 排期 30 秒重试，不再随 warnings
+	// 静默消失。
+	var skippedAll []int64
+	skippedSeen := make(map[int64]struct{})
 	for i := range forwards {
 		f := &forwards[i]
 		if f.MaxConn > 0 {
 			continue
 		}
-		syncWarnings, _, syncErr := h.syncForwardServicesWithWarnings(f, "UpdateService", true)
+		syncWarnings, syncSkipped, syncErr := h.syncForwardServicesWithWarnings(f, "UpdateService", true)
 		warnings = append(warnings, syncWarnings...)
+		for _, nodeID := range syncSkipped {
+			if _, ok := skippedSeen[nodeID]; ok {
+				continue
+			}
+			skippedSeen[nodeID] = struct{}{}
+			skippedAll = append(skippedAll, nodeID)
+		}
 		if syncErr != nil {
 			// R3-GEN-02③：已标记仓储错原样上抛（回执守卫泛化）；
 			// 其余同步失败（数据面/定型）在此拼入定型前缀定型。
 			if isRepoError(syncErr) {
-				return warnings, syncErr
+				return warnings, skippedAll, syncErr
 			}
-			return warnings, &maxConnSyncError{msg: fmt.Sprintf("最大连接数下发失败: %v", syncErr)}
+			return warnings, skippedAll, &maxConnSyncError{msg: fmt.Sprintf("最大连接数下发失败: %v", syncErr)}
 		}
 	}
-	return warnings, nil
+	return warnings, skippedAll, nil
 }
 
 // cleanupForwardsForUserTunnel deletes all forwarding rules belonging to a

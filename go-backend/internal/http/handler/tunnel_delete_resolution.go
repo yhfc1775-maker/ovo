@@ -847,6 +847,19 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 		return nil, errors.New("转发不存在")
 	}
 
+	// X-R4-NEW-01：回滚重推的离线跳过折进错误文本——DB 已回旧值、
+	// 节点仍跑新配置，须标 pending + 重试，不得只报"补偿已确认"。
+	foldRollback := func(err error) error {
+		note, rbErr := h.rollbackForwardMutationPendingNote(plan.forward, plan.oldPorts)
+		if rbErr != nil {
+			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
+		}
+		if note != "" {
+			err = fmt.Errorf("%w；%s", err, note)
+		}
+		return err
+	}
+
 	if err := h.repo.UpdateForwardTunnel(plan.forward.ID, plan.targetTunnelID, time.Now().UnixMilli()); err != nil {
 		return nil, markRepoError(err)
 	}
@@ -857,35 +870,22 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 		// or the re-sync guard fail-closes the migrated relay.
 		policy, perr := h.forwardTargetPolicyForRetarget(plan.forward, plan.newRemoteAddr)
 		if perr != nil {
-			if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
-				perr = fmt.Errorf("%w；补偿下发未确认: %v", perr, rbErr)
-			}
-			return nil, perr
+			return nil, foldRollback(perr)
 		}
 		if err := h.repo.UpdateForward(plan.forward.ID, plan.forward.Name, plan.targetTunnelID, plan.newRemoteAddr, plan.forward.Strategy, time.Now().UnixMilli(), plan.forward.SpeedID, plan.forward.MaxConn, plan.forward.IPMaxConn, plan.forward.IPSpeedID, 0, plan.forward.ProxyProtocolReceive, plan.forward.ProxyProtocolSend, policy); err != nil {
-			err = markRepoError(err)
-			if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
-				err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
-			}
-			return nil, err
+			return nil, foldRollback(markRepoError(err))
 		}
 	}
 	if err := h.replaceForwardPorts(plan.forward.ID, plan.targetTunnelID, plan.targetPort, "", plan.oldPorts); err != nil {
 		if !errors.Is(err, repo.ErrPortInUse) {
 			err = markRepoError(err)
 		}
-		if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
-			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
-		}
-		return nil, err
+		return nil, foldRollback(err)
 	}
 
 	updatedForward, err := h.getForwardRecord(plan.forward.ID)
 	if err != nil {
-		if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
-			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
-		}
-		return nil, err
+		return nil, foldRollback(err)
 	}
 
 	warnings := make([]string, 0)
@@ -904,14 +904,13 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 
 	// R20-X-01 ①：传更新前快照 plan.forward（本路径只改 RemoteAddr、
 	// 限流值原样透传，失势判定恒为否；传快照为将来口径变化留口子）。
-	syncWarnings, _, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, plan.forward)
+	syncWarnings, syncSkipped, err := h.syncForwardServicesWithWarnings(updatedForward, "UpdateService", true, plan.forward)
 	if err != nil {
-		if rbErr := h.rollbackForwardMutation(plan.forward, plan.oldPorts); rbErr != nil {
-			err = fmt.Errorf("%w；补偿下发未确认: %v", err, rbErr)
-		}
-		return nil, err
+		return nil, foldRollback(err)
 	}
-	warnings = append(warnings, syncWarnings...)
+	// X-R4-NEW-01：迁移已落库、推送离线跳过——回执标 pending 并排
+	// 期 30 秒重试，不得报干净成功。
+	warnings = append(warnings, h.appendSkippedPendingWarning(syncWarnings, syncSkipped)...)
 
 	if len(plan.removedNodeIDs) > 0 {
 		for _, nodeID := range plan.removedNodeIDs {
@@ -930,11 +929,20 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 
 func (h *Handler) rollbackTunnelForwardMigrationPlans(plans []tunnelForwardMigrationPlan) error {
 	var failures []error
+	var skippedAll []int64
 	for i := len(plans) - 1; i >= 0; i-- {
 		plan := plans[i]
-		if err := h.rollbackForwardMutation(plan.forward, plan.oldPorts); err != nil {
+		skipped, err := h.rollbackForwardMutation(plan.forward, plan.oldPorts)
+		skippedAll = uniqueInt64s(append(skippedAll, skipped...))
+		if err != nil {
 			failures = append(failures, err)
 		}
+	}
+	// X-R4-NEW-01：批量回滚重推的离线跳过同样排期 30 秒重试——
+	// 本函数只回 error（调用方把硬失败折进错误文本），pending 行
+	// 进日志，收敛靠排期。
+	if len(skippedAll) > 0 {
+		log.Printf("rollback tunnel forward migration plans: %s", h.skippedNodesPendingReason(skippedAll, h.scheduleSkippedNodeRetries(skippedAll)))
 	}
 	return errors.Join(failures...)
 }

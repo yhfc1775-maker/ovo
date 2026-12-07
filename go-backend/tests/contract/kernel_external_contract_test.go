@@ -66,8 +66,12 @@ func TestExternalInboundImportContract(t *testing.T) {
 		t.Fatalf("a bad replacement link must be rejected: %s", msg)
 	}
 	// Replacing the parameters with a new link moves the address too.
+	// X-R4-NEW-01: the relay node has no live agent in the contract
+	// env, so the retarget push is skipped as pending (not a failure):
+	// the receipt must say the save landed and a retry is scheduled,
+	// not a bare "操作成功".
 	newLink := "trojan://p2@198.51.100.21:9000?sni=t.example.com#x"
-	if msg := update(`{"id":` + jsonInt64(id) + `,"name":"新落地","host":"198.51.100.20","port":8388,"link":"` + newLink + `","relayOnly":true}`); msg != "操作成功" {
+	if msg := update(`{"id":` + jsonInt64(id) + `,"name":"新落地","host":"198.51.100.20","port":8388,"link":"` + newLink + `","relayOnly":true}`); !strings.Contains(msg, "已保存") || !strings.Contains(msg, "已跳过下发") || !strings.Contains(msg, "已排期自动重试") {
 		t.Fatalf("replace: %s", msg)
 	}
 	item = kernelContractPost(t, router, admin, "/api/v1/inbound/list", `{}`).Data.([]interface{})[0].(map[string]interface{})

@@ -156,7 +156,7 @@ func TestEFR3P3RetryFailedRedeployOfflineSkipIsPending(t *testing.T) {
 				return ws.CommandResult{}, errors.New("agent rejected service config")
 			}
 			// 重试窗口内节点变离线。
-			return ws.CommandResult{}, errors.New("节点不在线")
+			return ws.CommandResult{}, ws.ErrNodeOffline
 		}
 		mu.Unlock()
 		return ws.CommandResult{}, nil
@@ -217,7 +217,7 @@ func TestEFR3P3RetryFailedRedeploysForwardSkipIsPending(t *testing.T) {
 		mu.Lock()
 		sent = append(sent, sentCmd{nodeID, commandType})
 		mu.Unlock()
-		return ws.CommandResult{}, errors.New("节点不在线")
+		return ws.CommandResult{}, ws.ErrNodeOffline
 	}
 
 	recovered, pending := a.h.retryFailedRedeploys(1, map[int64]struct{}{}, []failedForward{{id: forward.ID, forward: forward, err: errors.New("boom")}})
@@ -475,7 +475,7 @@ func TestEFR3P3LimiterLegHardErrorKeepsSkipped(t *testing.T) {
 	// 节点 1（离线）报离线错、节点 2（在线）的限速腿报真实硬错。
 	a.h.nodeCommandSender = func(nodeID int64, commandType string, data interface{}, _, _ bool) (ws.CommandResult, error) {
 		if nodeID == 1 {
-			return ws.CommandResult{}, errors.New("节点不在线")
+			return ws.CommandResult{}, ws.ErrNodeOffline
 		}
 		return ws.CommandResult{}, errors.New("agent rejected limiter config")
 	}

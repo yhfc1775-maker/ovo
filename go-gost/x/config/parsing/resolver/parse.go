@@ -104,12 +104,12 @@ func ParseResolver(cfg *config.ResolverConfig) (resolver.Resolver, error) {
 		// never dereferenced. The old code only nil-checked the
 		// entry inside the chain branch and dereferenced
 		// server.Addr below, so one null entry panicked the agent
-		// on every startup: StripNilConfigItems only strips
-		// top-level nils, and JSON null is valid so the whole-file
-		// corrupt-config isolation never fired — a crash loop with
-		// nobody cleaning the file. The entry stays in the
-		// persisted file and is skipped again on every parse, so
-		// it can never crash-loop.
+		// on every startup: JSON null is valid so the whole-file
+		// corrupt-config isolation never fired. StripNilConfigItems
+		// now strips nested nils too and heals the persisted file,
+		// so a null nameserver no longer reaches here from disk;
+		// this guard is defence in depth for a config built in
+		// memory, bypassing the heal, so it can never crash-loop.
 		if server == nil {
 			log.Warnf("skipping nil nameserver entry at index %d in resolver %q (persisted null entry); resolver keeps the remaining nameservers", i, cfg.Name)
 			continue

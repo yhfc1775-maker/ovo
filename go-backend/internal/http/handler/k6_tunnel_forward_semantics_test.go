@@ -574,7 +574,7 @@ func TestK6SyncUserMaxConnCoversPausedForwards(t *testing.T) {
 		t.Fatalf("insert forward port: %v", err)
 	}
 
-	warnings, err := h.syncUserMaxConnForwards(1)
+	warnings, _, err := h.syncUserMaxConnForwards(1)
 	if err != nil {
 		t.Fatalf("syncUserMaxConnForwards: %v", err)
 	}

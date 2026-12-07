@@ -19,12 +19,19 @@ import (
 	"go-backend/internal/kernel"
 	"go-backend/internal/store/model"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
+)
+
+// EF-R4-NEW-03：内核下发超时是 var 而非常量（值不变）——
+// 确认待定路径（KernelApply 回执超时 → errApplyConfirmPending）
+// 的单测须把预算收短，否则一次触发要等 20s/5m；与
+// nodeSwapReconcileInfoTimeout 等测试可调超时同口径。
+var (
+	kernelApplyTimeout   = 5 * time.Minute
+	kernelCommandTimeout = 20 * time.Second
 )
 
 const (
-	kernelApplyTimeout   = 5 * time.Minute
-	kernelCommandTimeout = 20 * time.Second
-
 	// nodeDeleteCommandTimeout 是删节点漏斗内数据面清理命令的超时
 	// （NDEL-02）：陈旧会话（节点已死、面板仍持有会话）下每条命令
 	// 会等满超时——内核 20s、转发 6s，几核几转发即数分钟。删除只
@@ -2078,11 +2085,12 @@ func (h *Handler) inboundSave(w http.ResponseWriter, r *http.Request, update boo
 		// F2-APPLY-01：确认待定不是失败——警告只说「已发出、正在确认」。
 		if errors.Is(err, errApplyConfirmPending) {
 			warnings = append([]string{"下发已发出，正在确认生效状态"}, warnings...)
-		} else if strings.Contains(err.Error(), "不在线") {
+		} else if errors.Is(err, ws.ErrNodeOffline) {
 			// F-R5-APPLY-01-OBS：干净停机（节点离线）不是下发失败——
 			// applyKernel 本身已把该情形归类为 pending（同谓词），
 			// 重连后 onNodeOnline 自动重推收敛；回执只说离线待重推，
-			// 绝不缀「下发失败」。
+			// 绝不缀「下发失败」。X-R4-NEW-02：判型走 WS 哨兵，不扫
+			// "不在线" 文案。
 			warnings = append([]string{"节点离线，下发待节点重连后自动重推"}, warnings...)
 		} else {
 			warnings = append([]string{pushFailureMsg("下发到节点失败", err)}, warnings...)
@@ -4512,7 +4520,8 @@ func (h *Handler) applyKernelWithMode(kernelID int64, install bool, realmOverrid
 			return errApplyConfirmPending
 		}
 		status := kernelStatusError
-		if strings.Contains(err.Error(), "不在线") {
+		// X-R4-NEW-02：离线判型走 WS 哨兵 errors.Is，不扫 "不在线" 文案。
+		if errors.Is(err, ws.ErrNodeOffline) {
 			status = kernelStatusPending
 		}
 		h.observeKernelStatusTransition(*k, status, err.Error())

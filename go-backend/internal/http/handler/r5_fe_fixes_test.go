@@ -35,7 +35,9 @@ func openHandlerRepo(t *testing.T) *repo.Repository {
 
 // 哨兵式回归（与 port_occupancy_sentinel_test 同传统）：该分叉是
 // 内联校验循环、无可注入的读失败缝，锁定源码形态——getNodeRecord
-// 出错分支必须 return 0, nodeErr，不得再出现 continue 跳过校验。
+// 出错分支必须 return 0, nil, nodeErr，不得再出现 continue 跳过校验。
+// （X-R4-NEW-01：createRelayForward 改为 (int64, []int64, error)，
+// 跳过集随 forwardID 回传；fail-closed 语义不变，只多一元 nil。）
 func TestR5FEL4RelayForwardNodeReadFailClosedSentinel(t *testing.T) {
 	src, err := os.ReadFile("kernel_relay.go")
 	if err != nil {
@@ -99,8 +101,8 @@ func TestR5FEL4RelayForwardNodeReadFailClosedSentinel(t *testing.T) {
 	if strings.Contains(block, "continue") || strings.Contains(block, "break") {
 		t.Fatalf("L4-02 regression: createRelayForward skips port validation on node read failure:\n%s", block)
 	}
-	if !strings.Contains(block, "return 0, nodeErr") {
-		t.Fatalf("L4-02: createRelayForward must fail closed with return 0, nodeErr, got:\n%s", block)
+	if !strings.Contains(block, "return 0, nil, nodeErr") {
+		t.Fatalf("L4-02: createRelayForward must fail closed with return 0, nil, nodeErr, got:\n%s", block)
 	}
 }
 

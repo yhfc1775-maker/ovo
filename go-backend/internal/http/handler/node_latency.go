@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"go-backend/internal/http/response"
+	"go-backend/internal/ws"
 )
 
 // latencyTargetsConfigKey holds the reference points nodes measure their
@@ -283,7 +284,12 @@ func latencyCommandError(err error) string {
 		return "节点繁忙，请稍后重试"
 	case strings.Contains(msg, "队列已满"), strings.Contains(msg, "TCP探测"):
 		return msg
-	case strings.Contains(msg, "节点不在线"), strings.Contains(msg, "节点连接已断开"):
+	case errors.Is(err, ws.ErrNodeOffline), strings.Contains(msg, "节点连接已断开"):
+		// X-R4-NEW-02：发起时离线走 WS 哨兵 errors.Is，不扫 "节点不在线"
+		// 文案。"节点连接已断开"臂保留文案口径：它是在途命令被断线终局
+		// 的另一信号（failPendingForNode 的纯文本），经 CommandResult
+		// 报文回传、链上无类型化哨兵可判，短期无法类型化——与
+		// deferTunnelRuntimeApplyReason 的超时臂同理，见 X-R4-NEW-02 说明。
 		// 同一事实（节点掉线）只应有一种显示原因：发起时离线是
 		// 「节点不在线」，在途命令被断线终局是 failPendingForNode 的
 		// 「节点连接已断开」（ws/server.go）——两者同归「节点离线」

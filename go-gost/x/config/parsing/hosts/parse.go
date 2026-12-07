@@ -64,11 +64,13 @@ func ParseHostMapper(cfg *config.HostsConfig) hosts.HostMapper {
 			// D-LANE-NEW-01: a null mapping entry (on-disk JSON
 			// null read back as a nil *HostMappingConfig)
 			// dereferenced mapping.IP below and panicked
-			// cold-start LoadLenient. StripNilConfigItems only
-			// strips top-level nils, so a null inside
-			// hosts[].mappings[] reached here alive. Skip loudly,
-			// naming the index and the hosts name, like the
-			// D42-01 nil hop.
+			// cold-start LoadLenient. StripNilConfigItems now
+			// strips nested nils too and heals the persisted
+			// file, so a null inside hosts[].mappings[] no longer
+			// reaches here from disk; this guard is defence in
+			// depth for a config built in memory, bypassing the
+			// heal. Skip loudly, naming the index and the hosts
+			// name, like the D42-01 nil hop.
 			log.Warnf("skipping nil hosts mapping entry at index %d in hosts %q (persisted null entry); hosts keeps the remaining mappings", i, cfg.Name)
 			continue
 		}

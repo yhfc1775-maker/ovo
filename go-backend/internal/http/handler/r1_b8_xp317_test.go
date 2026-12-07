@@ -31,7 +31,7 @@ func TestR1B8_XP317_BatchChangeTunnelAtomicPerItem(t *testing.T) {
 	tunnel1 := seedTunnelForNftables(t, h, "xp317-t1", nodeID)
 	tunnel2 := seedTunnelForNftables(t, h, "xp317-t2", nodeID)
 
-	runBatch := func(forwardID int64) (success, fail int) {
+	runBatch := func(forwardID int64) (success, pending, fail int) {
 		t.Helper()
 		req := newAuthenticatedJSONRequest(t, map[string]interface{}{
 			"forwardIds":     []int64{forwardID},
@@ -43,13 +43,14 @@ func TestR1B8_XP317_BatchChangeTunnelAtomicPerItem(t *testing.T) {
 			Code int `json:"code"`
 			Data struct {
 				SuccessCount int `json:"successCount"`
+				PendingCount int `json:"pendingCount"`
 				FailCount    int `json:"failCount"`
 			} `json:"data"`
 		}
 		if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
 			t.Fatalf("decode: %v body=%s", err, res.Body.String())
 		}
-		return payload.Data.SuccessCount, payload.Data.FailCount
+		return payload.Data.SuccessCount, payload.Data.PendingCount, payload.Data.FailCount
 	}
 	assertForward := func(forwardID, wantTunnel int64, wantPort int, stage string) {
 		t.Helper()
@@ -70,12 +71,14 @@ func TestR1B8_XP317_BatchChangeTunnelAtomicPerItem(t *testing.T) {
 	}
 
 	// 正常路径：迁移成功，隧道与端口一并切换。
+	// X-R4-NEW-01：夹具节点从未上线，离线跳过计 pending 不计 success；
+	// 原子性本体（DB 切换 + 端口一并切换）不变。
 	okFwd, err := r.CreateForwardTx(1, "admin", "xp317-ok", tunnel1, "203.0.113.9:443", "fifo", now, 1, []int64{nodeID}, 32001, "", nil, 0, 0, nil, 0, 0, 0)
 	if err != nil {
 		t.Fatalf("seed ok forward: %v", err)
 	}
-	if s, f := runBatch(okFwd); s != 1 || f != 0 {
-		t.Fatalf("正常条目应成功: success=%d fail=%d", s, f)
+	if s, p, f := runBatch(okFwd); s != 0 || p != 1 || f != 0 {
+		t.Fatalf("正常条目应 pending（离线节点）: success=%d pending=%d fail=%d", s, p, f)
 	}
 	assertForward(okFwd, tunnel2, 32001, "happy")
 
@@ -87,8 +90,8 @@ func TestR1B8_XP317_BatchChangeTunnelAtomicPerItem(t *testing.T) {
 	if err := r.DB().Exec(`CREATE TRIGGER xp317_fail_port_insert BEFORE INSERT ON forward_port BEGIN SELECT RAISE(ABORT,'xp317 boom'); END`).Error; err != nil {
 		t.Fatal(err)
 	}
-	if s, f := runBatch(badFwd); s != 0 || f != 1 {
-		t.Fatalf("注入失败条目应失败: success=%d fail=%d", s, f)
+	if s, p, f := runBatch(badFwd); s != 0 || p != 0 || f != 1 {
+		t.Fatalf("注入失败条目应失败: success=%d pending=%d fail=%d", s, p, f)
 	}
 	assertForward(badFwd, tunnel1, 32003, "injected-failure")
 	if err := r.DB().Exec(`DROP TRIGGER xp317_fail_port_insert`).Error; err != nil {

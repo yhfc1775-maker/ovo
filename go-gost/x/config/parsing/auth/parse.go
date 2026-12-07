@@ -65,10 +65,13 @@ func ParseAuther(cfg *config.AutherConfig) auth.Authenticator {
 			// D-LANE-NEW-01: a null auth entry (on-disk JSON null
 			// read back as a nil *AuthConfig) dereferenced
 			// user.Username below and panicked cold-start
-			// LoadLenient. StripNilConfigItems only strips
-			// top-level nils, so a null inside authers[].auths[]
-			// reached here alive. Skip loudly, naming the index
-			// and the auther, like the D42-01 nil hop.
+			// LoadLenient. StripNilConfigItems now strips nested
+			// nils too and heals the persisted file, so a null
+			// inside authers[].auths[] no longer reaches here
+			// from disk; this guard is defence in depth for a
+			// config built in memory, bypassing the heal. Skip
+			// loudly, naming the index and the auther, like the
+			// D42-01 nil hop.
 			log.Warnf("skipping nil auth entry at index %d in auther %q (persisted null entry); auther keeps the remaining users", i, cfg.Name)
 			continue
 		}

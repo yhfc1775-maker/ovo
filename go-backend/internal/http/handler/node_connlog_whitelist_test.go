@@ -8,6 +8,7 @@ import (
 
 	"go-backend/internal/kernel"
 	"go-backend/internal/store/repo"
+	"go-backend/internal/ws"
 )
 
 // portAllowOf 从 KernelApply 载荷的 ports 表里取指定入站的 allow
@@ -219,13 +220,13 @@ func TestNodeUpdateWhitelistAndConnLog(t *testing.T) {
 // 离线类失败不算失败，真失败点名内核＋原因。
 func TestWhitelistReconcileFailureNote(t *testing.T) {
 	if got := whitelistReconcileFailureNote([]kernelReconcileFailure{
-		{KernelType: "sing-box", Err: errors.New("节点不在线")},
+		{KernelType: "sing-box", Err: ws.ErrNodeOffline},
 	}); got != "" {
 		t.Fatalf("offline failure must be filtered, got %q", got)
 	}
 	got := whitelistReconcileFailureNote([]kernelReconcileFailure{
 		{KernelType: "sing-box", Err: errors.New("nftables: apt-get install failed: 404 Not Found")},
-		{KernelType: "xray", Err: errors.New("节点不在线")},
+		{KernelType: "xray", Err: ws.ErrNodeOffline},
 	})
 	if !strings.Contains(got, "sing-box") || !strings.Contains(got, "nftables") || strings.Contains(got, "xray") {
 		t.Fatalf("note = %q, want sing-box + nftables reason only", got)
@@ -245,13 +246,13 @@ func TestWhitelistReconcileFailureNote(t *testing.T) {
 // 内核＋原因，文案须点名“连接日志”而非白名单。
 func TestConnlogReconcileFailureNote(t *testing.T) {
 	if got := connlogReconcileFailureNote([]kernelReconcileFailure{
-		{KernelType: "sing-box", Err: errors.New("节点不在线")},
+		{KernelType: "sing-box", Err: ws.ErrNodeOffline},
 	}); got != "" {
 		t.Fatalf("offline failure must be filtered, got %q", got)
 	}
 	got := connlogReconcileFailureNote([]kernelReconcileFailure{
 		{KernelType: "sing-box", Err: errors.New("kernel apply failed: timeout")},
-		{KernelType: "xray", Err: errors.New("节点不在线")},
+		{KernelType: "xray", Err: ws.ErrNodeOffline},
 	})
 	if !strings.Contains(got, "sing-box") || !strings.Contains(got, "连接日志") || !strings.Contains(got, "timeout") || strings.Contains(got, "xray") || strings.Contains(got, "白名单") {
 		t.Fatalf("note = %q, want sing-box + connlog reason only, no whitelist wording", got)

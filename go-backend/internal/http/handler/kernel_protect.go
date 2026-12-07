@@ -226,6 +226,7 @@ func acceptProxyProtocolSpoofWarning(row model.NodeInbound) string {
 // 的存量中转转发随之清回 0，不留死配置），并把警告带进返回的
 // warnings（入站保存回执“已保存，但…”点名）。无存续托管中转时
 // 不警告：此时什么都没拦下，中转创建时另行校验。
+// X-R4-NEW-01：跳过集在函数内收口——统一标 pending + 排期 30 秒重试。
 func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 	want := 0
 	suppressedWarning := ""
@@ -237,6 +238,7 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 		return []string{batchFailureErr(markRepoError(err)).Error()}
 	}
 	var problems []string
+	var skippedAll []int64
 	hasManaged := false
 	for _, rel := range relays {
 		if rel.Managed == 1 && rel.ForwardExists {
@@ -268,11 +270,15 @@ func (h *Handler) syncRelayProxyProtocol(row model.NodeInbound) []string {
 		if err != nil || updated == nil {
 			continue
 		}
-		if err := h.syncForwardServices(updated, "UpdateService", true); err != nil {
+		// X-R4-NEW-01：硬失败同回跳过集一并收口——跳过节点仍须
+		// 排期重试。
+		_, skipped, err := h.syncForwardServicesWithWarnings(updated, "UpdateService", true)
+		skippedAll = uniqueInt64s(append(skippedAll, skipped...))
+		if err != nil {
 			problems = append(problems, rel.Name+": "+batchFailureErr(err).Error())
 		}
 	}
-	return problems
+	return h.appendSkippedPendingWarning(problems, skippedAll)
 }
 
 // inboundIDsForForward returns the inbounds relayed through a forward

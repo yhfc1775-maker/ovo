@@ -77,14 +77,15 @@ func ParseChain(cfg *config.ChainConfig, log logger.Logger) (chain.Chainer, erro
 		if ch == nil {
 			// D42-01: a null hop entry (on-disk JSON null read back
 			// as a nil *HopConfig) is skipped loudly, never a bare
-			// error. StripNilConfigItems only strips top-level nils,
-			// so a null inside chains[].hops[] reached here and the
-			// bare error failed the whole Load, Fatal-looping the
-			// agent on every boot with the panel unreachable and all
-			// forwarding stopped. Same skip-loudly shape as P2-2
-			// (nil nameserver): the entry stays in the persisted
-			// file and is skipped again on every parse, so it can
-			// never crash-loop.
+			// error. StripNilConfigItems now strips nested nils
+			// too and heals the persisted file, so a null inside
+			// chains[].hops[] no longer reaches here from disk;
+			// this guard is defence in depth for a config built
+			// in memory, bypassing the heal. (Before the heal,
+			// the bare error failed the whole Load, Fatal-looping
+			// the agent on every boot with the panel unreachable
+			// and all forwarding stopped.) Same skip-loudly shape
+			// as P2-2 (nil nameserver).
 			chainLogger.Warnf("skipping nil hop entry at index %d in chain %q (persisted null entry); chain keeps the remaining hops", i, cfg.Name)
 			continue
 		}
