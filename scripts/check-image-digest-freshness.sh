@@ -22,8 +22,12 @@
 # 报错（A-R3-NEW-01/03、A-R4-NEW-01、A-R5-NEW-01/02）。变量化镜像引用
 # （${IMAGE}@…）长度正确时上游无法核对，按“无法核对” exit 2 点名（A-R5-NEW-02）；
 # 带参数展开的变量化引用（${IMAGE:-alpine}、${IMAGE:?err} 等）与命令替换
-# （$(get_image)@…）同口径处理（A-R6-NEW-01）。注释里的 pin 不是在用 pin，
-# 预检与收集之前先剥离注释再扫描（A-R6-NEW-02）。digest 后除原有分隔符外，
+# （$(get_image)@…）同口径处理（A-R6-NEW-01）；含空格的变量化引用
+# （$(get_image alpine)、${IMAGE:-foo bar}）同样按“无法核对” exit 2
+# 点名，verdict 循环逐行读键、不做单词拆分，不崩溃（A-R7-NEW-01）。
+# 注释里的 pin 不是在用 pin，预检与收集之前先剥离注释再扫描
+# （A-R6-NEW-02）；剥离认引号与 $(…)——引号内与命令替换内的 # 不是
+# 注释，不截行（A-R7-NEW-02）。digest 后除原有分隔符外，
 # shell 分隔符 ; & | < > 同样合法（A-R6-NEW-03）。
 #
 # 用法：
@@ -91,13 +95,17 @@ for f in "${FILES[@]}"; do
   fi
 done
 
-# --- 剥离注释（A-R6-NEW-02）：注释里的 pin 不是在用 pin——预检与
+# --- 剥离注释（A-R6-NEW-02，A-R7-NEW-02）：注释里的 pin 不是在用 pin——预检与
 # 收集之前先把各文件逐行剥离注释后写进临时目录再扫描。行首可缩进
 # 的 # 开头行整行剥掉；# 前有代码的行只剥 # 之后的部分（shell /
 # YAML / Dockerfile 的 # 注释均如此，panel_install.sh 等 shell
 # 文件的常见形态正在此列）。但 ${…} 参数展开里的 # 是运算符（如
-# ${IMAGE#alpine}，A-R6-NEW-01），不是注释，须保留——剥离用 awk 按
-# ${…} 嵌套深度逐字扫描，深度为 0 时的 # 才起注释。逐行剥离、行号
+# ${IMAGE#alpine}，A-R6-NEW-01），不是注释，须保留；$(…) 命令替换
+# 里的 # 同样不是注释（A-R7-NEW-02），须保留；单/双引号里的 # 也
+# 不是注释（如 "a#b"，A-R7-NEW-02），须保留——剥离用 awk 按
+# ${…} 嵌套深度、$(…) 嵌套深度与单/双引号状态逐字扫描，只在三者
+# 皆为 0/关时 # 才起注释；反斜杠转义的下一字符不参与判定（如 \" 不
+# 闭合双引号，单引号内反斜杠不转义）。逐行剥离、行号
 # 不变，报错仍指向原文件原行；临时文件按 FILES 下标命名，命中里的
 # 临时路径据下标映射回原文件。剥离只删文字、不断行、不拼行，不会造
 # 出新的 pin 命中；镜像名/tag/digest 里本就没有 #，在用 pin 不会被剥掉。---
@@ -105,7 +113,7 @@ STRIP_DIR="$(mktemp -d)"
 trap 'rm -rf "${STRIP_DIR}"' EXIT
 STRIPPED_FILES=()
 for _i in "${!FILES[@]}"; do
-  awk '{ out=""; depth=0; for (i=1; i<=length($0); i++) { c=substr($0,i,1); if (depth==0 && c=="#") break; if (c=="$" && substr($0,i+1,1)=="{") depth++; else if (depth>0 && c=="}") depth--; out=out c } print out }' "${FILES[$_i]}" > "${STRIP_DIR}/${_i}"
+  awk -v SQ="'" '{ out=""; bdepth=0; pdepth=0; sq=0; dq=0; for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && !dq && bdepth==0 && pdepth==0 && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") bdepth--; else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; out=out c } print out }' "${FILES[$_i]}" > "${STRIP_DIR}/${_i}"
   STRIPPED_FILES+=("${STRIP_DIR}/${_i}")
 done
 
@@ -339,7 +347,13 @@ upstream_digest() {
 
 stale=0
 unchecked=0
-for image_tag in $(printf '%s\n' "${!PIN_DIGEST[@]}" | sort); do
+# A-R7-NEW-01：键逐行读，绝不做单词拆分——变量化镜像引用里可含空格
+# （如 $(get_image alpine)、${IMAGE:-foo bar}），for ... in $(...)
+# 会把一个键拆成多词，随后在 set -u 下对不存在的键报 unbound
+# variable、整轮零 verdict。while read 逐行读 sort 后的键，键原样
+# 进下标；含空格的引用仍由 upstream_digest 按“无法核对” exit 2
+# 点名，不崩溃。
+while IFS= read -r image_tag; do
   pinned="${PIN_DIGEST[${image_tag}]}"
   current=""
   up_rc=0
@@ -361,7 +375,7 @@ for image_tag in $(printf '%s\n' "${!PIN_DIGEST[@]}" | sort); do
     echo "::error::digest pin 已过期：${image_tag} 钉 ${pinned}，上游现值 ${current}（${PIN_WHERE[${image_tag}]}）——请把 pin 刷到上游现值"
     stale=1
   fi
-done
+done < <(printf '%s\n' "${!PIN_DIGEST[@]}" | sort)
 
 if [[ "${unchecked}" -ne 0 ]]; then
   exit 2

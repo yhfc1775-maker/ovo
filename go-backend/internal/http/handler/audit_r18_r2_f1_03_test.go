@@ -3,6 +3,8 @@ package handler
 import (
 	"strings"
 	"testing"
+
+	"go-backend/internal/ws"
 )
 
 // R18-R2-F1-03: a new TLS tunnel whose nodes never received
@@ -46,10 +48,14 @@ func TestTunnelTLSReadyForStateRecordsLegacyNodesOffline(t *testing.T) {
 
 // TestTunnelTLSReadyForStateRecordsLegacyNodeOldAgent: an old agent
 // that answers the issue command with "未知命令" is recorded with
-// the old-agent cause (not lumped in as offline).
+// the old-agent cause (not lumped in as offline). X-R7-NEW-01: the
+// fake returns a typed *ws.CommandRejectedError, the shape the
+// production channel (SendCommandContext) gives any !Success agent
+// reply — a plain-text !Success result is production-unreachable
+// and must not impersonate an agent rejection.
 func TestTunnelTLSReadyForStateRecordsLegacyNodeOldAgent(t *testing.T) {
 	h := openTunnelTLSHandler(t)
-	fake := &fakeTunnelTLSSender{issueRejectMessage: "未知命令类型: TunnelTLSIssue"}
+	fake := &fakeTunnelTLSSender{issueErr: &ws.CommandRejectedError{Message: "未知命令类型: TunnelTLSIssue"}}
 	h.tunnelTLSCommandSender = fake.send
 	state := &tunnelCreateState{
 		TunnelID: 99, Type: 2, TunnelProtocol: "tls",

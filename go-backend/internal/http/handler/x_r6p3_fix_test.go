@@ -16,7 +16,8 @@ import (
 // 不得误判）两组断言；旧字面本身硬编码现行 agent 回执文案（"未知命令
 // 类型: <命令>"，见 go-gost/x/socket/websocket_reporter.go:2168），
 // agent 一改回执文案，正向断言即报警。
-// tunnel_tls.go:221 的同款臂保留理由成立（R5 已核实），不在本项内。
+// tunnel_tls.go:221 的同款臂（X-R7-NEW-01）已按同一口径改走类型化，
+// 见 x_r7p3_fix_test.go；其保留理由（R5 核实）被 R7 实测推翻。
 
 // TestXR6P3RoutePointUnknownCommandTyped —— X-R6-NEW-02，node_route.go。
 func TestXR6P3RoutePointUnknownCommandTyped(t *testing.T) {

@@ -668,7 +668,13 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 		for _, connLimiterConfig := range connLimiterConfigs {
 			if err := h.ensureConnLimiterOnNode(fp.NodeID, connLimiterConfig); err != nil {
-				warnings = append(warnings, fmt.Sprintf("节点 %d 连接限制器下发失败: %v", fp.NodeID, err))
+				// EF-R7-NEW-02：本警告进回执（成功路径经
+				// tunnelRuntimeWarnings、硬失败路径经 engineWarnings
+				// 并入 errMsg），文案须定型——原始错误只记服务端
+				// 日志，不得随 "：%v" 进回执（agent 技术错误原文
+				// 对调用方不可行动）。
+				log.Printf("forward conn limiter push failed forward_id=%d node_id=%d: %v", forward.ID, fp.NodeID, err)
+				warnings = append(warnings, fmt.Sprintf("节点 %d 连接限制器下发失败", fp.NodeID))
 			}
 		}
 

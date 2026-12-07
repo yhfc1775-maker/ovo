@@ -4802,12 +4802,21 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 		// 此处补查一次，成功与硬失败两条回执都带提示。
 		realmLimitWarnings := h.realmIneffectiveLimitWarnings(id)
 		if err != nil {
+			// EF-R7-NEW-03：仓储错子路径回通用 500（仓储原文不得
+			// 进回执是既有 raw-error 门），此前已攒的 realm 警告
+			// 随之丢掉——只记日志留档，不拼进回执。
+			logDroppedRealmWarnings := func() {
+				if len(realmWarnings) > 0 || len(realmLimitWarnings) > 0 {
+					log.Printf("tunnelUpdate: syncRealmNodes repo error dropped warnings tunnel_id=%d warnings=%q limitWarnings=%q", id, strings.Join(realmWarnings, "；"), strings.Join(realmLimitWarnings, "；"))
+				}
+			}
 			// R3-GEN-02④：恢复基线细节回——同步失败细节（哪节点
 			// realm 下发失败）已由 syncRealmNodes 在源头定型为
 			// realmSyncError，本点以 msg 字段原样回；仓储源已在
 			// realm.go 内标记、先经守卫泛化；未定型残余 fail-closed
 			// 泛化。此前全量泛化、细节仅日志可见。
 			if respondInternalIfRepoError(w, "tunnelUpdate: syncRealmNodes failed", err) {
+				logDroppedRealmWarnings()
 				return
 			}
 			var rse *realmSyncError
@@ -4829,6 +4838,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			respondInternalError(w, "tunnelUpdate: syncRealmNodes failed", err)
+			logDroppedRealmWarnings()
 			return
 		}
 		// EF-NEW-03：离线跳过不得静默报成功——同步警告（含离线

@@ -23,6 +23,10 @@
 # 直接入自检；A-R6-NEW-03 的 shell 分隔符变体（变体 24：八种分隔符均须被接受——沿用变体 6 的探路写法，
 # 用不存在的镜像断言“走到 Hub 核对且无格式错误”，不依赖 pin 现值；变体 25：= ! ? * ~ 仍须 exit 1 拒绝）
 # 直接入自检。
+# A-R7-NEW-01 的含空格变量化引用变体（变体 26：五种含空格引用各自点名 exit 2“无法核对”、
+# 混合文件里新鲜 pin 的 fresh verdict 仍须输出、63 位同款仍走预检报“63 位”）直接入自检。
+# A-R7-NEW-02 的引号内 # 变体（变体 27：单/双引号内 # 与 $(…) 内 # 不截行、过期 pin 须报过期
+# exit 1；${IMAGE#alpine} 仍保留；行内注释仍剥离）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -231,5 +235,61 @@ run_gate "$TMP/v25.log" "$TMP/v25.txt"; rc=$?
 expect_rc 1 "$rc" "variant 25" "$TMP/v25.log"
 grep -q "digest 后有多余字符" "$TMP/v25.log" && grep -Fq '=foo' "$TMP/v25.log" && grep -Fq '!foo' "$TMP/v25.log" && grep -Fq '?foo' "$TMP/v25.log" && grep -Fq '*foo' "$TMP/v25.log" && grep -Fq '~foo' "$TMP/v25.log" && echo "OK: variant 25 non-separators still rejected and named" || {
   echo "FAIL: variant 25 non-separators were not all rejected"; sed 's/^/    /' "$TMP/v25.log"; exit 1; }
+
+echo "== variant 26: spaced variable image refs must be UNCHECKABLE exit 2 and named in full, never crash the verdict loop (A-R7-NEW-01) =="
+printf 'FROM $(get_image alpine)@sha256:%s\nFROM $(get_image "a b")@sha256:%s\nFROM $(get_image )@sha256:%s\nFROM ${IMAGE:-foo bar}@sha256:%s\nFROM ${IMAGE:+a b}@sha256:%s\n' "$A322" "$A322" "$A322" "$A322" "$A322" > "$TMP/v26.txt"
+run_gate "$TMP/v26.log" "$TMP/v26.txt"; rc=$?
+expect_rc 2 "$rc" "variant 26" "$TMP/v26.log"
+grep -q "变量化镜像引用无法核对" "$TMP/v26.log" && grep -Fq '$(get_image alpine)' "$TMP/v26.log" && grep -Fq '$(get_image "a b")' "$TMP/v26.log" && grep -Fq '$(get_image )' "$TMP/v26.log" && grep -Fq '${IMAGE:-foo bar}' "$TMP/v26.log" && grep -Fq '${IMAGE:+a b}' "$TMP/v26.log" && ! grep -q "unbound variable" "$TMP/v26.log" && ! grep -q "全部.*新鲜" "$TMP/v26.log" && echo "OK: variant 26 all five spaced refs uncheckable and named, no crash" || {
+  echo "FAIL: variant 26 spaced refs were not all reported uncheckable"; sed 's/^/    /' "$TMP/v26.log"; exit 1; }
+
+echo "== variant 26b: fresh pin plus a spaced variable ref must still print the fresh verdict for the first pin (A-R7-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM $(get_image alpine)@sha256:%s\n' "$A322" "$A322" > "$TMP/v26b.txt"
+run_gate "$TMP/v26b.log" "$TMP/v26b.txt"; rc=$?
+expect_rc 2 "$rc" "variant 26b" "$TMP/v26b.log"
+grep -q "^fresh: alpine:3.22@" "$TMP/v26b.log" && grep -Fq '$(get_image alpine)' "$TMP/v26b.log" && ! grep -q "unbound variable" "$TMP/v26b.log" && echo "OK: variant 26b fresh verdict printed, spaced ref named" || {
+  echo "FAIL: variant 26b fresh verdict was lost or the spaced ref was not named"; sed 's/^/    /' "$TMP/v26b.log"; exit 1; }
+
+echo "== variant 26c: spaced variable image with 63-bit digest must still FAIL exit 1 via precheck and name the length (A-R7-NEW-01) =="
+printf 'FROM $(get_image alpine)@sha256:%s\n' "${A322:0:63}" > "$TMP/v26c.txt"
+run_gate "$TMP/v26c.log" "$TMP/v26c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 26c" "$TMP/v26c.log"
+grep -q "63 位" "$TMP/v26c.log" && grep -Fq '$(get_image alpine)' "$TMP/v26c.log" && echo "OK: variant 26c 63-bit spaced ref caught and named" || {
+  echo "FAIL: variant 26c 63-bit spaced ref was not caught"; sed 's/^/    /' "$TMP/v26c.log"; exit 1; }
+
+echo "== variant 27: '#' inside single/double quotes or \$(...) must not strip a live stale pin on the same line (A-R7-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nRUN echo "a#b" && docker pull alpine:3.21@sha256:%s\n' "$A322" "$ALAT" > "$TMP/v27.txt"
+run_gate "$TMP/v27.log" "$TMP/v27.txt"; rc=$?
+expect_rc 1 "$rc" "variant 27" "$TMP/v27.log"
+grep -q "digest pin 已过期" "$TMP/v27.log" && grep -q "alpine:3.21" "$TMP/v27.log" && echo "OK: variant 27 double-quoted '#' did not hide the stale pin" || {
+  echo "FAIL: variant 27 stale pin behind double-quoted '#' was missed"; sed 's/^/    /' "$TMP/v27.log"; exit 1; }
+
+echo "== variant 27b: '#' inside single quotes must not strip a live stale pin (A-R7-NEW-02) =="
+printf 'RUN echo '"'"'a#b'"'"' && docker pull alpine:3.21@sha256:%s\n' "$ALAT" > "$TMP/v27b.txt"
+run_gate "$TMP/v27b.log" "$TMP/v27b.txt"; rc=$?
+expect_rc 1 "$rc" "variant 27b" "$TMP/v27b.log"
+grep -q "digest pin 已过期" "$TMP/v27b.log" && grep -q "alpine:3.21" "$TMP/v27b.log" && echo "OK: variant 27b single-quoted '#' did not hide the stale pin" || {
+  echo "FAIL: variant 27b stale pin behind single-quoted '#' was missed"; sed 's/^/    /' "$TMP/v27b.log"; exit 1; }
+
+echo "== variant 27c: '#' inside \$(...) must not strip a live stale pin (A-R7-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nRUN echo $(echo #x) && docker pull alpine:3.21@sha256:%s\n' "$A322" "$ALAT" > "$TMP/v27c.txt"
+run_gate "$TMP/v27c.log" "$TMP/v27c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 27c" "$TMP/v27c.log"
+grep -q "digest pin 已过期" "$TMP/v27c.log" && grep -q "alpine:3.21" "$TMP/v27c.log" && echo "OK: variant 27c '#'-in-command-substitution did not hide the stale pin" || {
+  echo "FAIL: variant 27c stale pin behind '#'-in-command-substitution was missed"; sed 's/^/    /' "$TMP/v27c.log"; exit 1; }
+
+echo "== variant 27d: '\${IMAGE#alpine}' operator '#' must still be kept (uncheckable exit 2, not stripped) (A-R7-NEW-02) =="
+printf 'FROM ${IMAGE#alpine}@sha256:%s\n' "$A322" > "$TMP/v27d.txt"
+run_gate "$TMP/v27d.log" "$TMP/v27d.txt"; rc=$?
+expect_rc 2 "$rc" "variant 27d" "$TMP/v27d.log"
+grep -q "变量化镜像引用无法核对" "$TMP/v27d.log" && grep -Fq '${IMAGE#alpine}' "$TMP/v27d.log" && echo "OK: variant 27d operator '#' kept" || {
+  echo "FAIL: variant 27d operator '#' was not kept"; sed 's/^/    /' "$TMP/v27d.log"; exit 1; }
+
+echo "== variant 27e: a real trailing comment must still be stripped (old pin in the comment stays ignored) (A-R7-NEW-02) =="
+printf 'FROM docker.io/library/does-not-exist-ovo-test@sha256:%s # FROM alpine:3.22@sha256:%s\n' "$A322" "$ALAT" > "$TMP/v27e.txt"
+run_gate "$TMP/v27e.log" "$TMP/v27e.txt"; rc=$?
+expect_rc 2 "$rc" "variant 27e" "$TMP/v27e.log"
+grep -q "registry 不可达" "$TMP/v27e.log" && ! grep -q "digest 格式错误" "$TMP/v27e.log" && ! grep -q "已过期" "$TMP/v27e.log" && echo "OK: variant 27e trailing comment still stripped" || {
+  echo "FAIL: variant 27e trailing comment was not stripped"; sed 's/^/    /' "$TMP/v27e.log"; exit 1; }
 
 echo "SELFTEST PASS"

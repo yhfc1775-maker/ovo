@@ -321,7 +321,12 @@ func TestXR5P3ClassifyTunnelTLSIssueCauseTyped(t *testing.T) {
 		{name: "plain offline literal", err: errors.New("节点不在线"), want: ""},
 		{name: "cert error mentioning offline", err: errors.New("节点 7 拒绝隧道证书下发：证书验证失败，节点不在线时无法续签"), want: ""},
 		{name: "cert issue error mentioning offline", err: fmt.Errorf("签发节点 7 的隧道证书失败：证书已过期（节点不在线期间未续签）: %w", errors.New("x509: certificate has expired")), want: ""},
-		{name: "old agent unknown command", err: errors.New("节点 7 拒绝隧道证书下发：未知命令类型: TunnelTLSIssue"), want: "agent 版本过旧"},
+		// X-R7-NEW-01：老 agent 的「未知命令」只认 agent 明确拒绝
+		// （CommandRejectedError，含 distribute 的 %w 包装）；同文
+		// 纯文本错误不再判版本过旧（R5 的旧断言按此口径改写）。
+		{name: "old agent unknown command", err: &ws.CommandRejectedError{Message: "未知命令类型: TunnelTLSIssue"}, want: "agent 版本过旧"},
+		{name: "wrapped old agent unknown command", err: fmt.Errorf("下发节点 7 的隧道证书失败: %w", &ws.CommandRejectedError{Message: "未知命令类型: TunnelTLSIssue"}), want: "agent 版本过旧"},
+		{name: "plain unknown command text is not a rejection", err: errors.New("节点 7 拒绝隧道证书下发：未知命令类型: TunnelTLSIssue"), want: ""},
 		{name: "unclassified cert failure", err: errors.New("节点 7 拒绝隧道证书下发：证书指纹不匹配"), want: ""},
 		{name: "nil", err: nil, want: ""},
 	}

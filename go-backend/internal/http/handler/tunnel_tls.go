@@ -150,6 +150,12 @@ func (h *Handler) distributeNodeTunnelTLS(nodeID int64) error {
 		return fmt.Errorf("下发节点 %d 的隧道证书失败: %w", nodeID, err)
 	}
 	if !result.Success {
+		// X-R7-NEW-01：生产上不可达——sendNodeCommand 对任何
+		// !Success 回执都返回错误（带 requestId 的 agent 拒绝定
+		// 型为 *ws.CommandRejectedError），只有注入的
+		// tunnelTLSCommandSender 才能返回 (Success:false, nil)；
+		// 测试缝模拟老 agent 须返回 CommandRejectedError，不得
+		// 用此分支的纯文本冒充 agent 拒绝。
 		return fmt.Errorf("节点 %d 拒绝隧道证书下发: %s", nodeID, result.Message)
 	}
 	ackCA, _ := result.Data["caSha256"].(string)
@@ -208,9 +214,12 @@ func (h *Handler) ensureNodeTunnelTLSReady(nodeID int64) bool {
 // agent (it answers the TunnelTLSIssue command with "未知命令", the
 // same match the uninstall path uses). Anything else returns "" and
 // the receipt falls back to the generic "证书下发失败".
-// "未知命令" 仍是文案口径：它是老 agent 的回执原文（经
-// distributeNodeTunnelTLS 的 !Success 分支以纯文本回传），链上无
-// 类型化信号可判；agent 侧改动超出本项范围。
+// "未知命令" 只在 agent 明确拒绝的原文内比对（X-R7-NEW-01）：生产
+// 路径上任何 !Success 回执都经 SendCommandContext 定型为
+// *ws.CommandRejectedError，distributeNodeTunnelTLS 再以 %w 包装，
+// agentRejectedMessage 用 errors.As 解出拒绝原文；任意错误文本
+// 即使含该子串也不误判。agent 侧无类型化回执码，拒绝原文子串是
+// 链上唯一信号（与 X-R6-NEW-02 六处同口径），属已知局限。
 func classifyTunnelTLSIssueCause(err error) string {
 	if err == nil {
 		return ""
@@ -218,7 +227,7 @@ func classifyTunnelTLSIssueCause(err error) string {
 	if errors.Is(err, ws.ErrNodeOffline) {
 		return "节点离线"
 	}
-	if strings.Contains(err.Error(), "未知命令") {
+	if rejectedMsg, ok := agentRejectedMessage(err); ok && strings.Contains(rejectedMsg, "未知命令") {
 		return "agent 版本过旧"
 	}
 	return ""
