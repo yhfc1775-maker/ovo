@@ -3,7 +3,7 @@ name: ovo-api
 description: Operate OVO traffic forwarding management system via REST API. Supports user/node/tunnel/forward management and traffic monitoring. Use when user wants to manage OVO panel programmatically or via natural language.
 metadata:
   author: OVO Team
-  version: "2.1.41"
+  version: "2.1.42"
   requires_env:
     - OVO_BASE_URL
     - OVO_USERNAME
@@ -26,11 +26,11 @@ Operate OVO panel through REST API. Almost all endpoints use POST and return JSO
 
 | Tool | Installation | Notes |
 |------|--------------|-------|
-| **OpenCode** | `mkdir -p ~/.agents/skills/ovo-api && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.41/ovo-skill-api-2.1.41.tgz -o /tmp/ovo-skill-api-2.1.41.tgz && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.41/ovo-skill-api-2.1.41.tgz.sha256 -o /tmp/ovo-skill-api-2.1.41.tgz.sha256 && (cd /tmp && sha256sum -c ovo-skill-api-2.1.41.tgz.sha256) && tar -xzf /tmp/ovo-skill-api-2.1.41.tgz -C ~/.agents/skills/ovo-api --strip-components=1` | Auto-loads from `~/.agents/skills/` |
+| **OpenCode** | `mkdir -p ~/.agents/skills/ovo-api && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.42/ovo-skill-api-2.1.42.tgz -o /tmp/ovo-skill-api-2.1.42.tgz && curl -fsSL https://github.com/yhfc1775-maker/ovo/releases/download/2.1.42/ovo-skill-api-2.1.42.tgz.sha256 -o /tmp/ovo-skill-api-2.1.42.tgz.sha256 && (cd /tmp && sha256sum -c ovo-skill-api-2.1.42.tgz.sha256) && tar -xzf /tmp/ovo-skill-api-2.1.42.tgz -C ~/.agents/skills/ovo-api --strip-components=1` | Auto-loads from `~/.agents/skills/` |
 | **OpenClaw** | Same as OpenCode | Compatible skill format |
 | **Claude Code** | Copy SKILL.md to CLAUDE.md or `~/.claude/CLAUDE.md` | Uses context file instead of skills |
 
-> **Release asset:** `ovo-skill-api-2.1.41.tgz` is public; verify its `.sha256` before extracting it.
+> **Release asset:** `ovo-skill-api-2.1.42.tgz` is public; verify its `.sha256` before extracting it.
 
 ## Prerequisites
 
