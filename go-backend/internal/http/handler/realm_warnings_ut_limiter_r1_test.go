@@ -55,7 +55,7 @@ func TestSyncRealmForwardWarnsForUserTunnelLimiterOnly_R1XP310(t *testing.T) {
 		return false
 	}
 
-	warnings, err := h.syncRealmForward(forward, nil)
+	warnings, _, err := h.syncRealmForward(forward, nil)
 	if err != nil {
 		t.Fatalf("syncRealmForward: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestSyncRealmForwardWarnsForUserTunnelLimiterOnly_R1XP310(t *testing.T) {
 	if err := r.DB().Exec(`UPDATE speed_limit SET status = 0 WHERE id = ?`, sl.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	warnings, err = h.syncRealmForward(forward, nil)
+	warnings, _, err = h.syncRealmForward(forward, nil)
 	if err != nil {
 		t.Fatalf("syncRealmForward after disable: %v", err)
 	}

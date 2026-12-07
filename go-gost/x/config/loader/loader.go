@@ -268,6 +268,23 @@ func parseResolverSafe(cfg *config.ResolverConfig, parse func(*config.ResolverCo
 //     (StripNilConfigItems) already strips them first, so one
 //     reaching here means the heal was bypassed and must fail
 //     loudly instead of being silently dropped.
+//
+// D-NEW-14: an empty-name top-level entry was silently dropped —
+// registry.Register("") returns nil without storing — and no log
+// anywhere said so, so an admin hand-editing the config could not
+// tell the entry had vanished (contrast chains[].hops[], whose empty
+// name is logged by the chain parser). Name the entry (index +
+// section) and skip it. Called after the R19-F02 nil check in every
+// section loop of register(); load() sets the default logger before
+// register() runs, so logger.Default() is non-nil here.
+func skipEmptyName(kind string, index int, name string) bool {
+	if strings.TrimSpace(name) != "" {
+		return false
+	}
+	logger.Default().Warnf("skipping %s config at index %d with empty name (entry cannot be referenced and is dropped by the registry)", kind, index)
+	return true
+}
+
 func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err error) {
 	// D-LANE-NEW-01: whole-path backstop, same caliber as the
 	// resolver's parseResolverSafe — a panic anywhere in register
@@ -295,11 +312,14 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.LoggerRegistry().GetAll() {
 		registry.LoggerRegistry().Unregister(name)
 	}
-	for _, loggerCfg := range cfg.Loggers {
+	for i, loggerCfg := range cfg.Loggers {
 		// R19-F02: nil 项显式报错（与 services 的 "service config is nil"
 		// 同口径），不得 panic；落盘毒化文件由启动自愈先剥离 nil。
 		if loggerCfg == nil {
 			return 0, fmt.Errorf("logger config is nil")
+		}
+		if skipEmptyName("logger", i, loggerCfg.Name) {
+			continue
 		}
 		if err := registry.LoggerRegistry().Register(loggerCfg.Name, logger_parser.ParseLogger(loggerCfg)); err != nil {
 			return 0, err
@@ -309,10 +329,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.AutherRegistry().GetAll() {
 		registry.AutherRegistry().Unregister(name)
 	}
-	for _, autherCfg := range cfg.Authers {
+	for i, autherCfg := range cfg.Authers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if autherCfg == nil {
 			return 0, fmt.Errorf("auther config is nil")
+		}
+		if skipEmptyName("auther", i, autherCfg.Name) {
+			continue
 		}
 		if err := registry.AutherRegistry().Register(autherCfg.Name, auth_parser.ParseAuther(autherCfg)); err != nil {
 			return 0, err
@@ -322,10 +345,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.AdmissionRegistry().GetAll() {
 		registry.AdmissionRegistry().Unregister(name)
 	}
-	for _, admissionCfg := range cfg.Admissions {
+	for i, admissionCfg := range cfg.Admissions {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if admissionCfg == nil {
 			return 0, fmt.Errorf("admission config is nil")
+		}
+		if skipEmptyName("admission", i, admissionCfg.Name) {
+			continue
 		}
 		if err := registry.AdmissionRegistry().Register(admissionCfg.Name, admission_parser.ParseAdmission(admissionCfg)); err != nil {
 			return 0, err
@@ -335,10 +361,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.BypassRegistry().GetAll() {
 		registry.BypassRegistry().Unregister(name)
 	}
-	for _, bypassCfg := range cfg.Bypasses {
+	for i, bypassCfg := range cfg.Bypasses {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if bypassCfg == nil {
 			return 0, fmt.Errorf("bypass config is nil")
+		}
+		if skipEmptyName("bypass", i, bypassCfg.Name) {
+			continue
 		}
 		if err := registry.BypassRegistry().Register(bypassCfg.Name, bypass_parser.ParseBypass(bypassCfg)); err != nil {
 			return 0, err
@@ -364,15 +393,22 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	// this check existed. On reload the old chains are still
 	// registered here, so the seed is a no-op duplicate.
 	for _, chainCfg := range cfg.Chains {
+		// D-NEW-14: an empty-name chain is not seeded here; the
+		// chain section below names it once (index + kind) when
+		// it skips the entry, so this loop stays silent to avoid
+		// logging the same dropped entry twice.
 		if chainCfg == nil || strings.TrimSpace(chainCfg.Name) == "" {
 			continue
 		}
 		_ = registry.ChainRegistry().Register(chainCfg.Name, registry.ChainRegistry().Get(chainCfg.Name))
 	}
-	for _, resolverCfg := range cfg.Resolvers {
+	for i, resolverCfg := range cfg.Resolvers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if resolverCfg == nil {
 			return 0, fmt.Errorf("resolver config is nil")
+		}
+		if skipEmptyName("resolver", i, resolverCfg.Name) {
+			continue
 		}
 		r, err, panicked := parseResolverSafe(resolverCfg, resolver_parser.ParseResolver)
 		if panicked {
@@ -436,10 +472,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.HostsRegistry().GetAll() {
 		registry.HostsRegistry().Unregister(name)
 	}
-	for _, hostsCfg := range cfg.Hosts {
+	for i, hostsCfg := range cfg.Hosts {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if hostsCfg == nil {
 			return 0, fmt.Errorf("hosts config is nil")
+		}
+		if skipEmptyName("hosts", i, hostsCfg.Name) {
+			continue
 		}
 		if err := registry.HostsRegistry().Register(hostsCfg.Name, hosts_parser.ParseHostMapper(hostsCfg)); err != nil {
 			return 0, err
@@ -449,10 +488,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.IngressRegistry().GetAll() {
 		registry.IngressRegistry().Unregister(name)
 	}
-	for _, ingressCfg := range cfg.Ingresses {
+	for i, ingressCfg := range cfg.Ingresses {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if ingressCfg == nil {
 			return 0, fmt.Errorf("ingress config is nil")
+		}
+		if skipEmptyName("ingress", i, ingressCfg.Name) {
+			continue
 		}
 		if err := registry.IngressRegistry().Register(ingressCfg.Name, ingress_parser.ParseIngress(ingressCfg)); err != nil {
 			return 0, err
@@ -462,10 +504,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.RouterRegistry().GetAll() {
 		registry.RouterRegistry().Unregister(name)
 	}
-	for _, routerCfg := range cfg.Routers {
+	for i, routerCfg := range cfg.Routers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if routerCfg == nil {
 			return 0, fmt.Errorf("router config is nil")
+		}
+		if skipEmptyName("router", i, routerCfg.Name) {
+			continue
 		}
 		if err := registry.RouterRegistry().Register(routerCfg.Name, router_parser.ParseRouter(routerCfg)); err != nil {
 			return 0, err
@@ -475,10 +520,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.SDRegistry().GetAll() {
 		registry.SDRegistry().Unregister(name)
 	}
-	for _, sdCfg := range cfg.SDs {
+	for i, sdCfg := range cfg.SDs {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if sdCfg == nil {
 			return 0, fmt.Errorf("sd config is nil")
+		}
+		if skipEmptyName("sd", i, sdCfg.Name) {
+			continue
 		}
 		if err := registry.SDRegistry().Register(sdCfg.Name, sd_parser.ParseSD(sdCfg)); err != nil {
 			return 0, err
@@ -488,10 +536,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.ObserverRegistry().GetAll() {
 		registry.ObserverRegistry().Unregister(name)
 	}
-	for _, observerCfg := range cfg.Observers {
+	for i, observerCfg := range cfg.Observers {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if observerCfg == nil {
 			return 0, fmt.Errorf("observer config is nil")
+		}
+		if skipEmptyName("observer", i, observerCfg.Name) {
+			continue
 		}
 		if err := registry.ObserverRegistry().Register(observerCfg.Name, observer_parser.ParseObserver(observerCfg)); err != nil {
 			return 0, err
@@ -501,10 +552,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.RecorderRegistry().GetAll() {
 		registry.RecorderRegistry().Unregister(name)
 	}
-	for _, recorderCfg := range cfg.Recorders {
+	for i, recorderCfg := range cfg.Recorders {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if recorderCfg == nil {
 			return 0, fmt.Errorf("recorder config is nil")
+		}
+		if skipEmptyName("recorder", i, recorderCfg.Name) {
+			continue
 		}
 		if err := registry.RecorderRegistry().Register(recorderCfg.Name, recorder_parser.ParseRecorder(recorderCfg)); err != nil {
 			return 0, err
@@ -514,10 +568,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.TrafficLimiterRegistry().GetAll() {
 		registry.TrafficLimiterRegistry().Unregister(name)
 	}
-	for _, limiterCfg := range cfg.Limiters {
+	for i, limiterCfg := range cfg.Limiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
 			return 0, fmt.Errorf("limiter config is nil")
+		}
+		if skipEmptyName("limiter", i, limiterCfg.Name) {
+			continue
 		}
 		if err := registry.TrafficLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseTrafficLimiter(limiterCfg)); err != nil {
 			return 0, err
@@ -527,10 +584,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.ConnLimiterRegistry().GetAll() {
 		registry.ConnLimiterRegistry().Unregister(name)
 	}
-	for _, limiterCfg := range cfg.CLimiters {
+	for i, limiterCfg := range cfg.CLimiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
 			return 0, fmt.Errorf("conn limiter config is nil")
+		}
+		if skipEmptyName("conn limiter", i, limiterCfg.Name) {
+			continue
 		}
 		if err := registry.ConnLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseConnLimiter(limiterCfg)); err != nil {
 			return 0, err
@@ -540,10 +600,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.RateLimiterRegistry().GetAll() {
 		registry.RateLimiterRegistry().Unregister(name)
 	}
-	for _, limiterCfg := range cfg.RLimiters {
+	for i, limiterCfg := range cfg.RLimiters {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if limiterCfg == nil {
 			return 0, fmt.Errorf("rate limiter config is nil")
+		}
+		if skipEmptyName("rate limiter", i, limiterCfg.Name) {
+			continue
 		}
 		if err := registry.RateLimiterRegistry().Register(limiterCfg.Name, limiter_parser.ParseRateLimiter(limiterCfg)); err != nil {
 			return 0, err
@@ -553,10 +616,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.HopRegistry().GetAll() {
 		registry.HopRegistry().Unregister(name)
 	}
-	for _, hopCfg := range cfg.Hops {
+	for i, hopCfg := range cfg.Hops {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if hopCfg == nil {
 			return 0, fmt.Errorf("hop config is nil")
+		}
+		if skipEmptyName("hop", i, hopCfg.Name) {
+			continue
 		}
 		hop, err := hop_parser.ParseHop(hopCfg, logger.Default())
 		if err != nil {
@@ -605,10 +671,13 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	// resolver re-check after this section can skip those resolvers,
 	// loudly, in the same shape as C-R1-04.
 	skippedChains := map[string]bool{}
-	for _, chainCfg := range cfg.Chains {
+	for i, chainCfg := range cfg.Chains {
 		// R19-F02: nil 项显式报错，不得 panic。
 		if chainCfg == nil {
 			return 0, fmt.Errorf("chain config is nil")
+		}
+		if skipEmptyName("chain", i, chainCfg.Name) {
+			continue
 		}
 		c, err := chain_parser.ParseChain(chainCfg, logger.Default())
 		if err != nil {
@@ -703,9 +772,12 @@ func register(cfg *config.Config, lenient bool) (serviceGenericSkips int, err er
 	for name := range registry.ServiceRegistry().GetAll() {
 		unloadService(name)
 	}
-	for _, svcCfg := range cfg.Services {
+	for i, svcCfg := range cfg.Services {
 		if svcCfg == nil {
 			return 0, fmt.Errorf("service config is nil")
+		}
+		if skipEmptyName("service", i, svcCfg.Name) {
+			continue
 		}
 		if paused, _ := svcCfg.Metadata["paused"].(bool); paused {
 			continue

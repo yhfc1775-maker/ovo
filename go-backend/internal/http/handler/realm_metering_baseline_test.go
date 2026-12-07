@@ -256,7 +256,7 @@ func TestRealmForwardTrafficAfterApplyIsCredited(t *testing.T) {
 	// 普通下发路径（forward 创建/更新走的同一入口）：realm 内核下发，
 	// 此刻 agent 计数为 0。
 	_, statusBefore := mock.calls()
-	warnings, err := h.syncRealmNodes([]int64{nodeID}, nil)
+	warnings, _, err := h.syncRealmNodes([]int64{nodeID}, nil)
 	if err != nil {
 		t.Fatalf("sync realm nodes: %v (warnings %v)", err, warnings)
 	}
@@ -333,7 +333,7 @@ func TestRealmForwardTrafficCountsPayloadLayer(t *testing.T) {
 	defer stop()
 	waitForCondition(t, 5*time.Second, func() bool { return h.wsServer.IsNodeOnline(nodeID) }, "mock node online")
 
-	if _, err := h.syncRealmNodes([]int64{nodeID}, nil); err != nil {
+	if _, _, err := h.syncRealmNodes([]int64{nodeID}, nil); err != nil {
 		t.Fatalf("sync realm nodes: %v", err)
 	}
 

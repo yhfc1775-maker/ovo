@@ -371,7 +371,18 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 	}
 
 	var recorders []recorder.RecorderObject
-	for _, r := range cfg.Recorders {
+	for i, r := range cfg.Recorders {
+		if r == nil {
+			// D-NEW-13: a null recorder entry (on-disk JSON null
+			// read back as a nil *RecorderObject) dereferenced
+			// r.Metadata below and panicked cold-start
+			// LoadLenient — the same shape as D-LANE-NEW-01,
+			// which stripped the other nested nils but missed
+			// services[].recorders[]. Skip loudly, naming the
+			// index and the service, like the D42-01 nil hop.
+			serviceLogger.Warnf("skipping nil recorder entry at index %d in service %q (persisted null entry); service keeps the remaining recorders", i, cfg.Name)
+			continue
+		}
 		md := metadata.NewMetadata(r.Metadata)
 		recorders = append(recorders, recorder.RecorderObject{
 			Recorder: registry.RecorderRegistry().Get(r.Name),
@@ -464,7 +475,7 @@ func ParseService(cfg *config.ServiceConfig) (service.Service, error) {
 	}()
 
 	if forwarder, ok := h.(handler.Forwarder); ok {
-		hop, err := parseForwarder(cfg.Forwarder, log)
+		hop, err := parseForwarder(cfg.Forwarder, serviceLogger)
 		if err != nil {
 			return nil, err
 		}

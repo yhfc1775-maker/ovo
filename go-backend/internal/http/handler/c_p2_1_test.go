@@ -135,6 +135,14 @@ func TestCP21ShareURIDeadLinkRefused(t *testing.T) {
 	if uri, ok := kernel.ShareURI(dmgTrojan); ok || uri != "" {
 		t.Fatalf("ShareURI for a credential-less Trojan endpoint must return (\"\", false), got (%q, %v)", uri, ok)
 	}
+	// C42R2-NEW-01: a whitespace-only Trojan password is no credential
+	// either — the old bare == "" check let it through and rendered a
+	// dead link, while VLESS already used TrimSpace.
+	wsTrojan := kernel.Endpoint{Name: "c-p2-1-ws-trojan", Host: "198.51.100.99", Port: 443,
+		Inbound: kernel.Inbound{Protocol: kernel.ProtocolTrojan, Settings: kernel.Settings{Password: " "}}}
+	if uri, ok := kernel.ShareURI(wsTrojan); ok || uri != "" {
+		t.Fatalf("ShareURI for a whitespace-only-password Trojan endpoint must return (\"\", false), got (%q, %v)", uri, ok)
+	}
 	// Control: a healthy VLESS endpoint still renders a live link.
 	good := kernel.Endpoint{Name: "c-p2-1-good", Host: "198.51.100.98", Port: 443,
 		Inbound: kernel.Inbound{Protocol: kernel.ProtocolVLESS, Settings: kernel.Settings{UUID: "11111111-2222-3333-4444-555555555555"}}}
@@ -240,5 +248,109 @@ func TestCP33DamagedRowIdentityKeysDoNotCollide(t *testing.T) {
 	}
 	if !strings.Contains(keyTrojan, "trojan") || !strings.Contains(keyTrojan, "damaged") {
 		t.Fatalf("damaged Trojan key must name the protocol and the damage, got %q", keyTrojan)
+	}
+}
+
+func seedC42R2HealthyImportedSS(t *testing.T, r *repo.Repository, name, host string) *model.NodeInbound {
+	t.Helper()
+	row := model.NodeInbound{Name: name, Protocol: kernel.ProtocolShadowsocks, Listen: host, Port: 443,
+		ShareHost: host, Extra: `{"type":"ss","server":"` + host + `","port":443,"cipher":"aes-256-gcm","password":"c42r2-imported-ss-password"}`, Enabled: 1,
+		CreatedTime: time.Now().UnixMilli(), UpdatedTime: time.Now().UnixMilli()}
+	if err := r.CreateNodeInbound(&row); err != nil {
+		t.Fatal(err)
+	}
+	return &row
+}
+
+func seedC42R2HealthyLegacySS(t *testing.T, r *repo.Repository, name, host string) *model.NodeInbound {
+	t.Helper()
+	row := model.NodeInbound{Name: name, Protocol: kernel.ProtocolShadowsocks, Listen: host, Port: 443,
+		ShareHost: host, Extra: "", Settings: `{"method":"aes-256-gcm","password":"c42r2-legacy-ss-password"}`, Enabled: 1,
+		CreatedTime: time.Now().UnixMilli(), UpdatedTime: time.Now().UnixMilli()}
+	if err := r.CreateNodeInbound(&row); err != nil {
+		t.Fatal(err)
+	}
+	return &row
+}
+
+// TestC42R2EmptyCredLegacySSSkippedInSubscriptionRender — C42R2-NEW-01:
+// an empty-Extra legacy SS row (Settings method/password both empty)
+// is not "damaged", so the C-P2-1 skip did not catch it, and all four
+// subscription formats rendered it as a dead node (base64 ss://Og==@…,
+// clash cipher/password "", sing-box method/password "", Surge empty
+// encrypt-method/password). It must now be skipped at endpoint
+// assembly, loudly naming the node, while healthy nodes on either
+// credential carrier survive: an imported SS row (credentials in the
+// stored proxy, Settings empty) and a legacy SS row with real
+// credentials in Settings. sub_count must agree with rendering — the
+// dead node counts in no format.
+func TestC42R2EmptyCredLegacySSSkippedInSubscriptionRender(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/c42r2-new-01.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	h := New(r, "unit-test-secret")
+
+	empty := seedCP21EmptyCredLegacySS(t, r, "c42r2-empty-ss", "198.51.100.99")
+	goodVLESS := seedCP21HealthyImportedVLESS(t, r, "c42r2-good-vless", "198.51.100.98")
+	goodImpSS := seedC42R2HealthyImportedSS(t, r, "c42r2-good-imp-ss", "198.51.100.97")
+	goodLegSS := seedC42R2HealthyLegacySS(t, r, "c42r2-good-leg-ss", "198.51.100.96")
+
+	var logBuf auditLogBuffer
+	oldLog := log.Writer()
+	log.SetOutput(&logBuf)
+	defer log.SetOutput(oldLog)
+
+	endpoints, kinds := h.inboundEndpoints([]model.NodeInbound{*empty, *goodVLESS, *goodImpSS, *goodLegSS})
+	logs := logBuf.String()
+	if !strings.Contains(logs, "c42r2-empty-ss") || !strings.Contains(logs, "credential") {
+		t.Fatalf("empty-credential skip must be logged naming the node and the reason, got logs:\n%s", logs)
+	}
+	if len(endpoints) != 3 || len(kinds) != 3 {
+		t.Fatalf("empty-credential row must produce no endpoint, healthy rows one direct endpoint each: endpoints=%d kinds=%v", len(endpoints), kinds)
+	}
+	survivors := map[string]bool{}
+	for i, e := range endpoints {
+		if kinds[i] != "direct" {
+			t.Fatalf("surviving endpoint %q must be direct, got kind %q", e.Name, kinds[i])
+		}
+		survivors[e.Name] = true
+	}
+	for _, want := range []string{"c42r2-good-vless", "c42r2-good-imp-ss", "c42r2-good-leg-ss"} {
+		if !survivors[want] {
+			t.Fatalf("healthy node %q must survive, survivors=%v", want, survivors)
+		}
+	}
+	if survivors["c42r2-empty-ss"] {
+		t.Fatalf("empty-credential node must not survive, survivors=%v", survivors)
+	}
+
+	// All four formats must be free of the dead node and still carry
+	// every healthy node — and the count must match the rendering.
+	for _, format := range []string{kernel.FormatBase64, kernel.FormatClash, kernel.FormatSingbox, kernel.FormatSurge} {
+		body, _, err := kernel.Subscription(format, endpoints, kernel.SubOptions{})
+		if err != nil {
+			t.Fatalf("Subscription(%s): %v", format, err)
+		}
+		rendered := body
+		if format == kernel.FormatBase64 {
+			decoded, err := base64.StdEncoding.DecodeString(body)
+			if err != nil {
+				t.Fatalf("Subscription(base64) is not valid base64: %v", err)
+			}
+			rendered = string(decoded)
+		}
+		if strings.Contains(rendered, "c42r2-empty-ss") || strings.Contains(rendered, "198.51.100.99") {
+			t.Fatalf("Subscription(%s) must not contain the empty-credential node, got:\n%s", format, rendered)
+		}
+		for _, want := range []string{"c42r2-good-vless", "c42r2-good-imp-ss", "c42r2-good-leg-ss"} {
+			if !strings.Contains(rendered, want) {
+				t.Fatalf("Subscription(%s) must still contain healthy node %q, got:\n%s", format, want, rendered)
+			}
+		}
+		if n := kernel.SubscriptionNodeCount(format, endpoints, kernel.SubOptions{}); n != 3 {
+			t.Fatalf("SubscriptionNodeCount(%s) must be 3 (dead node not counted), got %d", format, n)
+		}
 	}
 }

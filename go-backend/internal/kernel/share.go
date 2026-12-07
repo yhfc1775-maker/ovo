@@ -118,7 +118,11 @@ func ShareURI(e Endpoint) (string, bool) {
 		if in.Protocol == ProtocolVLESS && strings.TrimSpace(in.Settings.UUID) == "" {
 			return "", false
 		}
-		if in.Protocol == ProtocolTrojan && in.Settings.Password == "" {
+		// C42R2-NEW-01: Trojan used a bare == "" check while VLESS
+		// used TrimSpace — a whitespace-only password (" ") slipped
+		// through here and rendered a dead link. Same TrimSpace
+		// treatment as VLESS.
+		if in.Protocol == ProtocolTrojan && strings.TrimSpace(in.Settings.Password) == "" {
 			return "", false
 		}
 		q := url.Values{}

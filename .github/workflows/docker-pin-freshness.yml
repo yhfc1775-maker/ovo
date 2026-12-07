@@ -7,7 +7,7 @@ name: Docker Installer Pin Freshness
 # workflow_dispatch，不跟 push/pull_request，绝不因上游漂移红掉
 # 无关推送的 CI。
 #
-# A-P3-1（同 job 第二步）：镜像 digest pin 的值门禁——
+# A-P3-1（同 job 第三步（第二个比对步骤））：镜像 digest pin 的值门禁——
 # check-workflow-pins.mjs 只验引用带不带 @sha256:<64 位>（形态），
 # 不比对上游现值，A42B-NEW-01 的 5 处过期就是靠人工审计发现的。
 # scripts/check-image-digest-freshness.sh 每周向 Docker Hub registry

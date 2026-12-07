@@ -796,3 +796,43 @@ func validImportedProxyFields(p Proxy, face string) bool {
 	}
 	return true
 }
+
+// InboundCredentialsMissing reports whether an endpoint carries no usable
+// credential for its protocol — the credential column of
+// validateProxyCredentials (proxy_parse.go), emptiness only: vless/vmess
+// need a UUID, trojan/anytls/hysteria2 need a password, tuic needs a
+// UUID and a password, ss needs a cipher and a password. Other protocols
+// are never missing here (socks5/http may legitimately carry no auth;
+// mieru/snell/naive keep their existing handling), so this cannot
+// misfire on a usable node.
+//
+// C42R2-NEW-01: the stored credential lives in two places — imported
+// rows carry it in the stored proxy (Settings is empty on imported
+// rows), self-built / legacy rows carry it in Inbound.Settings. A
+// Settings-only check would drop every healthy imported node, so the
+// proxy is read first when present. Whitespace-only counts as empty:
+// a " " password is no credential, same as "".
+func InboundCredentialsMissing(in Inbound, proxy Proxy) bool {
+	protocol := strings.ToLower(strings.TrimSpace(in.Protocol))
+	var uuid, password, method string
+	if proxy != nil {
+		if t := proxy.Type(); t != "" {
+			protocol = t
+		}
+		uuid, password, method = proxy.str("uuid"), proxy.str("password"), proxy.str("cipher")
+	} else {
+		uuid, password, method = in.Settings.UUID, in.Settings.Password, in.Settings.Method
+	}
+	switch protocol {
+	case ProtocolVLESS, ProtocolVMess:
+		return strings.TrimSpace(uuid) == ""
+	case ProtocolTrojan, ProtocolAnyTLS, ProtocolHysteria2:
+		return strings.TrimSpace(password) == ""
+	case ProtocolTUIC:
+		return strings.TrimSpace(uuid) == "" || strings.TrimSpace(password) == ""
+	case ProtocolShadowsocks, "ss":
+		return strings.TrimSpace(method) == "" || strings.TrimSpace(password) == ""
+	default:
+		return false
+	}
+}

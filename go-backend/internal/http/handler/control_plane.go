@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -408,6 +410,17 @@ func (h *Handler) syncForwardServices(forward *forwardRecord, method string, all
 	return err
 }
 
+// appendSkippedOfflineNodeID adds nodeID to the typed offline-skip
+// set (X-NEW-01) without duplicates: one entry node can be skipped
+// from several legs of the same sync (limiter legs, push loop, pause
+// path, realm branch), and callers/tests read the set, not a multiset.
+func appendSkippedOfflineNodeID(skipped []int64, nodeID int64) []int64 {
+	if nodeID <= 0 || slices.Contains(skipped, nodeID) {
+		return skipped
+	}
+	return append(skipped, nodeID)
+}
+
 // syncForwardServicesWithWarnings pushes a forward's services to its
 // entry nodes, returning the user-facing warnings, the IDs of the entry
 // nodes skipped because they were offline/unreachable, and an error.
@@ -417,9 +430,9 @@ func (h *Handler) syncForwardServices(forward *forwardRecord, method string, all
 // only a receipt, never a classifier.
 func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method string, allowFallbackAdd bool, oldForwards ...*forwardRecord) ([]string, []int64, error) {
 	// skippedOfflineNodeIDs collects the entry-node IDs skipped for
-	// offline/timeout below (push loop + pause path); it is returned
-	// alongside every return so a caller on the error path sees the
-	// skips that already happened too.
+	// offline/timeout below (limiter legs + push loop + pause path +
+	// realm branch); it is returned alongside every return so a
+	// caller on the error path sees the skips that already happened too.
 	var skippedOfflineNodeIDs []int64
 	if h == nil || forward == nil {
 		return nil, nil, errors.New("invalid forward sync context")
@@ -501,8 +514,14 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		return warnings, skippedOfflineNodeIDs, nil
 	}
 	if tunnelIsRealm(tunnel) {
-		realmWarnings, realmErr := h.syncRealmForward(forward, nil)
-		return append(append(shadowWarnings, proxyWarnings...), realmWarnings...), nil, realmErr
+		realmWarnings, realmSkipped, realmErr := h.syncRealmForward(forward, nil)
+		// EF-P2-01：realm 分支的离线跳过此前硬编码 nil 丢掉——与
+		// gost 下发循环腿同口径并入类型化跳过集，否则重推把未
+		// 送达读作成功（不排期 30 秒重试、还误跑失势 limiter 清理）。
+		for _, nodeID := range realmSkipped {
+			skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, nodeID)
+		}
+		return append(append(shadowWarnings, proxyWarnings...), realmWarnings...), skippedOfflineNodeIDs, realmErr
 	}
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
@@ -581,16 +600,20 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		if limiterID != nil && speed != nil {
 			totalLimiterName := strconv.FormatInt(*limiterID, 10)
 			if err := h.ensureLimiterOnNode(fp.NodeID, *limiterID, *speed); err != nil {
-				// AUDIT-R7 (R5R7-001): 限速是关键策略，不可静默跳过。
-				// 节点离线时直接失败（fail-closed），而非告警后继续——
-				// 后者会导致转发永久无速限运行（无补下发机制）。
+				// EF-P3-01：限速腿离线与下发循环腿同口径走 pending
+				// （记入跳过集、不返硬错误），不再 fail-closed。
+				// AUDIT-R7 的旧理由（无补下发机制）已不成立：跳过
+				// 是类型化信号，重连重推与 30 秒重试载体会在节点
+				// 回来时补下发限速，转发不会永久无速限运行。
 				if isNodeOfflineOrTimeoutError(err) {
 					node, _ := h.getNodeRecord(fp.NodeID)
 					nodeName := fmt.Sprintf("%d", fp.NodeID)
 					if node != nil && strings.TrimSpace(node.Name) != "" {
 						nodeName = strings.TrimSpace(node.Name)
 					}
-					return nil, nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
+					skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, fp.NodeID)
+					warnings = append(warnings, fmt.Sprintf("节点 %s %s", nodeName, offlineSkipWarningMarker))
+					continue
 				}
 				return nil, nil, err
 			}
@@ -599,14 +622,16 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		if ipSpeed != nil {
 			ruleLimiterName := fmt.Sprintf("rule_traffic_limit_%d", forward.ID)
 			if err := h.ensureTrafficLimiterOnNode(fp.NodeID, ruleLimiterName, nil, ipSpeed); err != nil {
-				// AUDIT-R7 (R5R7-001): 同上，IP 限速亦为关键策略，离线时 fail-closed。
+				// EF-P3-01：同总速腿，IP 限速腿离线亦走 pending。
 				if isNodeOfflineOrTimeoutError(err) {
 					node, _ := h.getNodeRecord(fp.NodeID)
 					nodeName := fmt.Sprintf("%d", fp.NodeID)
 					if node != nil && strings.TrimSpace(node.Name) != "" {
 						nodeName = strings.TrimSpace(node.Name)
 					}
-					return nil, nil, fmt.Errorf("节点 %s 不在线，限速无法下发，请稍后重试", nodeName)
+					skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, fp.NodeID)
+					warnings = append(warnings, fmt.Sprintf("节点 %s %s", nodeName, offlineSkipWarningMarker))
+					continue
 				}
 				return nil, nil, err
 			}
@@ -675,7 +700,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 		// This lets users modify forward rules even when some entry nodes are down.
 		if err != nil && isNodeOfflineOrTimeoutError(err) {
 			warnings = append(warnings, fmt.Sprintf("节点 %s %s", node.Name, offlineSkipWarningMarker))
-			skippedOfflineNodeIDs = append(skippedOfflineNodeIDs, node.ID)
+			skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, node.ID)
 			continue
 		}
 		if err != nil {
@@ -718,7 +743,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 			if errors.As(err, &offErr) {
 				for _, nodeID := range offErr.nodeIDs {
 					warnings = append(warnings, fmt.Sprintf("节点 %s %s", h.nodeLabel(nodeID), offlineSkipWarningMarker))
-					skippedOfflineNodeIDs = append(skippedOfflineNodeIDs, nodeID)
+					skippedOfflineNodeIDs = appendSkippedOfflineNodeID(skippedOfflineNodeIDs, nodeID)
 				}
 				return warnings, skippedOfflineNodeIDs, nil
 			}
@@ -2448,12 +2473,22 @@ func shouldTryLegacySingleService(commandType string) bool {
 	return cmd == "pauseservice" || cmd == "resumeservice"
 }
 
+// notFoundWordPattern matches "not found" as whole words, with an
+// optional space/hyphen/underscore separator: "service not found",
+// "404 not found", "not-found" and "notfound" match, but "not foundry"
+// does not. The old strings.Contains(msg, "not found") classified
+// any text containing that substring as a missing resource (EF-P3-03:
+// tolerateNotFound would swallow a real failure, isRetryableError
+// would call it terminal). The compact forms follow the sibling
+// isAlreadyExistsMessage, which likewise accepts "alreadyexists".
+var notFoundWordPattern = regexp.MustCompile(`\bnot[\s\-_]*found\b`)
+
 func isNotFoundError(err error) bool {
 	if err == nil {
 		return false
 	}
 	msg := strings.ToLower(strings.TrimSpace(err.Error()))
-	return strings.Contains(msg, "not found") || strings.Contains(msg, "不存在")
+	return notFoundWordPattern.MatchString(msg) || strings.Contains(msg, "不存在")
 }
 
 func isAlreadyExistsMessage(message string) bool {

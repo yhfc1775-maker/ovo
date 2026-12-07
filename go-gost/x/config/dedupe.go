@@ -873,12 +873,24 @@ func StripNilConfigItems(cfg *Config) []string {
 		}
 	}
 	for _, svc := range cfg.Services {
-		if svc == nil || svc.Forwarder == nil {
+		if svc == nil {
 			continue
 		}
-		if kept, n := stripNil(svc.Forwarder.Nodes); n > 0 {
-			svc.Forwarder.Nodes = kept
-			note("forwarder node", n)
+		if svc.Forwarder != nil {
+			if kept, n := stripNil(svc.Forwarder.Nodes); n > 0 {
+				svc.Forwarder.Nodes = kept
+				note("forwarder node", n)
+			}
+		}
+		// D-NEW-13: a null inside services[].recorders[] is the
+		// one nested nil D-LANE-NEW-01 missed — it reached
+		// ParseService alive and panicked cold-start
+		// LoadLenient. Strip it here so the persisted file is
+		// healed like the other nested nils; the parser keeps
+		// its own nil guard as defence in depth.
+		if kept, n := stripNil(svc.Recorders); n > 0 {
+			svc.Recorders = kept
+			note("service recorder", n)
 		}
 	}
 	return stripped

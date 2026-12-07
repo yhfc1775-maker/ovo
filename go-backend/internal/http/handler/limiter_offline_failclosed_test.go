@@ -9,8 +9,11 @@ import (
 // 节点离线时创建带限速的转发，旧行为是告警后继续（转发永久无速限），
 // 修复后应直接失败（fail-closed）。
 //
-// 本测试验证 isNodeOfflineOrTimeoutError 的识别逻辑与 fail-closed 语义。
-// 完整的端到端测试需真实离线节点，此处覆盖核心判定逻辑。
+// EF-P3-01 废止了该 fail-closed 口径：限速腿离线改走与下发循环腿
+// 同口径的 pending（记入类型化跳过集、30 秒重试/重连重推补下发），
+// 硬失败文案"限速无法下发"不再由生产代码发出；端到端口径见
+// TestEFR2OfflineLimiterLegIsPending（ef_r2_fix_test.go）。
+// 本文件只保留 isNodeOfflineOrTimeoutError 的识别逻辑覆盖。
 func TestLimiterOfflineFailClosed(t *testing.T) {
 	// 验证离线错误的识别。
 	offlineErrs := []error{
@@ -44,12 +47,17 @@ type testOfflineError struct {
 
 func (e *testOfflineError) Error() string { return e.msg }
 
-// 验证 fail-closed 的错误文案包含关键信息。
+// EF-P3-01：限速腿离线不再发硬失败文案，改走离线跳过警告——
+// 文案钉选见 TestEFR2OfflineLimiterLegIsPending（真实离线节点
+// 端到端）。此处只钉警告文案仍含离线跳过 marker，不含旧硬失败文案。
 func TestLimiterOfflineErrorMessage(t *testing.T) {
-	// 模拟修复后的错误文案格式。
+	// 模拟新口径的警告文案格式。
 	nodeName := "测试节点"
-	errMsg := "节点 " + nodeName + " 不在线，限速无法下发，请稍后重试"
-	if !strings.Contains(errMsg, "不在线") || !strings.Contains(errMsg, "限速无法下发") {
-		t.Errorf("错误文案应包含'不在线'和'限速无法下发'，got: %s", errMsg)
+	warning := "节点 " + nodeName + " " + offlineSkipWarningMarker
+	if !strings.Contains(warning, "不在线") || !strings.Contains(warning, offlineSkipWarningMarker) {
+		t.Errorf("警告文案应包含'不在线'与离线跳过标记，got: %s", warning)
+	}
+	if strings.Contains(warning, "限速无法下发") {
+		t.Errorf("EF-P3-01 起限速腿离线不再发硬失败文案，got: %s", warning)
 	}
 }

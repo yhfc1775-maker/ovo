@@ -120,7 +120,7 @@ func TestEFR3TolerateNotFoundUsesSharedClassifier(t *testing.T) {
 		{errors.New("隧道不存在"), true},
 		{errors.New("Service Not Found"), true},
 		{errors.New("boom"), false},
-		{errors.New("not foundry error"), true}, // substring, same as the old inline check: behaviour unchanged, single-sourced
+		{errors.New("not foundry error"), false}, // EF-P3-03: whole-word match only — "not foundry" is not a not-found
 		{nil, false},
 	} {
 		if got := isNotFoundError(tc.err); got != tc.want {

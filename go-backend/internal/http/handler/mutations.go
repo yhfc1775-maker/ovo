@@ -4729,7 +4729,7 @@ func (h *Handler) tunnelUpdate(w http.ResponseWriter, r *http.Request) {
 	if engine == tunnelEngineRealm {
 		// realm renders whole nodes: re-render the old and new entries
 		// (forward ports, tunnel status).
-		if _, err := h.syncRealmNodes(append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...), nil); err != nil {
+		if _, _, err := h.syncRealmNodes(append(append([]int64{}, oldEntryNodeIDs...), newEntryNodeIDs...), nil); err != nil {
 			// R3-GEN-02④：恢复基线细节回——同步失败细节（哪节点
 			// realm 下发失败）已由 syncRealmNodes 在源头定型为
 			// realmSyncError，本点以 msg 字段原样回；仓储源已在
@@ -4855,7 +4855,7 @@ func (h *Handler) deleteForwardServicesOnNodeBatchWithTimeout(forward *forwardRe
 		// 引擎切换（realm.go switchTunnelEngine）走纯 gost 版
 		// deleteForwardServicesOnNode——切换时隧道行已落库为新引擎，
 		// 在这里拦截会把 gost 服务漏删、端口被占致新引擎监听失败。
-		_, err := h.syncRealmNodes([]int64{nodeID}, nil)
+		_, _, err := h.syncRealmNodes([]int64{nodeID}, nil)
 		return err
 	}
 	bases, err := h.forwardServiceBaseCandidates(forward)
@@ -7159,7 +7159,7 @@ func (h *Handler) forwardForceDelete(w http.ResponseWriter, r *http.Request) {
 	if tunnel, terr := h.getTunnelRecord(forward.TunnelID); terr == nil && tunnelIsRealm(tunnel) {
 		// realm renders from the database: the forward drops out on the
 		// next apply, now or when the node reconnects.
-		_, _ = h.syncRealmNodes(forwardPortNodeIDs(oldPorts), nil)
+		_, _, _ = h.syncRealmNodes(forwardPortNodeIDs(oldPorts), nil)
 		isRealm = true
 	}
 	nftMode := false
@@ -11452,7 +11452,7 @@ func (h *Handler) deleteNodeByIDAfterGuardsOutcome(id int64, guard *nodeDeleteGu
 			h.bestExit.forgetTunnel(t.ID)
 		}
 		if entryIDs, ok := realmTunnelEntries[t.ID]; ok {
-			_, _ = h.syncRealmNodes(entryIDs, nil)
+			_, _, _ = h.syncRealmNodes(entryIDs, nil)
 		}
 	}
 	// port_alloc_lock 设计要求节点删除时清理锁表条目，此前无调用方。
@@ -11552,7 +11552,7 @@ func (h *Handler) deleteTunnelByIDWithOutcome(id int64) (*repo.TunnelCascadeOutc
 	}
 	if tunnelIsRealm(tunnel) {
 		// 级联删除后 realm 渲染源已无此隧道：让入口节点收敛到无端点。
-		_, _ = h.syncRealmNodes(entryNodeIDs, nil)
+		_, _, _ = h.syncRealmNodes(entryNodeIDs, nil)
 	}
 	return outcome, nil
 }

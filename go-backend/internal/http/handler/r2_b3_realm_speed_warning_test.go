@@ -50,7 +50,7 @@ func TestR2B3_RealmForwardSpeedWarningUsesValidityPredicate(t *testing.T) {
 	}
 	warnFor := func(forward *forwardRecord) bool {
 		t.Helper()
-		warnings, err := h.syncRealmForward(forward, nil)
+		warnings, _, err := h.syncRealmForward(forward, nil)
 		if err != nil {
 			t.Fatalf("syncRealmForward: %v", err)
 		}

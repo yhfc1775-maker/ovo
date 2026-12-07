@@ -321,7 +321,14 @@ func (h *Handler) ensureRealmKernel(nodeID int64, create bool) (*model.NodeKerne
 }
 
 // syncRealmNodes re-renders realm on the nodes. Offline nodes are skipped
-// with a warning; they catch up when the agent reconnects.
+// with a warning; they catch up when the agent reconnects. The skipped
+// node IDs are returned as the typed offline-skip signal (X-NEW-01,
+// EF-P2-01): syncForwardServicesWithWarnings feeds them into
+// skippedOfflineNodeIDs so a redeploy can tell "this node was skipped,
+// retry in 30s" apart from a successful push — the warnings text is
+// only a receipt, never a classifier. A confirm-pending apply
+// (errApplyConfirmPending) is not a skip: the command was issued and
+// the next poll converges it.
 // realmSyncError 是 syncRealmNodes 的定型回执失败（R3-GEN-02④）：
 // 同步失败细节（哪个节点、哪一步）对用户可行动，文案在
 // syncRealmNodes 边界由 realmSyncFailure 拼入；已标记仓储错不进
@@ -341,19 +348,20 @@ func realmSyncFailure(err error) error {
 	return &realmSyncError{msg: err.Error()}
 }
 
-func (h *Handler) syncRealmNodes(nodeIDs []int64, override map[int64]bool) ([]string, error) {
+func (h *Handler) syncRealmNodes(nodeIDs []int64, override map[int64]bool) ([]string, []int64, error) {
 	var warnings []string
+	var skippedOfflineNodeIDs []int64
 	for _, nodeID := range uniqueInt64s(nodeIDs) {
 		if nodeID <= 0 {
 			continue
 		}
 		endpoints, _, err := h.realmNodeEndpoints(nodeID, override)
 		if err != nil {
-			return warnings, realmSyncFailure(err)
+			return warnings, skippedOfflineNodeIDs, realmSyncFailure(err)
 		}
 		k, err := h.ensureRealmKernel(nodeID, len(endpoints) > 0)
 		if err != nil {
-			return warnings, realmSyncFailure(err)
+			return warnings, skippedOfflineNodeIDs, realmSyncFailure(err)
 		}
 		if k == nil {
 			continue
@@ -368,35 +376,36 @@ func (h *Handler) syncRealmNodes(nodeIDs []int64, override map[int64]bool) ([]st
 			}
 			if isNodeOfflineOrTimeoutError(err) {
 				warnings = append(warnings, fmt.Sprintf("节点 %s 不在线，realm 配置待节点上线后下发", h.nodeLabel(nodeID)))
+				skippedOfflineNodeIDs = append(skippedOfflineNodeIDs, nodeID)
 				continue
 			}
 			if strings.Contains(err.Error(), "不支持的内核类型") {
-				return warnings, realmSyncFailure(fmt.Errorf("节点 %s 的 agent 版本过旧，不支持 realm，请先升级节点", h.nodeLabel(nodeID)))
+				return warnings, skippedOfflineNodeIDs, realmSyncFailure(fmt.Errorf("节点 %s 的 agent 版本过旧，不支持 realm，请先升级节点", h.nodeLabel(nodeID)))
 			}
-			return warnings, realmSyncFailure(fmt.Errorf("节点 %s realm 下发失败: %w", h.nodeLabel(nodeID), err))
+			return warnings, skippedOfflineNodeIDs, realmSyncFailure(fmt.Errorf("节点 %s realm 下发失败: %w", h.nodeLabel(nodeID), err))
 		}
 	}
-	return warnings, nil
+	return warnings, skippedOfflineNodeIDs, nil
 }
 
 // syncRealmForward re-renders the realm nodes of one forward.
-func (h *Handler) syncRealmForward(forward *forwardRecord, override map[int64]bool) ([]string, error) {
+func (h *Handler) syncRealmForward(forward *forwardRecord, override map[int64]bool) ([]string, []int64, error) {
 	ports, err := h.listForwardPorts(forward.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	warnings, err := h.syncRealmNodes(forwardPortNodeIDs(ports), override)
+	warnings, skippedOfflineNodeIDs, err := h.syncRealmNodes(forwardPortNodeIDs(ports), override)
 	if err != nil {
-		return warnings, err
+		return warnings, skippedOfflineNodeIDs, err
 	}
 	hasIneffectiveLimit, err := h.forwardHasIneffectiveLimits(forward)
 	if err != nil {
-		return warnings, err
+		return warnings, skippedOfflineNodeIDs, err
 	}
 	if hasIneffectiveLimit {
 		warnings = append(warnings, "realm 引擎不支持限速和连接数限制，这些设置不生效")
 	}
-	return warnings, nil
+	return warnings, skippedOfflineNodeIDs, nil
 }
 
 // forwardHasIneffectiveLimits 是「该转发存在有效但当前数据面不执法
@@ -433,7 +442,7 @@ func (h *Handler) forwardHasIneffectiveLimits(forward *forwardRecord) (bool, err
 // controlRealmForward pauses, resumes or removes a realm forward.
 func (h *Handler) controlRealmForward(forward *forwardRecord, commandType string) error {
 	run := strings.EqualFold(strings.TrimSpace(commandType), "ResumeService")
-	warnings, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
+	warnings, _, err := h.syncRealmForward(forward, map[int64]bool{forward.ID: run})
 	if err != nil {
 		return err
 	}
@@ -557,7 +566,7 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			}
 		}
 		// Free the ports first, then start the agent's services.
-		if _, err := h.syncRealmNodes(nodes, nil); err != nil {
+		if _, _, err := h.syncRealmNodes(nodes, nil); err != nil {
 			collect("realm 收敛", err)
 		}
 		for i := range forwards {
@@ -594,7 +603,7 @@ func (h *Handler) switchTunnelEngine(tunnelID int64, fromRealm bool, oldEntryNod
 			h.deleteForwardConnLimiterOnNode(&forwards[i], nodeID)
 		}
 	}
-	if _, err := h.syncRealmNodes(nodes, nil); err != nil {
+	if _, _, err := h.syncRealmNodes(nodes, nil); err != nil {
 		collect("realm 下发", err)
 	}
 	// R3-01：realm 起来后立即拉一次状态：新引擎计数基线钉在切换点，

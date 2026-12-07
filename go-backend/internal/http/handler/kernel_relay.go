@@ -1719,6 +1719,20 @@ func (h *Handler) inboundEndpointsWithSnapshot(rows []model.NodeInbound, snapsho
 			log.Printf("inboundEndpoints: imported inbound %q (inbound %d, node %d) has a damaged stored proxy config, skipping all its endpoints; re-import or delete the node", row.Name, row.ID, row.NodeID)
 			continue
 		}
+		// C42R2-NEW-01: the damaged-Extra check above is not the only
+		// credential-less shape in storage. An empty-Extra legacy SS
+		// row (Settings method/password both empty) is not "damaged"
+		// — it is a legitimate pre-proxy format — yet it renders a
+		// dead node in every subscription format. Same fail-closed
+		// treatment as the damaged row: skip the whole row, loudly,
+		// naming the node — no direct endpoint and no relay endpoint.
+		// The check reads the stored proxy first when present
+		// (imported rows keep credentials there, Settings is empty),
+		// so healthy imported nodes are not caught by it.
+		if kernel.InboundCredentialsMissing(in, proxy) {
+			log.Printf("inboundEndpoints: inbound %q (inbound %d, node %d) has no usable credential for protocol %q, skipping all its endpoints; re-import or delete the node", row.Name, row.ID, row.NodeID, in.Protocol)
+			continue
+		}
 		// The PQ Reality marker belongs to the landing inbound's hosting
 		// kernel; imported nodes (proxy != nil, no local kernel) never
 		// carry it.
