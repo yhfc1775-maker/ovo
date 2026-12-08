@@ -40,6 +40,13 @@
 # A-R9-NEW-03 的关键字感知裸 @ 变体（变体 30：混合文件里 FROM @sha256: 须 exit 1 点名
 # “缺少镜像名”；变体 30b：FROM alpine @sha256: 同口径；变体 30c：image: postgres
 # @sha256: 同口径；变体 30d：无关键字的散文提及 + 新鲜 pin 仍 exit 0，不误报）直接入自检。
+# A-R10-NEW-01 的跨行展开闭合后重开引号变体（变体 31：${…} 闭合后
+# 同行新开引号内的 # 仍受保护、过期 pin 须报过期 exit 1 并点名物理行 2；
+# 变体 31b：同 31 的 $(…) 版）与 A-R10-NEW-02 的关键字分支缺口变体
+# （变体 31c：IMAGE: 全大写须 exit 1 点名“缺少镜像名”；变体 31d：FROM
+# 与 @ 之间两个词须 exit 1 点名“缺少镜像名”；变体 31e/31f：同 31c/31d
+# 的裸 hex 形态须 exit 1 点名“缺少 sha256: 前缀”；变体 31g：IMAGE: 后
+# 40 位 git SHA 仍排除，配新鲜 pin 须 exit 0）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -437,5 +444,54 @@ run_gate "$TMP/v30d.log" "$TMP/v30d.txt"; rc=$?
 expect_rc 0 "$rc" "variant 30d" "$TMP/v30d.log"
 grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v30d.log" && ! grep -q "digest 格式错误" "$TMP/v30d.log" && echo "OK: variant 30d prose mention still ignored (no pin, not a format error)" || {
   echo "FAIL: variant 30d prose mention was not ignored"; sed 's/^/    /' "$TMP/v30d.log"; exit 1; }
+
+echo "== variant 31: '#' inside a NEW double quote opened after a bare-newline \${...} closed must stay protected (A-R10-NEW-01, expclosed must not stick) =="
+printf 'RUN echo "${X:-foo\nbar}" "x" "a#b" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v31.txt"
+run_gate "$TMP/v31.log" "$TMP/v31.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31" "$TMP/v31.log"
+grep -q "digest pin 已过期" "$TMP/v31.log" && grep -q "alpine:3.21" "$TMP/v31.log" && grep -q "v31.txt:2" "$TMP/v31.log" && echo "OK: variant 31 requoted '#' after the expansion closed did not hide the stale pin (named at physical line 2)" || {
+  echo "FAIL: variant 31 stale pin behind the requoted '#' was missed or mislocated"; sed 's/^/    /' "$TMP/v31.log"; exit 1; }
+
+echo "== variant 31b: same as 31 with \$(...) closing on the bare-newline line (A-R10-NEW-01, preset path) =="
+printf 'RUN echo "$(echo foo\nbar)" "x" "a#b" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v31b.txt"
+run_gate "$TMP/v31b.log" "$TMP/v31b.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31b" "$TMP/v31b.log"
+grep -q "digest pin 已过期" "$TMP/v31b.log" && grep -q "alpine:3.21" "$TMP/v31b.log" && grep -q "v31b.txt:2" "$TMP/v31b.log" && echo "OK: variant 31b requoted '#' after the command substitution closed did not hide the stale pin (named at physical line 2)" || {
+  echo "FAIL: variant 31b stale pin behind the requoted '#' was missed or mislocated"; sed 's/^/    /' "$TMP/v31b.log"; exit 1; }
+
+echo "== variant 31c: 'IMAGE: postgres @sha256:' (all-uppercase keyword) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R10-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nIMAGE: postgres @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v31c.txt"
+run_gate "$TMP/v31c.log" "$TMP/v31c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31c" "$TMP/v31c.log"
+grep -q "缺少镜像名" "$TMP/v31c.log" && grep -q "v31c.txt:2" "$TMP/v31c.log" && echo "OK: variant 31c all-uppercase 'IMAGE:' caught and named" || {
+  echo "FAIL: variant 31c all-uppercase 'IMAGE:' was not caught"; sed 's/^/    /' "$TMP/v31c.log"; exit 1; }
+
+echo "== variant 31d: 'FROM a b @sha256:' (two words between FROM and @) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R10-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM a b @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v31d.txt"
+run_gate "$TMP/v31d.log" "$TMP/v31d.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31d" "$TMP/v31d.log"
+grep -q "缺少镜像名" "$TMP/v31d.log" && grep -q "v31d.txt:2" "$TMP/v31d.log" && echo "OK: variant 31d 'FROM <two words> @' caught and named" || {
+  echo "FAIL: variant 31d 'FROM <two words> @' was not caught"; sed 's/^/    /' "$TMP/v31d.log"; exit 1; }
+
+echo "== variant 31e: 'IMAGE: postgres @<64-bit hex>' (all-uppercase keyword, bare hex) must FAIL exit 1 and name the missing sha256: prefix (A-R10-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nIMAGE: postgres @%s\n' "$A322" "$ALAT" > "$TMP/v31e.txt"
+run_gate "$TMP/v31e.log" "$TMP/v31e.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31e" "$TMP/v31e.log"
+grep -q "缺少 sha256: 前缀" "$TMP/v31e.log" && grep -q "v31e.txt:2" "$TMP/v31e.log" && echo "OK: variant 31e all-uppercase 'IMAGE:' bare hex caught and named" || {
+  echo "FAIL: variant 31e all-uppercase 'IMAGE:' bare hex was not caught"; sed 's/^/    /' "$TMP/v31e.log"; exit 1; }
+
+echo "== variant 31f: 'FROM a b @<64-bit hex>' (two words, bare hex) must FAIL exit 1 and name the missing sha256: prefix (A-R10-NEW-02) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM a b @%s\n' "$A322" "$ALAT" > "$TMP/v31f.txt"
+run_gate "$TMP/v31f.log" "$TMP/v31f.txt"; rc=$?
+expect_rc 1 "$rc" "variant 31f" "$TMP/v31f.log"
+grep -q "缺少 sha256: 前缀" "$TMP/v31f.log" && grep -q "v31f.txt:2" "$TMP/v31f.log" && echo "OK: variant 31f 'FROM <two words> @' bare hex caught and named" || {
+  echo "FAIL: variant 31f 'FROM <two words> @' bare hex was not caught"; sed 's/^/    /' "$TMP/v31f.log"; exit 1; }
+
+echo "== variant 31g: 'IMAGE: postgres @<40-bit git SHA>' plus a fresh pin must stay exit 0 with no format error (A-R10-NEW-02 negative control) =="
+printf 'IMAGE: postgres @11bd71901bbe5b1630ceea73d27597364c9af683\nFROM alpine:3.22@sha256:%s\n' "$A322" > "$TMP/v31g.txt"
+run_gate "$TMP/v31g.log" "$TMP/v31g.txt"; rc=$?
+expect_rc 0 "$rc" "variant 31g" "$TMP/v31g.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v31g.log" && ! grep -q "digest 格式错误" "$TMP/v31g.log" && echo "OK: variant 31g 40-bit git SHA after all-uppercase 'IMAGE:' still excluded" || {
+  echo "FAIL: variant 31g 40-bit git SHA was not excluded"; sed 's/^/    /' "$TMP/v31g.log"; exit 1; }
 
 echo "SELFTEST PASS"

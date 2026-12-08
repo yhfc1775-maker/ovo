@@ -11945,7 +11945,24 @@ func (h *Handler) deleteNodeByIDAfterGuardsOutcome(id int64, guard *nodeDeleteGu
 			// 此处原先 _, _, _ 全丢弃，跳过全程静默——记日志点名
 			// （隧道 + 跳过的入口节点 + 重连后收敛）；残留端点随
 			// 节点重连重渲染收敛。确认待定不是跳过，不进本日志。
-			_, skipped, _ := h.syncRealmNodes(entryIDs, nil)
+			// EF-R10-NEW-01：entryIDs 在级联删库前物化，含被删节点
+			// 自身；此时其记录已被 DeleteNodeCascadeWithOutcome 删
+			// 掉，syncRealmNodes 按序遍历到它即在 getNodeRecord 报
+			// “节点不存在”而中断，排在其后的存活入口节点收敛不到，
+			// 且中断静默（上行 _, _, _ 丢弃）。被删节点不是收敛
+			// 对象（其 agent 侧服务已由上方
+			// cleanupNodeDataPlaneWithBudget 覆盖），此处先滤掉
+			// 自身 id 再同步；单入口隧道滤后为空集，syncRealmNodes
+			// 直接 no-op。只改本调用点，不动共享函数 syncRealmNodes
+			// ——其余调用点不存在“调用时节点已被本函数删掉”的情
+			// 形，“节点不存在”在那些路径上仍是硬失败。
+			survivingEntryIDs := make([]int64, 0, len(entryIDs))
+			for _, entryID := range entryIDs {
+				if entryID != id {
+					survivingEntryIDs = append(survivingEntryIDs, entryID)
+				}
+			}
+			_, skipped, _ := h.syncRealmNodes(survivingEntryIDs, nil)
 			if len(skipped) > 0 {
 				log.Printf("node delete: realm tunnel convergence skipped offline node_id=%d tunnel_id=%d skipped_nodes=%v 隧道已删库，入口节点离线跳过重渲染，残留端点待节点重连后收敛", id, t.ID, skipped)
 			}

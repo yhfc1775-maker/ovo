@@ -46,11 +46,18 @@
 # 判定只在本行是裸换行进入（非 \ 续行）且闭合的是跨行带来的展开
 # （bdepth/pdepth 在行首已 >0）时成立，本行内新开新闭的展开不
 # 算，单行形态不受影响（"v=${X} #tag" 里的 # 仍受引号保护）。
+# A-R10-NEW-01：expclosed 只在闭合事件本身有效——展开闭合后同行
+# 出现的第一个双引号（即随展开跨行的那个引号的闭合处，或无引号
+# 携带时新开引号的开引号）把它消费掉，之后同行内容重新按正常
+# 引号/深度状态判定；否则粘滞的 expclosed 会把闭合后新开引号内
+# 的 # 也当注释截行（"bar}" "x" "a#b" 里的 # 本受引号保护）。单
+# 引号不消费 expclosed：单引号内的 # 本就由 sq 保护，闭合后行尾
+# 的 # 仍须按 R9 模型截行。
 # 代价（R9 复审设计警告）：整文件带状态会反过来影响 Dockerfile/
 # YAML 的指令边界——行首未闭合引号会污染后续行；默认 8 文件实测
-# 不受影响（panel_install.sh 48 个裸跨行区域内含 # 的行 0 行、
+# 不受影响（panel_install.sh 26 个裸换行带入区域内含 # 的行 42 行、
 # 含 @sha256: 的行 0 行，15 处 pin 行无一落在区域内；其余 7 个
-# 文件 0 处裸跨行），自检 39 变体全绿、默认全量 exit 0。
+# 文件 0 处裸跨行），自检 59 变体全绿、默认全量 exit 0。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -151,7 +158,7 @@ for _i in "${!FILES[@]}"; do
     {
       if (!cont) { pdepth=0; expclosed=0; bcarried=(bdepth>0); preset=(peol>0) } else { expclosed=0; bcarried=0; preset=0 }
       out=""
-      for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && bdepth==0 && pdepth==0 && (dq==0 || expclosed) && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; preset=0; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") { bdepth--; if (bdepth==0 && bcarried) expclosed=1 } else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; else if (!sq && bdepth==0 && pdepth==0 && preset && c==")") { expclosed=1; preset=0 } out=out c }
+      for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; expclosed=0; out=out c; continue } if (!sq && bdepth==0 && pdepth==0 && (dq==0 || expclosed) && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; preset=0; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") { bdepth--; if (bdepth==0 && bcarried) expclosed=1 } else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; else if (!sq && bdepth==0 && pdepth==0 && preset && c==")") { expclosed=1; preset=0 } out=out c }
       print out
       peol=pdepth
       n=length($0)
@@ -200,10 +207,14 @@ done
 # @sha256:<64>、image: postgres @sha256:<64>），关键字感知分支点名
 # “缺少镜像名”，混合文件里也不再静默跳过；无关键字的散文提及
 # （note @sha256:<64> here）仍排除——两者用局部模式无法区分，
-# 关键字是唯一的区分信号。关键字分支只认 @ 前恰有一个空格分隔
-# （FROM @ / FROM <词> @ / image: <词> @），紧贴 @ 的合法 pin
+# 关键字是唯一的区分信号。关键字分支只认 @ 前至少一个空白分隔
+# （≥1 个空白，含 Tab 与多空格；FROM @ / FROM <词> @ / image: <词> @），
+# 紧贴 @ 的合法 pin
 # （alpine:3.22@sha256:…）不受影响；裸 hex 形态（FROM @<64 位>）
-# 同口径处理，40 位 git SHA 仍排除。---
+# 同口径处理，40 位 git SHA 仍排除。
+# A-R10-NEW-02：关键字全字母大小写不敏感（IMAGE: 与 FROM 同口径，
+# 此前 image: 只认首字母大小写）；FROM / image: 与 @ 之间最多允许
+# 两个词（FROM a b @…），此前只允许至多一个词。---
 malformed=0
 while IFS= read -r hit; do
   # hit 形如 path:line:[image[:tag]]@sha256:<hex> / @<hex>，或
@@ -224,11 +235,12 @@ while IFS= read -r hit; do
   fi
   reason=""
   # A-R9-NEW-03：关键字语境下的空格分隔裸 @（FROM @ / FROM <词> @ /
-  # image: <词> @）——必须是链的第一个分支：分支 2 会把
+  # image: <词> @；A-R10-NEW-02：IMAGE: 全大写、FROM 与 @ 之间最多
+  # 两个词）——必须是链的第一个分支：分支 2 会把
   # ^.*@sha256:<64>$ 当有效 pin 放行，关键字 tok 绝不能落到那里。
   # 关键字后的 @ 缺镜像名（sha256: 形态）或缺 sha256: 前缀（裸
   # hex 形态）；40 位 git SHA 不报错，落到链尾自然放过。
-  if [[ "${tok}" =~ (^|[[:space:]])([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@ ]]; then
+  if [[ "${tok}" =~ (^|[[:space:]])([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@ ]]; then
     if [[ "${tok}" =~ @[Ss][Hh][Aa]256: ]]; then
       reason="缺少镜像名：须写 <image>[:tag]@sha256:<64 位 hex>"
     elif [[ "${tok}" =~ @([0-9a-fA-F]{32,})$ ]]; then
@@ -265,7 +277,7 @@ while IFS= read -r hit; do
     echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
     malformed=1
   fi
-done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}|([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
+done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
 if [[ "${malformed}" -ne 0 ]]; then
   exit 1
 fi
