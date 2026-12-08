@@ -762,7 +762,10 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	// main CI 曾以 tick=26.26ms >= fullSave=15.37ms 红过一次
 	// （run 47993927375）；取最小值逼近各自的真实代价下限（tick
 	// 下限是 1 次 journal fsync，fullSave 下限还要加整快照的
-	// marshal+写盘+一次额外 fsync），比较恢复裕量。不要用放大 n
+	// marshal+写盘+一次额外 fsync），比较恢复裕量。但 100ms 绝对上限
+	// 仍约束每一个 tick（2026-12-08 第十二轮复审 EF-R12-NEW-01
+	// 收紧：上限语义是"每个 tick <100ms"，不是"至少一个 tick
+	// <100ms"）；只有相对比较用最小值。不要用放大 n
 	// 来加固：tick 每周期要全量重切 Buffered（formBatchLocked）
 	// 并可能整片重分配，n 放大后 tick 自身先涨到 100ms 上限之上
 	// （本地实测 n=20 万时 tick 96~193ms，11/15 失败）。
@@ -809,8 +812,10 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 		t.Fatalf("热路径不得重写快照（mtime %v→%v, size %d→%d）",
 			snapBefore.ModTime(), snapAfter.ModTime(), snapBefore.Size(), snapAfter.Size())
 	}
-	if tick > 100*time.Millisecond {
-		t.Fatalf("顶满 spool 下单 tick 落盘 %v, want < 100ms", tick)
+	for i, s := range tickSamples {
+		if s > 100*time.Millisecond {
+			t.Fatalf("顶满 spool 下单 tick #%d 落盘 %v, want < 100ms (samples %v)", i+1, s, tickSamples)
+		}
 	}
 	if tick >= fullSave {
 		t.Fatalf("journal 追加 %v 应快于同状态全量 save %v", tick, fullSave)
