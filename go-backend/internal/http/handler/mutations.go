@@ -7397,14 +7397,20 @@ func (h *Handler) forwardForceDelete(w http.ResponseWriter, r *http.Request) {
 	var refreshFailed, refreshPending []int64
 	refreshFailed, refreshPending = h.refreshInboundWhitelists(affectedInboundIDs)
 	isRealm := false
+	realmCleanupSkipped := false
 	if tunnel, terr := h.getTunnelRecord(forward.TunnelID); terr == nil && tunnelIsRealm(tunnel) {
 		// realm renders from the database: the forward drops out on the
 		// next apply, now or when the node reconnects.
-		_, _, _ = h.syncRealmNodes(forwardPortNodeIDs(oldPorts), nil)
+		// EF-R8 check: an offline-skipped node means node-side cleanup
+		// is unconfirmed — route it into the C1-01 warning channel
+		// below instead of silently returning bare OK. Confirm-pending
+		// is not a skip and stays out of the warning.
+		_, realmSkipped, _ := h.syncRealmNodes(forwardPortNodeIDs(oldPorts), nil)
+		realmCleanupSkipped = len(realmSkipped) > 0
 		isRealm = true
 	}
 	nftMode := false
-	cleanupSkipped := false
+	cleanupSkipped := realmCleanupSkipped
 	if mode, entryNodeIDs, modeErr := h.tunnelUsesNftables(forward.TunnelID); modeErr == nil && mode {
 		nftMode = true
 		for _, nodeID := range entryNodeIDs {

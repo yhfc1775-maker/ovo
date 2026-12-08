@@ -32,7 +32,8 @@ import (
 //     syncRealmNodes，从不查该谓词，带限速的隧道切到 realm 后限制
 //     悄悄失效、回执仍报“已保存”。
 //   - NEW-04：R5 报告“只有 gost→realm 能触发确认待定”不准确，
-//     且 realm.go:610 确认待定路径无测试覆盖——已有 realm 内核行
+//     且 switchTunnelEngine 的 fromRealm 分支（realm→gost）内
+//     syncRealmNodes 调用点的确认待定路径无测试覆盖——已有 realm 内核行
 //     时 realm→gost 同样下发 KernelApply（零端点仍渲染），超时
 //     同样产生确认待定警告；直调 switchTunnelEngine 的提交测试
 //     此前全部丢弃 warnings 返回值。
@@ -323,7 +324,8 @@ func TestEFR6P3TunnelUpdateEngineSwitchToRealmNoLimitsNoWarning(t *testing.T) {
 // realm、内核行已存在时：DB 引擎已切 gost 令 ListRealmForwardsByNode
 // 渲染零端点，但 ensureRealmKernel 仍返回既有行，syncRealmNodes
 // 照常下发空配置；KernelApply 回执超时 → warnings 须含确认待定。
-// 本测试捕获 warnings 返回值钉住 realm.go:610 的警告通道——此前
+// 本测试捕获 warnings 返回值钉住 switchTunnelEngine 的 fromRealm
+// 分支（realm→gost）内 syncRealmNodes 调用点的警告通道——此前
 // 全部直调测试都以 `_` 丢弃了它。
 func TestEFR6P3SwitchTunnelEngineRealmToGostConfirmPendingWarns(t *testing.T) {
 	a := newKernelApplySelectiveAgent(t, "drop")
@@ -354,8 +356,8 @@ func TestEFR6P3SwitchTunnelEngineRealmToGostConfirmPendingWarns(t *testing.T) {
 }
 
 // TestEFR6P3SwitchTunnelEngineGostToRealmConfirmPendingWarns ——
-// EF-R6-NEW-04（直调 switchTunnelEngine，gost→realm）。:660 分支
-// 的确认待定警告此前只有 tunnelUpdate 级测试覆盖；本测试直调并
+// EF-R6-NEW-04（直调 switchTunnelEngine，gost→realm）。gost→realm
+// 分支的 syncRealmNodes 调用点的确认待定警告此前只有 tunnelUpdate 级测试覆盖；本测试直调并
 // 捕获 warnings 返回值，与 realm→gost 方向成对钉住。
 func TestEFR6P3SwitchTunnelEngineGostToRealmConfirmPendingWarns(t *testing.T) {
 	a := newKernelApplySelectiveAgent(t, "drop")
@@ -385,7 +387,8 @@ func TestEFR6P3SwitchTunnelEngineGostToRealmConfirmPendingWarns(t *testing.T) {
 // TestEFR6P3TunnelUpdateEngineSwitchRealmToGostConfirmPendingWarns ——
 // EF-R6-NEW-04（tunnelUpdate 级，realm→gost）。第一次 realm 更新
 // 落下内核行，第二次切到 gost 时 DB 已是 gost、端点为零但内核行
-// 仍在：:610 的确认待定警告须经切换分支进回执，不得只说“已保存”。
+// 仍在：fromRealm 分支（realm→gost）内 syncRealmNodes 调用点的
+// 确认待定警告须经切换分支进回执，不得只说“已保存”。
 func TestEFR6P3TunnelUpdateEngineSwitchRealmToGostConfirmPendingWarns(t *testing.T) {
 	a := newKernelApplySelectiveAgent(t, "drop")
 	fwd := seedEFRealmForward(t, a, 0, 0)

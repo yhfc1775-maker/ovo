@@ -680,7 +680,7 @@ func (h *Handler) syncForwardServicesWithWarnings(forward *forwardRecord, method
 
 		node, err := h.getNodeRecord(fp.NodeID)
 		if err != nil {
-			// EF-R4-NEW-09：与 638/658 两腿同口径——非离线硬返时
+			// EF-R4-NEW-09：与总速/IP 限速两腿同口径——非离线硬返时
 			// 仍带回已收集的跳过集与警告，整单仍是硬失败，但调用
 			// 方能看到此前端口已发生的离线跳过。
 			return warnings, skippedOfflineNodeIDs, err

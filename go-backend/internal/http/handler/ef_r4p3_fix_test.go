@@ -34,8 +34,9 @@ import (
 //     日志并按既有 10 次上限续排，不无限续排。
 //   - NEW-08：forwardResume 恢复失败文案无条件断言“仍处于暂停”
 //     ——按转发当前 status 选文案，未暂停的转发不得谎称暂停。
-//   - NEW-09：control_plane.go:672 的 getNodeRecord 失败仍
-//     return nil, nil, err，丢已收集的跳过集与警告。
+//   - NEW-09：syncForwardServicesWithWarnings 内连接限制器
+//     下发循环之后、sendNodeCommand 之前的那处 getNodeRecord
+//     调用点失败仍 return nil, nil, err，丢已收集的跳过集与警告。
 
 // newKernelApplySelectiveAgent builds a cleanupAgent whose mock agent
 // ACKs every command except KernelApply. kernelApply controls that one
@@ -445,8 +446,10 @@ func TestEFR4P3ForwardResumeOfflineWordingByStatus(t *testing.T) {
 }
 
 // TestEFR4P3ControlRealmForwardResumeWordingByStatus ——
-// EF-R4-NEW-08（realm.go:489 的 resume 回退分支）。同步跳过但
-// live 会话检查为空（会话在、KernelApply 却报离线错）时走本分支：
+// EF-R4-NEW-08（controlRealmForward 内删除/恢复分支的 resume
+// 回退分支：按 forward.Status 选“保持暂停”/“未恢复”文案）。
+// 同步跳过但 live 会话检查为空（会话在、KernelApply 却报离线错）
+// 时走本分支：
 // 从未暂停的转发不得说“保持暂停”，已暂停的仍说“保持暂停”。
 func TestEFR4P3ControlRealmForwardResumeWordingByStatus(t *testing.T) {
 	run := func(t *testing.T, paused bool) error {
@@ -485,7 +488,8 @@ func TestEFR4P3ControlRealmForwardResumeWordingByStatus(t *testing.T) {
 }
 
 // TestEFR4P3ForwardBatchResumeOfflineWordingByStatus ——
-// EF-R4-NEW-08（批量恢复面，mutations.go:7934）。与单条恢复同口径：
+// EF-R4-NEW-08（批量恢复面，forwardBatchResume 复用
+// batchForwardPauseResume 的 resume 动作）。与单条恢复同口径：
 // 未暂停转发的失败原因不得含“暂停”断言，已暂停的仍含“仍处于暂停”。
 func TestEFR4P3ForwardBatchResumeOfflineWordingByStatus(t *testing.T) {
 	batchReason := func(t *testing.T, paused bool) string {
@@ -544,7 +548,8 @@ func TestEFR4P3GetNodeRecordFailureKeepsSkipped(t *testing.T) {
 	// 注意：故意不给节点 2 建 chain 行——隧道入口只剩节点 1，
 	// tunnelUsesNftables 才不会在端口循环之前就因节点 2 的行缺失
 	// 而失败；转发端口仍覆盖节点 1、2（CreateForwardTx 的端口集
-	// 与入口集是独立的表），:672 的 getNodeRecord 失败才能在
+	// 与入口集是独立的表），连接限制器下发循环之后、sendNodeCommand
+	// 之前的那处 getNodeRecord 调用失败才能在
 	// 节点 1 已跳过之后发生。
 	forwardID, err := a.h.repo.CreateForwardTx(
 		1, "admin", "ef-r4p3-getnode-forward", tunnelID, "203.0.113.9:9001", "fifo", now, 1,

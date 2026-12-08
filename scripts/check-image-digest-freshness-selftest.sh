@@ -27,6 +27,10 @@
 # 混合文件里新鲜 pin 的 fresh verdict 仍须输出、63 位同款仍走预检报“63 位”）直接入自检。
 # A-R7-NEW-02 的引号内 # 变体（变体 27：单/双引号内 # 与 $(…) 内 # 不截行、过期 pin 须报过期
 # exit 1；${IMAGE#alpine} 仍保留；行内注释仍剥离）直接入自检。
+# A-R8-NEW-01/02 的行尾 \ 续行变体（变体 28：续行引号内 # 不截行、续行过期 pin 须报过期
+# exit 1 并点名物理行号；变体 28b：续行引号闭合后的行内注释仍剥离 exit 0；变体 28c：多行
+# 续行引号跨两行仍不截行；变体 28d：续行内 ${…} 跨行、# 受深度保护；变体 28e：续行内
+# $(…) 跨行、# 受深度保护；变体 28f：多行续行闭合后的行内注释仍剥离 exit 0）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -291,5 +295,47 @@ run_gate "$TMP/v27e.log" "$TMP/v27e.txt"; rc=$?
 expect_rc 2 "$rc" "variant 27e" "$TMP/v27e.log"
 grep -q "registry 不可达" "$TMP/v27e.log" && ! grep -q "digest 格式错误" "$TMP/v27e.log" && ! grep -q "已过期" "$TMP/v27e.log" && echo "OK: variant 27e trailing comment still stripped" || {
   echo "FAIL: variant 27e trailing comment was not stripped"; sed 's/^/    /' "$TMP/v27e.log"; exit 1; }
+
+echo "== variant 28: '#' inside a double quote spanning a backslash continuation must not hide a live stale pin on the continuation line (A-R8-NEW-01) =="
+printf 'RUN echo "foo \\\nbar#b" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28.txt"
+run_gate "$TMP/v28.log" "$TMP/v28.txt"; rc=$?
+expect_rc 1 "$rc" "variant 28" "$TMP/v28.log"
+grep -q "digest pin 已过期" "$TMP/v28.log" && grep -q "alpine:3.21" "$TMP/v28.log" && grep -q "v28.txt:2" "$TMP/v28.log" && echo "OK: variant 28 continuation-line quoted '#' did not hide the stale pin (named at physical line 2)" || {
+  echo "FAIL: variant 28 stale pin on the continuation line was missed or mislocated"; sed 's/^/    /' "$TMP/v28.log"; exit 1; }
+
+echo "== variant 28b: a comment after the closing quote on the continuation line must still be stripped (A-R8-NEW-02) =="
+printf 'RUN echo "foo \\\nbar" # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28b.txt"
+run_gate "$TMP/v28b.log" "$TMP/v28b.txt"; rc=$?
+expect_rc 0 "$rc" "variant 28b" "$TMP/v28b.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v28b.log" && ! grep -q "已过期" "$TMP/v28b.log" && echo "OK: variant 28b continuation-line comment still stripped" || {
+  echo "FAIL: variant 28b comment pin on the continuation line was not stripped"; sed 's/^/    /' "$TMP/v28b.log"; exit 1; }
+
+echo "== variant 28c: a double quote spanning two backslash continuations must not hide a live stale pin (A-R8-NEW-01, multi-line) =="
+printf 'RUN echo "foo \\\nbar \\\nbaz#b" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28c.txt"
+run_gate "$TMP/v28c.log" "$TMP/v28c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 28c" "$TMP/v28c.log"
+grep -q "digest pin 已过期" "$TMP/v28c.log" && grep -q "alpine:3.21" "$TMP/v28c.log" && grep -q "v28c.txt:3" "$TMP/v28c.log" && echo "OK: variant 28c multi-line continuation quoted '#' did not hide the stale pin (named at physical line 3)" || {
+  echo "FAIL: variant 28c stale pin after two continuations was missed or mislocated"; sed 's/^/    /' "$TMP/v28c.log"; exit 1; }
+
+echo "== variant 28d: '#' inside \${...} spanning a backslash continuation must stay protected (A-R8-NEW-01, expansion across lines) =="
+printf 'RUN echo "${X:-foo \\\na#b}" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28d.txt"
+run_gate "$TMP/v28d.log" "$TMP/v28d.txt"; rc=$?
+expect_rc 1 "$rc" "variant 28d" "$TMP/v28d.log"
+grep -q "digest pin 已过期" "$TMP/v28d.log" && grep -q "alpine:3.21" "$TMP/v28d.log" && grep -q "v28d.txt:2" "$TMP/v28d.log" && echo "OK: variant 28d '#'-in-expansion across the continuation did not hide the stale pin" || {
+  echo "FAIL: variant 28d stale pin behind '#'-in-expansion across the continuation was missed"; sed 's/^/    /' "$TMP/v28d.log"; exit 1; }
+
+echo "== variant 28e: '#' inside \$(...) spanning a backslash continuation must stay protected (A-R8-NEW-01, command substitution across lines) =="
+printf 'RUN echo "$(echo foo \\\n#x)" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28e.txt"
+run_gate "$TMP/v28e.log" "$TMP/v28e.txt"; rc=$?
+expect_rc 1 "$rc" "variant 28e" "$TMP/v28e.log"
+grep -q "digest pin 已过期" "$TMP/v28e.log" && grep -q "alpine:3.21" "$TMP/v28e.log" && grep -q "v28e.txt:2" "$TMP/v28e.log" && echo "OK: variant 28e '#'-in-command-substitution across the continuation did not hide the stale pin" || {
+  echo "FAIL: variant 28e stale pin behind '#'-in-command-substitution across the continuation was missed"; sed 's/^/    /' "$TMP/v28e.log"; exit 1; }
+
+echo "== variant 28f: a comment after the closing quote on the second continuation line must still be stripped (A-R8-NEW-02, multi-line) =="
+printf 'RUN echo "foo \\\nbar \\\nbaz" # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v28f.txt"
+run_gate "$TMP/v28f.log" "$TMP/v28f.txt"; rc=$?
+expect_rc 0 "$rc" "variant 28f" "$TMP/v28f.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v28f.log" && ! grep -q "已过期" "$TMP/v28f.log" && echo "OK: variant 28f multi-line continuation comment still stripped" || {
+  echo "FAIL: variant 28f comment pin after two continuations was not stripped"; sed 's/^/    /' "$TMP/v28f.log"; exit 1; }
 
 echo "SELFTEST PASS"

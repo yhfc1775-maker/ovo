@@ -191,10 +191,12 @@ func TestEFR5P3ForwardPauseNftHardErrorStaysRaw(t *testing.T) {
 // ——后半句不准确。零端点时 ensureRealmKernel(nodeID, false) 只在
 // 无 realm 内核行时返回 nil；隧道原先是 realm、内核行已存在时仍
 // 返回既有行，syncRealmNodes 照常下发空配置，回执超时同样产生
-// 确认待定警告（realm.go:610）。即确认待定不是 gost→realm 方向
+// 确认待定警告（switchTunnelEngine 的 fromRealm 分支内、即 realm→gost
+// 方向的 syncRealmNodes 调用点）。即确认待定不是 gost→realm 方向
 // 独有，两个方向均由 ef_r6p3_fix_test.go 的直调测试钉住（直调时
 // 须先把 DB 引擎切到新值，复现 tunnelUpdate 先切库的顺序，否则
-// 两方向都渲染不到端点）。本用例覆盖 tunnelUpdate 可达的 :660 调用点。
+// 两方向都渲染不到端点）。本用例覆盖 tunnelUpdate 可达的
+// switchTunnelEngine gost→realm 分支的 syncRealmNodes 调用点。
 func TestEFR5P3TunnelUpdateEngineSwitchRealmConfirmPendingWarns(t *testing.T) {
 	a := newKernelApplySelectiveAgent(t, "drop")
 	fwd := seedR19F03Forward(t, a, 0, 0)

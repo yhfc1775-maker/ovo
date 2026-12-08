@@ -29,6 +29,11 @@
 # （A-R6-NEW-02）；剥离认引号与 $(…)——引号内与命令替换内的 # 不是
 # 注释，不截行（A-R7-NEW-02）。digest 后除原有分隔符外，
 # shell 分隔符 ; & | < > 同样合法（A-R6-NEW-03）。
+# 行尾 \ 续行时引号/${…}/$(…) 状态带过续行（A-R8-NEW-01/02）：
+# shell/Dockerfile 里行尾 \ 把下一物理行并入同一逻辑行，上一行
+# 未闭合的引号/展开在续行上仍有效——剥离 awk 只在上一行不以 \ 结
+# 尾时才重置状态，否则把 sq/dq/bdepth/pdepth 原样带到下一行；仍
+# 逐行输出、行号不变，续行上的 pin 报其物理行号。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -108,12 +113,28 @@ done
 # 闭合双引号，单引号内反斜杠不转义）。逐行剥离、行号
 # 不变，报错仍指向原文件原行；临时文件按 FILES 下标命名，命中里的
 # 临时路径据下标映射回原文件。剥离只删文字、不断行、不拼行，不会造
-# 出新的 pin 命中；镜像名/tag/digest 里本就没有 #，在用 pin 不会被剥掉。---
+# 出新的 pin 命中；镜像名/tag/digest 里本就没有 #，在用 pin 不会被剥掉。
+# A-R8-NEW-01/02：状态跨行保留——上一物理行以行尾 \（忽略行尾 CR）
+# 结尾时，下一行是同一逻辑行的续行，sq/dq/bdepth/pdepth 不重置；
+# 否则每行开头重置。续行判定只看行尾 \，不数 \ 个数：shell 里
+# "foo\\ 换行仍在双引号内、$(…)/${…} 本就可跨行，带状态是最贴
+# 近 shell 语义的做法；状态全为 0 的续行带与不带结果相同，故
+# YAML 等无 \ 续行语义的文件不受影响。---
 STRIP_DIR="$(mktemp -d)"
 trap 'rm -rf "${STRIP_DIR}"' EXIT
 STRIPPED_FILES=()
 for _i in "${!FILES[@]}"; do
-  awk -v SQ="'" '{ out=""; bdepth=0; pdepth=0; sq=0; dq=0; for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && !dq && bdepth==0 && pdepth==0 && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") bdepth--; else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; out=out c } print out }' "${FILES[$_i]}" > "${STRIP_DIR}/${_i}"
+  awk -v SQ="'" '
+    BEGIN { bdepth=0; pdepth=0; sq=0; dq=0; cont=0 }
+    {
+      if (!cont) { bdepth=0; pdepth=0; sq=0; dq=0 }
+      out=""
+      for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && !dq && bdepth==0 && pdepth==0 && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") bdepth--; else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; out=out c }
+      print out
+      n=length($0)
+      if (n>0 && substr($0,n,1)=="\r") n--
+      cont=(n>0 && substr($0,n,1)=="\\")
+    }' "${FILES[$_i]}" > "${STRIP_DIR}/${_i}"
   STRIPPED_FILES+=("${STRIP_DIR}/${_i}")
 done
 
