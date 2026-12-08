@@ -4978,7 +4978,14 @@ func (h *Handler) deleteForwardServicesOnNodeBatchWithTimeout(forward *forwardRe
 		// 引擎切换（realm.go switchTunnelEngine）走纯 gost 版
 		// deleteForwardServicesOnNode——切换时隧道行已落库为新引擎，
 		// 在这里拦截会把 gost 服务漏删、端口被占致新引擎监听失败。
-		_, _, err := h.syncRealmNodes([]int64{nodeID}, nil)
+		// EF-R9-NEW-01：离线跳过时 syncRealmNodes 返回 nil error，
+		// 9 处调用方只在 err != nil 时才警告/记日志，跳过会全程静默——
+		// 本函数是 9 处调用方的共享漏斗，在此记日志点名（节点 +
+		// 转发 + 重连后收敛）；确认待定不是跳过，不进本日志。
+		_, skipped, err := h.syncRealmNodes([]int64{nodeID}, nil)
+		if len(skipped) > 0 {
+			log.Printf("delete forward services: realm node skipped offline forward_id=%d node_id=%d node=%s 转发已删库，节点离线跳过重渲染，残留服务待节点重连后收敛", forward.ID, nodeID, h.nodeLabel(nodeID))
+		}
 		return err
 	}
 	bases, err := h.forwardServiceBaseCandidates(forward)
@@ -5456,6 +5463,11 @@ func (h *Handler) tunnelDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	warnings := append(runtimeCleanupWarnings, whitelistRefreshNotes(refreshFailed, refreshPending)...)
+	// EF-R9-NEW-01：删隧道后 realm 入口离线跳过进
+	// outcome.RuntimeWarnings，此前本回执未合并该通道，警告到不了用户。
+	if outcome != nil {
+		warnings = append(warnings, outcome.RuntimeWarnings...)
+	}
 	var data map[string]interface{}
 	if outcome != nil && (len(outcome.FinalizedPendingForwardIDs) > 0 || len(outcome.RetainedPendingForwardIDs) > 0) {
 		data = map[string]interface{}{"pendingDeleteFinalizedCount": len(outcome.FinalizedPendingForwardIDs), "pendingDeleteFinalizedIds": outcome.FinalizedPendingForwardIDs, "pendingDeleteRetainedCount": len(outcome.RetainedPendingForwardIDs), "pendingDeleteRetainedIds": outcome.RetainedPendingForwardIDs}
@@ -5595,6 +5607,9 @@ func (h *Handler) tunnelBatchDelete(w http.ResponseWriter, r *http.Request) {
 			if outcome != nil {
 				pendingFinalizedTotal += len(outcome.FinalizedPendingForwardIDs)
 				pendingRetainedTotal += len(outcome.RetainedPendingForwardIDs)
+				// EF-R9-NEW-01：删隧道后 realm 入口离线跳过进
+				// outcome.RuntimeWarnings，随批量回执 warnings 点名。
+				runtimeCleanupWarnings = append(runtimeCleanupWarnings, outcome.RuntimeWarnings...)
 			}
 		}
 	}
@@ -11926,7 +11941,14 @@ func (h *Handler) deleteNodeByIDAfterGuardsOutcome(id int64, guard *nodeDeleteGu
 			h.bestExit.forgetTunnel(t.ID)
 		}
 		if entryIDs, ok := realmTunnelEntries[t.ID]; ok {
-			_, _, _ = h.syncRealmNodes(entryIDs, nil)
+			// EF-R9-NEW-01：离线跳过时 syncRealmNodes 返回 nil error，
+			// 此处原先 _, _, _ 全丢弃，跳过全程静默——记日志点名
+			// （隧道 + 跳过的入口节点 + 重连后收敛）；残留端点随
+			// 节点重连重渲染收敛。确认待定不是跳过，不进本日志。
+			_, skipped, _ := h.syncRealmNodes(entryIDs, nil)
+			if len(skipped) > 0 {
+				log.Printf("node delete: realm tunnel convergence skipped offline node_id=%d tunnel_id=%d skipped_nodes=%v 隧道已删库，入口节点离线跳过重渲染，残留端点待节点重连后收敛", id, t.ID, skipped)
+			}
 		}
 	}
 	// port_alloc_lock 设计要求节点删除时清理锁表条目，此前无调用方。
@@ -12026,7 +12048,22 @@ func (h *Handler) deleteTunnelByIDWithOutcome(id int64) (*repo.TunnelCascadeOutc
 	}
 	if tunnelIsRealm(tunnel) {
 		// 级联删除后 realm 渲染源已无此隧道：让入口节点收敛到无端点。
-		_, _, _ = h.syncRealmNodes(entryNodeIDs, nil)
+		// EF-R9-NEW-01：离线跳过时 syncRealmNodes 返回 nil error，
+		// 此处原先 _, _, _ 全丢弃，跳过全程静默——跳过集进既有
+		// outcome.RuntimeWarnings（删隧道回执通道，见
+		// applyPendingOutcome / tunnelDelete / tunnelBatchDelete），
+		// 并记日志点名；确认待定不是跳过，不进警告。
+		_, skipped, _ := h.syncRealmNodes(entryNodeIDs, nil)
+		if len(skipped) > 0 {
+			log.Printf("tunnel delete: realm entry convergence skipped offline tunnel_id=%d skipped_nodes=%v 隧道已删库，入口节点离线跳过重渲染，残留端点待节点重连后收敛", id, skipped)
+			if outcome != nil {
+				labels := make([]string, 0, len(skipped))
+				for _, nodeID := range skipped {
+					labels = append(labels, h.nodeLabel(nodeID))
+				}
+				outcome.RuntimeWarnings = append(outcome.RuntimeWarnings, fmt.Sprintf("隧道已删除，但入口节点 %s 不在线，残留端点待节点重连后收敛", strings.Join(labels, "、")))
+			}
+		}
 	}
 	return outcome, nil
 }

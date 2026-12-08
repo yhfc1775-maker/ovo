@@ -31,9 +31,26 @@
 # shell 分隔符 ; & | < > 同样合法（A-R6-NEW-03）。
 # 行尾 \ 续行时引号/${…}/$(…) 状态带过续行（A-R8-NEW-01/02）：
 # shell/Dockerfile 里行尾 \ 把下一物理行并入同一逻辑行，上一行
-# 未闭合的引号/展开在续行上仍有效——剥离 awk 只在上一行不以 \ 结
-# 尾时才重置状态，否则把 sq/dq/bdepth/pdepth 原样带到下一行；仍
-# 逐行输出、行号不变，续行上的 pin 报其物理行号。
+# 未闭合的引号/展开在续行上仍有效——行尾 \ 时把 sq/dq/bdepth/
+# pdepth 原样带到下一行；仍逐行输出、行号不变，续行上的 pin 报
+# 其物理行号。裸换行时 sq/dq/bdepth 同样保留（A-R9-NEW-01/02），
+# 只有 pdepth 重置，见下。
+# A-R9-NEW-01/02：无反斜杠的裸换行同样带状态——shell 里引号与
+# ${…} 本就可跨裸换行（"foo 换行 bar#b"、${X:-foo 换行 a#b} 均
+# 合法），行尾引号/展开仍开着时，下一行继续该状态再判定 #；只
+# 有 $(…) 例外：真 bash 里未加引号的 # 在 $(…) 内就是注释（会吞
+# 掉同一行的 )，故 pdepth 仍在裸换行处重置（R7 既定模型，不重审）。
+# 裸换行上展开闭合的特殊处理（k20/k23 模型）：上一行打开的
+# ${ 或 $( 跨裸换行在本行闭合时，# 视为注释——即 "${…}" /
+# "$(…)" 作一个整体，展开闭合处同时闭合随它一起跨行的引号；该
+# 判定只在本行是裸换行进入（非 \ 续行）且闭合的是跨行带来的展开
+# （bdepth/pdepth 在行首已 >0）时成立，本行内新开新闭的展开不
+# 算，单行形态不受影响（"v=${X} #tag" 里的 # 仍受引号保护）。
+# 代价（R9 复审设计警告）：整文件带状态会反过来影响 Dockerfile/
+# YAML 的指令边界——行首未闭合引号会污染后续行；默认 8 文件实测
+# 不受影响（panel_install.sh 48 个裸跨行区域内含 # 的行 0 行、
+# 含 @sha256: 的行 0 行，15 处 pin 行无一落在区域内；其余 7 个
+# 文件 0 处裸跨行），自检 39 变体全绿、默认全量 exit 0。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -115,22 +132,28 @@ done
 # 临时路径据下标映射回原文件。剥离只删文字、不断行、不拼行，不会造
 # 出新的 pin 命中；镜像名/tag/digest 里本就没有 #，在用 pin 不会被剥掉。
 # A-R8-NEW-01/02：状态跨行保留——上一物理行以行尾 \（忽略行尾 CR）
-# 结尾时，下一行是同一逻辑行的续行，sq/dq/bdepth/pdepth 不重置；
-# 否则每行开头重置。续行判定只看行尾 \，不数 \ 个数：shell 里
-# "foo\\ 换行仍在双引号内、$(…)/${…} 本就可跨行，带状态是最贴
-# 近 shell 语义的做法；状态全为 0 的续行带与不带结果相同，故
-# YAML 等无 \ 续行语义的文件不受影响。---
+# 结尾时，下一行是同一逻辑行的续行，sq/dq/bdepth/pdepth 不重置。
+# A-R9-NEW-01/02：无反斜杠的裸换行同样带状态——sq/dq/bdepth 在
+# 裸换行处也不重置（shell 里引号/${…} 本就可跨裸换行）；只有
+# pdepth 在裸换行处重置（真 bash 里未加引号的 # 在 $(…) 内就是
+# 注释）。裸换行上跨行展开闭合时（行首 bdepth/pdepth 已 >0，本行
+# } / ) 使其归零），# 视为注释——"${…}" / "$(…)" 作一个整体，
+# 展开闭合处同时闭合随它跨行的引号（k20/k23）。续行判定只看行尾
+# \，不数 \ 个数：shell 里 "foo\\ 换行仍在双引号内、$(…)/${…} 本
+# 就可跨行，带状态是最贴近 shell 语义的做法；状态全为 0 的续行
+# 带与不带结果相同，故 YAML 等无 \ 续行语义的文件不受影响。---
 STRIP_DIR="$(mktemp -d)"
 trap 'rm -rf "${STRIP_DIR}"' EXIT
 STRIPPED_FILES=()
 for _i in "${!FILES[@]}"; do
   awk -v SQ="'" '
-    BEGIN { bdepth=0; pdepth=0; sq=0; dq=0; cont=0 }
+    BEGIN { bdepth=0; pdepth=0; sq=0; dq=0; cont=0; peol=0 }
     {
-      if (!cont) { bdepth=0; pdepth=0; sq=0; dq=0 }
+      if (!cont) { pdepth=0; expclosed=0; bcarried=(bdepth>0); preset=(peol>0) } else { expclosed=0; bcarried=0; preset=0 }
       out=""
-      for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && !dq && bdepth==0 && pdepth==0 && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") bdepth--; else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; out=out c }
+      for (i=1; i<=length($0); i++) { c=substr($0,i,1); n=substr($0,i+1,1); if (!sq && c=="\\") { out=out c n; i++; continue } if (c==SQ && !dq) { sq=!sq; out=out c; continue } if (c=="\"" && !sq) { dq=!dq; out=out c; continue } if (!sq && bdepth==0 && pdepth==0 && (dq==0 || expclosed) && c=="#") break; if (!sq && c=="$" && n=="{") { bdepth++; out=out c n; i++; continue } if (!sq && c=="$" && n=="(") { pdepth++; preset=0; out=out c n; i++; continue } if (!sq && bdepth>0 && c=="}") { bdepth--; if (bdepth==0 && bcarried) expclosed=1 } else if (!sq && pdepth>0 && c=="(") pdepth++; else if (!sq && pdepth>0 && c==")") pdepth--; else if (!sq && bdepth==0 && pdepth==0 && preset && c==")") { expclosed=1; preset=0 } out=out c }
       print out
+      peol=pdepth
       n=length($0)
       if (n>0 && substr($0,n,1)=="\r") n--
       cont=(n>0 && substr($0,n,1)=="\\")
@@ -171,10 +194,16 @@ done
 # A-R6-NEW-02：裸 @ 分支只认行首（可缩进）或紧贴非空白字符的 @——
 # 散文提及（空格后的 @，如 note @sha256:<64> here）不再命中；行首
 # 分支吞进的前导空白与紧贴分支吞进的前置字符（如 =@… 的 =）由循环
-# 剥掉后再走分支判定。代价：行中空格分隔的 @（如 FROM @sha256:<64>）
-# 也不再被点名（与散文无法用局部模式区分）；该形态在被扫文件里无
-# 现实写法，单独成文件时落到“没有找到任何 pin” exit 2，仍是
-# fail-closed，不是全绿。---
+# 剥掉后再走分支判定。
+# A-R9-NEW-03：行中空格分隔的 @ 不再一律放过——跟在 FROM / image:
+# 关键字后的 @ 是 pin 语境（FROM @sha256:<64>、FROM alpine
+# @sha256:<64>、image: postgres @sha256:<64>），关键字感知分支点名
+# “缺少镜像名”，混合文件里也不再静默跳过；无关键字的散文提及
+# （note @sha256:<64> here）仍排除——两者用局部模式无法区分，
+# 关键字是唯一的区分信号。关键字分支只认 @ 前恰有一个空格分隔
+# （FROM @ / FROM <词> @ / image: <词> @），紧贴 @ 的合法 pin
+# （alpine:3.22@sha256:…）不受影响；裸 hex 形态（FROM @<64 位>）
+# 同口径处理，40 位 git SHA 仍排除。---
 malformed=0
 while IFS= read -r hit; do
   # hit 形如 path:line:[image[:tag]]@sha256:<hex> / @<hex>，或
@@ -194,7 +223,21 @@ while IFS= read -r hit; do
     tok="${tok:1}"
   fi
   reason=""
-  if [[ "${tok}" =~ ^@sha256:[0-9a-fA-F]{64}$ ]]; then
+  # A-R9-NEW-03：关键字语境下的空格分隔裸 @（FROM @ / FROM <词> @ /
+  # image: <词> @）——必须是链的第一个分支：分支 2 会把
+  # ^.*@sha256:<64>$ 当有效 pin 放行，关键字 tok 绝不能落到那里。
+  # 关键字后的 @ 缺镜像名（sha256: 形态）或缺 sha256: 前缀（裸
+  # hex 形态）；40 位 git SHA 不报错，落到链尾自然放过。
+  if [[ "${tok}" =~ (^|[[:space:]])([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@ ]]; then
+    if [[ "${tok}" =~ @[Ss][Hh][Aa]256: ]]; then
+      reason="缺少镜像名：须写 <image>[:tag]@sha256:<64 位 hex>"
+    elif [[ "${tok}" =~ @([0-9a-fA-F]{32,})$ ]]; then
+      hex="${BASH_REMATCH[1]}"
+      if [[ "${#hex}" -ne 40 ]]; then
+        reason="缺少 sha256: 前缀：须写 @sha256:<64 位 hex>"
+      fi
+    fi
+  elif [[ "${tok}" =~ ^@sha256:[0-9a-fA-F]{64}$ ]]; then
     reason="缺少镜像名：须写 <image>[:tag]@sha256:<64 位 hex>"
   elif [[ "${tok}" =~ ^.*@sha256:[0-9a-fA-F]{64}$ ]]; then
     continue # 有效 pin（含变量化镜像引用，长度正确者由收集后按“无法核对”处理）
@@ -222,7 +265,7 @@ while IFS= read -r hit; do
     echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
     malformed=1
   fi
-done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
+done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}|([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|([Ff][Rr][Oo][Mm]|[Ii]mage:)[[:space:]]+([^[:space:]#]+[[:space:]]+)?@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
 if [[ "${malformed}" -ne 0 ]]; then
   exit 1
 fi

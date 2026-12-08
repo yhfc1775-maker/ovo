@@ -31,6 +31,15 @@
 # exit 1 并点名物理行号；变体 28b：续行引号闭合后的行内注释仍剥离 exit 0；变体 28c：多行
 # 续行引号跨两行仍不截行；变体 28d：续行内 ${…} 跨行、# 受深度保护；变体 28e：续行内
 # $(…) 跨行、# 受深度保护；变体 28f：多行续行闭合后的行内注释仍剥离 exit 0）直接入自检。
+# A-R9-NEW-01/02 的无反斜杠裸换行变体（变体 29：裸换行双引号内 # 不截行、裸换行过期 pin
+# 须报过期 exit 1 并点名物理行号；变体 29b：裸换行 ${…} 内 # 受深度保护；变体 29c：裸换
+# 行单引号内 # 不截行；变体 29d：裸换行双引号闭合后的行内注释仍剥离 exit 0；变体 29e：
+# 裸换行单引号闭合后的行内注释仍剥离 exit 0；变体 29f：裸换行 ${…} 在后半行闭合后的行内
+# 注释仍剥离 exit 0；变体 29g：同 29f 的闭合引号完整写法；变体 29h：裸换行 $(…) 在后半
+# 行闭合后的行内注释仍剥离 exit 0；变体 29i：同 29h 的闭合引号完整写法）直接入自检。
+# A-R9-NEW-03 的关键字感知裸 @ 变体（变体 30：混合文件里 FROM @sha256: 须 exit 1 点名
+# “缺少镜像名”；变体 30b：FROM alpine @sha256: 同口径；变体 30c：image: postgres
+# @sha256: 同口径；变体 30d：无关键字的散文提及 + 新鲜 pin 仍 exit 0，不误报）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -337,5 +346,96 @@ run_gate "$TMP/v28f.log" "$TMP/v28f.txt"; rc=$?
 expect_rc 0 "$rc" "variant 28f" "$TMP/v28f.log"
 grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v28f.log" && ! grep -q "已过期" "$TMP/v28f.log" && echo "OK: variant 28f multi-line continuation comment still stripped" || {
   echo "FAIL: variant 28f comment pin after two continuations was not stripped"; sed 's/^/    /' "$TMP/v28f.log"; exit 1; }
+
+echo "== variant 29: '#' inside a double quote spanning a bare newline (no backslash) must not hide a live stale pin on the next line (A-R9-NEW-01) =="
+printf 'RUN echo "foo\nbar#b" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29.txt"
+run_gate "$TMP/v29.log" "$TMP/v29.txt"; rc=$?
+expect_rc 1 "$rc" "variant 29" "$TMP/v29.log"
+grep -q "digest pin 已过期" "$TMP/v29.log" && grep -q "alpine:3.21" "$TMP/v29.log" && grep -q "v29.txt:2" "$TMP/v29.log" && echo "OK: variant 29 bare-newline quoted '#' did not hide the stale pin (named at physical line 2)" || {
+  echo "FAIL: variant 29 stale pin after the bare newline was missed or mislocated"; sed 's/^/    /' "$TMP/v29.log"; exit 1; }
+
+echo "== variant 29b: '#' inside \${...} spanning a bare newline must stay protected (A-R9-NEW-01, expansion across lines) =="
+printf 'RUN echo "${X:-foo\na#b}" && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29b.txt"
+run_gate "$TMP/v29b.log" "$TMP/v29b.txt"; rc=$?
+expect_rc 1 "$rc" "variant 29b" "$TMP/v29b.log"
+grep -q "digest pin 已过期" "$TMP/v29b.log" && grep -q "alpine:3.21" "$TMP/v29b.log" && grep -q "v29b.txt:2" "$TMP/v29b.log" && echo "OK: variant 29b '#'-in-expansion across the bare newline did not hide the stale pin" || {
+  echo "FAIL: variant 29b stale pin behind '#'-in-expansion across the bare newline was missed"; sed 's/^/    /' "$TMP/v29b.log"; exit 1; }
+
+echo "== variant 29c: '#' inside a single quote spanning a bare newline must not hide a live stale pin (A-R9-NEW-01) =="
+printf 'RUN echo '"'"'foo\nbar#b'"'"' && docker pull alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29c.txt"
+run_gate "$TMP/v29c.log" "$TMP/v29c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 29c" "$TMP/v29c.log"
+grep -q "digest pin 已过期" "$TMP/v29c.log" && grep -q "alpine:3.21" "$TMP/v29c.log" && grep -q "v29c.txt:2" "$TMP/v29c.log" && echo "OK: variant 29c bare-newline single-quoted '#' did not hide the stale pin" || {
+  echo "FAIL: variant 29c stale pin behind single-quoted '#' across the bare newline was missed"; sed 's/^/    /' "$TMP/v29c.log"; exit 1; }
+
+echo "== variant 29d: a comment after the closing double quote on the bare-newline line must still be stripped (A-R9-NEW-02) =="
+printf 'RUN echo "foo\nbar" # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29d.txt"
+run_gate "$TMP/v29d.log" "$TMP/v29d.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29d" "$TMP/v29d.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29d.log" && ! grep -q "已过期" "$TMP/v29d.log" && echo "OK: variant 29d bare-newline comment after the closing quote still stripped" || {
+  echo "FAIL: variant 29d comment pin on the bare-newline line was not stripped"; sed 's/^/    /' "$TMP/v29d.log"; exit 1; }
+
+echo "== variant 29e: a comment after the closing single quote on the bare-newline line must still be stripped (A-R9-NEW-02) =="
+printf 'RUN echo '"'"'foo\nbar'"'"' # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29e.txt"
+run_gate "$TMP/v29e.log" "$TMP/v29e.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29e" "$TMP/v29e.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29e.log" && ! grep -q "已过期" "$TMP/v29e.log" && echo "OK: variant 29e bare-newline comment after the closing single quote still stripped" || {
+  echo "FAIL: variant 29e comment pin on the bare-newline line was not stripped"; sed 's/^/    /' "$TMP/v29e.log"; exit 1; }
+
+echo "== variant 29f: a comment after \${...} closes on the bare-newline line must still be stripped (A-R9-NEW-02, k20) =="
+printf 'RUN echo "${X:-foo\nbar} # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29f.txt"
+run_gate "$TMP/v29f.log" "$TMP/v29f.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29f" "$TMP/v29f.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29f.log" && ! grep -q "已过期" "$TMP/v29f.log" && echo "OK: variant 29f bare-newline comment after the expansion closed still stripped" || {
+  echo "FAIL: variant 29f comment pin after the expansion closed was not stripped"; sed 's/^/    /' "$TMP/v29f.log"; exit 1; }
+
+echo "== variant 29g: same as 29f with the closing double quote present (A-R9-NEW-02, k20 realistic form) =="
+printf 'RUN echo "${X:-foo\nbar}" # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29g.txt"
+run_gate "$TMP/v29g.log" "$TMP/v29g.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29g" "$TMP/v29g.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29g.log" && ! grep -q "已过期" "$TMP/v29g.log" && echo "OK: variant 29g realistic closed-quote form still stripped" || {
+  echo "FAIL: variant 29g comment pin in the realistic closed-quote form was not stripped"; sed 's/^/    /' "$TMP/v29g.log"; exit 1; }
+
+echo "== variant 29h: a comment after \$(...) closes on the bare-newline line must still be stripped (A-R9-NEW-02, k23) =="
+printf 'RUN echo $(echo foo\nbar) # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29h.txt"
+run_gate "$TMP/v29h.log" "$TMP/v29h.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29h" "$TMP/v29h.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29h.log" && ! grep -q "已过期" "$TMP/v29h.log" && echo "OK: variant 29h bare-newline comment after the command substitution closed still stripped" || {
+  echo "FAIL: variant 29h comment pin after the command substitution closed was not stripped"; sed 's/^/    /' "$TMP/v29h.log"; exit 1; }
+
+echo "== variant 29i: same as 29h with the closing double quote present (A-R9-NEW-02, k23 realistic form) =="
+printf 'RUN echo "$(echo foo\nbar)" # FROM alpine:3.21@sha256:%s\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v29i.txt"
+run_gate "$TMP/v29i.log" "$TMP/v29i.txt"; rc=$?
+expect_rc 0 "$rc" "variant 29i" "$TMP/v29i.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v29i.log" && ! grep -q "已过期" "$TMP/v29i.log" && echo "OK: variant 29i realistic closed-quote form still stripped" || {
+  echo "FAIL: variant 29i comment pin in the realistic closed-quote form was not stripped"; sed 's/^/    /' "$TMP/v29i.log"; exit 1; }
+
+echo "== variant 30: 'FROM @sha256:' with no image name mixed with a valid pin must FAIL exit 1 and name the missing image (A-R9-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v30.txt"
+run_gate "$TMP/v30.log" "$TMP/v30.txt"; rc=$?
+expect_rc 1 "$rc" "variant 30" "$TMP/v30.log"
+grep -q "缺少镜像名" "$TMP/v30.log" && grep -q "v30.txt:2" "$TMP/v30.log" && echo "OK: variant 30 keyword bare '@' caught and named" || {
+  echo "FAIL: variant 30 keyword bare '@' was not caught"; sed 's/^/    /' "$TMP/v30.log"; exit 1; }
+
+echo "== variant 30b: 'FROM alpine @sha256:' mixed with a valid pin must FAIL exit 1 and name the missing image (A-R9-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM alpine @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v30b.txt"
+run_gate "$TMP/v30b.log" "$TMP/v30b.txt"; rc=$?
+expect_rc 1 "$rc" "variant 30b" "$TMP/v30b.log"
+grep -q "缺少镜像名" "$TMP/v30b.log" && grep -q "v30b.txt:2" "$TMP/v30b.log" && echo "OK: variant 30b 'FROM <name> @' caught and named" || {
+  echo "FAIL: variant 30b 'FROM <name> @' was not caught"; sed 's/^/    /' "$TMP/v30b.log"; exit 1; }
+
+echo "== variant 30c: 'image: postgres @sha256:' mixed with a valid pin must FAIL exit 1 and name the missing image (A-R9-NEW-03) =="
+printf 'FROM alpine:3.22@sha256:%s\nimage: postgres @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v30c.txt"
+run_gate "$TMP/v30c.log" "$TMP/v30c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 30c" "$TMP/v30c.log"
+grep -q "缺少镜像名" "$TMP/v30c.log" && grep -q "v30c.txt:2" "$TMP/v30c.log" && echo "OK: variant 30c 'image: <name> @' caught and named" || {
+  echo "FAIL: variant 30c 'image: <name> @' was not caught"; sed 's/^/    /' "$TMP/v30c.log"; exit 1; }
+
+echo "== variant 30d: prose mention of @sha256: plus a fresh pin must stay exit 0 with no format error (A-R9-NEW-03 negative control) =="
+printf 'note @sha256:%s here\nFROM alpine:3.22@sha256:%s\n' "$ALAT" "$A322" > "$TMP/v30d.txt"
+run_gate "$TMP/v30d.log" "$TMP/v30d.txt"; rc=$?
+expect_rc 0 "$rc" "variant 30d" "$TMP/v30d.log"
+grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v30d.log" && ! grep -q "digest 格式错误" "$TMP/v30d.log" && echo "OK: variant 30d prose mention still ignored (no pin, not a format error)" || {
+  echo "FAIL: variant 30d prose mention was not ignored"; sed 's/^/    /' "$TMP/v30d.log"; exit 1; }
 
 echo "SELFTEST PASS"
