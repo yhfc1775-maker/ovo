@@ -757,25 +757,49 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	}
 	snapPath := filepath.Join(dir, connlogSpoolFileName("connlog-test-identity"))
 	// 预热事件尺寸缓存（稳态 tick 的尺寸是整数累加，2.1.12 已修），
-	// 再量全量 save 基线。
+	// 再量全量 save 基线。tick 与 fullSave 各取 3 次里的最小值：
+	// 两者都含 fsync，单次采样会被调度/落盘抖动带偏——2026-12-08
+	// main CI 曾以 tick=26.26ms >= fullSave=15.37ms 红过一次
+	// （run 47993927375）；取最小值逼近各自的真实代价下限（tick
+	// 下限是 1 次 journal fsync，fullSave 下限还要加整快照的
+	// marshal+写盘+一次额外 fsync），比较恢复裕量。不要用放大 n
+	// 来加固：tick 每周期要全量重切 Buffered（formBatchLocked）
+	// 并可能整片重分配，n 放大后 tick 自身先涨到 100ms 上限之上
+	// （本地实测 n=20 万时 tick 96~193ms，11/15 失败）。
 	_ = r.spool.state.queuedBytes()
-	start := time.Now()
-	if err := r.spool.save(r.spool.state); err != nil {
-		t.Fatalf("baseline full save: %v", err)
+	var fullSave time.Duration
+	for i := 0; i < 3; i++ {
+		start := time.Now()
+		if err := r.spool.save(r.spool.state); err != nil {
+			t.Fatalf("baseline full save: %v", err)
+		}
+		if d := time.Since(start); fullSave == 0 || d < fullSave {
+			fullSave = d
+		}
 	}
-	fullSave := time.Since(start)
 	snapBefore, err := os.Stat(snapPath)
 	if err != nil {
 		t.Fatalf("stat snapshot: %v", err)
 	}
 
-	r.Enqueue(testCloseEvent("new1", now, now+5))
-	r.Enqueue(testCloseEvent("new2", now, now+6))
-	start = time.Now()
-	r.retryAt = time.Time{}
-	r.cycle(context.Background())
-	tick := time.Since(start)
-	t.Logf("tick=%v fullSave=%v snapshot=%d bytes journalMax=%d", tick, fullSave, snapBefore.Size(), r.spool.journalMaxBytes)
+	// 3 个 tick 各追加 2 条新事件，取最小值；每次都把 retryAt
+	// 清零，让每个 tick 都走同样的发送尝试路径。首个 tick 还会
+	// 组一批（500 条）并重切 Buffered，后两个 tick 不再组批，
+	// 取最小值即稳态 tick 的 journal 追加代价。
+	var tick time.Duration
+	var tickSamples [3]time.Duration
+	for i := 0; i < 3; i++ {
+		r.Enqueue(testCloseEvent(fmt.Sprintf("new%d", 2*i+1), now, now+5))
+		r.Enqueue(testCloseEvent(fmt.Sprintf("new%d", 2*i+2), now, now+6))
+		start := time.Now()
+		r.retryAt = time.Time{}
+		r.cycle(context.Background())
+		tickSamples[i] = time.Since(start)
+		if tick == 0 || tickSamples[i] < tick {
+			tick = tickSamples[i]
+		}
+	}
+	t.Logf("tick=%v fullSave=%v snapshot=%d bytes journalMax=%d ticks=%v", tick, fullSave, snapBefore.Size(), r.spool.journalMaxBytes, tickSamples)
 
 	snapAfter, err := os.Stat(snapPath)
 	if err != nil {
@@ -791,16 +815,16 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	if tick >= fullSave {
 		t.Fatalf("journal 追加 %v 应快于同状态全量 save %v", tick, fullSave)
 	}
-	// 新事件确实落盘：重开后总数 20002 条，new1/new2 在 Buffered 尾部。
+	// 新事件确实落盘：重开后总数 20006 条，new5/new6 在 Buffered 尾部。
 	st := readSpoolStateFromDisk(t, dir)
 	total := len(st.Buffered)
 	if st.Pending != nil {
 		total += len(st.Pending.Events)
 	}
-	if total != n+2 {
-		t.Fatalf("重开后事件总数 = %d, want %d", total, n+2)
+	if total != n+6 {
+		t.Fatalf("重开后事件总数 = %d, want %d", total, n+6)
 	}
-	if len(st.Buffered) < 2 || st.Buffered[len(st.Buffered)-2].ConnID != "new1" || st.Buffered[len(st.Buffered)-1].ConnID != "new2" {
+	if len(st.Buffered) < 2 || st.Buffered[len(st.Buffered)-2].ConnID != "new5" || st.Buffered[len(st.Buffered)-1].ConnID != "new6" {
 		t.Fatalf("新事件应在 Buffered 尾部, got tail %+v", st.Buffered[len(st.Buffered)-2:])
 	}
 }

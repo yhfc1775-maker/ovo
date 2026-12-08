@@ -57,7 +57,7 @@
 # YAML 的指令边界——行首未闭合引号会污染后续行；默认 8 文件实测
 # 不受影响（panel_install.sh 26 个裸换行带入区域内含 # 的行 42 行、
 # 含 @sha256: 的行 0 行，15 处 pin 行无一落在区域内；其余 7 个
-# 文件 0 处裸跨行），自检 59 变体全绿、默认全量 exit 0。
+# 文件 0 处裸跨行），自检 63 变体全绿、默认全量 exit 0。
 #
 # 用法：
 #   scripts/check-image-digest-freshness.sh            # 扫描默认 pin 文件
@@ -208,13 +208,15 @@ done
 # “缺少镜像名”，混合文件里也不再静默跳过；无关键字的散文提及
 # （note @sha256:<64> here）仍排除——两者用局部模式无法区分，
 # 关键字是唯一的区分信号。关键字分支只认 @ 前至少一个空白分隔
-# （≥1 个空白，含 Tab 与多空格；FROM @ / FROM <词> @ / image: <词> @），
+# （≥1 个空白，含 Tab 与多空格；FROM @ / FROM <任意词数> @ / image: <词> @），
 # 紧贴 @ 的合法 pin
 # （alpine:3.22@sha256:…）不受影响；裸 hex 形态（FROM @<64 位>）
 # 同口径处理，40 位 git SHA 仍排除。
 # A-R10-NEW-02：关键字全字母大小写不敏感（IMAGE: 与 FROM 同口径，
 # 此前 image: 只认首字母大小写）；FROM / image: 与 @ 之间最多允许
-# 两个词（FROM a b @…），此前只允许至多一个词。---
+# 两个词（FROM a b @…），此前只允许至多一个词。
+# A-R11-NEW-01：关键字与 @ 之间词数不限（FROM a b c @…、IMAGE: a b c @…
+# 同口径点名）——{0,2} 上界仍漏 ≥3 词，改走“关键字后任意词数”。---
 malformed=0
 while IFS= read -r hit; do
   # hit 形如 path:line:[image[:tag]]@sha256:<hex> / @<hex>，或
@@ -234,13 +236,13 @@ while IFS= read -r hit; do
     tok="${tok:1}"
   fi
   reason=""
-  # A-R9-NEW-03：关键字语境下的空格分隔裸 @（FROM @ / FROM <词> @ /
-  # image: <词> @；A-R10-NEW-02：IMAGE: 全大写、FROM 与 @ 之间最多
-  # 两个词）——必须是链的第一个分支：分支 2 会把
+  # A-R9-NEW-03：关键字语境下的空格分隔裸 @（FROM @ / FROM <任意词数> @ /
+  # image: <词> @；A-R10-NEW-02：IMAGE: 全大写；A-R11-NEW-01：FROM 与 @ 之间
+  # 词数不限）——必须是链的第一个分支：分支 2 会把
   # ^.*@sha256:<64>$ 当有效 pin 放行，关键字 tok 绝不能落到那里。
   # 关键字后的 @ 缺镜像名（sha256: 形态）或缺 sha256: 前缀（裸
   # hex 形态）；40 位 git SHA 不报错，落到链尾自然放过。
-  if [[ "${tok}" =~ (^|[[:space:]])([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@ ]]; then
+  if [[ "${tok}" =~ (^|[[:space:]])([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+)*@ ]]; then
     if [[ "${tok}" =~ @[Ss][Hh][Aa]256: ]]; then
       reason="缺少镜像名：须写 <image>[:tag]@sha256:<64 位 hex>"
     elif [[ "${tok}" =~ @([0-9a-fA-F]{32,})$ ]]; then
@@ -277,7 +279,7 @@ while IFS= read -r hit; do
     echo "::error::digest 格式错误：${file}:${lineno} ${tok}——${reason}"
     malformed=1
   fi
-done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+){0,2}@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
+done < <(grep -rHnoE '\${[A-Za-z_][A-Za-z0-9_]*[^}]*}(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$[A-Za-z_][A-Za-z0-9_]*(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|\$\([^)]*\)(:[A-Za-z0-9._-]+)?@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|[A-Za-z0-9][A-Za-z0-9._/:-]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|^[[:space:]]*@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|[^[:space:]]@[Ss][Hh][Aa]256:?[0-9a-fA-F]+[^][:space:]"'\''`,(){}#;&|<>[]*|\${[A-Za-z_][A-Za-z0-9_]*[^}]*}@[0-9a-fA-F]{32,}|\$[A-Za-z_][A-Za-z0-9_]*@[0-9a-fA-F]{32,}|\$\([^)]*\)@[0-9a-fA-F]{32,}|[A-Za-z0-9][A-Za-z0-9._/:-]*@[0-9a-fA-F]{32,}|^[[:space:]]*@[0-9a-fA-F]{32,}|[^[:space:]]@[0-9a-fA-F]{32,}|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+)*@[Ss][Hh][Aa]256:?[0-9a-fA-F]*[^][:space:]"'\''`,(){}#;&|<>[]*|([Ff][Rr][Oo][Mm]|[Ii][Mm][Aa][Gg][Ee]:)[[:space:]]+([^[:space:]#]+[[:space:]]+)*@[0-9a-fA-F]{32,}' "${STRIPPED_FILES[@]}" || true)
 if [[ "${malformed}" -ne 0 ]]; then
   exit 1
 fi

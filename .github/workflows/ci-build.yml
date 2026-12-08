@@ -272,7 +272,7 @@ jobs:
         # Digest-pinned per A4-03 and guarded by the workflow-pins
         # container census (workflow image: surface, R2-01-03);
         # same digest as the compose files.
-        image: postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614
+        image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
         env:
           POSTGRES_USER: flux_test
           POSTGRES_PASSWORD: flux_test_pass
