@@ -747,6 +747,9 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	}}
 	r := newTestConnlogReporter(t, dir, down, &boot, nil)
 	const n = 20000
+	// 单 tick 落盘绝对上限。失败文案从同一常量派生，改阈值时
+	// 文案自动同步（2026-12-08 第十三轮复审 EF-R13-NEW-01）。
+	const tickMaxLatency = 100 * time.Millisecond
 	now := time.Now().UnixMilli()
 	for i := 0; i < n; i++ {
 		r.spool.state.Buffered = append(r.spool.state.Buffered,
@@ -769,6 +772,14 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	// 来加固：tick 每周期要全量重切 Buffered（formBatchLocked）
 	// 并可能整片重分配，n 放大后 tick 自身先涨到 100ms 上限之上
 	// （本地实测 n=20 万时 tick 96~193ms，11/15 失败）。
+	// 注意：逐样本上限在争用下抖动敏感，裕量可被压缩到 ~1.0x。
+	// 2026-12-08 第十三轮复审实测：高负载批（VM 刚重启、load 7.28、
+	// 兄弟 lane 并发编译/跑测试）run 1 tick #2 达 99.59ms，距红线
+	// 仅 0.41ms；低负载批（load ~1.2）仍有 54.27ms 样本。本轮
+	// 实测（load ~1.3–1.6，两批 30 次/90 样本）最大样本 54.43ms，
+	// 约 1.8x 裕量——裕量数字随负载波动，勿以安静值推断争用值。若将来 CI
+	// 出现 100ms 假红，优先放宽上限（如 150ms），不要改回最小值
+	// 口径——上限语义"每个 tick <100ms"本身是对的。
 	_ = r.spool.state.queuedBytes()
 	var fullSave time.Duration
 	for i := 0; i < 3; i++ {
@@ -813,8 +824,8 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 			snapBefore.ModTime(), snapAfter.ModTime(), snapBefore.Size(), snapAfter.Size())
 	}
 	for i, s := range tickSamples {
-		if s > 100*time.Millisecond {
-			t.Fatalf("顶满 spool 下单 tick #%d 落盘 %v, want < 100ms (samples %v)", i+1, s, tickSamples)
+		if s > tickMaxLatency {
+			t.Fatalf("顶满 spool 下单 tick #%d 落盘 %v, want < %v (samples %v)", i+1, s, tickMaxLatency, tickSamples)
 		}
 	}
 	if tick >= fullSave {
