@@ -52,6 +52,13 @@
 # 形态须 exit 1 点名“缺少 sha256: 前缀”；变体 32c：IMAGE: 与 @ 之间三个词
 # 的 sha256: 形态须 exit 1 点名“缺少镜像名”；变体 32d：FROM 与 @ 之间三个词
 # 的 40 位 git SHA 仍排除，配新鲜 pin 须 exit 0）直接入自检。
+# A-R15-NEW-01 的自检词数/分隔符/大小写覆盖变体（变体 33：FROM 与 @ 之间四个词
+# 的 sha256: 形态须 exit 1 点名“缺少镜像名”；变体 33b：同 33 的五词裸 hex
+# 形态须 exit 1 点名“缺少 sha256: 前缀”；变体 33c：混合大小写 iMaGe: 三词
+# 须 exit 1 点名“缺少镜像名”；变体 33d：Tab 分隔三词须 exit 1 点名“缺少镜像名”；
+# 变体 33e：全小写 from 三词须 exit 1 点名“缺少镜像名”；变体 33f：IMAGE: 四词
+# 裸 hex 形态须 exit 1 点名“缺少 sha256: 前缀”；变体 33g：关键字与词混合大小写
+# From a B c 须 exit 1 点名“缺少镜像名”）直接入自检。
 # A-R4-NEW-02 的大写域名 / :443 变体（变体 10/11）沿用变体 6 的
 # 探路写法（不存在的镜像 + 大写域名 / :443 前缀），只断言“走到
 # Docker Hub 核对而非被拒”——正向 fresh 仍由人工夹具以当场 live
@@ -526,5 +533,54 @@ run_gate "$TMP/v32d.log" "$TMP/v32d.txt"; rc=$?
 expect_rc 0 "$rc" "variant 32d" "$TMP/v32d.log"
 grep -q "全部 1 类镜像 digest pin 新鲜" "$TMP/v32d.log" && ! grep -q "digest 格式错误" "$TMP/v32d.log" && echo "OK: variant 32d 40-bit git SHA after three words still excluded" || {
   echo "FAIL: variant 32d 40-bit git SHA was not excluded"; sed 's/^/    /' "$TMP/v32d.log"; exit 1; }
+
+echo "== variant 33: 'FROM a b c d @sha256:' (four words between FROM and @) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM a b c d @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v33.txt"
+run_gate "$TMP/v33.log" "$TMP/v33.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33" "$TMP/v33.log"
+grep -q "缺少镜像名" "$TMP/v33.log" && grep -q "v33.txt:2" "$TMP/v33.log" && echo "OK: variant 33 'FROM <four words> @' caught and named" || {
+  echo "FAIL: variant 33 'FROM <four words> @' was not caught"; sed 's/^/    /' "$TMP/v33.log"; exit 1; }
+
+echo "== variant 33b: 'FROM a b c d e @<64-bit hex>' (five words, bare hex) must FAIL exit 1 and name the missing sha256: prefix (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM a b c d e @%s\n' "$A322" "$ALAT" > "$TMP/v33b.txt"
+run_gate "$TMP/v33b.log" "$TMP/v33b.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33b" "$TMP/v33b.log"
+grep -q "缺少 sha256: 前缀" "$TMP/v33b.log" && grep -q "v33b.txt:2" "$TMP/v33b.log" && echo "OK: variant 33b 'FROM <five words> @' bare hex caught and named" || {
+  echo "FAIL: variant 33b 'FROM <five words> @' bare hex was not caught"; sed 's/^/    /' "$TMP/v33b.log"; exit 1; }
+
+echo "== variant 33c: 'iMaGe: a b c @sha256:' (mixed-case keyword) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\niMaGe: a b c @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v33c.txt"
+run_gate "$TMP/v33c.log" "$TMP/v33c.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33c" "$TMP/v33c.log"
+grep -q "缺少镜像名" "$TMP/v33c.log" && grep -q "v33c.txt:2" "$TMP/v33c.log" && echo "OK: variant 33c mixed-case 'iMaGe:' caught and named" || {
+  echo "FAIL: variant 33c mixed-case 'iMaGe:' was not caught"; sed 's/^/    /' "$TMP/v33c.log"; exit 1; }
+
+echo "== variant 33d: 'FROM<TAB>a<TAB>b<TAB>c<TAB>@sha256:' (Tab-separated words) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFROM\ta\tb\tc\t@sha256:%s\n' "$A322" "$ALAT" > "$TMP/v33d.txt"
+run_gate "$TMP/v33d.log" "$TMP/v33d.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33d" "$TMP/v33d.log"
+grep -q "缺少镜像名" "$TMP/v33d.log" && grep -q "v33d.txt:2" "$TMP/v33d.log" && echo "OK: variant 33d Tab-separated words caught and named" || {
+  echo "FAIL: variant 33d Tab-separated words were not caught"; sed 's/^/    /' "$TMP/v33d.log"; exit 1; }
+
+echo "== variant 33e: 'from a b c @sha256:' (all-lowercase keyword) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nfrom a b c @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v33e.txt"
+run_gate "$TMP/v33e.log" "$TMP/v33e.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33e" "$TMP/v33e.log"
+grep -q "缺少镜像名" "$TMP/v33e.log" && grep -q "v33e.txt:2" "$TMP/v33e.log" && echo "OK: variant 33e all-lowercase 'from' caught and named" || {
+  echo "FAIL: variant 33e all-lowercase 'from' was not caught"; sed 's/^/    /' "$TMP/v33e.log"; exit 1; }
+
+echo "== variant 33f: 'IMAGE: a b c d @<64-bit hex>' (four words, bare hex) must FAIL exit 1 and name the missing sha256: prefix (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nIMAGE: a b c d @%s\n' "$A322" "$ALAT" > "$TMP/v33f.txt"
+run_gate "$TMP/v33f.log" "$TMP/v33f.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33f" "$TMP/v33f.log"
+grep -q "缺少 sha256: 前缀" "$TMP/v33f.log" && grep -q "v33f.txt:2" "$TMP/v33f.log" && echo "OK: variant 33f 'IMAGE: <four words> @' bare hex caught and named" || {
+  echo "FAIL: variant 33f 'IMAGE: <four words> @' bare hex was not caught"; sed 's/^/    /' "$TMP/v33f.log"; exit 1; }
+
+echo "== variant 33g: 'From a B c @sha256:' (keyword and words mixed case) mixed with a valid pin must FAIL exit 1 and name the missing image (A-R15-NEW-01) =="
+printf 'FROM alpine:3.22@sha256:%s\nFrom a B c @sha256:%s\n' "$A322" "$ALAT" > "$TMP/v33g.txt"
+run_gate "$TMP/v33g.log" "$TMP/v33g.txt"; rc=$?
+expect_rc 1 "$rc" "variant 33g" "$TMP/v33g.log"
+grep -q "缺少镜像名" "$TMP/v33g.log" && grep -q "v33g.txt:2" "$TMP/v33g.log" && echo "OK: variant 33g mixed-case 'From a B c' caught and named" || {
+  echo "FAIL: variant 33g mixed-case 'From a B c' was not caught"; sed 's/^/    /' "$TMP/v33g.log"; exit 1; }
 
 echo "SELFTEST PASS"
