@@ -749,7 +749,7 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	const n = 20000
 	// 单 tick 落盘绝对上限。失败文案从同一常量派生，改阈值时
 	// 文案自动同步（2026-12-08 第十三轮复审 EF-R13-NEW-01）。
-	const tickMaxLatency = 100 * time.Millisecond
+	const tickMaxLatency = 150 * time.Millisecond
 	now := time.Now().UnixMilli()
 	for i := 0; i < n; i++ {
 		r.spool.state.Buffered = append(r.spool.state.Buffered,
@@ -765,21 +765,24 @@ func TestConnlogJournalTickCostBounded(t *testing.T) {
 	// main CI 曾以 tick=26.26ms >= fullSave=15.37ms 红过一次
 	// （run 47993927375）；取最小值逼近各自的真实代价下限（tick
 	// 下限是 1 次 journal fsync，fullSave 下限还要加整快照的
-	// marshal+写盘+一次额外 fsync），比较恢复裕量。但 100ms 绝对上限
+	// marshal+写盘+一次额外 fsync），比较恢复裕量。但 150ms 绝对上限
 	// 仍约束每一个 tick（2026-12-08 第十二轮复审 EF-R12-NEW-01
-	// 收紧：上限语义是"每个 tick <100ms"，不是"至少一个 tick
-	// <100ms"）；只有相对比较用最小值。不要用放大 n
+	// 收紧：上限语义是"每个 tick <150ms"，不是"至少一个 tick
+	// <150ms"）；只有相对比较用最小值。不要用放大 n
 	// 来加固：tick 每周期要全量重切 Buffered（formBatchLocked）
-	// 并可能整片重分配，n 放大后 tick 自身先涨到 100ms 上限之上
-	// （本地实测 n=20 万时 tick 96~193ms，11/15 失败）。
+	// 并可能整片重分配，n 放大后 tick 自身先涨到上限之上
+	// （本地实测 n=20 万时 tick 96~193ms，11/15 失败，按当时 100ms 计）。
 	// 注意：逐样本上限在争用下抖动敏感，裕量可被压缩到 ~1.0x。
 	// 2026-12-08 第十三轮复审实测：高负载批（VM 刚重启、load 7.28、
 	// 兄弟 lane 并发编译/跑测试）run 1 tick #2 达 99.59ms，距红线
 	// 仅 0.41ms；低负载批（load ~1.2）仍有 54.27ms 样本。本轮
 	// 实测（load ~1.3–1.6，两批 30 次/90 样本）最大样本 54.43ms，
-	// 约 1.8x 裕量——裕量数字随负载波动，勿以安静值推断争用值。若将来 CI
-	// 出现 100ms 假红，优先放宽上限（如 150ms），不要改回最小值
-	// 口径——上限语义"每个 tick <100ms"本身是对的。
+	// 约 1.8x 裕量——裕量数字随负载波动，勿以安静值推断争用值。
+	// 2026-12-08 第十六轮复审 EF-R16-NEW-01：100ms 上限在独立复测
+	// 中两次假红（45 次/135 样本，批 2 run 3 tick #1 102.69ms、
+	// 补充批 run 8 tick #2 100.12ms，假红率 4.4%），触发条件已满足，
+	// 按定夺放宽到 150ms（相对最坏 102.69ms 留 1.46x 裕量），不改回
+	// 最小值口径——上限语义"每个 tick <150ms"本身是对的。
 	_ = r.spool.state.queuedBytes()
 	var fullSave time.Duration
 	for i := 0; i < 3; i++ {
