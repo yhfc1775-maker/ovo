@@ -1134,7 +1134,8 @@ func TestAdminRawErrorGate(t *testing.T) {
 // 深层信封／分支守卫／重赋值守卫／批量 err 直传／批量 err %w 包
 // 装／闭包中转直传十五形态，对合规形态（记日志＋通用文案）、校验
 // 错形态、固定 403 文案、批量固定文案、源头已标记的批量 err 直传、
-// 批量业务错、闭包内已净化与 appendBatchFailure 净化槽保持沉默——任
+// 批量业务错、闭包内已净化、带标记 cause 的转发清理披露错直传
+// （F3-X-NEW-01）与 appendBatchFailure 净化槽保持沉默——任
 // 一不符即门退化、当场报红。本测试在基线树上必须全绿（谓词本
 // 身成立的证明，与真实门在基线树上红 176 处对照）。
 func TestAdminRawErrorGateSynthetic(t *testing.T) {
@@ -1188,6 +1189,16 @@ func appendBatchFailure(failures []batchFailureDetail, id int64, name string, er
 }
 
 func batchFailureErr(err error) error { return err }
+
+// F3-X-NEW-01：转发级联删除披露错桩。msg 为定型披露（只含已删汇
+// 总，不含仓储原文），cause 只供日志与 Unwrap；Error() 只回 msg。
+type forwardDeleteDisclosureError struct {
+	msg   string
+	cause error
+}
+
+func (e *forwardDeleteDisclosureError) Error() string { return e.msg }
+func (e *forwardDeleteDisclosureError) Unwrap() error { return e.cause }
 
 func parseLimit() error { return fmt.Errorf("流量限制不能小于0") }
 
@@ -1347,6 +1358,26 @@ func (h *Handler) pubBatchClosureClean(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// F3-X-NEW-01：带标记 cause 的转发清理披露错经批量汇点——生产形态
+// （deleteForwardByID 的 cause 自 2.1.34 起已标记）。披露 msg 本身
+// 不含仓储原文，batchFailureErr 认型原样保留 msg，故直传批量汇点
+// 不是泄漏，门须保持沉默（复合字面量判定跳过 cause 字段；被调函数
+// 返回的披露错同理）。
+func (h *Handler) cleanupDisclosureMarked() error {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		return &forwardDeleteDisclosureError{msg: "转发 X 数据库删除失败，隧道未删除；已删除 2 条转发", cause: markRepoError(err)}
+	}
+	return nil
+}
+
+func (h *Handler) pubBatchDisclosureMarked(w http.ResponseWriter, r *http.Request) {
+	if err := h.cleanupDisclosureMarked(); err != nil {
+		appendBatchFailure(nil, 7, "", err)
+		return
+	}
+}
+
 func (h *Handler) pubClean(w http.ResponseWriter, r *http.Request) {
 	_, err := h.repo.Lookup(1)
 	if err != nil {
@@ -1435,6 +1466,7 @@ func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 		"/pub/batchbiz":    "pubBatchBusiness",
 		"/pub/batchclos":   "pubBatchClosureLeak",
 		"/pub/batchclosok": "pubBatchClosureClean",
+		"/pub/batchdisc":   "pubBatchDisclosureMarked",
 	}
 	violations := adminRawErrorViolations(decls, entries)
 	joined := strings.Join(violations, "\n")
@@ -1443,7 +1475,7 @@ func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 			t.Errorf("synthetic admin gate must name %q; violations: %v", want, violations)
 		}
 	}
-	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded", "pubBatchClean", "pubBatchSanitized", "pubBatchMarkedHelper", "pubBatchBusiness", "pubBatchClosureClean"} {
+	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded", "pubBatchClean", "pubBatchSanitized", "pubBatchMarkedHelper", "pubBatchBusiness", "pubBatchClosureClean", "pubBatchDisclosureMarked"} {
 		if strings.Contains(joined, quiet) {
 			t.Errorf("synthetic admin gate must stay silent on %q; violations: %v", quiet, violations)
 		}

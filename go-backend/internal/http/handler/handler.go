@@ -756,9 +756,25 @@ func respondInternalIfRepoError(w http.ResponseWriter, op string, err error) boo
 // 的 Reason 字段同样是回面通道，仓储错误（repoError / StorageError
 // 标记）替换为通用文案，业务/数据面原因逐字保留。直接的仓储调用点
 // 先以 markRepoError 标明来源再传入。
+//
+// F3-X-NEW-01：转发级联删除披露错（*forwardDeleteDisclosureError）
+// 先认型、原样返回其 msg，与单删分流
+// respondForwardDeleteDisclosureErrorWithNote 同口径。披露的 msg
+// 只含定型文案与已删汇总、不含仓储原文，Error() 从不暴露 cause；
+// 但 cause 在生产上经常已标记（deleteForwardByID 自 2.1.34 起返
+// 回 markRepoError 包装的错），若先走 isRepoError 判定，errors.As
+// 会沿 Unwrap 走进 cause、把整条披露换成通用文案，已删汇总随之
+// 丢失。认型须在 isRepoError 之前，且只动这一类型、不碰其余泛化
+// 口径。返回 errors.New(de.msg) 而非原错：回执只取 Error()，断掉
+// 的 Unwrap 链使下游无法再循 cause 认出仓储标记、亦无原错可泄漏。
 func batchFailureErr(err error) error {
 	if err == nil {
 		return nil
+	}
+	var de *forwardDeleteDisclosureError
+	if errors.As(err, &de) {
+		log.Printf("batch failure (forward disclosure): %v", de.cause)
+		return errors.New(de.msg)
 	}
 	if isRepoError(err) {
 		log.Printf("batch failure (storage): %v", err)

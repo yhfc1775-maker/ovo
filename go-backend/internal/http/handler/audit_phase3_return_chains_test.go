@@ -358,6 +358,75 @@ func TestAuditPhase3BatchFailureSanitizesMarkedSecondaryCause(t *testing.T) {
 	}
 }
 
+// F3-X-NEW-01：批量删隧道时，转发级联删除披露错的生产形态（cause
+// 为 deleteForwardByID 返回的已标记仓储错）经批量汇点须原样保留
+// msg，与单删分流 respondForwardDeleteDisclosureErrorWithNote 同
+// 口径；未标记 cause 对照组亦保留；普通已标记仓储错仍泛化；
+// batchFailureErr 返回的是断掉 Unwrap 链的 plain 错（下游无法再
+// 循 cause 认出仓储标记、亦无原错可泄漏）。
+func TestF3XNew01BatchDisclosureMarkedCauseRetained(t *testing.T) {
+	msg := "转发 X 数据库删除失败，隧道未删除；已删除 2 条转发：X(#1)；该转发数据面服务已清理、数据库记录仍保留"
+	prodCause := markRepoError(errors.New("SQL logic error: no such table: forwards"))
+	disc := &forwardDeleteDisclosureError{msg: msg, cause: prodCause}
+
+	// 批量汇点：生产形态披露原样保留 msg，且不泄漏仓储原文。
+	batchReason := appendBatchFailure(nil, 7, "X", batchFailureErr(disc))[0].Reason
+	if batchReason != msg {
+		t.Fatalf("batch marked-cause disclosure: got %q, want disclosure msg %q", batchReason, msg)
+	}
+	if strings.Contains(batchReason, "SQL logic error") {
+		t.Fatalf("batch marked-cause disclosure: reason leaks repo text: %q", batchReason)
+	}
+
+	// 对照组：未标记 cause 的同一披露，批量汇点同样原样保留。
+	unmarked := &forwardDeleteDisclosureError{msg: msg, cause: errors.New("SQL logic error: no such table: forwards")}
+	if got := appendBatchFailure(nil, 7, "X", batchFailureErr(unmarked))[0].Reason; got != msg {
+		t.Fatalf("batch unmarked-cause disclosure: got %q, want %q", got, msg)
+	}
+
+	// %w 包装形态：与单删分流的 errors.As 认型同口径，仍保留 msg。
+	wrapped := fmt.Errorf("隧道删除失败：%w", disc)
+	if got := appendBatchFailure(nil, 7, "X", batchFailureErr(wrapped))[0].Reason; got != msg {
+		t.Fatalf("batch wrapped disclosure: got %q, want %q", got, msg)
+	}
+
+	// 批量汇点直传（不经外层 batchFailureErr）：appendBatchFailure
+	// 内置 batchFailureErr 兜底，披露同样保留。
+	if got := appendBatchFailure(nil, 7, "X", disc)[0].Reason; got != msg {
+		t.Fatalf("batch direct disclosure: got %q, want %q", got, msg)
+	}
+
+	// 单删汇点：同一生产形态披露原文保留、无泄漏（批量与单删同口径）。
+	rec := httptest.NewRecorder()
+	respondForwardDeleteDisclosureErrorWithNote(rec, "tunnelDelete", 7, disc, "")
+	body := rec.Body.String()
+	if !strings.Contains(body, msg) {
+		t.Fatalf("single marked-cause disclosure: body %q does not contain disclosure msg %q", body, msg)
+	}
+	if strings.Contains(body, "SQL logic error") {
+		t.Fatalf("single marked-cause disclosure: body leaks repo text: %q", body)
+	}
+
+	// 护栏：普通已标记仓储错仍泛化，修复未放宽其余泛化口径。
+	plain := batchFailureErr(markRepoError(errors.New("SQL logic error: no such table: tunnels")))
+	if plain == nil || plain.Error() != "内部错误，请稍后重试" {
+		t.Fatalf("batch plain marked repo error: got %v, want generic text", plain)
+	}
+	// 护栏：返回错已断 Unwrap 链，下游认不出披露型、也认不出仓储标记。
+	var de *forwardDeleteDisclosureError
+	if errors.As(plain, &de) {
+		t.Fatalf("batch plain marked repo error must not carry disclosure type: %v", plain)
+	}
+	retained := batchFailureErr(disc)
+	var de2 *forwardDeleteDisclosureError
+	if errors.As(retained, &de2) {
+		t.Fatalf("batchFailureErr disclosure return must not carry disclosure type: %v", retained)
+	}
+	if isRepoError(retained) {
+		t.Fatalf("batchFailureErr disclosure return must not be repo-marked: %v", retained)
+	}
+}
+
 func TestAuditPhase3BackupRevocationCleanupFailureIsDisclosed(t *testing.T) {
 	h := openR1B3Handler(t, "backup-cleanup.db")
 	tid, f := seedGostTunnelWithForward(t, h)
