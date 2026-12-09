@@ -4288,7 +4288,8 @@ test_uninstall_ovo_agent_host_cleanup_cleans_scoped_restart_units() (
 # 判定只认 /proc/meminfo 实读（MemTotal/SwapTotal 由夹具伪造面给值），
 # 动作面（fallocate/chmod/mkswap/swapon/swapoff）全桩接管，fstab 与
 # swapfile 落点经 OVO_FSTAB_FILE/OVO_SWAP_FILE 改指临时目录；
-# /proc/swaps 为真实宿主文件、本机无在位 swap 故 active 恒假。本体
+# 已启用判定读 OVO_PROC_SWAPS_FILE（缺省 /proc/swaps，F1-A-NEW-01
+# 修复）；未改指时为真实宿主文件、本机无在位 swap 故 active 恒假。本体
 # 格族跨 install.sh（test_install_small_host_swap_*）与
 # panel_install.sh（test_panel_small_host_swap_*，与 agent 面同口径
 # 同实现、须逐格同形）各一份：
@@ -4310,6 +4311,9 @@ test_uninstall_ovo_agent_host_cleanup_cleans_scoped_restart_units() (
 #      被删、fstab 不落笔、输出点名「swap 未建、OOM 风险在」与自检
 #      法；另加 fstab 追加失败子格（fstab 路径指到目录）→ 已启用
 #      的 swap 经 swapoff 回滚、文件删除、同样 return 1 点名。
+#   ⑧ OVO_PROC_SWAPS_FILE 覆盖格（F1-A-NEW-01）：伪造 swaps 文件声
+#      称本 swapfile 已启用 + fstab 已有规范行 + 文件已为 1G →
+#      零动作早退、输出已在位行（修复前硬编码 /proc/swaps 会重建）。
 swap_fixture_setup() {
   local work="$1"
   mkdir -p "$work"
@@ -4533,6 +4537,34 @@ test_panel_small_host_swap_rolls_back_on_build_failure() (
   [[ "$out" == *"swap 未建、OOM 风险在"* ]] || fail "H1-05 panel rollback: fstab failure must be named: $out"
 )
 
+test_panel_small_host_swap_active_override_early_return() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/panel_install.sh"
+  local work
+  work=$(mktemp -d)
+  swap_fixture_setup "$work"
+  swap_fixture_meminfo 474368 0
+  # F1-A-NEW-01：已启用判定须读 OVO_PROC_SWAPS_FILE（缺省
+  # /proc/swaps）。伪造 swaps 文件声称本 swapfile 已启用 + fstab
+  # 已有规范行 + 文件已为 1G → 零动作早退；修复前硬编码 /proc/swaps
+  # 会无视覆盖、照样 mkswap + swapon 重建。
+  printf '%s none swap sw 0 0\n' "$OVO_SWAP_FILE" > "$OVO_FSTAB_FILE"
+  truncate -s 1G "$OVO_SWAP_FILE"
+  OVO_PROC_SWAPS_FILE="$work/fake-swaps"
+  printf 'Filename\t\t\tType\t\tSize\tUsed\tPriority\n%s file 1048572 0 -2\n' "$OVO_SWAP_FILE" > "$OVO_PROC_SWAPS_FILE"
+
+  local rc="0"
+  local out
+  out=$(ensure_small_host_swap 2>&1) || rc="$?"
+  assert_equals "0" "$rc" "H1-05 panel: forged active swaps + fstab line must early-return success"
+  [[ ! -s "$SWAP_CALLS_LOG" ]] || fail "H1-05 panel: forged active swaps must trigger no swap action: $(cat "$SWAP_CALLS_LOG")"
+  [[ "$out" == *"已在位且已持久化"* ]] || fail "H1-05 panel: early return must print the already-in-place line: $out"
+  assert_equals "1" "$(grep -c 'swap' "$OVO_FSTAB_FILE")" \
+    "H1-05 panel: fstab must still hold exactly one swap line after the early return"
+  assert_equals "1073741824" "$(stat -c %s "$OVO_SWAP_FILE")" \
+    "H1-05 panel: swapfile must be untouched by the early return"
+)
+
 test_install_small_host_swap_creates_when_tiny_and_swapless() (
   set -euo pipefail
   load_script_without_main "$ROOT_DIR/install.sh"
@@ -4729,6 +4761,34 @@ test_install_small_host_swap_rolls_back_on_build_failure() (
     fail "H1-05 rollback: fstab failure must swapoff the just-enabled swap: $(cat "$SWAP_CALLS_LOG")"
   [[ ! -e "$OVO_SWAP_FILE" ]] || fail "H1-05 rollback: fstab failure must delete the swapfile"
   [[ "$out" == *"swap 未建、OOM 风险在"* ]] || fail "H1-05 rollback: fstab failure must be named: $out"
+)
+
+test_install_small_host_swap_active_override_early_return() (
+  set -euo pipefail
+  load_script_without_main "$ROOT_DIR/install.sh"
+  local work
+  work=$(mktemp -d)
+  swap_fixture_setup "$work"
+  swap_fixture_meminfo 474368 0
+  # F1-A-NEW-01：已启用判定须读 OVO_PROC_SWAPS_FILE（缺省
+  # /proc/swaps）。伪造 swaps 文件声称本 swapfile 已启用 + fstab
+  # 已有规范行 + 文件已为 1G → 零动作早退；修复前硬编码 /proc/swaps
+  # 会无视覆盖、照样 mkswap + swapon 重建。
+  printf '%s none swap sw 0 0\n' "$OVO_SWAP_FILE" > "$OVO_FSTAB_FILE"
+  truncate -s 1G "$OVO_SWAP_FILE"
+  OVO_PROC_SWAPS_FILE="$work/fake-swaps"
+  printf 'Filename\t\t\tType\t\tSize\tUsed\tPriority\n%s file 1048572 0 -2\n' "$OVO_SWAP_FILE" > "$OVO_PROC_SWAPS_FILE"
+
+  local rc="0"
+  local out
+  out=$(ensure_small_host_swap 2>&1) || rc="$?"
+  assert_equals "0" "$rc" "H1-05: forged active swaps + fstab line must early-return success"
+  [[ ! -s "$SWAP_CALLS_LOG" ]] || fail "H1-05: forged active swaps must trigger no swap action: $(cat "$SWAP_CALLS_LOG")"
+  [[ "$out" == *"已在位且已持久化"* ]] || fail "H1-05: early return must print the already-in-place line: $out"
+  assert_equals "1" "$(grep -c 'swap' "$OVO_FSTAB_FILE")" \
+    "H1-05: fstab must still hold exactly one swap line after the early return"
+  assert_equals "1073741824" "$(stat -c %s "$OVO_SWAP_FILE")" \
+    "H1-05: swapfile must be untouched by the early return"
 )
 
 test_uninstall_ovo_agent_host_cleanup_partial_failure_and_idempotent() (
@@ -16784,6 +16844,7 @@ test_install_small_host_swap_idempotent_second_run
 test_install_small_host_swap_skip_switch
 test_install_small_host_swap_boundary_exactly_512mib
 test_install_small_host_swap_rolls_back_on_build_failure
+test_install_small_host_swap_active_override_early_return
 test_panel_small_host_swap_creates_when_tiny_and_swapless
 test_panel_small_host_swap_keeps_existing_swap
 test_panel_small_host_swap_skips_large_memory
@@ -16791,6 +16852,7 @@ test_panel_small_host_swap_idempotent_second_run
 test_panel_small_host_swap_skip_switch
 test_panel_small_host_swap_boundary_exactly_512mib
 test_panel_small_host_swap_rolls_back_on_build_failure
+test_panel_small_host_swap_active_override_early_return
 test_uninstall_ovo_agent_host_cleanup_partial_failure_and_idempotent
 test_uninstall_ovo_agent_host_cleanup_queue_backup_lost
 test_uninstall_ovo_agent_host_cleanup_reports_failures_r18_a3_06

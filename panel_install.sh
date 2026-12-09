@@ -396,10 +396,10 @@ ensure_small_host_swap() {
     in_fstab="1"
   fi
 
-  # 已启用判定用 /proc/swaps 实读（swapon --show 的数据源），不
-  # 依赖 util-linux 的输出格式。
+  # 已启用判定读 OVO_PROC_SWAPS_FILE（缺省 /proc/swaps，即 swapon
+  # --show 的数据源），不依赖 util-linux 的输出格式。
   local active=""
-  if grep -q "^${swap_file} " /proc/swaps 2>/dev/null; then
+  if grep -q "^${swap_file} " "${OVO_PROC_SWAPS_FILE:-/proc/swaps}" 2>/dev/null; then
     active="1"
   fi
 

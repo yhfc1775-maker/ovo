@@ -3245,7 +3245,11 @@ func (h *Handler) nodeUpdateOrder(w http.ResponseWriter, r *http.Request) {
 		rows, err := h.repo.UpdateNodeOrder(n.ID, n.Inx, now)
 		if err != nil {
 			fail++
-			failures = appendBatchFailureReason(failures, n.ID, "", "更新节点排序失败："+err.Error())
+			// F1-B1-NEW-01：仓储写失败不得把 err 原文拼进批量 Reason
+			// （UpdateNodeOrder 返回未标记的 gorm 原错，须先以
+			// markRepoError 标明来源，appendBatchFailure 内置的
+			// batchFailureErr 才泛化为通用文案；详情记服务端日志）。
+			failures = appendBatchFailure(failures, n.ID, "", batchFailureErr(markRepoError(err)))
 			continue
 		}
 		if rows == 0 {

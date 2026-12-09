@@ -52,7 +52,10 @@ import (
 //      开、双前缀齐全）；
 //   3. 入口函数体（及一层同包被调函数体，防经手 helper 中转直
 //      出）内，凡 response.Err／ErrDefault 的消息实参含仓储错误
-//      文本即违规。
+//      文本即违规；F1-B1-NEW-01 起同扫 appendBatchFailureReason
+//      的 reason 实参（下标 3）——批量 Reason 通道同样是回面，
+//      且不经 batchFailureErr 净化。appendBatchFailure 不在扫
+//      描面：其 err 实参经内置 batchFailureErr 泛化，属净化槽。
 // 固定校验文案天然沉默：`Err(403, "无权限")`、`ErrDefault("请求
 // 参数错误")` 等字面量消息无污染；校验错（parseTrafficLimit 的
 // flowErr、normalizeAndValidateConfigValue、HashPassword 安全
@@ -601,8 +604,12 @@ type adminRawSite struct {
 }
 
 // adminRawErrorSites 返回函数体内全部「response.Err／ErrDefault
-// 且消息实参含仓储错误文本」的调用点。Err 的消息在下标 1、
-// ErrDefault 的消息在下标 0。
+// 且消息实参含仓储错误文本」的调用点，以及「appendBatchFailureReason
+// 的 reason 实参含仓储错误文本」的调用点（F1-B1-NEW-01：批量 Reason
+// 通道同样是回面，reason 不经 batchFailureErr 净化；appendBatchFailure
+// 不在此列，其 err 实参经内置 batchFailureErr 泛化，属净化槽）。
+// Err 的消息在下标 1、ErrDefault 的消息在下标 0、
+// appendBatchFailureReason 的 reason 在下标 3。
 func adminRawErrorSites(fset *token.FileSet, decls map[string]*handlerDecl, hd *handlerDecl) []adminRawSite {
 	var sites []adminRawSite
 	body := hd.decl.Body
@@ -632,6 +639,22 @@ func adminRawErrorSites(fset *token.FileSet, decls map[string]*handlerDecl, hd *
 		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
+			return true
+		}
+		// F1-B1-NEW-01：批量 Reason 通道——appendBatchFailureReason 的
+		// reason 实参（下标 3）含仓储错误文本即违规（nodeUpdateOrder
+		// :3248 的 "更新节点排序失败："+err.Error() 即此形态）。
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "appendBatchFailureReason" {
+			if len(call.Args) >= 4 {
+				env := adminTaintEnv{decls: decls, body: body, visited: map[string]bool{}, pseen: map[token.Pos]bool{}, bind: map[string]adminBoundExpr{}}
+				if adminTextTainted(call.Args[3], env) {
+					sites = append(sites, adminRawSite{
+						file: filepath.Base(hd.file),
+						line: fset.Position(call.Pos()).Line,
+						fn:   declKey(hd.decl),
+					})
+				}
+			}
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
@@ -688,7 +711,7 @@ func adminRawErrorViolations(decls map[string]*handlerDecl, entries map[string]s
 			}
 			seen[key] = true
 			violations = append(violations, fmt.Sprintf(
-				"admin route %v handler %s (%s:%d) returns warehouse-sourced error text (response.Err/ErrDefault with repository-tainted message) — log it server-side and return a generic message (R2-F4-01 gate)",
+				"admin route %v handler %s (%s:%d) returns warehouse-sourced error text (response.Err/ErrDefault or appendBatchFailureReason reason with repository-tainted text) — log it server-side and return a generic message (R2-F4-01 gate; batch Reason channel: F1-B1-NEW-01)",
 				patterns, owner, site.file, site.line))
 		}
 	}
@@ -732,8 +755,9 @@ func TestAdminRawErrorGate(t *testing.T) {
 
 // TestAdminRawErrorGateSynthetic 是门的合成变异自检：谓词必须逮
 // 住直出／Sprintf 插值／異名变量／被调转手／tx 字段／消息变量／
-// markRepoError 透明包装／errString 文本透传八形态，对合规形态
-// （记日志＋通用文案）、校验错形态与固定 403 文案保持沉默——任
+// markRepoError 透明包装／errString 文本透传／批量 Reason 直拼
+// 九形态，对合规形态（记日志＋通用文案）、校验错形态、固定 403
+// 文案、批量固定文案与 appendBatchFailure 净化槽保持沉默——任
 // 一不符即门退化、当场报红。本测试在基线树上必须全绿（谓词本
 // 身成立的证明，与真实门在基线树上红 176 处对照）。
 func TestAdminRawErrorGateSynthetic(t *testing.T) {
@@ -771,6 +795,20 @@ func errString(err error) string {
 	}
 	return err.Error()
 }
+
+// F1-B1-NEW-01：批量 Reason 通道桩。appendBatchFailureReason 不净化
+// reason 实参；appendBatchFailure 经内置 batchFailureErr 泛化，属净化槽。
+type batchFailureDetail struct{ ID int64; Name string; Reason string }
+
+func appendBatchFailureReason(failures []batchFailureDetail, id int64, name, reason string) []batchFailureDetail {
+	return append(failures, batchFailureDetail{ID: id, Name: name, Reason: reason})
+}
+
+func appendBatchFailure(failures []batchFailureDetail, id int64, name string, err error) []batchFailureDetail {
+	return append(failures, batchFailureDetail{ID: id, Name: name, Reason: batchFailureErr(err).Error()})
+}
+
+func batchFailureErr(err error) error { return err }
 
 func parseLimit() error { return fmt.Errorf("流量限制不能小于0") }
 
@@ -849,6 +887,31 @@ func (h *Handler) pubErrString(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *Handler) pubBatchReason(w http.ResponseWriter, r *http.Request) {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		appendBatchFailureReason(nil, 7, "", "更新节点排序失败："+err.Error())
+		return
+	}
+}
+
+func (h *Handler) pubBatchClean(w http.ResponseWriter, r *http.Request) {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		log.Printf("pubBatchClean: lookup failed: %v", err)
+		appendBatchFailureReason(nil, 7, "", "更新节点排序失败，请稍后重试")
+		return
+	}
+}
+
+func (h *Handler) pubBatchSanitized(w http.ResponseWriter, r *http.Request) {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		appendBatchFailure(nil, 7, "", batchFailureErr(markRepoError(err)))
+		return
+	}
+}
+
 func (h *Handler) pubClean(w http.ResponseWriter, r *http.Request) {
 	_, err := h.repo.Lookup(1)
 	if err != nil {
@@ -913,35 +976,38 @@ func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	entries := map[string]string{
-		"/pub/repo":       "pubRepoDirect",
-		"/pub/sprintf":    "pubSprintf",
-		"/pub/alias":      "pubAlias",
-		"/pub/callee":     "pubCallee",
-		"/pub/tx":         "pubTx",
-		"/pub/msgvar":     "pubMsgVar",
-		"/pub/markrepo":   "pubMarkRepo",
-		"/pub/errstring":  "pubErrString",
-		"/pub/clean":      "pubClean",
-		"/pub/valid":      "pubValidation",
-		"/pub/deep":       "pubDeepEnvelope",
-		"/pub/guarded":    "pubGuarded",
-		"/pub/branch":     "pubBranchGuard",
-		"/pub/reassigned": "pubReassignedGuard",
-		"/pub/403":        "pub403",
+		"/pub/repo":        "pubRepoDirect",
+		"/pub/sprintf":     "pubSprintf",
+		"/pub/alias":       "pubAlias",
+		"/pub/callee":      "pubCallee",
+		"/pub/tx":          "pubTx",
+		"/pub/msgvar":      "pubMsgVar",
+		"/pub/markrepo":    "pubMarkRepo",
+		"/pub/errstring":   "pubErrString",
+		"/pub/clean":       "pubClean",
+		"/pub/valid":       "pubValidation",
+		"/pub/deep":        "pubDeepEnvelope",
+		"/pub/guarded":     "pubGuarded",
+		"/pub/branch":      "pubBranchGuard",
+		"/pub/reassigned":  "pubReassignedGuard",
+		"/pub/403":         "pub403",
+		"/pub/batchreason": "pubBatchReason",
+		"/pub/batchclean":  "pubBatchClean",
+		"/pub/batchsan":    "pubBatchSanitized",
 	}
 	violations := adminRawErrorViolations(decls, entries)
 	joined := strings.Join(violations, "\n")
-	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString", "pubDeepEnvelope", "pubBranchGuard", "pubReassignedGuard"} {
+	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString", "pubDeepEnvelope", "pubBranchGuard", "pubReassignedGuard", "pubBatchReason"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("synthetic admin gate must name %q; violations: %v", want, violations)
 		}
 	}
-	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded"} {
+	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded", "pubBatchClean", "pubBatchSanitized"} {
 		if strings.Contains(joined, quiet) {
 			t.Errorf("synthetic admin gate must stay silent on %q; violations: %v", quiet, violations)
 		}
 	}
-	if len(violations) != 11 {
-		t.Errorf("synthetic admin gate violations = %d, want exactly 11: %v", len(violations), violations)
+	if len(violations) != 12 {
+		t.Errorf("synthetic admin gate violations = %d, want exactly 12: %v", len(violations), violations)
 	}
 }
