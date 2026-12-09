@@ -198,8 +198,21 @@ func (h *Handler) setUserInbounds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 计量伴生入站不可分配：分配只认原入站，端点改指在拉取时完成。
+	// F1-C-NEW-01：CompanionOf 是明文列，走原始行读——严格版读在密钥
+	// 解不开时报错，会让坏伴生行静默绕过本守卫（与 inboundDelete 的
+	// 原始行口径一致）；读库失败或行消失时 fail-closed 中止分配，
+	// 不得当作“不是伴生行”放行。
 	for _, id := range inboundIDsToCheck {
-		if row, err := h.repo.GetNodeInbound(id); err == nil && row != nil && row.CompanionOf > 0 {
+		row, err := h.repo.GetNodeInboundRaw(id)
+		if err != nil {
+			respondInternalError(w, "setUserInbounds: GetNodeInboundRaw failed", err)
+			return
+		}
+		if row == nil {
+			respondInternalError(w, "setUserInbounds: GetNodeInboundRaw failed", fmt.Errorf("inbound %d not found after validation", id))
+			return
+		}
+		if row.CompanionOf > 0 {
 			response.WriteJSON(w, response.ErrDefault("计量伴生入站不能分配给用户"))
 			return
 		}

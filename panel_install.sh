@@ -142,7 +142,7 @@ github_download_failure_hint() {
 
 # 脚本版本号：每次修改脚本后递增，确保用户拉到最新版
 # 自更新检查会比对仓库中的最新版本，不一致时自动重拉
-SCRIPT_VERSION="20261206.02"
+SCRIPT_VERSION="20261209.01"
 
 # --- 自更新检查 ---
 # F-006：旧实现从 main 分支 raw 拉脚本、仅比对 SCRIPT_VERSION 字符串就
@@ -396,10 +396,10 @@ ensure_small_host_swap() {
     in_fstab="1"
   fi
 
-  # 已启用判定用 /proc/swaps 实读（swapon --show 的数据源），不
-  # 依赖 util-linux 的输出格式。
+  # 已启用判定读 OVO_PROC_SWAPS_FILE（缺省 /proc/swaps，即 swapon
+  # --show 的数据源），不依赖 util-linux 的输出格式。
   local active=""
-  if grep -q "^${swap_file} " /proc/swaps 2>/dev/null; then
+  if grep -q "^${swap_file} " "${OVO_PROC_SWAPS_FILE:-/proc/swaps}" 2>/dev/null; then
     active="1"
   fi
 

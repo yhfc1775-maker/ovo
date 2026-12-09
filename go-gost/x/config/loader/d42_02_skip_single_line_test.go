@@ -352,6 +352,79 @@ func TestD42B_02AllTypedSkipsWithBadHopStartsEmpty(t *testing.T) {
 	d42AssertLogMentions(t, logFile, "skipping hop", "d42b02-bad-hop")
 }
 
+// F1-D-NEW-01 (D42B-02 (3)): one paused service + one malformed
+// (generic-skip) service and zero good services must still start
+// empty. The paused service is skipped before ParseService, so it
+// is not a service that was "attempted to parse" — counting it in
+// the D42-02 guard's want let this combination refuse the cold
+// start and Fatal-loop the agent, locking the panel out of the one
+// channel that could unpause the service. The control is
+// TestD42_02LenientFailsWhenNothingLoads: with no paused service
+// present, a lone malformed service must still refuse to start.
+func TestD42B_02PausedPlusBadServiceStartsEmpty(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	paused := d42GoodService("f1d-paused-svc")
+	paused.Metadata = map[string]any{"paused": true}
+	cfg := &config.Config{
+		Services: []*config.ServiceConfig{
+			paused,
+			{Name: "f1d-bad-svc", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "invalid-listener"}},
+		},
+	}
+	d42Load(t, logFile, cfg)
+	if len(registry.ServiceRegistry().GetAll()) != 0 {
+		t.Fatal("no service may be loaded: the only service was paused, the other malformed")
+	}
+	d42AssertLogMentions(t, logFile, "skipping service", "f1d-bad-svc", "unknown listener: invalid-listener")
+}
+
+// F1-D-NEW-01 sweep (D42B-02 (4)): one empty-name service + one
+// malformed service and zero good services must still start empty.
+// Same shape as (3): skipEmptyName drops the empty-name service
+// before ParseService, so it was never attempted to parse and must
+// not count toward the guard's want either.
+func TestD42B_02EmptyNamePlusBadServiceStartsEmpty(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	cfg := &config.Config{
+		Services: []*config.ServiceConfig{
+			{Name: "", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "tcp"}},
+			{Name: "f1d-bad-svc", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "invalid-listener"}},
+		},
+	}
+	d42Load(t, logFile, cfg)
+	if len(registry.ServiceRegistry().GetAll()) != 0 {
+		t.Fatal("no service may be loaded: the only service was empty-named, the other malformed")
+	}
+	d42AssertLogMentions(t, logFile, "skipping service", "f1d-bad-svc", "unknown listener: invalid-listener")
+}
+
+// F1-D-NEW-01 sweep (D42B-02 (5)): one typed-skipped service
+// (ghost chain) + one malformed service and zero good services
+// must still start empty. The ghost service was attempted but
+// skipped for a stale reference, not a malformed line — the empty
+// state is not entirely attributable to malformed lines, so the
+// guard must not refuse a start the panel can still fix by
+// pushing a fresh config. Control for the guard's other side is
+// TestD42_02LenientFailsWhenNothingLoads (lone malformed service
+// still refuses).
+func TestD42B_02TypedPlusBadServiceStartsEmpty(t *testing.T) {
+	defer d42Cleanup(t)()
+	logFile := d42LogFile(t)
+	cfg := &config.Config{
+		Services: []*config.ServiceConfig{
+			{Name: "f1d-ghost-svc", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto", Chain: "f1d-missing-chain"}, Listener: &config.ListenerConfig{Type: "tcp"}},
+			{Name: "f1d-bad-svc", Addr: "127.0.0.1:0", Handler: &config.HandlerConfig{Type: "auto"}, Listener: &config.ListenerConfig{Type: "invalid-listener"}},
+		},
+	}
+	d42Load(t, logFile, cfg)
+	if len(registry.ServiceRegistry().GetAll()) != 0 {
+		t.Fatal("no service may be loaded: the only services were typed-skipped and malformed")
+	}
+	d42AssertLogMentions(t, logFile, "skipping service", "f1d-bad-svc", "unknown listener: invalid-listener")
+}
+
 // A failed reload must roll back to the previous config even when
 // that config only loads leniently: the previous config is the
 // last-known-good runtime state, proven loadable at cold start.

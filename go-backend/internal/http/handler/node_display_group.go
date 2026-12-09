@@ -391,7 +391,11 @@ func (h *Handler) nodeBatchSetGroup(w http.ResponseWriter, r *http.Request) {
 		rows, err := h.repo.SetNodeDisplayGroup(id, group)
 		if err != nil {
 			fail++
-			failures = appendBatchFailureReason(failures, id, "", "设置分组失败："+err.Error())
+			// F1-B1-NEW-01 同族：与 nodeUpdateOrder 同款直拼（B1 轮
+			// 枚举漏记本站；SetNodeDisplayGroup 同样返回未标记的
+			// gorm 原错，须 markRepoError 后走 appendBatchFailure
+			// 泛化，Reason 只给通用文案，详情记服务端日志）。
+			failures = appendBatchFailure(failures, id, "", batchFailureErr(markRepoError(err)))
 			continue
 		}
 		if rows == 0 {

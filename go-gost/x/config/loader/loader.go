@@ -199,13 +199,50 @@ func (l *loader) load(cfg *config.Config, lenient bool) error {
 		// guard refuses a cold start the panel can no longer
 		// fix (paused services cannot be unpaused while the
 		// agent Fatal-loops and loses panel contact).
+		// F1-D-NEW-01: count only services actually attempted to
+		// parse, and refuse only when the empty state is entirely
+		// attributable to malformed lines. A paused service is
+		// skipped before ParseService (register, service section)
+		// and an empty-name service is dropped by skipEmptyName,
+		// so neither was ever attempted — counting them in want
+		// let "1 paused + 1 malformed service, zero good
+		// services" trip the guard and Fatal-loop the agent,
+		// contradicting the D42B-02 intent above (the panel is
+		// the only channel that can unpause / push a fresh
+		// config, and it is unreachable while the agent
+		// Fatal-loops). The same holds for a typed-skipped
+		// service (ghost chain/limiter/resolver/hop): it was
+		// attempted but skipped for a stale reference, not a
+		// malformed line — with zero loaded, attempted =
+		// typed + generic, so want == skippedServiceGeneric is
+		// exactly "no service was typed-skipped", and a ghost
+		// service beside a malformed one also starts empty
+		// (findings F1-D-NEW-01, "等价" formulation). Only when
+		// every attempted service failed on a malformed line,
+		// with no paused / empty-name / typed remainder, is the
+		// config unusable and the start refused. Note the
+		// want-only change alone does NOT fix the paused+bad
+		// combination — the bad service itself was attempted, so
+		// want is still 1 — the pre-parse-skip condition is what
+		// unblocks it (verified: new tests still FAILed on the
+		// want-only edit, see work-d/fixd-wantonly.log).
 		want := 0
+		skippedBeforeParse := 0
 		for _, svc := range cfg.Services {
-			if svc != nil {
-				want++
+			if svc == nil {
+				continue
 			}
+			if strings.TrimSpace(svc.Name) == "" {
+				skippedBeforeParse++
+				continue
+			}
+			if paused, _ := svc.Metadata["paused"].(bool); paused {
+				skippedBeforeParse++
+				continue
+			}
+			want++
 		}
-		if want > 0 && len(registry.ServiceRegistry().GetAll()) == 0 {
+		if want > 0 && want == skippedServiceGeneric && skippedBeforeParse == 0 && len(registry.ServiceRegistry().GetAll()) == 0 {
 			return fmt.Errorf("D42-02: cold start skipped %d single-line parse error(s) in the service section but no service could be loaded; refusing to start with an unusable config", skippedServiceGeneric)
 		}
 	}
