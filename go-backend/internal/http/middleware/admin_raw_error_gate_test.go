@@ -54,8 +54,19 @@ import (
 //      出）内，凡 response.Err／ErrDefault 的消息实参含仓储错误
 //      文本即违规；F1-B1-NEW-01 起同扫 appendBatchFailureReason
 //      的 reason 实参（下标 3）——批量 Reason 通道同样是回面，
-//      且不经 batchFailureErr 净化。appendBatchFailure 不在扫
-//      描面：其 err 实参经内置 batchFailureErr 泛化，属净化槽。
+//      且不经 batchFailureErr 净化。F2-X-NEW-01 起同扫
+//      appendBatchFailure 的 err 实参（下标 3）：batchFailureErr
+//      只泛化已标记错误（repoError／StorageError），未标记的
+//      gorm 原错原样进 Reason——“走 batchFailureErr 即净化”的
+//      前提不成立（8 处漏网的根因）。故该通道违规当且仅当
+//      「仓储来源且未标记」（adminErrTainted 且非 adminErrMarked）：
+//      源头已标记（getTunnelRecord 等内含 markRepoError）或业务／
+//      agent 错不违规；batchFailureErr(...) 包装本身计为已净化。
+//      已知局限：谓词看不见“标记”，只能认调用点的包装形态——
+//      batchFailureErr(未标记错) 在谓词下仍算净化（与 46 处既有
+//      站点的记账一致：其安全依赖调用点按已定 idiom 先标记，
+//      详见 fix-X.md）；闭包中转（failureErr 之类）按调用点实参
+//      判定（adminClosureCallArgs）。
 // 固定校验文案天然沉默：`Err(403, "无权限")`、`ErrDefault("请求
 // 参数错误")` 等字面量消息无污染；校验错（parseTrafficLimit 的
 // flowErr、normalizeAndValidateConfigValue、HashPassword 安全
@@ -324,7 +335,7 @@ func adminTracesToRepo(e ast.Expr, env adminTaintEnv) bool {
 	case *ast.SelectorExpr:
 		return adminTracesToRepo(node.X, env)
 	case *ast.Ident:
-		prod := governingProducer(env.body, node.Name, node.Pos())
+		prod := adminGoverningProducer(env.body, node.Name, node.Pos())
 		if prod == nil || env.pseen[prod.Pos()] {
 			return false
 		}
@@ -445,8 +456,23 @@ func adminErrTainted(e ast.Expr, env adminTaintEnv) bool {
 			return false
 		}
 
-		prod := governingProducer(env.body, node.Name, node.Pos())
-		if prod == nil || env.pseen[prod.Pos()] {
+		prod := adminGoverningProducer(env.body, node.Name, node.Pos())
+		if prod == nil {
+			// 闭包形参（F2-X-NEW-01）：failureErr 之类把
+			// appendBatchFailure 藏进闭包的形态，形参在体外无
+			// 赋值、主导赋值查不到；按同一体内的调用点实参判定，
+			// 任一实参污染即污染。
+			if litPos, cargs, ok := adminClosureCallArgs(env.body, node.Name, node.Pos()); ok && !env.pseen[litPos] {
+				env.pseen[litPos] = true
+				for _, a := range cargs {
+					if adminErrTainted(a, env) {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		if env.pseen[prod.Pos()] {
 			return false
 		}
 		if index := adminProducerResultIndex(env.body, node.Name, prod); index >= 0 {
@@ -496,6 +522,321 @@ func adminErrTainted(e ast.Expr, env adminTaintEnv) bool {
 	return false
 }
 
+// adminFreshEnv 复制污染判定环境、只换新的 visited／pseen 集：
+// adminErrTainted 与 adminErrMarked 是同一表达式上的两道判定，
+// 共用集会让先跑的一道把生产者位置记为“已见”，后跑的一道误判
+// 为环而返回 false（对标记判定即误判为未标记、误报）。边界处
+// 两道各用新鲜集；body／decls／bind／depth 保持一致。
+func adminFreshEnv(env adminTaintEnv) adminTaintEnv {
+	return adminTaintEnv{decls: env.decls, body: env.body, depth: env.depth, visited: map[string]bool{}, pseen: map[token.Pos]bool{}, bind: env.bind}
+}
+
+// adminClosureCallArgs 找到函数体内包含 usePos 的最内层函数字面
+// 量所赋给的变量，返回该变量在同一体内的全部调用点上、对应形参
+// 位置的实参。供闭包中转判定：failureErr 之类把 appendBatchFailure
+// 藏进闭包的形态，形参本身在体外无赋值，主导赋值查不到，必须按
+// 调用点实参判定。找不到字面量／变量／调用点时 ok=false。
+// 返回字面量位置供调用方记 pseen 防环。
+func adminClosureCallArgs(body *ast.BlockStmt, name string, usePos token.Pos) (token.Pos, []ast.Expr, bool) {
+	if body == nil {
+		return token.NoPos, nil, false
+	}
+	var lit *ast.FuncLit
+	ast.Inspect(body, func(n ast.Node) bool {
+		fl, ok := n.(*ast.FuncLit)
+		if !ok || !(fl.Pos() < usePos && usePos < fl.End()) {
+			return true
+		}
+		if lit == nil || fl.Pos() > lit.Pos() {
+			lit = fl
+		}
+		return true
+	})
+	if lit == nil || lit.Type == nil || lit.Type.Params == nil {
+		return token.NoPos, nil, false
+	}
+	idx := -1
+	pos := 0
+	for _, field := range lit.Type.Params.List {
+		for _, pname := range field.Names {
+			if pname.Name == name {
+				idx = pos
+			}
+			pos++
+		}
+	}
+	if idx < 0 {
+		return token.NoPos, nil, false
+	}
+	varName := ""
+	ast.Inspect(body, func(n ast.Node) bool {
+		if varName != "" {
+			return false
+		}
+		switch stmt := n.(type) {
+		case *ast.AssignStmt:
+			for i, rhs := range stmt.Rhs {
+				if fl, ok := rhs.(*ast.FuncLit); ok && fl.Pos() == lit.Pos() {
+					if i < len(stmt.Lhs) {
+						if id, ok := stmt.Lhs[i].(*ast.Ident); ok {
+							varName = id.Name
+							return false
+						}
+					}
+				}
+			}
+		case *ast.DeclStmt:
+			if gd, ok := stmt.Decl.(*ast.GenDecl); ok {
+				for _, spec := range gd.Specs {
+					if vs, ok := spec.(*ast.ValueSpec); ok {
+						for i, v := range vs.Values {
+							if fl, ok := v.(*ast.FuncLit); ok && fl.Pos() == lit.Pos() {
+								if i < len(vs.Names) {
+									varName = vs.Names[i].Name
+									return false
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		return true
+	})
+	if varName == "" {
+		return token.NoPos, nil, false
+	}
+	var args []ast.Expr
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		id, ok := call.Fun.(*ast.Ident)
+		if !ok || id.Name != varName {
+			return true
+		}
+		if idx < len(call.Args) {
+			args = append(args, call.Args[idx])
+		}
+		return true
+	})
+	if len(args) == 0 {
+		return token.NoPos, nil, false
+	}
+	return lit.Pos(), args, true
+}
+
+// adminErrMarked 报告错误值是否携带仓储标记（repoError／
+// StorageError）：仅用于 appendBatchFailure 通道——batchFailureErr
+// 只泛化已标记错误，未标记的仓储错原样进 Reason，故该通道违规当
+// 且仅当「仓储来源且未标记」。response.Err／Reason 通道不用本判
+// 定（直出即违规，标记与否不改变回执含原文的事实；合成自检
+// pubMarkRepo 仍须被逮住）。
+// 判定：markRepoError／batchFailureErr 包装本身计已标记；仓储根
+// 调用原错计未标记；gorm 句柄 .Error 字段计未标记；错误构造器要
+// 求全部污染实参均已标记（%w 保留 errors.As 链、%v 不保留——本
+// 判定不区分动词，%v 携带已标记错误时判为已标记是已知局限；54
+// 处重扫确认现行批量通道的 %w 包装均用 %w、无 %v 携带仓储错）；
+// 同包被调函数要求其全部 return 的错误位均已标记或无仓储来源；
+// 复合字面量（forwardDeleteDisclosureError 等）要求全部污染字段
+// 均已标记。无法追溯来源的标识符计未标记（保守：adminErrTainted
+// 已判污染时才查本判定，未知来源不判污染、走不到这里）。
+func adminErrMarked(e ast.Expr, env adminTaintEnv) bool {
+	for {
+		paren, ok := e.(*ast.ParenExpr)
+		if !ok {
+			break
+		}
+		e = paren.X
+	}
+	switch node := e.(type) {
+	case *ast.StarExpr:
+		return adminErrMarked(node.X, env)
+	case *ast.Ident:
+		if node.Name == "nil" {
+			return true
+		}
+		if bound, ok := env.bind[node.Name]; ok {
+			child := env
+			child.body = bound.body
+			child.bind = map[string]adminBoundExpr{}
+			for k, v := range env.bind {
+				if k != node.Name {
+					child.bind[k] = v
+				}
+			}
+			return adminErrMarked(bound.expr, child)
+		}
+		prod := adminGoverningProducer(env.body, node.Name, node.Pos())
+		if prod == nil {
+			// 闭包形参：全部调用点实参均须已标记（或无仓储来
+			// 源），任一未标记的仓储来源即未标记。
+			if litPos, cargs, ok := adminClosureCallArgs(env.body, node.Name, node.Pos()); ok && !env.pseen[litPos] {
+				env.pseen[litPos] = true
+				for _, a := range cargs {
+					if adminErrTainted(a, adminFreshEnv(env)) && !adminErrMarked(a, adminFreshEnv(env)) {
+						return false
+					}
+				}
+				return true
+			}
+			return false
+		}
+		if index := adminProducerResultIndex(env.body, node.Name, prod); index >= 0 {
+			if call, ok := prod.(*ast.CallExpr); ok {
+				return adminCalleeReturnsMarked(call, env, index)
+			}
+		}
+		if env.pseen[prod.Pos()] {
+			return false
+		}
+		env.pseen[prod.Pos()] = true
+		return adminErrMarked(prod, env)
+	case *ast.SelectorExpr:
+		// gorm 句柄的 .Error 字段是未标记原错。
+		return false
+	case *ast.CallExpr:
+		if id, ok := node.Fun.(*ast.Ident); ok && (id.Name == "markRepoError" || id.Name == "batchFailureErr") {
+			return true
+		}
+		if adminRepoRootedCall(node) {
+			return false
+		}
+		if isErrorConstructor(node) {
+			for _, arg := range node.Args {
+				if adminErrTainted(arg, adminFreshEnv(env)) && !adminErrMarked(arg, adminFreshEnv(env)) {
+					return false
+				}
+			}
+			return true
+		}
+		return adminCalleeReturnsMarked(node, env)
+	case *ast.CompositeLit:
+		for _, elt := range node.Elts {
+			if kv, ok := elt.(*ast.KeyValueExpr); ok {
+				// F2-X-NEW-01：cause 字段不进 Error() 文本——
+				// forwardDeleteDisclosureError.Error() 只返回 msg，
+				// cause 仅供 Unwrap/日志；且 cause 若被标记，
+				// batchFailureErr 经 errors.As 找到它会把整条披露
+				// 泛化掉（R19-X-01 披露丢失），故 cause 必须保持未
+				// 标记。门的职责是追踪能进回执的文本，cause 不在其中。
+				if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "cause" {
+					continue
+				}
+				if adminErrTainted(kv.Value, adminFreshEnv(env)) && !adminErrMarked(kv.Value, adminFreshEnv(env)) {
+					return false
+				}
+				continue
+			}
+			if adminErrTainted(elt, adminFreshEnv(env)) && !adminErrMarked(elt, adminFreshEnv(env)) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// adminCalleeReturnsMarked 报告同包被调函数的错误返回是否全部已
+// 标记（或无仓储来源）：任一 return 的错误位「仓储来源且未标记」
+// 即未标记。深度上限与防环与 adminExpandCallee 同口径；resultIndex
+// 有值时只看该位（与 adminErrTainted 的 Ident 分支同形：多值赋
+// 值的非末位结果按文本口径），否则看末位（Go 惯例 error 居末）。
+func adminCalleeReturnsMarked(call *ast.CallExpr, env adminTaintEnv, resultIndex ...int) bool {
+	if env.depth >= 6 {
+		return false
+	}
+	key := adminCalleeKey(call)
+	if key == "" || env.visited[key] {
+		return false
+	}
+	cd, ok := env.decls[key]
+	if !ok || cd.decl.Body == nil {
+		return false
+	}
+	env.visited[key] = true
+	defer delete(env.visited, key)
+	child := env.child(cd.decl.Body, adminBindParams(cd, call, env.body))
+	marked := true
+	ast.Inspect(cd.decl.Body, func(m ast.Node) bool {
+		if !marked {
+			return false
+		}
+		ret, ok := m.(*ast.ReturnStmt)
+		if !ok || len(ret.Results) == 0 {
+			return true
+		}
+		index := len(ret.Results) - 1
+		if len(resultIndex) > 0 {
+			index = resultIndex[0]
+		}
+		if index < 0 || index >= len(ret.Results) {
+			return true
+		}
+		res := ret.Results[index]
+		if len(resultIndex) > 0 {
+			if adminTextTainted(res, adminFreshEnv(child)) && !adminErrMarked(res, adminFreshEnv(child)) {
+				marked = false
+				return false
+			}
+		} else {
+			if adminErrTainted(res, adminFreshEnv(child)) && !adminErrMarked(res, adminFreshEnv(child)) {
+				marked = false
+				return false
+			}
+		}
+		return true
+	})
+	return marked
+}
+
+// adminGoverningProducer 是 governingProducer 的管理员门本地版，
+// 多一条自引用跳过：use 落在本次赋值语句内时（err =
+// fmt.Errorf("%w", err) 的 RHS 读旧值），本次赋值不是该 use 的
+// 生产者，取上一次赋值。共享版按源码位置取最近一次，会把自引用
+// 重赋值当成生产者、再被 pseen 当环掐掉，造成漏报——:317 的两条
+// deleteTunnelAndCleanupWithOutcome 失败返回（processTunnelDeleteWithForwards
+// :511/:528 的 err = fmt.Errorf("%w；%s", err, ...) 后 return err）
+// 即因此隐身。闭包捕获外层变量的形态下本规则会取上一次赋值（闭
+// 包执行在赋值之后、本应见新值），是已知近似：本门内闭包中转只
+// 走形参（adminClosureCallArgs），无捕获外层错误标识符的形态。
+func adminGoverningProducer(body *ast.BlockStmt, name string, before token.Pos) ast.Expr {
+	var best *ast.AssignStmt
+	ast.Inspect(body, func(n ast.Node) bool {
+		as, ok := n.(*ast.AssignStmt)
+		if !ok || as.Pos() >= before {
+			return true
+		}
+		if as.Pos() <= before && before < as.End() {
+			return true
+		}
+		for _, lhs := range as.Lhs {
+			if id, ok := lhs.(*ast.Ident); ok && id.Name == name {
+				if best == nil || as.Pos() > best.Pos() {
+					best = as
+				}
+			}
+		}
+		return true
+	})
+	if best == nil {
+		return nil
+	}
+	for i, lhs := range best.Lhs {
+		if id, ok := lhs.(*ast.Ident); ok && id.Name == name {
+			if len(best.Rhs) == len(best.Lhs) {
+				return best.Rhs[i]
+			}
+			if len(best.Rhs) == 1 {
+				return best.Rhs[0]
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
 // adminTextTainted 判定字符串表达式是否可能含仓储错误文本：
 // `.Error()` 的接收者是污染错误值；Sprintf／Sprint／Join／
 // append／`+` 任一操作数含仓储错误文本；同包被调 return 的文本
@@ -523,8 +864,21 @@ func adminTextTainted(e ast.Expr, env adminTaintEnv) bool {
 			}
 			return adminTextTainted(bound.expr, child)
 		}
-		prod := governingProducer(env.body, node.Name, node.Pos())
-		if prod == nil || env.pseen[prod.Pos()] {
+		prod := adminGoverningProducer(env.body, node.Name, node.Pos())
+		if prod == nil {
+			// 闭包形参（F2-X-NEW-01，与 adminErrTainted 同形）：
+			// 任一调用点实参含仓储文本即污染。
+			if litPos, cargs, ok := adminClosureCallArgs(env.body, node.Name, node.Pos()); ok && !env.pseen[litPos] {
+				env.pseen[litPos] = true
+				for _, a := range cargs {
+					if adminErrTainted(a, env) || adminTextTainted(a, env) {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		if env.pseen[prod.Pos()] {
 			return false
 		}
 		if adminGuardedRepositoryError(env.body, node.Name, node.Pos()) {
@@ -604,12 +958,15 @@ type adminRawSite struct {
 }
 
 // adminRawErrorSites 返回函数体内全部「response.Err／ErrDefault
-// 且消息实参含仓储错误文本」的调用点，以及「appendBatchFailureReason
+// 且消息实参含仓储错误文本」的调用点、「appendBatchFailureReason
 // 的 reason 实参含仓储错误文本」的调用点（F1-B1-NEW-01：批量 Reason
-// 通道同样是回面，reason 不经 batchFailureErr 净化；appendBatchFailure
-// 不在此列，其 err 实参经内置 batchFailureErr 泛化，属净化槽）。
+// 通道同样是回面，reason 不经 batchFailureErr 净化），以及
+// 「appendBatchFailure 的 err 实参含未标记的仓储错误文本」的调用点
+// （F2-X-NEW-01：batchFailureErr 只泛化已标记错误，未标记的 gorm
+// 原错原样进 Reason；违规当且仅当仓储来源且未标记）。
 // Err 的消息在下标 1、ErrDefault 的消息在下标 0、
-// appendBatchFailureReason 的 reason 在下标 3。
+// appendBatchFailureReason 的 reason 在下标 3、appendBatchFailure
+// 的 err 在下标 3。
 func adminRawErrorSites(fset *token.FileSet, decls map[string]*handlerDecl, hd *handlerDecl) []adminRawSite {
 	var sites []adminRawSite
 	body := hd.decl.Body
@@ -648,6 +1005,24 @@ func adminRawErrorSites(fset *token.FileSet, decls map[string]*handlerDecl, hd *
 			if len(call.Args) >= 4 {
 				env := adminTaintEnv{decls: decls, body: body, visited: map[string]bool{}, pseen: map[token.Pos]bool{}, bind: map[string]adminBoundExpr{}}
 				if adminTextTainted(call.Args[3], env) {
+					sites = append(sites, adminRawSite{
+						file: filepath.Base(hd.file),
+						line: fset.Position(call.Pos()).Line,
+						fn:   declKey(hd.decl),
+					})
+				}
+			}
+			return true
+		}
+		// F2-X-NEW-01：批量 err 通道——appendBatchFailure 的 err
+		// 实参（下标 3）含未标记的仓储错误文本即违规（tunnelUpdateOrder
+		// :5553 的裸 err 即此形态）。batchFailureErr(...) 包装本身
+		// 计已净化（谓词的已知局限，见文件头）；源头已标记或业务／
+		// agent 错不违规。污染与标记两道各用新鲜集（见 adminFreshEnv）。
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "appendBatchFailure" {
+			if len(call.Args) >= 4 {
+				env := adminTaintEnv{decls: decls, body: body, visited: map[string]bool{}, pseen: map[token.Pos]bool{}, bind: map[string]adminBoundExpr{}}
+				if adminErrTainted(call.Args[3], env) && !adminErrMarked(call.Args[3], adminFreshEnv(env)) {
 					sites = append(sites, adminRawSite{
 						file: filepath.Base(hd.file),
 						line: fset.Position(call.Pos()).Line,
@@ -711,7 +1086,7 @@ func adminRawErrorViolations(decls map[string]*handlerDecl, entries map[string]s
 			}
 			seen[key] = true
 			violations = append(violations, fmt.Sprintf(
-				"admin route %v handler %s (%s:%d) returns warehouse-sourced error text (response.Err/ErrDefault or appendBatchFailureReason reason with repository-tainted text) — log it server-side and return a generic message (R2-F4-01 gate; batch Reason channel: F1-B1-NEW-01)",
+				"admin route %v handler %s (%s:%d) returns warehouse-sourced error text (response.Err/ErrDefault, appendBatchFailureReason reason, or appendBatchFailure err with unmarked repository-tainted text) — log it server-side and return a generic message (R2-F4-01 gate; batch Reason channel: F1-B1-NEW-01; batch err channel: F2-X-NEW-01)",
 				patterns, owner, site.file, site.line))
 		}
 	}
@@ -755,9 +1130,11 @@ func TestAdminRawErrorGate(t *testing.T) {
 
 // TestAdminRawErrorGateSynthetic 是门的合成变异自检：谓词必须逮
 // 住直出／Sprintf 插值／異名变量／被调转手／tx 字段／消息变量／
-// markRepoError 透明包装／errString 文本透传／批量 Reason 直拼
-// 九形态，对合规形态（记日志＋通用文案）、校验错形态、固定 403
-// 文案、批量固定文案与 appendBatchFailure 净化槽保持沉默——任
+// markRepoError 透明包装／errString 文本透传／批量 Reason 直拼／
+// 深层信封／分支守卫／重赋值守卫／批量 err 直传／批量 err %w 包
+// 装／闭包中转直传十五形态，对合规形态（记日志＋通用文案）、校验
+// 错形态、固定 403 文案、批量固定文案、源头已标记的批量 err 直传、
+// 批量业务错、闭包内已净化与 appendBatchFailure 净化槽保持沉默——任
 // 一不符即门退化、当场报红。本测试在基线树上必须全绿（谓词本
 // 身成立的证明，与真实门在基线树上红 176 处对照）。
 func TestAdminRawErrorGateSynthetic(t *testing.T) {
@@ -797,7 +1174,9 @@ func errString(err error) string {
 }
 
 // F1-B1-NEW-01：批量 Reason 通道桩。appendBatchFailureReason 不净化
-// reason 实参；appendBatchFailure 经内置 batchFailureErr 泛化，属净化槽。
+// reason 实参。F2-X-NEW-01：appendBatchFailure 经内置 batchFailureErr
+// 泛化，但只泛化已标记错误——未标记的仓储原错原样进 Reason，故其
+// err 实参同样在扫描面内（见本文件头注释）。
 type batchFailureDetail struct{ ID int64; Name string; Reason string }
 
 func appendBatchFailureReason(failures []batchFailureDetail, id int64, name, reason string) []batchFailureDetail {
@@ -912,6 +1291,62 @@ func (h *Handler) pubBatchSanitized(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// F2-X-NEW-01：批量 err 通道三形态必抓——裸 err 直传、%w 包装直
+// 传、闭包中转直传；源头已标记的直传、业务错直传、闭包内已净化
+// 三形态必沉默（与 mutations.go:5589／:5608／kernel.go:2732 同形）。
+func (h *Handler) pubBatchLeak(w http.ResponseWriter, r *http.Request) {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		appendBatchFailure(nil, 7, "", err)
+		return
+	}
+}
+
+func (h *Handler) pubBatchLeakWrap(w http.ResponseWriter, r *http.Request) {
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		appendBatchFailure(nil, 7, "", fmt.Errorf("隧道删除失败：%w", err))
+		return
+	}
+}
+
+func (h *Handler) pubBatchMarkedHelper(w http.ResponseWriter, r *http.Request) {
+	_, err := h.loadMarked(1)
+	if err != nil {
+		appendBatchFailure(nil, 7, "", err)
+		return
+	}
+}
+
+func (h *Handler) pubBatchBusiness(w http.ResponseWriter, r *http.Request) {
+	if err := parseLimit(); err != nil {
+		appendBatchFailure(nil, 7, "", err)
+		return
+	}
+}
+
+func (h *Handler) pubBatchClosureLeak(w http.ResponseWriter, r *http.Request) {
+	failureErr := func(id int64, name string, err error) batchFailureDetail {
+		return appendBatchFailure(nil, id, name, err)[0]
+	}
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		failureErr(7, "", err)
+		return
+	}
+}
+
+func (h *Handler) pubBatchClosureClean(w http.ResponseWriter, r *http.Request) {
+	failureErr := func(id int64, name string, err error) batchFailureDetail {
+		return appendBatchFailure(nil, id, name, batchFailureErr(markRepoError(err)))[0]
+	}
+	_, err := h.repo.Lookup(1)
+	if err != nil {
+		failureErr(7, "", err)
+		return
+	}
+}
+
 func (h *Handler) pubClean(w http.ResponseWriter, r *http.Request) {
 	_, err := h.repo.Lookup(1)
 	if err != nil {
@@ -994,20 +1429,26 @@ func (h *Handler) adminRaw(w http.ResponseWriter, r *http.Request) {
 		"/pub/batchreason": "pubBatchReason",
 		"/pub/batchclean":  "pubBatchClean",
 		"/pub/batchsan":    "pubBatchSanitized",
+		"/pub/batchleak":   "pubBatchLeak",
+		"/pub/batchwrap":   "pubBatchLeakWrap",
+		"/pub/batchmarked": "pubBatchMarkedHelper",
+		"/pub/batchbiz":    "pubBatchBusiness",
+		"/pub/batchclos":   "pubBatchClosureLeak",
+		"/pub/batchclosok": "pubBatchClosureClean",
 	}
 	violations := adminRawErrorViolations(decls, entries)
 	joined := strings.Join(violations, "\n")
-	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString", "pubDeepEnvelope", "pubBranchGuard", "pubReassignedGuard", "pubBatchReason"} {
+	for _, want := range []string{"pubRepoDirect", "pubSprintf", "pubAlias", "pubCallee", "pubTx", "pubMsgVar", "pubMarkRepo", "pubErrString", "pubDeepEnvelope", "pubBranchGuard", "pubReassignedGuard", "pubBatchReason", "pubBatchLeak", "pubBatchLeakWrap", "pubBatchClosureLeak"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("synthetic admin gate must name %q; violations: %v", want, violations)
 		}
 	}
-	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded", "pubBatchClean", "pubBatchSanitized"} {
+	for _, quiet := range []string{"pubClean", "pubValidation", "pub403", "adminRaw", "pubGuarded", "pubBatchClean", "pubBatchSanitized", "pubBatchMarkedHelper", "pubBatchBusiness", "pubBatchClosureClean"} {
 		if strings.Contains(joined, quiet) {
 			t.Errorf("synthetic admin gate must stay silent on %q; violations: %v", quiet, violations)
 		}
 	}
-	if len(violations) != 12 {
-		t.Errorf("synthetic admin gate violations = %d, want exactly 12: %v", len(violations), violations)
+	if len(violations) != 15 {
+		t.Errorf("synthetic admin gate violations = %d, want exactly 15: %v", len(violations), violations)
 	}
 }

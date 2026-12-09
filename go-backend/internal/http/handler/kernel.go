@@ -2728,8 +2728,11 @@ func (h *Handler) inboundBatchDelete(w http.ResponseWriter, r *http.Request) {
 	failureReason := func(id int64, name, reason string) batchFailureDetail {
 		return appendBatchFailureReason(nil, id, name, reason)[0]
 	}
+	// F2-X-NEW-01：本闭包是入站批删三处失败点的共用漏斗——三处 err
+	// 均为仓储来源（DeleteNodeInbound 未标记；另两处经 loadChainRefIndex
+	// 已标记，markRepoError 幂等），在此统一先标记再进批量 Reason。
 	failureErr := func(id int64, name string, err error) batchFailureDetail {
-		return appendBatchFailure(nil, id, name, err)[0]
+		return appendBatchFailure(nil, id, name, batchFailureErr(markRepoError(err)))[0]
 	}
 	// 预检：行不存在/伴生行按旧口径逐条记失败，不入两段流程。
 	for pos, id := range ids {
@@ -3022,7 +3025,9 @@ func (h *Handler) inboundBatchToggle(w http.ResponseWriter, r *http.Request) {
 		row.UpdatedTime = now
 		if err := h.repo.SaveNodeInbound(row); err != nil {
 			f++
-			failures = appendBatchFailure(failures, id, row.Name, err)
+			// F2-X-NEW-01：SaveNodeInbound 返回未标记的 gorm 原错，
+			// 先 markRepoError 再进批量 Reason（与 :5553 同款）。
+			failures = appendBatchFailure(failures, id, row.Name, batchFailureErr(markRepoError(err)))
 			continue
 		}
 		s++

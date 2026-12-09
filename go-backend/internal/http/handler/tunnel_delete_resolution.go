@@ -314,7 +314,12 @@ func (h *Handler) tunnelBatchDeleteWithForwards(w http.ResponseWriter, r *http.R
 		singleResult, failures, processErr := h.processTunnelDeleteWithForwards(tunnelID, action, req.TargetTunnelID)
 		if processErr != nil {
 			result.FailCount++
-			result.Failures = appendBatchFailure(result.Failures, tunnelID, tunnelName, processErr)
+			// F2-X-NEW-01：仓储错已在链路源头标记（cleanupTunnelForwardsDataPlane
+			// 的 ListForwardsByTunnel、deleteTunnelAndCleanupWithOutcome 的
+			// 内层先泛化），本处只套 batchFailureErr；替换目标业务哨兵
+			// （errTunnelDeleteTarget* 等）须原样透传（与单删入口哨兵
+			// 判别同口径），故不在此 markRepoError。
+			result.Failures = appendBatchFailure(result.Failures, tunnelID, tunnelName, batchFailureErr(processErr))
 			continue
 		}
 		// T-001：单条警告（白名单刷新失败等）须在 failures 分支
@@ -973,7 +978,10 @@ func (h *Handler) rollbackTunnelForwardMigrationPlans(plans []tunnelForwardMigra
 func (h *Handler) cleanupTunnelForwardsDataPlane(tunnelID int64) ([]model.ForwardRecord, error) {
 	forwards, err := h.repo.ListForwardsByTunnel(tunnelID)
 	if err != nil {
-		return nil, err
+		// F2-X-NEW-01：ListForwardsByTunnel 返回未标记的 gorm 原错，
+		// 在此源头标记——批删 :5596/:317 汇处只套 batchFailureErr
+		// 泛化已标记错，不在汇处标记（转发清理披露错须透传）。
+		return nil, markRepoError(err)
 	}
 	return h.cleanupForwardsDataPlane(tunnelID, forwards, "隧道", true)
 }
@@ -1238,7 +1246,10 @@ func (h *Handler) deleteTunnelAndCleanupWithOutcome(tunnelID int64) (*repo.Tunne
 		// nft 离线待清理形的残留转发库行仍保留，由
 		// formatTunnelDeleteFailureSummary 另行注明）。删隧道行失败
 		// 须披露已删转发数与标识，已删项不回滚。
-		return nil, fmt.Errorf("隧道删除失败：%w；%s；隧道记录仍保留", err, h.formatTunnelDeleteFailureSummary(tunnelID, deleted))
+		// F2-X-NEW-01：%w 内层先 markRepoError + batchFailureErr 泛化
+		// 仓储原文（DeleteTunnelCascadeWithOutcome 返回未标记的 gorm
+		// 原错），外层包装保留已删转发披露；与批删 :5608 同型。
+		return nil, fmt.Errorf("隧道删除失败：%w；%s；隧道记录仍保留", batchFailureErr(markRepoError(err)), h.formatTunnelDeleteFailureSummary(tunnelID, deleted))
 	}
 	if outcome == nil {
 		outcome = &repo.TunnelCascadeOutcome{}

@@ -822,7 +822,13 @@ func (h *Handler) fallbackForwardPortToDefaultBind(forward *forwardRecord, tunne
 		return "", err
 	}
 	if err := h.repo.UpdateForwardPortBindIP(forward.ID, node.ID, fp.Port, ""); err != nil {
-		return "", err
+		// F2-X-NEW-01（门多点名的第 9 处，见 fix-X.md）：UpdateForwardPortBindIP
+		// 返回未标记的 gorm 原错，在此源头标记——该错经下发循环 :743
+		// %w、syncForwardServicesWithWarnings、redeployTunnelAndForwards
+		// 直达 tunnelBatchRedeploy :5986 的批量 Reason；汇处为 agent
+		// 错混合域，不得在汇处统一标记。同步回执亦只守卫已标记错
+		// （AUD-02），故标记同时堵住转发创建/修改回执的同型泄漏。
+		return "", markRepoError(err)
 	}
 
 	warning := fmt.Sprintf("节点 %s 监听IP %s 不在主机网卡地址中，已自动回退为默认监听IP", strings.TrimSpace(node.Name), explicitBindIP)

@@ -3373,7 +3373,11 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 		guard, guardErr := h.checkNodeDeleteGuards(id)
 		if guardErr != nil {
 			fail++
-			failures = appendBatchFailure(failures, id, nodeName, guardErr)
+			// F2-X-NEW-01：守卫仓储错已在 collectNodeDeleteGuard 源头
+			// 标记，本处只套 batchFailureErr 泛化已标记错；在途占用
+			// 业务错（nodeOpInFlightError）须原样透传（与单删
+			// respondNodeOpInFlightError 同口径），故不在此 markRepoError。
+			failures = appendBatchFailure(failures, id, nodeName, batchFailureErr(guardErr))
 			continue
 		}
 		// R4-F2-02：同单删入口的兜底释放（循环内 defer 安全：正常
@@ -3417,7 +3421,9 @@ func (h *Handler) nodeBatchDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		if delErr != nil {
 			fail++
-			failures = appendBatchFailure(failures, id, nodeName, delErr)
+			// F2-X-NEW-01：DeleteNodeCascadeWithOutcome 返回未标记的 gorm
+			// 原错，先 markRepoError 再进批量 Reason（与 :5553 同款）。
+			failures = appendBatchFailure(failures, id, nodeName, batchFailureErr(markRepoError(delErr)))
 			continue
 		}
 		// 卸载不支持（旧版拒绝/离线）：记录已删，计入不支持聚合
@@ -5550,7 +5556,10 @@ func (h *Handler) tunnelUpdateOrder(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			fail++
 			name, _ := h.repo.GetTunnelName(t.ID)
-			failures = appendBatchFailure(failures, t.ID, name, err)
+			// F2-X-NEW-01：UpdateTunnelOrder 返回未标记的 gorm 原错，
+			// 先 markRepoError 再进批量 Reason（与 nodeUpdateOrder
+			// :3252 同款）；裸 err 会把仓储原文送进回执。
+			failures = appendBatchFailure(failures, t.ID, name, batchFailureErr(markRepoError(err)))
 			continue
 		}
 		if rows == 0 {
@@ -5593,7 +5602,11 @@ func (h *Handler) tunnelBatchDelete(w http.ResponseWriter, r *http.Request) {
 		deletedForwards, err := h.cleanupTunnelForwardsDataPlane(id)
 		if err != nil {
 			fail++
-			failures = appendBatchFailure(failures, id, tunnelName, err)
+			// F2-X-NEW-01：ListForwardsByTunnel 仓储错已在
+			// cleanupTunnelForwardsDataPlane 源头标记，本处只套
+			// batchFailureErr；转发清理披露错（forwardDeleteDisclosureError）
+			// 须原样透传（R19-X-01），故不在此 markRepoError。
+			failures = appendBatchFailure(failures, id, tunnelName, batchFailureErr(err))
 			continue
 		}
 		if err := h.cleanupTunnelRuntime(id); err != nil {
@@ -5604,8 +5617,12 @@ func (h *Handler) tunnelBatchDelete(w http.ResponseWriter, r *http.Request) {
 			// R19-X-01：与单删同型——转发已删、删隧道行失败时失败
 			// 明细须披露已删转发数与标识（deleted 清单为准），
 			// 已删项不回滚。
+			// F2-X-NEW-01：%w 内层先 markRepoError + batchFailureErr
+			// 泛化仓储原文（DeleteTunnelCascadeWithOutcome 返回未标记
+			// 的 gorm 原错），外层包装保留已删转发披露；裸 %w 会把
+			// 原文送进回执。
 			fail++
-			failures = appendBatchFailure(failures, id, tunnelName, fmt.Errorf("隧道删除失败：%w；%s；隧道记录仍保留", err, h.formatTunnelDeleteFailureSummary(id, deletedForwards)))
+			failures = appendBatchFailure(failures, id, tunnelName, fmt.Errorf("隧道删除失败：%w；%s；隧道记录仍保留", batchFailureErr(markRepoError(err)), h.formatTunnelDeleteFailureSummary(id, deletedForwards)))
 		} else {
 			success++
 			if outcome != nil {
@@ -11669,7 +11686,10 @@ func (h *Handler) collectNodeDeleteGuard(id int64) (*nodeDeleteGuard, error) {
 		// 得堵死整节点删除，坏行随节点级联清掉。
 		targets, targetErr := h.repo.ListNodeInboundsByNodeRaw(id)
 		if targetErr != nil {
-			return nil, fmt.Errorf("查询节点 %d 的入站失败: %w", id, targetErr)
+			// F2-X-NEW-01：ListNodeInboundsByNodeRaw 返回未标记的 gorm
+			// 原错，在此源头标记——批删 :3376 守卫段只套 batchFailureErr
+			// 泛化已标记错，不在汇处标记（在途业务错须透传）。
+			return nil, markRepoError(fmt.Errorf("查询节点 %d 的入站失败: %w", id, targetErr))
 		}
 		ix, ixErr := h.loadChainRefIndex()
 		if ixErr != nil {
@@ -11689,7 +11709,9 @@ func (h *Handler) collectNodeDeleteGuard(id int64) (*nodeDeleteGuard, error) {
 		// L4-03：唯一入口/出口点名收集，同守卫口径 fail-closed。
 		soleRoles, soleErr := h.repo.ListSoleSegmentTunnelsForNode(id)
 		if soleErr != nil {
-			return nil, soleErr
+			// F2-X-NEW-01：同上，源头标记（ListSoleSegmentTunnelsForNode
+			// 返回未标记的 gorm 原错）。
+			return nil, markRepoError(soleErr)
 		}
 		if len(soleRoles) > 0 {
 			nodeName := fmt.Sprintf("节点 %d", id)
