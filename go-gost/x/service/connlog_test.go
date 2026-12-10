@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-gost/core/handler"
 	"github.com/go-gost/core/metadata"
-	"github.com/go-gost/x/registry"
 	xlogger "github.com/go-gost/x/logger"
+	"github.com/go-gost/x/registry"
 )
 
 // queueListener hands the test's prepared conns to Serve one by

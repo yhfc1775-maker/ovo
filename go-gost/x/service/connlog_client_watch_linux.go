@@ -21,7 +21,9 @@ import (
 // 观测到离开时把时刻（毫秒）写入 goneAt 并返回；done 关闭、
 // fd 已失效（POLLNVAL）或 poll 出错时静默返回，不写 goneAt。
 func watchClientClose(conn net.Conn, done <-chan struct{}, goneAt *atomic.Int64) {
-	sc, ok := conn.(interface{ SyscallConn() (syscall.RawConn, error) })
+	sc, ok := conn.(interface {
+		SyscallConn() (syscall.RawConn, error)
+	})
 	if !ok {
 		return
 	}

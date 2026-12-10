@@ -715,12 +715,15 @@ func adminErrMarked(e ast.Expr, env adminTaintEnv) bool {
 	case *ast.CompositeLit:
 		for _, elt := range node.Elts {
 			if kv, ok := elt.(*ast.KeyValueExpr); ok {
-				// F2-X-NEW-01：cause 字段不进 Error() 文本——
-				// forwardDeleteDisclosureError.Error() 只返回 msg，
-				// cause 仅供 Unwrap/日志；且 cause 若被标记，
-				// batchFailureErr 经 errors.As 找到它会把整条披露
-				// 泛化掉（R19-X-01 披露丢失），故 cause 必须保持未
-				// 标记。门的职责是追踪能进回执的文本，cause 不在其中。
+				// F2-X-NEW-01 / F4-X-NEW-01：cause 字段不进 Error()
+				// 文本——forwardDeleteDisclosureError.Error() 只返回
+				// msg，cause 仅供 Unwrap/日志。cause 可以被标记：
+				// 生产上它经常已标记（deleteForwardByID 自 2.1.34
+				// 起返回 markRepoError 包装的错）；batchFailureErr
+				// 先认 *forwardDeleteDisclosureError 型、原样返回
+				// errors.New(de.msg)，批量保留披露全文，标记与否不
+				// 改变披露去留。门跳过 cause 只因它不进入 Error()
+				// 文本，与标记与否无关。
 				if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "cause" {
 					continue
 				}

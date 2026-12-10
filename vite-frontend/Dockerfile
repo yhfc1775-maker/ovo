@@ -10,7 +10,7 @@ COPY . .
 RUN pnpm run build
 
 # 生产阶段
-FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS production-stage
+FROM nginx:stable-alpine@sha256:839a46320b970364a4b36235bc6460ebd59ef390e04aee23c55ade270301fc5c AS production-stage
 
 COPY nginx.conf /etc/nginx/nginx.conf
 
